@@ -284,8 +284,16 @@ export default function StaffDashboard() {
     return () => { cancelled = true; clearTimeout(timer); window.removeEventListener('online', onOnline); };
   }, [loadResidents]);
 
+  // useEffect(() => {
+  //   if (active === "scan") loadResidents();
+  // }, [active, loadResidents]);
+
   useEffect(() => {
-    if (active === "scan") loadResidents();
+    if (active === "scan") {
+      loadResidents();
+      setRefreshEventsTrigger((n) => n + 1);
+      fetchEventsCount();
+    }
   }, [active, loadResidents]);
 
   // Listen for refreshEvents from Archive
