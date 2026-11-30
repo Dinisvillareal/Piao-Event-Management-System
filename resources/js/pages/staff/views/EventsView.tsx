@@ -3049,7 +3049,7 @@ useEffect(() => {
                   </div>
 
                   {/* Adviser recommendation: "2 in 1 — Facebook Page (Developer Portal / API)" */}
-                  {!editingEvent && (
+                  {/* {!editingEvent && (
                     <label className="flex items-center gap-2 cursor-pointer text-base">
                       <input
                         type="checkbox"
@@ -3059,7 +3059,7 @@ useEffect(() => {
                       />
                       <span className="font-medium text-white">{t("alsoPostToFacebook")}</span>
                     </label>
-                  )}
+                  )} */}
                 </div>
               </section>
 

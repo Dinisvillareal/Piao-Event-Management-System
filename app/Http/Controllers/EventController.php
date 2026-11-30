@@ -661,38 +661,58 @@ class EventController extends Controller
             $event->createAttendanceRecords();
             $this->applyBorrowedItems($event, $request->borrowed_items ?? []);
             $this->sendEventNotifications($event, false);
-
+            
+            //LAST WORKING IMPLEMENTATION
             // Adviser recommendation: "2 in 1 — Facebook Page" second announcement channel
-            if (filter_var($request->post_to_facebook, FILTER_VALIDATE_BOOLEAN)) {
-                // Build the Facebook post body: Description first (the "what is
-                // this event" context), then the short Message reminder underneath
-                // (the call to action), then the schedule + venue. Every part is
-                // optional, so this only includes whichever ones actually have
-                // content.
-                $facebookBody = trim(
-                    ($event->description ? $event->description : '') .
-                    ($event->notification_message ? "\n\n" . $event->notification_message : '') .
-                    "\n\n" . $this->eventScheduleLine($event, 'facebook')
-                );
+            // if (filter_var($request->post_to_facebook, FILTER_VALIDATE_BOOLEAN)) {
+            //     // Build the Facebook post body: Description first (the "what is
+            //     // this event" context), then the short Message reminder underneath
+            //     // (the call to action), then the schedule + venue. Every part is
+            //     // optional, so this only includes whichever ones actually have
+            //     // content.
+            //     $facebookBody = trim(
+            //         ($event->description ? $event->description : '') .
+            //         ($event->notification_message ? "\n\n" . $event->notification_message : '') .
+            //         "\n\n" . $this->eventScheduleLine($event, 'facebook')
+            //     );
 
-                // postEvent() never throws -- it returns [ok, message]. Keep the
-                // result so a failed post is visible (laravel.log + response)
-                // instead of the event saving as if Facebook had worked.
-                [$fbOk, $fbMessage] = app(FacebookService::class)->postEvent(
-                    'New Event: ' . $event->name,
-                    $facebookBody
-                );
+            //     // postEvent() never throws -- it returns [ok, message]. Keep the
+            //     // result so a failed post is visible (laravel.log + response)
+            //     // instead of the event saving as if Facebook had worked.
+            //     [$fbOk, $fbMessage] = app(FacebookService::class)->postEvent(
+            //         'New Event: ' . $event->name,
+            //         $facebookBody
+            //     );
 
-                if ($fbOk) {
-                    // Remember that this event's announcement was actually
-                    // published, so update() can decide whether a future edit
-                    // should re-announce it. An event that was never posted on
-                    // create stays silent on edit, even if its schedule changes.
-                    $event->posted_to_facebook = true;
-                    $event->save();
-                } else {
-                    \Illuminate\Support\Facades\Log::warning('Facebook post failed: ' . $fbMessage, ['event' => $event->name]);
-                }
+            //     if ($fbOk) {
+            //         // Remember that this event's announcement was actually
+            //         // published, so update() can decide whether a future edit
+            //         // should re-announce it. An event that was never posted on
+            //         // create stays silent on edit, even if its schedule changes.
+            //         $event->posted_to_facebook = true;
+            //         $event->save();
+            //     } else {
+            //         \Illuminate\Support\Facades\Log::warning('Facebook post failed: ' . $fbMessage, ['event' => $event->name]);
+            //     }
+            // }
+
+            // Automatically publish every new event announcement to the Facebook Page.
+            $facebookBody = trim(
+                ($event->description ? $event->description : '') .
+                ($event->notification_message ? "\n\n" . $event->notification_message : '') .
+                "\n\n" . $this->eventScheduleLine($event, 'facebook')
+            );
+
+            [$fbOk, $fbMessage] = app(FacebookService::class)->postEvent(
+                'New Event: ' . $event->name,
+                $facebookBody
+            );
+
+            if ($fbOk) {
+                $event->posted_to_facebook = true;
+                $event->save();
+            } else {
+                \Illuminate\Support\Facades\Log::warning('Facebook post failed: ' . $fbMessage, ['event' => $event->name]);
             }
 
             DB::commit();
