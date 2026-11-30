@@ -88,7 +88,7 @@ export default function Sidebar({ active, setActive, mobileOpen = false, onClose
   return (
     <>
       {mobileOpen && (
-        <div className="fixed inset-0 bg-black/55 z-30 xl:hidden" onClick={onCloseMobile} />
+        <div className="fixed inset-0 bg-black/55 z-30 xl:hidden" />
       )}
 
       <aside

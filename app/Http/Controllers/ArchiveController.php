@@ -13,12 +13,27 @@ use App\Models\CurrentStatus;
 use App\Models\InventoryItem;
 use App\Models\EventExpense;
 use App\Models\Household;
+use App\Support\ArchiveReason;
 use App\Support\Paged;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class ArchiveController extends Controller
 {
+    /** How each kind of record is named in the Activity Log (never the internal code like "age_bracket"). */
+    private const TYPE_LABELS = [
+        'membership'     => 'membership',
+        'event'          => 'event',
+        'notification'   => 'event',
+        'resident'       => 'resident',
+        'age_bracket'    => 'age bracket',
+        'civil_status'   => 'civil status',
+        'current_status' => 'current status',
+        'inventory_item' => 'inventory item',
+        'expense'        => 'expense',
+        'household'      => 'household',
+    ];
+
     public function index(Request $request)
     {
         if (auth()->user()?->role !== 'Staff') {
@@ -39,6 +54,7 @@ class ArchiveController extends Controller
                 'name'      => $item->name,
                 'deletedAt' => optional($item->deleted_at)->format('Y-m-d H:i:s'),
                 'deletedBy' => $item->deleted_by ?? 'SYSTEM',
+                'reason'    => $item->archive_reason,
             ]);
 
         $events = Event::onlyTrashed()
@@ -50,6 +66,7 @@ class ArchiveController extends Controller
                 'name'      => $item->name,
                 'deletedAt' => optional($item->deleted_at)->format('Y-m-d H:i:s'),
                 'deletedBy' => $item->deleted_by ?? 'SYSTEM',
+                'reason'    => $item->archive_reason,
             ]);
 
         $users = User::onlyTrashed()
@@ -61,22 +78,9 @@ class ArchiveController extends Controller
                 'name'      => $item->first_name . ' ' . $item->last_name,
                 'deletedAt' => optional($item->deleted_at)->format('Y-m-d H:i:s'),
                 'deletedBy' => $item->deleted_by ?? 'SYSTEM',
+                'reason'    => $item->archive_reason,
             ]);
 
-            $notifications = Notification::where('type', 'event_deleted')
-                ->whereNotNull('event_id')
-                ->with('event')
-                ->orderBy('updated_at', 'desc')
-                ->get()
-                ->unique('event_id')
-                ->values()
-                ->map(fn($item) => [
-                    'id'        => $item->event_id,
-                    'type'      => 'notification',
-                    'name'      => $item->title,
-                    'deletedAt' => optional($item->updated_at)->format('Y-m-d H:i:s'),
-                    'deletedBy' => $item->event?->deleted_by ?? 'SYSTEM',
-                ]);
 
         $ageBrackets = AgeBracket::onlyTrashed()
             ->orderBy('deleted_at', 'desc')
@@ -87,6 +91,7 @@ class ArchiveController extends Controller
                 'name'      => $item->label,
                 'deletedAt' => optional($item->deleted_at)->format('Y-m-d H:i:s'),
                 'deletedBy' => $item->deleted_by ?? 'SYSTEM',
+                'reason'    => $item->archive_reason,
             ]);
 
         $civilStatuses = CivilStatus::onlyTrashed()
@@ -98,6 +103,7 @@ class ArchiveController extends Controller
                 'name'      => $item->label,
                 'deletedAt' => optional($item->deleted_at)->format('Y-m-d H:i:s'),
                 'deletedBy' => $item->deleted_by ?? 'SYSTEM',
+                'reason'    => $item->archive_reason,
             ]);
 
         $currentStatuses = CurrentStatus::onlyTrashed()
@@ -109,6 +115,7 @@ class ArchiveController extends Controller
                 'name'      => $item->label,
                 'deletedAt' => optional($item->deleted_at)->format('Y-m-d H:i:s'),
                 'deletedBy' => $item->deleted_by ?? 'SYSTEM',
+                'reason'    => $item->archive_reason,
             ]);
 
         $inventoryItems = InventoryItem::onlyTrashed()
@@ -120,6 +127,7 @@ class ArchiveController extends Controller
                 'name'      => $item->name,
                 'deletedAt' => optional($item->deleted_at)->format('Y-m-d H:i:s'),
                 'deletedBy' => $item->deleted_by ?? 'SYSTEM',
+                'reason'    => $item->archive_reason,
             ]);
 
         $expenses = EventExpense::onlyTrashed()
@@ -131,6 +139,7 @@ class ArchiveController extends Controller
                 'name'      => $item->item,
                 'deletedAt' => optional($item->deleted_at)->format('Y-m-d H:i:s'),
                 'deletedBy' => $item->deleted_by ?? 'SYSTEM',
+                'reason'    => $item->archive_reason,
             ]);
 
         $households = Household::onlyTrashed()
@@ -142,13 +151,13 @@ class ArchiveController extends Controller
                 'name'      => $item->code,
                 'deletedAt' => optional($item->deleted_at)->format('Y-m-d H:i:s'),
                 'deletedBy' => $item->deleted_by ?? 'SYSTEM',
+                'reason'    => $item->archive_reason,
             ]);
 
         $archivedItems = array_merge(
             $memberships->toArray(),
             $events->toArray(),
             $users->toArray(),
-            $notifications->toArray(),
             $ageBrackets->toArray(),
             $civilStatuses->toArray(),
             $currentStatuses->toArray(),
@@ -178,20 +187,11 @@ class ArchiveController extends Controller
 
         $soft = fn (string $table, string $type, string $nameExpr) => DB::table($table)
             ->whereNotNull('deleted_at')
-            ->selectRaw("id, '{$type}' as type, {$nameExpr} as name, deleted_at, {$by} as deleted_by");
-
-        // An event's "cancelled" announcement, one row per event (the newest wins).
-        $notifications = DB::table('notifications as n')
-            ->where('n.type', 'event_deleted')
-            ->whereNotNull('n.event_id')
-            ->groupBy('n.event_id')
-            ->selectRaw("n.event_id as id, 'notification' as type, MAX(n.title) as name, MAX(n.updated_at) as deleted_at, "
-                . "COALESCE(NULLIF((select e.deleted_by from events e where e.id = n.event_id), ''), 'SYSTEM') as deleted_by");
+            ->selectRaw("id, '{$type}' as type, {$nameExpr} as name, deleted_at, {$by} as deleted_by, archive_reason");
 
         return $soft('memberships', 'membership', 'name')
             ->unionAll($soft('events', 'event', 'name'))
             ->unionAll($soft('users', 'resident', $fullName))
-            ->unionAll($notifications)
             ->unionAll($soft('age_brackets', 'age_bracket', 'label'))
             ->unionAll($soft('civil_statuses', 'civil_status', 'label'))
             ->unionAll($soft('current_statuses', 'current_status', 'label'))
@@ -242,6 +242,7 @@ class ArchiveController extends Controller
             'name' => $r->name,
             'deletedAt' => $r->deleted_at ? date('Y-m-d H:i:s', strtotime($r->deleted_at)) : null,
             'deletedBy' => $r->deleted_by,
+            'reason' => $r->archive_reason,
         ])->values();
 
         // Extra detail for deleted events (when/where/who it was for), so the phone screen can show the
@@ -295,6 +296,8 @@ class ArchiveController extends Controller
             'type' => 'required|string|in:membership,event,resident,notification,age_bracket,civil_status,current_status,inventory_item,expense,household',
             'id'   => 'required|integer',
         ]);
+        // Restoring needs a written reason too (it goes into the Activity Log).
+        ArchiveReason::from($request, 'restoring');
 
         // One restore of the same record at a time. Two staff clicking Restore
         // together used to both succeed and both write the "restored" log and
@@ -307,6 +310,8 @@ class ArchiveController extends Controller
 
     private function restoreLocked(Request $request)
     {
+        $reason = ArchiveReason::from($request, 'restoring');
+
         try {
             $itemName = '';
 
@@ -316,6 +321,7 @@ class ArchiveController extends Controller
                     $item = InventoryItem::onlyTrashed()->findOrFail($request->id);
                     $itemName = $item->name;
                     $item->deleted_by = null;
+                    $item->archive_reason = null;
                     $item->restore();
                     break;
 
@@ -333,6 +339,7 @@ class ArchiveController extends Controller
                     }
 
                     $item->deleted_by = null;
+                    $item->archive_reason = null;
                     $item->save();
                     $item->restore();
                     break;
@@ -341,6 +348,7 @@ class ArchiveController extends Controller
                     $item = AgeBracket::onlyTrashed()->findOrFail($request->id);
                     $itemName = $item->label;
                     $item->deleted_by = null;
+                    $item->archive_reason = null;
                     $item->restore();
                     AgeBracket::forgetCache();
                     break;
@@ -349,6 +357,7 @@ class ArchiveController extends Controller
                     $item = CivilStatus::onlyTrashed()->findOrFail($request->id);
                     $itemName = $item->label;
                     $item->deleted_by = null;
+                    $item->archive_reason = null;
                     $item->restore();
                     CivilStatus::forgetCache();
                     break;
@@ -357,6 +366,7 @@ class ArchiveController extends Controller
                     $item = CurrentStatus::onlyTrashed()->findOrFail($request->id);
                     $itemName = $item->label;
                     $item->deleted_by = null;
+                    $item->archive_reason = null;
                     $item->restore();
                     CurrentStatus::forgetCache();
                     break;
@@ -364,6 +374,7 @@ class ArchiveController extends Controller
                 case 'membership':
                     $item = Membership::onlyTrashed()->findOrFail($request->id);
                     $itemName = $item->name;
+                    $item->archive_reason = null;
                     $item->restore();
                     $item->update(['is_active' => true, 'deactivated_at' => null]);
                     break;
@@ -382,6 +393,7 @@ class ArchiveController extends Controller
                     DB::beginTransaction();
                     try {
                         $item->deleted_by = null;
+                    $item->archive_reason = null;
                         $item->save();
 
                         if ($item->trashed()) {
@@ -428,9 +440,9 @@ class ArchiveController extends Controller
 
                         // ✅ Log the event restore
                         $this->createLog(
-                            'Restore',
-                            'Events',
-                            "Restored event: '{$itemName}'"
+                            'Unarchive',
+                            'Archive',
+                            "Restored event '{$itemName}' from the archive — Reason: {$reason}"
                         );
 
                         // ✅ Log the notification update separately
@@ -453,6 +465,7 @@ class ArchiveController extends Controller
                     $item = User::onlyTrashed()->findOrFail($request->id);
                     $itemName = $item->first_name . ' ' . $item->last_name;
                     $item->deleted_by = null;
+                    $item->archive_reason = null;
                     $item->save();
                     $item->restore();
                     break;
@@ -464,6 +477,7 @@ class ArchiveController extends Controller
                     // who are still free to be linked).
                     $relinked = \Illuminate\Support\Facades\DB::transaction(function () use ($item) {
                         $item->deleted_by = null;
+                    $item->archive_reason = null;
                         $item->save();
                         $item->restore();
 
@@ -478,9 +492,9 @@ class ArchiveController extends Controller
             // Events log their own (more detailed) entries above; every other kind is logged here.
             if ($itemName !== '') {
                 $this->createLog(
-                    'Restore',
+                    'Unarchive',
                     'Archive',
-                    "Restored {$request->type} '{$itemName}'" . ($logExtra ?? '')
+                    "Restored " . self::TYPE_LABELS[$request->type] . " '{$itemName}' from the archive" . ($logExtra ?? '') . " — Reason: {$reason}"
                 );
             }
 

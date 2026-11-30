@@ -6,6 +6,7 @@ import api, { apiErrorMessage } from "../../../lib/api";
 import Skeleton from "../../../components/ui/Skeleton";
 import DatePicker from "../../../components/ui/DatePicker";
 import FormDrawer from "../../../components/ui/FormDrawer";
+import ConfirmDialog from "../../../components/ui/ConfirmDialog";
 import FilterBar, { type ExtraChip } from "../../../components/ui/FilterBar";
 import QuickTabs from "../../../components/ui/QuickTabs";
 import SpeedDial from "../../../components/ui/SpeedDial";
@@ -35,6 +36,9 @@ export default function BudgetView({ allEvents = [] }: { allEvents?: EventOption
   // Left list: which time bucket to show. "all" keeps every bucket on screen, in sections.
   const [timeTab, setTimeTab] = useState<"all" | "ongoing" | "upcoming" | "past">("all");
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  // Unsaved Add Expense typing inside the open drawer -- closing asks first.
+  const [budgetDirty, setBudgetDirty] = useState(false);
+  const [confirmDiscardBudget, setConfirmDiscardBudget] = useState(false);
   // Left list filter: every event, only those close to their limit, or only the over-budget ones.
   const [budgetFilter, setBudgetFilter] = useState<"all" | "near" | "over">("all");
   // Left list: one picked day (matches events starting that day; "" = every date) and current page.
@@ -467,11 +471,24 @@ export default function BudgetView({ allEvents = [] }: { allEvents?: EventOption
             const tl = formatTimeFriendly(selectedEvent.event_start || selectedEvent.date);
             return sd ? `${sd.toLocaleDateString(locale, { weekday: "short", month: "short", day: "numeric", year: "numeric" })}${tl ? ` · ${tl}` : ""}` : undefined;
           })()}
-          onClose={() => setSelectedEventId(null)}
+          onClose={() => (budgetDirty ? setConfirmDiscardBudget(true) : setSelectedEventId(null))}
         >
-          <EventBudgetWorkspace event={selectedEvent} onChanged={() => { fetchPortfolio(); setReloadTick((n) => n + 1); }} showHeader={false} />
+          <EventBudgetWorkspace event={selectedEvent} onDirtyChange={setBudgetDirty} onChanged={() => { fetchPortfolio(); setReloadTick((n) => n + 1); }} showHeader={false} />
         </FormDrawer>
       )}
+
+      <ConfirmDialog
+        open={confirmDiscardBudget}
+        icon={<span className="text-gold-300"><AlertTriangle size={36} /></span>}
+        title={t("unsavedChangesTitle")}
+        body={t("unsavedChangesMessage")}
+        cancelLabel={t("stayButton")}
+        confirmLabel={t("discardCloseButton")}
+        confirmClassName="bg-gold-400 hover:bg-gold-300 text-black font-semibold shadow-sm"
+        onCancel={() => setConfirmDiscardBudget(false)}
+        onConfirm={() => { setConfirmDiscardBudget(false); setBudgetDirty(false); setSelectedEventId(null); }}
+        z={10000}
+      />
       </div>
       </div>
 

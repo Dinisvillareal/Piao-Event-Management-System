@@ -89,6 +89,8 @@ class FeedbackController extends Controller
         $request->validate([
             'close_after_hours'   => 'required|integer|min:1|max:168',
             'edit_window_minutes' => 'required|integer|min:1|max:120',
+            'void_window_hours'   => 'sometimes|integer|min:1|max:168',
+            'return_edit_days'    => 'sometimes|integer|min:1|max:90',
             'password'            => 'required|string',
         ]);
 
@@ -98,12 +100,14 @@ class FeedbackController extends Controller
         $rules = AppSetting::saveFeedbackRules(
             (int) $request->close_after_hours,
             (int) $request->edit_window_minutes,
+            $request->filled('void_window_hours') ? (int) $request->void_window_hours : null,
+            $request->filled('return_edit_days') ? (int) $request->return_edit_days : null,
         );
 
         $this->createLog(
             'Update Settings',
             'Feedback',
-            "Updated feedback rules: submit window {$rules['close_after_hours']}h, edit window {$rules['edit_window_minutes']}m"
+            "Updated time rules: submit window {$rules['close_after_hours']}h, edit window {$rules['edit_window_minutes']}m, loss void window {$rules['void_window_hours']}h, return edit window {$rules['return_edit_days']}d"
         );
 
         return response()->json($rules);

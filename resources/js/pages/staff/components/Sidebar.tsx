@@ -61,7 +61,7 @@ export const SETTINGS_NAV = [
   // Configuration
   { key: "profiling", section: "config", path: staffPathFor("profiling"), label: "Age & Status Categories", icon: Tags },
   { key: "integrations", section: "config", path: staffPathFor("integrations"), label: "Integrations", icon: Link2 },
-  { key: "feedbackrules", section: "config", path: staffPathFor("feedbackrules"), label: "Feedback Rules", icon: MessageSquareText },
+  { key: "feedbackrules", section: "config", path: staffPathFor("feedbackrules"), label: "Time Rules", icon: MessageSquareText },
 ];
 
 // Settings is split into labelled sections so related pages sit together.
@@ -254,7 +254,7 @@ export default function Sidebar({ active, setActive, mobileOpen = false, onClose
   return (
     <>
       {mobileOpen && (
-        <div className="print:hidden fixed inset-0 bg-black/55 z-30 xl:hidden" onClick={onCloseMobile} />
+        <div className="print:hidden fixed inset-0 bg-black/55 z-30 xl:hidden" />
       )}
 
       <aside

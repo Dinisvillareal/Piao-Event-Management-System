@@ -3,6 +3,7 @@ import FormDrawer, { FormSection } from "../../../components/ui/FormDrawer";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Home, Users, Plus, Pencil, Trash2, Star, UserPlus, X, AlertCircle, AlertTriangle, ChevronDown, Search, Check } from "lucide-react";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog";
+import ArchiveReasonDialog from "../../../components/ui/ArchiveReasonDialog";
 import StatusModal from "../../../components/ui/StatusModal";
 import Skeleton from "../../../components/ui/Skeleton";
 import { highlightMatches } from "../../../lib/highlight";
@@ -296,11 +297,11 @@ export default function HouseholdsView() {
     }
   };
 
-  const confirmDelete = async () => {
+  const confirmDelete = async (reason: string) => {
     if (!deleteRecord) return;
     setSaving(true);
     try {
-      await api(`/households/${deleteRecord.id}`, { method: "DELETE" });
+      await api(`/households/${deleteRecord.id}`, { method: "DELETE", body: JSON.stringify({ reason }) });
       setDeleteRecord(null);
       await load();
       setSuccessMessage(t("householdDeletedSuccess"));
@@ -776,11 +777,12 @@ export default function HouseholdsView() {
 
       <ConfirmDialog
         open={showAddCancelConfirm}
-        icon={<AlertTriangle size={36} />}
+        icon={<span className="text-gold-300"><AlertTriangle size={36} /></span>}
         title={t("unsavedChangesTitle")}
         body={t("unsavedChangesMessage")}
         cancelLabel={t("stayButton")}
         confirmLabel={t("discardCloseButton")}
+        confirmClassName="bg-gold-400 hover:bg-gold-300 text-black font-semibold shadow-sm"
         onCancel={() => setShowAddCancelConfirm(false)}
         onConfirm={resetAdd}
         z={80}
@@ -819,10 +821,10 @@ export default function HouseholdsView() {
 
       {/* Unsaved-changes guard for the Edit Household modal */}
       {showEditCancelConfirm && (
-        <Portal><div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-[60] px-4" onClick={() => setShowEditCancelConfirm(false)}>
+        <Portal><div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-[60] px-4">
           <div className="bg-[#0A0E1A] border border-white/10 rounded-[30px] w-full max-w-md p-6 shadow-2xl text-center max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-3 text-[#4FBEB0] flex justify-center"><AlertTriangle size={40} /></div>
-            <h3 className="text-xl font-bold text-white mb-3">{t("unsavedChangesTitle")}</h3>
+            <div className="mb-3 text-gold-300 flex justify-center"><AlertTriangle size={40} /></div>
+            <h3 className="text-xl font-bold text-gold-300 mb-3">{t("unsavedChangesTitle")}</h3>
             <p className="text-white/50 mb-5">{t("unsavedChangesMessage")}</p>
             <div className="flex justify-center gap-4">
               <button onClick={() => setShowEditCancelConfirm(false)} className="px-5 py-2.5 rounded-full border border-white/15 text-white hover:bg-white/10 transition">{t("stayButton")}</button>
@@ -832,7 +834,7 @@ export default function HouseholdsView() {
                   setEditRecord(null);
                   setConfirmEdit(false);
                 }}
-                className="px-5 py-2.5 rounded-full bg-sage-700 text-white hover:bg-sage-800 transition"
+                className="px-5 py-2.5 rounded-full bg-gold-400 hover:bg-gold-300 text-black font-semibold shadow-sm transition"
               >
                 {t("discardCloseButton")}
               </button>
@@ -879,19 +881,15 @@ export default function HouseholdsView() {
       />
 
       {/* Delete confirm modal */}
-      {deleteRecord && (
-        <Portal><div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-[90] px-4">
-          <div className="bg-[#0A0E1A] border border-white/10 rounded-[30px] w-full max-w-md p-6 shadow-2xl text-center max-h-[85vh] overflow-y-auto">
-            <div className="mb-4 text-red-400 flex justify-center"><Trash2 size={36} /></div>
-            <h3 className="text-xl font-bold text-red-400 mb-3">{t("confirmDeletionTitle")}</h3>
-            <p className="text-[15px] text-white/50 mb-5">{t("deleteHouseholdConfirm")}</p>
-            <div className="flex justify-center gap-4">
-              <button onClick={() => setDeleteRecord(null)} className="px-5 py-2.5 rounded-full border border-white/15 text-white hover:bg-white/10 transition">{t("cancel")}</button>
-              <button onClick={confirmDelete} disabled={saving} className="px-5 py-2.5 rounded-full bg-red-500 text-white hover:bg-red-600 transition disabled:opacity-60">{t("yesDeleteButton")}</button>
-            </div>
-          </div>
-        </div></Portal>
-      )}
+      <ArchiveReasonDialog
+        open={!!deleteRecord}
+        mode="archive"
+        subject={deleteRecord?.code}
+        busy={saving}
+        z={10000}
+        onCancel={() => setDeleteRecord(null)}
+        onConfirm={confirmDelete}
+      />
 
       <StatusModal open={!!successMessage} type="success" title={t("successTitle")} message={successMessage || ""} okLabel={t("okLabel")} onClose={() => setSuccessMessage(null)} />
       <StatusModal open={!!errorMessage} type="error" title={t("errorTitle")} message={errorMessage || ""} okLabel={t("okLabel")} onClose={() => setErrorMessage(null)} />

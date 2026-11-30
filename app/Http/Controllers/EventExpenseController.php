@@ -7,6 +7,7 @@ use App\Models\EventExpense;
 use App\Models\ActivityLog;
 use App\Support\PhotoSet;
 use Illuminate\Validation\ValidationException;
+use App\Support\ArchiveReason;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
@@ -318,11 +319,12 @@ class EventExpenseController extends Controller
     // app (events, residents, inventory, memberships, age brackets, civil
     // statuses). No restore UI is wired up for expenses specifically yet,
     // but the record survives and can be recovered directly if needed.
-    public function destroy($eventId, $expenseId)
+    public function destroy(Request $request, $eventId, $expenseId)
     {
         if (!$this->isStaff()) {
             return response()->json(['message' => 'Unauthorized'], 403);
         }
+        $reason = ArchiveReason::from($request);
 
         $event = Event::withoutTrashed()->findOrFail($eventId);
         $expense = EventExpense::where('event_id', $eventId)->findOrFail($expenseId);
@@ -338,6 +340,9 @@ class EventExpenseController extends Controller
         $expense->deleted_by = auth()->user()->user_code;
         $expense->save();
         $expense->delete();
+        // The reason is stored right after the soft delete: the database only allows a reason on an archived row.
+        $expense->archive_reason = $reason;
+        $expense->save();
 
         $event->refresh();
 
@@ -348,9 +353,9 @@ class EventExpenseController extends Controller
 
         ActivityLog::create([
             'user_code' => auth()->user()->user_code,
-            'action' => 'Delete',
-            'module' => 'Budget',
-            'description' => "Removed expense '{$itemName}' (PHP {$amount}) from event: {$event->name}" . $standing,
+            'action' => 'Archive',
+            'module' => 'Archive',
+            'description' => "Archived expense '{$itemName}' (PHP {$amount}) from event '{$event->name}'" . $standing . " — Reason: {$reason}",
         ]);
 
         return response()->json(array_merge([

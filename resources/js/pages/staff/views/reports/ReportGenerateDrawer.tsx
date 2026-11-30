@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Download, Eye, EyeOff, FileSpreadsheet, FileText, FileType, ListChecks, Printer, Search, Users } from "lucide-react";
+import { Check, Download, FileSpreadsheet, FileText, FileType, ListChecks, Printer, Search, Users } from "lucide-react";
 import api from "../../../../lib/api";
 import useServerMatchIds from "../../../../hooks/useServerMatchIds";
 import FormDrawer, { FormSection } from "../../../../components/ui/FormDrawer";
@@ -24,7 +24,7 @@ interface Props {
   /** One event only (the event's own page): hides the "pick events" list, keeps the attendee filter. */
   singleEvent?: boolean;
   /** Query for GET /reports/export/html (type, filters, sections) -- drives the live preview. */
-  previewParams: Record<string, string>;
+  previewParams?: Record<string, string>;
   busy: boolean;
   onClose: () => void;
   onGenerate: (format: ReportFormat) => void;
@@ -48,69 +48,6 @@ function Box({ checked }: { checked: boolean }) {
   );
 }
 
-/** The first page of the real report, as it will print, scaled to fit the drawer. */
-function LivePreview({ params, t }: { params: Record<string, string>; t: (k: string) => string }) {
-  const [html, setHtml] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [scale, setScale] = useState(0.7);
-  const wrap = useRef<HTMLDivElement>(null);
-  const reqId = useRef(0);
-  const key = JSON.stringify(params);
-
-  useEffect(() => {
-    const el = wrap.current;
-    if (!el) return;
-    const fit = () => setScale(Math.min(1, el.clientWidth / PAGE_W));
-    fit();
-    const ro = new ResizeObserver(fit);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  // Debounced, so ticking several sections in a row makes one request.
-  useEffect(() => {
-    const id = ++reqId.current;
-    setFailed(false);
-    const timer = window.setTimeout(async () => {
-      try {
-        const res = await api.get("/reports/export/html", {
-          params: { ...params, preview: 1 },
-          responseType: "text",
-          transformResponse: (d: any) => d,
-        });
-        if (id === reqId.current) setHtml(String(res.data));
-      } catch {
-        if (id === reqId.current) setFailed(true);
-      }
-    }, 450);
-    return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-
-  return (
-    <div ref={wrap} className="w-full">
-      <div className="relative overflow-hidden rounded-xl border border-white/10 bg-white shadow-lg" style={{ height: PAGE_H * scale }}>
-        {html && !failed ? (
-          <iframe
-            title={t("reportPreviewTitle")}
-            srcDoc={html}
-            sandbox="allow-same-origin"
-            tabIndex={-1}
-            style={{ width: PAGE_W, height: PAGE_H, transform: `scale(${scale})`, transformOrigin: "top left", border: 0, pointerEvents: "none", background: "#fff" }}
-          />
-        ) : failed ? (
-          <div className="flex h-full items-center justify-center bg-[#10162a] px-6 text-center text-sm italic text-white/45">{t("rpPreviewFailed")}</div>
-        ) : (
-          <div className="h-full bg-[#10162a] p-6">
-            <Skeleton className="h-full rounded-lg" />
-          </div>
-        )}
-      </div>
-      <p className="mt-2 text-center text-xs text-white/40">{html || failed ? t("rpPreviewHint") : t("rpPreviewLoading")}</p>
-    </div>
-  );
-}
-
 /**
  * "Generate Report" -- the slide-in panel that replaces the old options
  * dialog. One place to pick the format (Print, PDF, Word, CSV), choose which
@@ -119,11 +56,10 @@ function LivePreview({ params, t }: { params: Record<string, string>; t: (k: str
 export default function ReportGenerateDrawer({
   initialFormat = "pdf", reportLabel, scopeText, sections, selected, onSelectedChange,
   recordEvents = [], recordIds, onRecordIdsChange, attendeeFilter, onAttendeeFilterChange,
-  previewParams, busy, onClose, onGenerate, t, singleEvent = false,
+  busy, onClose, onGenerate, t, singleEvent = false,
 }: Props) {
   const [format, setFormat] = useState<ReportFormat>(initialFormat);
   const [search, setSearch] = useState("");
-  const [showPreview, setShowPreview] = useState(true);
 
   const isCsv = format === "csv";
   const mainSections = sections.filter((s) => s.group !== "other");
@@ -308,12 +244,6 @@ export default function ReportGenerateDrawer({
             </FormSection>
           )}
 
-          <FormSection title={t("rpPreview")} className="space-y-3">
-            <button type="button" onClick={() => setShowPreview((v) => !v)} className={`${presetBtn} inline-flex items-center gap-2`}>
-              {showPreview ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />} {t("rpPreview")}
-            </button>
-            {showPreview && <LivePreview params={previewParams} t={t} />}
-          </FormSection>
         </>
       )}
     </FormDrawer>

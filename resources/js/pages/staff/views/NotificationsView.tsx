@@ -151,7 +151,8 @@ export default function NotificationsView({ memberships = [], highlightText, ini
        setActiveTab(tab);
        setPageSwitching(true);
        if (pageSwitchTimer.current) clearTimeout(pageSwitchTimer.current);
-       pageSwitchTimer.current = setTimeout(() => setPageSwitching(false), 0);
+       // Long enough to actually be seen (a 0ms flash is invisible).
+       pageSwitchTimer.current = setTimeout(() => setPageSwitching(false), 450);
    };
 
    // Server-paginated: each page is its own request, so the skeleton shows
@@ -439,7 +440,7 @@ export default function NotificationsView({ memberships = [], highlightText, ini
            {/* Scrollable content area - only the list scrolls */}
            {activeTab === "feedback" ? (
            <div className="lg:flex-1 lg:min-h-0 lg:overflow-hidden">
-               <FeedbackAlertsPanel />
+               <FeedbackAlertsPanel forceSkeleton={pageSwitchingRaw} />
            </div>
            ) : activeTab === "notifications" ? (
            <div className="lg:flex-1 lg:overflow-y-auto pb-4">

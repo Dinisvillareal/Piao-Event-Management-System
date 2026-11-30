@@ -621,7 +621,11 @@ export default function ActivityLogsView() {
                                 </span>
                               )}
                             </div>
-                            <p className="text-sm text-white/50 mt-0.5">{highlightMatches(act.description, searchQuery)}</p>
+                            {(() => {
+                              // Older entries were written with the internal record names (age_bracket...); show them as plain words.
+                              const plain = (x: string) => x.replace(/\b(age|civil|current)_(bracket|status)\b/g, "$1 $2").replace(/\binventory_item\b/g, "inventory item");
+                              return <p className="text-sm text-white/50 mt-0.5">{highlightMatches(plain(act.description), searchQuery)}</p>;
+                            })()}
                             <div className="mt-1.5 flex items-center gap-2 flex-wrap">
                               <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold ${MODULE_BADGE_STYLES[act.type ?? ""] ?? DEFAULT_MODULE_BADGE}`}>
                                 {highlightMatches(act.module, searchQuery)}

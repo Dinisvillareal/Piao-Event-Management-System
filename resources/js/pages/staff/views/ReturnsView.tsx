@@ -189,6 +189,12 @@ export default function ReturnsView() {
   const [lostDraft, setLostDraft] = useState<Record<number, Record<string, number>>>({});
   const [confirmLost, setConfirmLost] = useState<{ eventId: number; item: OverdueEventItem } | null>(null);
   const [reportingLostId, setReportingLostId] = useState<number | null>(null);
+  // Why it was lost + the staff's written statement (+ optional photos of a paper document/report).
+  const [lostInfo, setLostInfo] = useState<Record<number, { reason: string; statement: string; files: File[] }>>({});
+  const lostInfoFor = (item: OverdueEventItem) => lostInfo[item.id] ?? { reason: "", statement: "", files: [] };
+  const setLostInfoField = (item: OverdueEventItem, patch: Partial<{ reason: string; statement: string; files: File[] }>) =>
+    setLostInfo((prev) => ({ ...prev, [item.id]: { ...lostInfoFor(item), ...patch } }));
+  const lostReady = (item: OverdueEventItem) => lostTotalFor(item) > 0 && lostInfoFor(item).reason !== "" && lostInfoFor(item).statement.trim().length >= 10;
   const [bulkReleasing, setBulkReleasing] = useState(false);
 
   // Evidence photo attached per borrowed item before it can be released --
@@ -217,8 +223,8 @@ export default function ReturnsView() {
   const [editTarget, setEditTarget] = useState<RecentRelease | null>(null);
   const [confirmEditSave, setConfirmEditSave] = useState(false);
   // Brief "saved" note inside the Edit Return drawer (it stays open after Save).
-  const [editSavedNote, setEditSavedNote] = useState(false);
   const [confirmDiscardEdit, setConfirmDiscardEdit] = useState(false);
+  const [confirmDiscardRelease, setConfirmDiscardRelease] = useState(false);
   const [editUnits, setEditUnits] = useState<Record<string, number>>({ New: 0, Good: 0, Fair: 0, Poor: 0 });
   // A replacement photo, only when one was picked; otherwise the saved
   // photo is kept as-is (no new photo is ever demanded for an edit).
@@ -461,6 +467,17 @@ export default function ReturnsView() {
     setSelectedItemIds((prev) => ({ ...prev, [item.id]: !isItemSelected(item) }));
   };
 
+  // Closing the Release Items screen with ticked items or a half-filled lost report asks first.
+  const releaseDirty =
+    Object.values(selectedItemIds).some(Boolean) ||
+    Object.values(lostDraft).some((d) => Object.values(d).some((n) => Number(n) > 0)) ||
+    Object.values(lostInfo).some((i) => i.reason !== "" || i.statement.trim() !== "" || i.files.length > 0);
+  const requestCloseRelease = () => {
+    if (bulkReleasing) return;
+    if (releaseDirty) setConfirmDiscardRelease(true);
+    else setSelectedEventId(null);
+  };
+
   const selectedCount = modalEvent ? modalEvent.items.filter(isItemSelected).length : 0;
   const allItemsSelected = modalEvent ? modalEvent.items.length > 0 && modalEvent.items.every(isItemSelected) : false;
   // Every selected item needs its own evidence photo before a bulk release
@@ -506,11 +523,15 @@ export default function ReturnsView() {
     const lostUnits = lostDraftFor(item);
     const lost = sumUnits(lostUnits);
     setConfirmLost(null);
-    if (lost <= 0) return;
+    if (lost <= 0 || !lostReady(item)) return;
     setReportingLostId(item.id);
     try {
       const fd = new FormData();
       Object.entries(lostUnits).forEach(([label, n]) => { if (n > 0) fd.append(`lost_units[${label}]`, String(n)); });
+      const info = lostInfoFor(item);
+      fd.append("reason", info.reason);
+      fd.append("statement", info.statement.trim());
+      info.files.slice(0, 3).forEach((f) => fd.append("photos[]", f));
       await api.post(`/events/${eventId}/borrowed-items/${item.id}/lost`, fd);
       setEvents((prev) =>
         prev
@@ -532,6 +553,7 @@ export default function ReturnsView() {
           .filter((ev) => ev.items.length > 0)
       );
       setLostDraft((prev) => { const next = { ...prev }; delete next[item.id]; return next; });
+      setLostInfo((prev) => { const next = { ...prev }; delete next[item.id]; return next; });
       setReleaseUnits((prev) => { const next = { ...prev }; delete next[item.id]; return next; });
       setFlowToast({
         title: t("lostReportedTitle"),
@@ -680,7 +702,6 @@ export default function ReturnsView() {
     setError(null);
     setEditUnits(unitsOfRelease(release));
     setEditPhotos(photoItemsFromUrls(release.evidence_photo_urls?.length ? release.evidence_photo_urls : release.evidence_photo_url ? [release.evidence_photo_url] : []));
-    setEditSavedNote(false);
     setEditTarget(release);
   };
 
@@ -745,8 +766,12 @@ export default function ReturnsView() {
         setEditUnits(unitsOfRelease(fresh));
         setEditPhotos(photoItemsFromUrls(fresh.evidence_photo_urls?.length ? fresh.evidence_photo_urls : fresh.evidence_photo_url ? [fresh.evidence_photo_url] : []));
         setEditTarget(fresh);
-        setEditSavedNote(true);
-        window.setTimeout(() => setEditSavedNote(false), 4000);
+        // Same success popup as every other Returns action (shows over the open drawer).
+        setFlowToast({
+          title: t("editReturnSuccessTitle"),
+          message: t("editReturnSavedMessage").replace("{item}", tc(release.item_name, language as any)).replace("{event}", tc(release.event_name, language as any)),
+          tone: "ok",
+        });
       } else {
         // Not on the refreshed page (for example a search filter): fall back to closing with the usual message.
         setEditTarget(null);
@@ -1276,7 +1301,7 @@ export default function ReturnsView() {
           z="z-[9999]"
           title={tc(modalEvent.name, language as any)}
           subtitle={<span className="text-[#E2A088]">{t("endedOnLabel")} {formatEndedAt(modalEvent.ended_at)}</span>}
-          onClose={() => setSelectedEventId(null)}
+          onClose={requestCloseRelease}
           footer={
             <div className="space-y-2">
               <SaveButton
@@ -1430,10 +1455,50 @@ export default function ReturnsView() {
                           );
                         })}
                       </div>
+                      {lostTotalFor(it) > 0 && (
+                        <div className="mt-4 space-y-3 rounded-2xl border border-red-400/25 p-3">
+                          <div>
+                            <label className="mb-1 block text-xs font-semibold text-white/70">{t("lostReasonLabel")} *</label>
+                            <select
+                              value={lostInfoFor(it).reason}
+                              onChange={(e) => setLostInfoField(it, { reason: e.target.value })}
+                              className="dash-card !shadow-none w-full rounded-xl px-3 py-2.5 text-sm text-white focus:border-red-400/60 focus:outline-none focus:ring-2 focus:ring-red-400/20"
+                            >
+                              <option value="">{t("lostReasonPlaceholder")}</option>
+                              {(["not_returned", "damaged", "stolen", "unknown"] as const).map((r) => (
+                                <option key={r} value={r}>{t(`lostReason_${r}`)}</option>
+                              ))}
+                            </select>
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-xs font-semibold text-white/70">{t("lostStatementLabel")} *</label>
+                            <textarea
+                              rows={3}
+                              maxLength={500}
+                              value={lostInfoFor(it).statement}
+                              onChange={(e) => setLostInfoField(it, { statement: e.target.value })}
+                              placeholder={t("lostStatementPlaceholder")}
+                              className="dash-card !shadow-none w-full resize-none rounded-xl px-3 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-red-400/60 focus:outline-none focus:ring-2 focus:ring-red-400/20"
+                            />
+                            <p className="mt-1 text-[11px] text-white/50">{lostInfoFor(it).statement.trim().length}/500 · {t("lostStatementMin")}</p>
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-xs font-semibold text-white/70">{t("lostDocLabel")}</label>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              multiple
+                              onChange={(e) => setLostInfoField(it, { files: Array.from(e.target.files ?? []).slice(0, 3) })}
+                              className="block w-full text-xs text-white/70 file:mr-3 file:rounded-full file:border-0 file:bg-white/10 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
+                            />
+                            <p className="mt-1 text-[11px] text-white/50">{t("lostDocHint")}</p>
+                          </div>
+                        </div>
+                      )}
                       <button
                         type="button"
                         onClick={() => setConfirmLost({ eventId: modalEvent.id, item: it })}
-                        disabled={lostTotalFor(it) <= 0 || reportingLostId === it.id}
+                        disabled={!lostReady(it) || reportingLostId === it.id}
                         className="mt-4 inline-flex items-center gap-2 rounded-full bg-red-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         <PackageX className="h-4 w-4" />
@@ -1558,7 +1623,9 @@ export default function ReturnsView() {
                   {(() => {
                     const R = 54;
                     const C = 2 * Math.PI * R;
-                    const pctQ = editTarget.max_quantity ? Math.min(100, Math.round((qty / editTarget.max_quantity) * 100)) : 0;
+                    // The ring shows the units returned in this record out of the most it could hold (what was returned plus what is still out).
+                    const maxQ = Math.max(Number(editTarget.max_quantity) || 0, qty, 1);
+                    const pctQ = Math.min(100, Math.round((qty / maxQ) * 100));
                     return (
                       <div className="relative mx-auto mt-5 flex h-36 w-36 items-center justify-center">
                         <svg viewBox="0 0 128 128" className="absolute inset-0 -rotate-90">
@@ -1566,7 +1633,7 @@ export default function ReturnsView() {
                           <circle cx="64" cy="64" r={R} fill="none" stroke="#2E8E82" strokeWidth="11" strokeLinecap="round" strokeDasharray={`${C * pctQ / 100} ${C}`} />
                         </svg>
                         <div>
-                          <p className="font-display text-4xl font-extrabold leading-none text-white">{qty}<span className="text-xl text-white/50">/{editTarget.max_quantity}</span></p>
+                          <p className="font-display text-4xl font-extrabold leading-none text-white">{qty}<span className="text-xl text-white/50">/{maxQ}</span></p>
                           <p className="mt-1 text-[11px] font-bold uppercase tracking-wide text-white/55">{t("borrowTotalLabel")}</p>
                         </div>
                       </div>
@@ -1597,7 +1664,7 @@ export default function ReturnsView() {
                         <div key={c.label} className="dash-card !shadow-none min-w-0 rounded-2xl p-3">
                           <span className="mb-2 flex items-center justify-between gap-2">
                             <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${c.chip}`}>{t(c.key)}</span>
-                            <span className="text-xs text-white/60">/ {cap}</span>
+                            {(() => { const pend = cap - (editTarget.units?.[c.label] ?? 0); return pend > 0 ? <span className="text-xs text-white/60">{t("returnTilePending").replace("{n}", String(pend))}</span> : null; })()}
                           </span>
                           <NumberStepper
                             min={0}
@@ -1626,9 +1693,6 @@ export default function ReturnsView() {
                   )}
                   <p className="text-sm text-white/60">{t("keepPhotoHint")}</p>
                   <p className="text-sm text-white/60">{t("fileHintPhotos")}</p>
-                  {editSavedNote && (
-                    <div role="status" className="rounded-2xl border border-[#4FBEB0]/30 bg-[#4FBEB0]/10 px-4 py-2.5 text-sm font-semibold text-[#2E8E82]">{t("editReturnSuccessTitle")}</div>
-                  )}
                   {error && (
                     <div className="rounded-2xl border border-red-500/25 bg-red-500/10 px-4 py-2.5 text-sm text-red-500">{error}</div>
                   )}
@@ -1646,12 +1710,26 @@ export default function ReturnsView() {
       })()}
 
       <ConfirmDialog
-        open={confirmDiscardEdit}
-        icon={<AlertTriangle size={36} />}
+        open={confirmDiscardRelease}
+        icon={<span className="text-gold-300"><AlertTriangle size={36} /></span>}
         title={t("unsavedChangesTitle")}
         body={t("unsavedChangesMessage")}
         cancelLabel={t("stayButton")}
         confirmLabel={t("discardCloseButton")}
+        confirmClassName="bg-gold-400 hover:bg-gold-300 text-black font-semibold shadow-sm"
+        onCancel={() => setConfirmDiscardRelease(false)}
+        onConfirm={() => { setConfirmDiscardRelease(false); setLostDraft({}); setLostInfo({}); setSelectedEventId(null); }}
+        z={10000}
+      />
+
+      <ConfirmDialog
+        open={confirmDiscardEdit}
+        icon={<span className="text-gold-300"><AlertTriangle size={36} /></span>}
+        title={t("unsavedChangesTitle")}
+        body={t("unsavedChangesMessage")}
+        cancelLabel={t("stayButton")}
+        confirmLabel={t("discardCloseButton")}
+        confirmClassName="bg-gold-400 hover:bg-gold-300 text-black font-semibold shadow-sm"
         onCancel={() => setConfirmDiscardEdit(false)}
         onConfirm={closeEdit}
         z={10000}

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\CivilStatus;
 use App\Models\ActivityLog;
+use App\Support\ArchiveReason;
 use Illuminate\Http\Request;
 
 class CivilStatusController extends Controller
@@ -87,15 +88,17 @@ class CivilStatusController extends Controller
         return response()->json($status);
     }
 
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
+        $reason = ArchiveReason::from($request);
+
         // One change at a time per list: the "already exists" / "still in use"
         // checks and the write that follows must not be interleaved with
         // another staff member's change to the same list.
-        return $this->exclusively('lookup:civil_statuses', fn () => $this->destroyLocked($id));
+        return $this->exclusively('lookup:civil_statuses', fn () => $this->destroyLocked($id, $reason));
     }
 
-    private function destroyLocked($id)
+    private function destroyLocked($id, string $reason)
     {
         if (!$this->isStaff()) {
             return response()->json(['message' => 'Unauthorized'], 403);
@@ -119,22 +122,27 @@ class CivilStatusController extends Controller
         $status->deleted_by = auth()->user()->user_code;
         $status->save();
         $status->delete();
+        // The reason is stored right after the soft delete: the database only allows a reason on an archived row.
+        $status->archive_reason = $reason;
+        $status->save();
 
         CivilStatus::forgetCache();
-        $this->createLog('Delete Civil Status', 'Profiling Settings', "Deleted civil status '{$name}'");
+        $this->createLog('Archive', 'Archive', "Archived civil status '{$name}' — Reason: {$reason}");
 
         return response()->json(['message' => 'Civil status deleted successfully']);
     }
 
-    public function restore($id)
+    public function restore(Request $request, $id)
     {
+        $reason = ArchiveReason::from($request, 'restoring');
+
         // One change at a time per list: the "already exists" / "still in use"
         // checks and the write that follows must not be interleaved with
         // another staff member's change to the same list.
-        return $this->exclusively('lookup:civil_statuses', fn () => $this->restoreLocked($id));
+        return $this->exclusively('lookup:civil_statuses', fn () => $this->restoreLocked($id, $reason));
     }
 
-    private function restoreLocked($id)
+    private function restoreLocked($id, string $reason)
     {
         if (!$this->isStaff()) {
             return response()->json(['message' => 'Unauthorized'], 403);
@@ -142,10 +150,11 @@ class CivilStatusController extends Controller
 
         $status = CivilStatus::onlyTrashed()->findOrFail($id);
         $status->deleted_by = null;
+        $status->archive_reason = null;
         $status->restore();
 
         CivilStatus::forgetCache();
-        $this->createLog('Restore Civil Status', 'Profiling Settings', "Restored civil status '{$status->label}'");
+        $this->createLog('Unarchive', 'Archive', "Restored civil status '{$status->label}' from the archive — Reason: {$reason}");
 
         return response()->json(['message' => 'Civil status restored successfully']);
     }

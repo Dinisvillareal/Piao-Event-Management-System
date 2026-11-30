@@ -111,7 +111,7 @@ export default function PhotoViewer({ url, name, urls, mimes, label, meta, allow
   return (
     <>
       <Portal>
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center px-4" style={{ zIndex: z }} onClick={onClose}>
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center px-4" style={{ zIndex: z }}>
           <div className="bg-[#0A0E1A] border border-white/10 rounded-[30px] w-full max-w-2xl max-h-[90vh] overflow-hidden shadow-2xl flex flex-col" onClick={(e) => e.stopPropagation()}>
             <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">

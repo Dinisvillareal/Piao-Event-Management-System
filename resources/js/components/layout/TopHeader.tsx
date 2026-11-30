@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { SquareMenu, Menu, Settings, LogOut, ChevronDown, Volume2, VolumeX } from "lucide-react";
 import { getSoundPref, setSoundPref, MEMBER_SOUND_KEY, SOUND_CHANGED_EVENT } from "../../lib/alertSound";
+import AnchoredMenu from "../ui/AnchoredMenu";
 import HeaderPreferences from "../ui/HeaderPreferences";
 import UserAvatar from "../ui/UserAvatar";
 import useMyPhoto from "../../hooks/useMyPhoto";
@@ -30,14 +31,6 @@ export default function TopHeader({ memberName, onMenuClick, userId, userCode, o
     return () => window.removeEventListener(SOUND_CHANGED_EVENT, sync);
   }, []);
 
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); };
-  }, [open]);
 
   return (
     <div className="flex items-center justify-between border-b border-white/10 bg-[#0A0E1A] px-3 sm:px-6 h-[73px] box-border gap-2">
@@ -73,8 +66,7 @@ export default function TopHeader({ memberName, onMenuClick, userId, userCode, o
             <ChevronDown className={`hidden h-4 w-4 text-white/50 transition-transform sm:block ${open ? "rotate-180" : ""}`} />
           </button>
 
-          {open && (
-            <div role="menu" className="absolute right-0 top-full z-50 mt-2 w-72 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-white/15 bg-[#0A0E1A] p-2 shadow-2xl">
+          <AnchoredMenu open={open} anchorRef={ref} onClose={() => setOpen(false)} className="w-72 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-white/15 bg-[#0A0E1A] p-2 shadow-2xl">
               <div className="flex items-center gap-3 px-3 py-3">
                 <UserAvatar src={photo} className="h-11 w-11" title={memberName} />
                 <div className="min-w-0">
@@ -98,8 +90,7 @@ export default function TopHeader({ memberName, onMenuClick, userId, userCode, o
                 <LogOut className="h-4 w-4 shrink-0" />
                 <span className="flex-1">{t("signOut")}</span>
               </button>
-            </div>
-          )}
+          </AnchoredMenu>
         </div>
         <div className="hidden min-[420px]:block rounded-full bg-gold-400 px-2.5 sm:px-4 py-1.5 sm:py-2 text-[9px] sm:text-xs font-black uppercase tracking-wide text-[#08130F] shadow-sm whitespace-nowrap">
           {t("memberRole")}

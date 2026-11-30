@@ -743,15 +743,20 @@ export default function DashboardView({
       {showPosterPreview && posterPreview && (
         <Portal><div
           className="fixed inset-0 z-[10050] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
-          onClick={() => setShowPosterPreview(false)}
+         
           role="dialog"
           aria-modal="true"
         >
           <div className="max-h-full" onClick={(e) => e.stopPropagation()}>
             <img src={posterPreview} alt={t("dashSystemQrCode")} className="max-h-[88vh] w-auto rounded-xl shadow-2xl" />
-            <div className="mt-3 flex justify-center gap-3">
-              <button onClick={() => setShowQrDownloadConfirm(true)} className="rounded-full bg-sage-700 px-6 py-2.5 text-sm font-bold text-white transition hover:bg-sage-800">{t("dashDownloadQrPoster")}</button>
-              <button onClick={() => setShowPosterPreview(false)} className="rounded-full border border-white/20 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10">{t("closeLabel")}</button>
+            <div className="mt-3 flex items-center justify-center gap-3">
+              <button onClick={() => setShowQrDownloadConfirm(true)} className="btn-live-navy group inline-flex items-center justify-between gap-3 sm:justify-start rounded-full border border-[#1E3A5F] bg-[#1E3A5F] py-1.5 pl-5 pr-1.5 text-[15px] font-semibold text-white shadow-md transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] hover:shadow-md active:scale-95">
+                {t("dashDownloadQrPoster")}
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/20 transition-colors duration-300 ease-out group-hover:bg-white/30">
+                  <Download className="h-4 w-4 text-white" />
+                </span>
+              </button>
+              <button onClick={() => setShowPosterPreview(false)} className="rounded-full border border-white/20 px-7 py-3 text-[15px] font-semibold text-white transition hover:bg-white/10">{t("closeLabel")}</button>
             </div>
           </div>
         </div></Portal>

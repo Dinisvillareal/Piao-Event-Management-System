@@ -18,7 +18,7 @@ const initialsOf = (title: string) => {
   return ((parts[0]?.[0] ?? "?") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
 };
 
-export default function FeedbackAlertsPanel() {
+export default function FeedbackAlertsPanel({ forceSkeleton = false }: { forceSkeleton?: boolean }) {
   const { t, locale } = useLanguage();
   const unread = useStaffAlertsUnread();
   const [rows, setRows] = useState<StaffAlert[]>([]);
@@ -153,7 +153,7 @@ export default function FeedbackAlertsPanel() {
       </div>
 
       <div className="mt-4 max-sm:mt-3 space-y-3 pb-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
-        {loading ? (
+        {loading || forceSkeleton ? (
           Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-24 rounded-2xl" />)
         ) : rows.length === 0 ? (
           <div className="dash-tile rounded-[28px] border border-dashed border-white/15 p-10 text-center text-white/50">

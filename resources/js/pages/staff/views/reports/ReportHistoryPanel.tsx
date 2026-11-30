@@ -131,12 +131,12 @@ export default function ReportHistoryPanel({
   ];
   const formatOptions = [
     { value: "all", label: t("rpHistAllFormats") },
-    { value: "print", label: t("rpFmtPrint") },
+    { value: "print", label: t("rpFmtPrintLogged") },
     { value: "pdf", label: t("rpFmtPdf") },
     { value: "word", label: t("rpFmtWord") },
     { value: "csv", label: t("rpFmtCsv") },
   ];
-  const formatLabel = (f: string) => ({ print: t("rpFmtPrint"), pdf: t("rpFmtPdf"), word: t("rpFmtWord"), csv: t("rpFmtCsv") } as Record<string, string>)[f] ?? f;
+  const formatLabel = (f: string) => ({ print: t("rpFmtPrintLogged"), pdf: t("rpFmtPdf"), word: t("rpFmtWord"), csv: t("rpFmtCsv") } as Record<string, string>)[f] ?? f;
   const typeLabel = (k: string) => t(`reportType${k.charAt(0).toUpperCase()}${k.slice(1)}`);
   const filtering = debounced !== "" || type !== "all" || format !== "all" || scope !== "all";
 

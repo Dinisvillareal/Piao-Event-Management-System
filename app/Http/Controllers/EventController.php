@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Support\Paged;
+use App\Support\ArchiveReason;
 use Illuminate\Http\Request;
 use App\Models\Event;
 use App\Models\User;
@@ -848,12 +849,13 @@ class EventController extends Controller
     }
 
     // ✅ MODIFIED: Implement SOFT DELETE instead of hard delete
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
         // Only Staff archive events -- same reasoning as store() above.
         if (!$this->isStaff()) {
             return response()->json(['message' => 'Unauthorized'], 403);
         }
+        $reason = ArchiveReason::from($request);
 
         $user = auth()->user();
 
@@ -887,6 +889,9 @@ class EventController extends Controller
 
             // ✅ Step 1: Soft delete the event (sets deleted_at timestamp)
             $event->delete();
+            // The reason is stored right after the soft delete: the database only allows a reason on an archived row.
+            $event->archive_reason = $reason;
+            $event->save();
 
             // ✅ Step 2: Update notifications to show event was cancelled
             // Only the members' announcements -- staff alerts and staff replies
@@ -926,7 +931,7 @@ class EventController extends Controller
 
 
             // ✅ Step 3: Log the archive action
-            $this->createLog('Archive Event', 'Events', "Archived event: {$eventName}");
+            $this->createLog('Archive', 'Archive', "Archived event '{$eventName}' — Reason: {$reason}");
 
             DB::commit();
 
@@ -941,12 +946,13 @@ class EventController extends Controller
     }
 
     // ✅ NEW: Restore soft-deleted event (admin feature)
-    public function restore($id)
+    public function restore(Request $request, $id)
     {
         // Only Staff restore archived events -- same reasoning as store() above.
         if (!$this->isStaff()) {
             return response()->json(['message' => 'Unauthorized'], 403);
         }
+        $reason = ArchiveReason::from($request, 'restoring');
 
         $user = auth()->user();
 
@@ -956,11 +962,12 @@ class EventController extends Controller
         try {
             // ✅ Clear the deleted_by when restoring
             $event->deleted_by = null;
+            $event->archive_reason = null;
             $event->save();
 
             $event->restore();
 
-            $this->createLog('Restore Event', 'Events', "Restored event from archive: {$eventName}");
+            $this->createLog('Unarchive', 'Archive', "Restored event '{$eventName}' from the archive — Reason: {$reason}");
 
             return response()->json([
                 'message' => 'Event restored successfully',
@@ -1608,7 +1615,17 @@ class EventController extends Controller
         $request->validate([
             'lost_units' => 'required|array',
             'lost_units.*' => 'nullable|integer|min:0|max:1000000',
+            // A loss cannot be photographed, so it is backed by a reason and a written statement instead.
+            // A photo of a paper document (signed acknowledgment, blotter report) may be attached, but is not required.
+            'reason' => 'required|string|in:' . implode(',', \App\Models\InventoryUnitLog::LOSS_REASONS),
+            'statement' => 'required|string|min:10|max:500',
+            'photos' => 'nullable|array|max:3',
+            'photos.*' => \App\Support\Uploads::IMAGE_RULE,
         ]);
+        $statement = trim((string) $request->input('statement'));
+        if (mb_strlen($statement) < 10) {
+            return response()->json(['message' => 'Write a short statement of what happened (at least 10 characters).'], 422);
+        }
 
         $lostUnits = [];
         $lost = 0;
@@ -1617,7 +1634,7 @@ class EventController extends Controller
         // The checks run inside the transaction on locked rows, so two staff
         // reporting the same loan at once can't both pass them (and report
         // more units lost than are actually out).
-        \DB::transaction(function () use ($event, $borrowId, $request, &$lostUnits, &$lost, &$item) {
+        \DB::transaction(function () use ($event, $borrowId, $request, $statement, &$lostUnits, &$lost, &$item) {
             $borrow = $event->borrowedItems()->where('id', $borrowId)->lockForUpdate()->firstOrFail();
             $item = InventoryItem::withTrashed()->lockForUpdate()->find($borrow->inventory_item_id);
             $main = $item->condition ?? 'Good';
@@ -1638,12 +1655,20 @@ class EventController extends Controller
 
             // The loss is logged BEFORE the loan is lowered: the database then compares it with what the
             // event still has out (it refuses more lost units than the loan holds).
+            $paths = [];
+            foreach ((array) $request->file('photos', []) as $file) {
+                $paths[] = $this->localUpload($file, 'inventory_unit_photos');
+            }
             \App\Models\InventoryUnitLog::create([
                 'inventory_item_id' => $borrow->inventory_item_id,
                 'event_id' => $event->id,
                 'action' => 'lost',
                 'quantity' => $lost,
                 'units' => $lostUnits,
+                'reason' => $request->input('reason'),
+                'statement' => $statement,
+                'photo_path' => $paths[0] ?? null,
+                'extra_photo_paths' => count($paths) > 1 ? array_slice($paths, 1) : null,
                 'user_code' => auth()->user()?->user_code,
             ]);
 
@@ -1670,7 +1695,7 @@ class EventController extends Controller
             }
         }
         $itemName = $item->name ?? 'item';
-        $this->createLog('Report Lost', 'Inventory', "Reported {$lost}x {$itemName} lost (" . implode(', ', $parts) . ") from event: {$event->name}");
+        $this->createLog('Report Lost', 'Inventory', "Reported {$lost}x {$itemName} lost (" . implode(', ', $parts) . ") from event: {$event->name} -- reason: " . str_replace('_', ' ', (string) $request->input('reason')) . "; statement: {$statement}");
 
         return response()->json([
             'message' => 'Lost units recorded.',
@@ -1698,7 +1723,7 @@ class EventController extends Controller
         $search = trim((string) $request->query('search', ''));
 
         $base = EventInventoryRelease::whereNull('undone_at')
-            ->where('created_at', '>=', now()->subDays(14));
+            ->where('created_at', '>=', now()->subDays(\App\Models\AppSetting::returnEditDays()));
 
         // Matches the same free-text search the overdue-events table above
         // uses (event name or item name) -- so typing something like
@@ -1788,6 +1813,19 @@ class EventController extends Controller
      * stock. This is the fix for "I released 3 but only meant to release
      * 2" -- undo the mistaken release of 3, then release 2 properly.
      */
+    /**
+     * A return can be edited or moved back only for the number of days set in Settings -> Time Rules after it was
+     * recorded. Returns a 422 response once that window has passed, otherwise null.
+     */
+    private function returnEditClosed(EventInventoryRelease $release)
+    {
+        $days = \App\Models\AppSetting::returnEditDays();
+        if ($release->created_at && $release->created_at->lte(now()->subDays($days))) {
+            return response()->json(['message' => "This return was recorded more than {$days} days ago, so it can no longer be edited or moved back."], 422);
+        }
+        return null;
+    }
+
     public function undoRelease(Request $request, $releaseId)
     {
         if (!$this->isStaff()) {
@@ -1798,6 +1836,9 @@ class EventController extends Controller
         // already carries its own evidence, so an undo stores none.
 
         $release = EventInventoryRelease::whereNull('undone_at')->findOrFail($releaseId);
+        if ($tooOld = $this->returnEditClosed($release)) {
+            return $tooOld;
+        }
         $event = Event::withoutTrashed()->find($release->event_id);
 
         if (!$event) {
@@ -1885,6 +1926,9 @@ class EventController extends Controller
         }
 
         $release = EventInventoryRelease::whereNull('undone_at')->findOrFail($releaseId);
+        if ($tooOld = $this->returnEditClosed($release)) {
+            return $tooOld;
+        }
         $event = Event::withoutTrashed()->find($release->event_id);
 
         if (!$event) {

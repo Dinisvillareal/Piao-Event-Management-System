@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AgeBracket;
 use App\Models\ActivityLog;
+use App\Support\ArchiveReason;
 use Illuminate\Http\Request;
 
 class AgeBracketController extends Controller
@@ -131,15 +132,17 @@ class AgeBracketController extends Controller
         return response()->json($bracket);
     }
 
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
+        $reason = ArchiveReason::from($request);
+
         // One change at a time per list: the "already exists" / "still in use"
         // checks and the write that follows must not be interleaved with
         // another staff member's change to the same list.
-        return $this->exclusively('lookup:age_brackets', fn () => $this->destroyLocked($id));
+        return $this->exclusively('lookup:age_brackets', fn () => $this->destroyLocked($id, $reason));
     }
 
-    private function destroyLocked($id)
+    private function destroyLocked($id, string $reason)
     {
         if (!$this->isStaff()) {
             return response()->json(['message' => 'Unauthorized'], 403);
@@ -162,22 +165,27 @@ class AgeBracketController extends Controller
         $bracket->deleted_by = auth()->user()->user_code;
         $bracket->save();
         $bracket->delete();
+        // The reason is stored right after the soft delete: the database only allows a reason on an archived row.
+        $bracket->archive_reason = $reason;
+        $bracket->save();
 
         AgeBracket::forgetCache();
-        $this->createLog('Delete Age Bracket', 'Profiling Settings', "Deleted age bracket '{$name}'");
+        $this->createLog('Archive', 'Archive', "Archived age bracket '{$name}' — Reason: {$reason}");
 
         return response()->json(['message' => 'Age bracket deleted successfully']);
     }
 
-    public function restore($id)
+    public function restore(Request $request, $id)
     {
+        $reason = ArchiveReason::from($request, 'restoring');
+
         // One change at a time per list: the "already exists" / "still in use"
         // checks and the write that follows must not be interleaved with
         // another staff member's change to the same list.
-        return $this->exclusively('lookup:age_brackets', fn () => $this->restoreLocked($id));
+        return $this->exclusively('lookup:age_brackets', fn () => $this->restoreLocked($id, $reason));
     }
 
-    private function restoreLocked($id)
+    private function restoreLocked($id, string $reason)
     {
         if (!$this->isStaff()) {
             return response()->json(['message' => 'Unauthorized'], 403);
@@ -185,10 +193,11 @@ class AgeBracketController extends Controller
 
         $bracket = AgeBracket::onlyTrashed()->findOrFail($id);
         $bracket->deleted_by = null;
+        $bracket->archive_reason = null;
         $bracket->restore();
 
         AgeBracket::forgetCache();
-        $this->createLog('Restore Age Bracket', 'Profiling Settings', "Restored age bracket '{$bracket->label}'");
+        $this->createLog('Unarchive', 'Archive', "Restored age bracket '{$bracket->label}' from the archive — Reason: {$reason}");
 
         return response()->json(['message' => 'Age bracket restored successfully']);
     }

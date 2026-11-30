@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, CheckCircle2, Eye, Pencil, RotateCcw } from "lucide-react";
+import { AlertTriangle, Ban, CheckCircle2, Eye, Pencil, RotateCcw } from "lucide-react";
 import FormDrawer, { FormSection } from "../ui/FormDrawer";
 import SaveButton from "../ui/SaveButton";
 import ConfirmDialog from "../ui/ConfirmDialog";
@@ -44,6 +44,11 @@ interface UnitLog {
   at: string | null;
   undone_at?: string | null;
   undone_by?: string | null;
+  reason?: string | null;
+  statement?: string | null;
+  undo_reason?: string | null;
+  can_void?: boolean;
+  void_until?: string | null;
 }
 
 const LABELS = ["New", "Good", "Fair", "Poor"] as const;
@@ -302,6 +307,28 @@ export default function UnitsModal({
     }
   };
 
+  // A loss staff are about to void (needs a written reason).
+  const [voidLog, setVoidLog] = useState<UnitLog | null>(null);
+  const [voidReason, setVoidReason] = useState("");
+  const [voidBusy, setVoidBusy] = useState(false);
+  const voidLost = async () => {
+    const log = voidLog;
+    if (!log || voidReason.trim().length < 5) return;
+    setVoidBusy(true);
+    try {
+      await api.post(`/inventory/${item.id}/unit-logs/${log.id}/void`, { reason: voidReason.trim() });
+      setVoidLog(null);
+      setVoidReason("");
+      loadLogs();
+      onDone(t("voidLostDone").replace("{n}", String(log.quantity)).replace("{item}", tc(item.name, language as any)));
+    } catch (e) {
+      setVoidLog(null);
+      onError(apiErrorMessage(e, t("voidLostFailed")));
+    } finally {
+      setVoidBusy(false);
+    }
+  };
+
   const undoFound = async () => {
     const log = undoLog;
     if (!log) return;
@@ -423,6 +450,12 @@ export default function UnitsModal({
                       {l.action === "lost" && l.event_name && <> &bull; {tc(l.event_name, language as any)}</>}
                     </p>
                     {l.action === "added" && <p className="mt-0.5 text-xs text-white/45">{t("unitsAddedNote")}</p>}
+                    {l.action === "lost" && (l.reason || l.statement) && (
+                      <div className="mt-1 space-y-0.5 text-xs text-white/55">
+                        {l.reason && <p><span className="font-semibold text-white/70">{t("lostReasonShown")}:</span> {t(`lostReason_${l.reason}`)}</p>}
+                        {l.statement && <p className="break-words"><span className="font-semibold text-white/70">{t("lostStatementShown")}:</span> {l.statement}</p>}
+                      </div>
+                    )}
                     {l.photo_urls?.length > 0 && (
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         {l.photo_urls.map((u) => (
@@ -434,6 +467,23 @@ export default function UnitsModal({
                       </div>
                     )}
                     <p className="mt-1 text-xs text-white/35">{l.by} &bull; {when(l.at)}</p>
+                    {l.action === "lost" && l.undone_at && (
+                      <p className="mt-1.5 inline-flex max-w-full items-start gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-semibold text-white/70">
+                        <Ban className="mt-0.5 h-3 w-3 shrink-0" /> <span className="break-words">{t("unitVoidedChip").replace("{by}", l.undone_by ?? "").replace("{when}", when(l.undone_at)).replace("{reason}", l.undo_reason ?? "")}</span>
+                      </p>
+                    )}
+                    {l.action === "lost" && !l.undone_at && l.can_void && (
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => { setVoidReason(""); setVoidLog(l); }}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-red-400/30 px-3 py-1 text-xs font-semibold text-red-300 transition hover:bg-red-500/10"
+                        >
+                          <Ban className="h-3.5 w-3.5" /> {t("voidLostBtn")}
+                        </button>
+                        {l.void_until && <span className="text-[11px] text-white/40">{t("voidLostUntil").replace("{when}", when(l.void_until))}</span>}
+                      </div>
+                    )}
                     {l.action === "found" && l.undone_at && (
                       <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-semibold text-white/70">
                         <RotateCcw className="h-3 w-3" /> {t("unitUndoneChip").replace("{by}", l.undone_by ?? "").replace("{when}", when(l.undone_at))}
@@ -538,6 +588,32 @@ export default function UnitsModal({
         confirmLabel={t(`unitsConfirmYes_${action}`)}
         onCancel={() => setConfirm(null)}
         onConfirm={submit}
+        z={80}
+      />
+      <ConfirmDialog
+        open={!!voidLog}
+        icon={<Ban size={32} />}
+        title={t("voidLostTitle")}
+        body={
+          <div className="space-y-3 text-left">
+            <p className="text-center">{t("voidLostBody").replace("{n}", String(voidLog?.quantity ?? 0)).replace("{item}", tc(item.name, language as any))}</p>
+            <label className="block text-xs font-semibold text-white/70">{t("voidReasonLabel")}</label>
+            <textarea
+              rows={3}
+              maxLength={255}
+              value={voidReason}
+              onChange={(e) => setVoidReason(e.target.value)}
+              placeholder={t("voidReasonPlaceholder")}
+              className="w-full resize-none rounded-xl border border-white/20 bg-white/10 px-3 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-red-400/60 focus:outline-none focus:ring-2 focus:ring-red-400/20"
+            />
+          </div>
+        }
+        cancelLabel={t("cancelLabel")}
+        confirmLabel={voidBusy ? t("savingLabel") : t("voidLostYes")}
+        confirmDisabled={voidBusy || voidReason.trim().length < 5}
+        onCancel={() => { if (!voidBusy) setVoidLog(null); }}
+        onConfirm={voidLost}
+        tone="danger"
         z={80}
       />
       <ConfirmDialog

@@ -22,6 +22,7 @@ import KpiCard from "../../../components/ui/KpiCard";
 import DatePicker from "../../../components/ui/DatePicker";
 import TimePicker from "../../../components/ui/TimePicker";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog";
+import ArchiveReasonDialog from "../../../components/ui/ArchiveReasonDialog";
 import StatusModal from "../../../components/ui/StatusModal";
 import NumberStepper from "../../../components/ui/NumberStepper";
 import EventBudgetWorkspace from "../../../components/budget/EventBudgetWorkspace";
@@ -100,7 +101,7 @@ const BORROW_CONDITIONS = [
 
 interface EventsViewProps {
   allEvents: MyEvent[];
-  onDeleteEvent: (id: number | string) => Promise<void>;
+  onDeleteEvent: (id: number | string, reason: string) => Promise<void>;
   onCreateEvent?: (event: MyEvent) => void;
   highlightText: (text: string, query: string) => React.ReactNode;
   residents?: any[];
@@ -1259,6 +1260,14 @@ export function EventsView({
     ? JSON.stringify(newEvent) === originalEventForm
     : JSON.stringify(newEvent) === JSON.stringify(blankEventForm); // new event: nothing entered yet
 
+  // Asks first (yellow warning) when the Add/Edit Event form has unsaved changes.
+  const [confirmDiscardEvent, setConfirmDiscardEvent] = useState(false);
+  const requestCloseEvent = () => {
+    if (isSubmitting) return;
+    if (!isEventFormUnchanged) { setConfirmDiscardEvent(true); return; }
+    closeEventModal();
+  };
+
   const closeEventModal = () => {
     if (isSubmitting) return;
     setFormOpen(false);
@@ -1267,12 +1276,19 @@ export function EventsView({
     setTimeFieldErrors({});
   };
 
-  const confirmDelete = async () => {
-    if (eventToDelete === null) return;
+  const [archivingEvent, setArchivingEvent] = useState(false);
+  const confirmDelete = async (reason: string) => {
+    if (eventToDelete === null || archivingEvent) return;   // one archive at a time (a second click must not send it twice)
     const id = eventToDelete;
+    setArchivingEvent(true);
     try {
-      await onDeleteEvent(id);
-      setLocalEvents(prev => prev.filter(e => e.id !== id));
+      await onDeleteEvent(id, reason);
+      // Gone from every list right away (the cards, the totals, the calendar), then the page is reloaded
+      // from the server so the numbers and the page count are exact.
+      setLocalEvents(prev => prev.filter(e => String(e.id) !== String(id)));
+      setPageEvents(prev => prev.filter(e => String(e.id) !== String(id)));
+      setEventMeta(prev => ({ ...prev, total: Math.max(0, prev.total - 1) }));
+      setEventsReloadTick((n) => n + 1);
       setEventToDelete(null);
       // If the deleted event was the one open in the detail view, go back
       // to the grid instead of leaving a dead event on screen.
@@ -1282,6 +1298,8 @@ export function EventsView({
     } catch (error: any) {
       setEventToDelete(null);
       setDeleteErrorMessage(error?.response?.data?.message || t("deleteEventFailed"));
+    } finally {
+      setArchivingEvent(false);
     }
   };
 
@@ -1688,26 +1706,35 @@ export function EventsView({
                 <div className="space-y-5">
                   {detailSwitching && (
                     <>
-                      <div className="dash-card rounded-[28px] p-5 space-y-3">
-                        <Skeleton className="h-3 w-28" />
-                        <Skeleton className="h-4 w-2/3" />
-                        <div className="pt-4 mt-4 border-t border-white/10 space-y-3">
-                          <Skeleton className="h-3 w-36" />
-                          <Skeleton className="h-11 w-full rounded-xl" />
+                      {/* Description card: small teal label, 3 text lines, then the notification box */}
+                      <div className="dash-card rounded-[32px] p-5 sm:p-6">
+                        <Skeleton className="h-3.5 w-28" />
+                        <div className="mt-3 space-y-2.5">
+                          <Skeleton className="h-4 w-full" />
+                          <Skeleton className="h-4 w-11/12" />
+                          <Skeleton className="h-4 w-2/3" />
+                        </div>
+                        <div className="mt-4 border-t border-white/10 pt-4">
+                          <Skeleton className="h-3.5 w-40" />
+                          <Skeleton className="mt-2 h-14 w-full rounded-xl" />
                         </div>
                       </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      {/* 3 stat cards: icon on top, big number, label */}
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                         {[0, 1, 2].map((k) => (
-                          <div key={k} className="dash-card rounded-[28px] p-4 flex flex-col items-center gap-2.5">
-                            <Skeleton className="h-3 w-24" />
-                            <Skeleton className="h-5 w-20" />
+                          <div key={k} className="dash-card flex items-center gap-3.5 rounded-[24px] p-4 sm:block sm:rounded-[30px] sm:p-5">
+                            <Skeleton className="h-12 w-12 shrink-0 rounded-2xl sm:h-5 sm:w-5 sm:rounded-md" />
+                            <div className="min-w-0 flex-1">
+                              <Skeleton className="h-8 w-24 rounded-lg sm:mt-3" />
+                              <Skeleton className="mt-2 h-3 w-28" />
+                            </div>
                           </div>
                         ))}
                       </div>
+                      {/* 2 pill buttons: Broadcast SMS + Generate Report */}
                       <div className="flex flex-wrap gap-3">
-                        <Skeleton className="h-11 w-52 rounded-full" />
                         <Skeleton className="h-11 w-44 rounded-full" />
-                        <Skeleton className="h-11 w-11 rounded-full" />
+                        <Skeleton className="h-11 w-48 rounded-full" />
                       </div>
                     </>
                   )}
@@ -2735,7 +2762,7 @@ export function EventsView({
             .event-form-slide-in { animation: none; }
           `}</style>
           <SlideOutGhost />
-          <div className="staff-drawer-backdrop bg-black/80 z-50" onClick={closeEventModal} />
+          <div className="staff-drawer-backdrop bg-black/80 z-50" />
           <div className="resident-form-panel event-form-slide-in staff-drawer-panel fixed z-50 bg-[#0A0E1A] overflow-y-auto">
           <img
             src="/logo-removebg-preview.png"
@@ -2747,7 +2774,7 @@ export function EventsView({
           <div className="relative z-10 mx-auto flex min-h-full w-full max-w-5xl flex-col px-6 pb-0 pt-10 sm:px-12 sm:pt-14">
             <button
               type="button"
-              onClick={closeEventModal}
+              onClick={requestCloseEvent}
               disabled={isSubmitting}
               className="dash-tile inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-white/80 hover:text-white transition mb-8 disabled:opacity-50"
             >
@@ -3026,21 +3053,30 @@ export function EventsView({
       />
 
       {/* Delete Event Confirm Modal */}
-      {eventToDelete !== null && (
-        <Portal><div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-[70] px-4">
-          <div className="bg-[#0A0E1A] border border-white/10 rounded-[30px] w-full max-w-md p-6 shadow-2xl text-center max-h-[85vh] overflow-y-auto">
-            <div className="mb-4 text-red-400 flex justify-center"><Trash2 size={36} /></div>
-            <h3 className="text-lg font-bold text-red-400 mb-2">{t("confirmDeletionTitle")}</h3>
-            <p className="text-[15px] text-white/50 mb-6">{t("confirmDeletionBody")}</p>
-            <div className="flex justify-center gap-3">
-              <button onClick={cancelDelete} className="px-5 py-2 rounded-full border border-white/15 text-white hover:bg-white/10 transition">{t("cancelLabel")}</button>
-              <button onClick={confirmDelete} className="px-5 py-2 rounded-full bg-red-500 text-white hover:bg-red-600 transition">{t("yesDelete")}</button>
-            </div>
-          </div>
-        </div></Portal>
-      )}
+      <ArchiveReasonDialog
+        open={eventToDelete !== null}
+        mode="archive"
+        busy={archivingEvent}
+        subject={localEvents.find((e: any) => String(e.id) === String(eventToDelete))?.title}
+        z={10000}
+        onCancel={cancelDelete}
+        onConfirm={confirmDelete}
+      />
 
       {/* Result popups -- every Add / Update / Delete lands on one of these. */}
+      <ConfirmDialog
+        open={confirmDiscardEvent}
+        icon={<span className="text-gold-300"><AlertTriangle size={36} /></span>}
+        title={t("unsavedChangesTitle")}
+        body={t("unsavedChangesMessage")}
+        cancelLabel={t("stayButton")}
+        confirmLabel={t("discardCloseButton")}
+        confirmClassName="bg-gold-400 hover:bg-gold-300 text-black font-semibold shadow-sm"
+        onCancel={() => setConfirmDiscardEvent(false)}
+        onConfirm={() => { setConfirmDiscardEvent(false); closeEventModal(); }}
+        z={10000}
+      />
+
       <StatusModal
         open={showSuccessModal}
         type="success"

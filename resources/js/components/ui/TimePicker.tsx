@@ -419,22 +419,11 @@ export default function TimePicker({
 
   useEffect(() => {
     if (!open) return;
-    const handleClick = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (
-        wrapperRef.current && !wrapperRef.current.contains(target) &&
-        panelRef.current && !panelRef.current.contains(target)
-      ) {
-        closeAndCommit();
-      }
-    };
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === "Escape") closeAndCommit();
     };
-    document.addEventListener("mousedown", handleClick);
     document.addEventListener("keydown", handleEsc);
     return () => {
-      document.removeEventListener("mousedown", handleClick);
       document.removeEventListener("keydown", handleEsc);
     };
   }, [open, draft]); // eslint-disable-line react-hooks/exhaustive-deps

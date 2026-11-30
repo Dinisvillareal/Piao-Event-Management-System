@@ -36,6 +36,10 @@ interface ConfirmDialogProps {
   /** Optional override for the confirm button's color classes, e.g. to match
       a page's primary action color (sage "Camera Scan" / "Sign In" buttons). */
   confirmClassName?: string;
+  /** Greys out the confirm button (e.g. while a required reason is still empty). */
+  confirmDisabled?: boolean;
+  /** "lg" is a bigger dialog (wider card, larger text) for pop-ups that hold a form. */
+  size?: "md" | "lg";
 }
 
 /**
@@ -56,6 +60,8 @@ export default function ConfirmDialog({
   z = 70,
   dark = true,
   confirmClassName,
+  confirmDisabled = false,
+  size = "md",
 }: ConfirmDialogProps) {
   const { t } = useLanguage();
   if (!open) return null;
@@ -63,18 +69,18 @@ export default function ConfirmDialog({
   return (
     <Portal>
     <div className={`fixed inset-0 flex items-center justify-center px-4 bg-black/80 backdrop-blur-sm`} style={{ zIndex: z }}>
-      <div className={`rounded-[30px] w-full max-w-md p-6 shadow-2xl text-center max-h-[85vh] overflow-y-auto ${dark ? "bg-[#0A0E1A] border border-white/10" : "bg-white"}`}>
+      <div className={`rounded-[30px] w-full ${size === "lg" ? "max-w-lg p-8" : "max-w-md p-6"} shadow-2xl text-center max-h-[90vh] overflow-y-auto ${dark ? "bg-[#0A0E1A] border border-white/10" : "bg-white"}`}>
         <div className={`mb-3 flex justify-center ${styles.icon}`}>{icon}</div>
-        <h3 className={`text-lg font-bold mb-2 ${styles.title}`}>{title}</h3>
-        <div className={`text-sm mb-6 ${dark ? "text-white/50" : "text-[#6B7280]"}`}>{body}</div>
+        <h3 className={`${size === "lg" ? "text-xl mb-2" : "text-lg mb-2"} font-bold ${styles.title}`}>{title}</h3>
+        <div className={`${size === "lg" ? "text-base mb-6" : "text-sm mb-6"} ${dark ? "text-white/50" : "text-[#6B7280]"}`}>{body}</div>
         <div className="flex justify-center gap-3">
           <button
             onClick={onCancel}
-            className={`px-5 py-2 rounded-full border ${dark ? "border-white/15 text-white hover:bg-white/10" : "border-[#E6E0D3] text-[#1A1A1A] hover:bg-sage-50"}`}
+            className={`${size === "lg" ? "px-6 py-3 text-base" : "px-5 py-2"} rounded-full border ${dark ? "border-white/15 text-white hover:bg-white/10" : "border-[#E6E0D3] text-[#1A1A1A] hover:bg-sage-50"}`}
           >
             {cancelLabel ?? t("cancelLabel")}
           </button>
-          <button onClick={onConfirm} className={`px-5 py-2 rounded-full transition ${confirmClassName ?? (dark ? styles.button : `text-white ${styles.button}`)}`}>
+          <button onClick={onConfirm} disabled={confirmDisabled} className={`${size === "lg" ? "px-6 py-3 text-base" : "px-5 py-2"} rounded-full transition disabled:cursor-not-allowed disabled:opacity-40 ${confirmClassName ?? (dark ? styles.button : `text-white ${styles.button}`)}`}>
             {confirmLabel ?? t("confirmButtonPrefix")}
           </button>
         </div>

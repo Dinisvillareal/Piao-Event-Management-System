@@ -10,7 +10,7 @@ const TYPE_STYLES: Record<
   { Icon: React.ComponentType<{ size?: number; className?: string }>; accent: string; button: string }
 > = {
   success: { Icon: CheckCircle, accent: "text-sage-400", button: "bg-sage-700 hover:bg-sage-800 text-white" },
-  warning: { Icon: AlertTriangle, accent: "text-[#4FBEB0]", button: "bg-sage-700 hover:bg-sage-800 text-white" },
+  warning: { Icon: AlertTriangle, accent: "text-gold-300", button: "bg-gold-400 hover:bg-gold-300 text-black font-semibold" },
   error: { Icon: XCircle, accent: "text-red-400", button: "bg-red-500 hover:bg-red-600 text-white" },
 };
 
@@ -46,7 +46,7 @@ export default function StatusModal({ open, type, title, message, okLabel, onClo
     <div
       className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center px-4"
       style={{ zIndex: z }}
-      onClick={onClose}
+     
     >
       <div
         className="bg-[#0A0E1A] border border-white/10 rounded-[30px] w-full max-w-md p-6 shadow-2xl text-center max-h-[85vh] overflow-y-auto"

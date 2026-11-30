@@ -377,6 +377,7 @@ Route::put('/feedback/{kind}/{id}/reply', [FeedbackController::class, 'reply'])
     Route::get('/inventory/{id}/unit-logs', [InventoryController::class, 'unitLogs'])->middleware(EnsureStaff::class);
     Route::post('/inventory/{id}/unit-logs/{logId}/undo', [InventoryController::class, 'undoFound'])->middleware(EnsureStaff::class);
     Route::post('/inventory/{id}/unit-logs/{logId}/edit', [InventoryController::class, 'editFound'])->middleware(EnsureStaff::class);
+    Route::post('/inventory/{id}/unit-logs/{logId}/void', [InventoryController::class, 'voidLost'])->middleware(EnsureStaff::class);
     Route::delete('/inventory/{id}', [InventoryController::class, 'destroy'])->middleware(EnsureStaff::class);
 
     /*

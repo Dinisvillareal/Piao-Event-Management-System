@@ -1,3 +1,4 @@
+import AnchoredMenu from "../../../components/ui/AnchoredMenu";
 import { highlightMatches } from "../../../lib/highlight";
 import useFilterSwitching from "../../../hooks/useFilterSwitching";
 import PagerSkeleton from "../../../components/ui/PagerSkeleton";
@@ -88,17 +89,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
   const [eventSearchQuery, setEventSearchQuery] = useState("");
   const [eventDropdownOpen, setEventDropdownOpen] = useState(false);
   const eventDropdownRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!eventDropdownOpen) return;
-    const handleClick = (e: MouseEvent) => {
-      if (eventDropdownRef.current && !eventDropdownRef.current.contains(e.target as Node)) {
-        setEventDropdownOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
-  }, [eventDropdownOpen]);
+  const eventBtnRef = useRef<HTMLButtonElement>(null);
 
   // Ticks every 15s so the "window not open yet" banner clears itself once
   // the sign-in/out window actually opens, without needing a page refresh.
@@ -929,6 +920,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
               <div ref={eventDropdownRef} className="relative">
                 <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#2E8E82]">{t("selectEventStep1")}</label>
                 <button
+                  ref={eventBtnRef}
                   type="button"
                   onClick={() => setEventDropdownOpen((v) => !v)}
                   className="dash-card flex h-12 w-full items-center justify-between gap-2 rounded-full px-4 text-left text-[14px] sm:px-5 sm:text-[15px] transition hover:border-[#4FBEB0] focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/30"
@@ -940,8 +932,8 @@ export default function ScanView({ events, residents, memberships, loading = fal
                   <ChevronDown className={`h-4 w-4 shrink-0 text-white/40 transition-transform ${eventDropdownOpen ? "rotate-180" : ""}`} />
                 </button>
 
-                {eventDropdownOpen && (
-                  <div className="absolute left-0 right-0 top-[calc(100%+6px)] z-30 rounded-2xl border border-white/10 bg-[#0A0E1A] shadow-2xl overflow-hidden">
+                <AnchoredMenu open={eventDropdownOpen} anchorRef={eventBtnRef} onClose={() => setEventDropdownOpen(false)} align="left" matchWidth role="listbox" className="rounded-2xl border border-white/10 bg-[#0A0E1A] shadow-2xl">
+                  <div>
                     <div className="flex items-center justify-between border-b border-white/10 bg-white/[0.05] px-4 py-2">
                       <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-white/50">
                         <span className="h-1.5 w-1.5 rounded-full bg-[#4FBEB0] animate-pulse" />
@@ -1007,7 +999,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
                       )}
                     </div>
                   </div>
-                )}
+                </AnchoredMenu>
               </div>
 
               <div>

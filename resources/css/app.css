@@ -431,6 +431,27 @@ html:not([data-theme="light"]) [class*="shadow-[0_"][class*="rgba(8,12,20"] {
   box-shadow: 0 0 0 1px rgba(255, 255, 255, .26), 0 2px 4px rgba(0, 0, 0, .55), 0 10px 22px rgba(0, 0, 0, .65), 0 28px 56px -6px rgba(0, 0, 0, .95), inset 0 1px 0 rgba(255, 255, 255, .10) !important;
 }
 @media print { html:not([data-theme="light"]) [class*="shadow-[0_"] { box-shadow: none !important; } }
+/* The dark-theme card rule above (three class conditions) is more specific than the line before, so in a dark-theme
+   session its heavy black shadow still printed as grey blotches under the report cards. Match its specificity here
+   (this comes later, so it wins) and print every card flat. */
+@media print {
+  html:not([data-theme="light"]) [class*="shadow-[0_"][class*="rgba(15,23,42"],
+  html:not([data-theme="light"]) [class*="shadow-[0_"][class*="rgba(20,96,136"],
+  html:not([data-theme="light"]) [class*="shadow-[0_"][class*="rgba(8,12,20"],
+  html:not([data-theme="light"]) .dash-card[class*="shadow-[0_"],
+  html:not([data-theme="light"]) .dash-row,
+  html:not([data-theme="light"]) .dash-shadow { box-shadow: none !important; filter: none !important; }
+}
+/* Light theme too: a card with its own shadow utility class prints flat. */
+@media print { html .dash-card[class*="shadow"], html .dash-tile[class*="shadow"] { box-shadow: none !important; } }
+/* Printed report boxes get a thin black border (flat cards with no shadow need an outline to read as boxes). */
+@media print {
+  html .dash-card.dash-card,
+  html:not([data-theme="light"]) .dash-card.dash-card { border: 1px solid #000 !important; }
+  /* A long card that runs onto the next page closes its border at the bottom of one page and opens a new one
+     (top edge, rounded corners) at the top of the next, instead of one line running through the page break. */
+  html .dash-card.dash-card { -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+}
 
 /* Dark theme: near-black "selected / featured" pills and live-navy buttons.
    In the light theme these dark fills stand out against white. On the dark navy canvas (#0A0E1A) the same
@@ -440,6 +461,13 @@ html:not([data-theme="light"]) [class~="from-[#0B0F14]"][class~="to-[#18212B]"] 
   /* darker steel navy, with a deep shadow below and a soft blue glow so the shadow shows on the dark page */
   background-image: linear-gradient(135deg, #25405F 0%, #142640 100%) !important;
   box-shadow: 0 2px 4px rgba(0, 0, 0, .55), 0 10px 22px rgba(0, 0, 0, .65), 0 26px 50px -6px rgba(0, 0, 0, .95), inset 0 1px 0 rgba(255, 255, 255, .18), inset 0 0 0 1px rgba(255, 255, 255, .26) !important;
+}
+/* Light theme: the same selected pills / dark buttons are blue too, not near-black, so a button looks the same in
+   both themes (the dark theme uses a steel navy blue; on white a clearer blue reads better). The featured
+   Overview card keeps its own look. */
+html[data-theme="light"] [class~="from-[#0B0F14]"][class~="to-[#18212B]"]:not(.featured-glass) {
+  background-image: linear-gradient(135deg, #2F6AA8 0%, #1E4F86 100%) !important;
+  box-shadow: 0 8px 18px -8px rgba(30, 79, 134, .6), inset 0 1px 0 rgba(255, 255, 255, .22) !important;
 }
 html:not([data-theme="light"]) .btn-live-navy {
   background-image: linear-gradient(110deg, #1B4B8A 0%, #2A6DB0 25%, #1F8A94 50%, #2A6DB0 75%, #1B4B8A 100%) !important;
@@ -613,3 +641,6 @@ html[data-theme="light"] .brand-banner-glass {
 html[data-theme="light"] .topbar-group { background: #ffffff !important; border-color: #E1E6EB; box-shadow: 0 4px 14px rgba(15,23,42,.10); }
 html[data-theme="light"] .topbar-divider { background: #E1E6EB !important; }
 html[data-theme="light"] .topbar-icon { background: #E6F5F2 !important; color: #2E8E82 !important; }
+
+/* Dropdown menus / pickers drawn in <body> never print (they are not part of the page or report). */
+@media print { body > [role="menu"], body > [role="listbox"] { display: none !important; } }

@@ -41,18 +41,6 @@ export default function LanguageSwitcher({ userId, className = "", grouped = fal
     };
   }, [open]);
 
-  // Close when clicking outside the trigger/panel.
-  useEffect(() => {
-    if (!open) return;
-    const handleClick = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (rootRef.current?.contains(target) || listRef.current?.contains(target)) return;
-      setOpen(false);
-    };
-    document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
-  }, [open]);
-
   // Keyboard users land on the list as soon as it opens.
   useEffect(() => {
     if (open && pos) listRef.current?.focus();
@@ -117,7 +105,7 @@ export default function LanguageSwitcher({ userId, className = "", grouped = fal
           tabIndex={-1}
           onKeyDown={handleListKeyDown}
           style={{ top: pos.top, right: pos.right }}
-          className="fixed z-[300] min-w-[10rem] overflow-hidden rounded-2xl border border-white/10 bg-[#0A0E1A] py-1 shadow-xl outline-none"
+          className="fixed z-[10040] min-w-[10rem] overflow-hidden rounded-2xl border border-white/10 bg-[#0A0E1A] py-1 shadow-xl outline-none"
         >
           {LANGUAGES.map((l, i) => {
             const selected = l.code === language;

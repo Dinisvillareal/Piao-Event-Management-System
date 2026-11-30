@@ -347,10 +347,10 @@ export default function StaffDashboard() {
   // and its own success/error popups after -- this just does the request
   // and lets EventsView's confirmDelete() catch failures, so there's no
   // second (native, jarring) confirm()/alert() stacked on top of it.
-  const handleDeleteEvent = async (id: string | number) => {
-    await api.delete(`/events/${id}`);
+  const handleDeleteEvent = async (id: string | number, reason: string) => {
+    await api.delete(`/events/${id}`, { data: { reason } });
 
-    setAllEvents((prev) => prev.filter((e) => e.id !== id));
+    setAllEvents((prev) => prev.filter((e) => String(e.id) !== String(id)));
     setEventsCount(prev => Math.max(0, prev - 1));
   };
 

@@ -46,7 +46,9 @@ return new class extends Migration
 
         // ---- borrowing: new units wanted > units in stock
         $tooMuchNew = implode(' OR ', array_map(fn ($c) => "NEW.{$c} > i.{$c}", self::UNIT_COLUMNS));
-        $tooMuchMore = implode(' OR ', array_map(fn ($c) => "(NEW.{$c} - OLD.{$c}) > i.{$c}", self::UNIT_COLUMNS));
+        // "grew by more than is in stock" written as NEW > OLD + stock, never as NEW - OLD: the columns are unsigned,
+        // so on MySQL a loan that SHRINKS made NEW - OLD negative and raised error 1690 (BIGINT UNSIGNED out of range).
+        $tooMuchMore = implode(' OR ', array_map(fn ($c) => "NEW.{$c} > OLD.{$c} + i.{$c}", self::UNIT_COLUMNS));
         $insertBad = "EXISTS (SELECT 1 FROM inventory_items i WHERE i.id = NEW.inventory_item_id AND ({$tooMuchNew}))";
         $updateBad = "EXISTS (SELECT 1 FROM inventory_items i WHERE i.id = NEW.inventory_item_id AND ({$tooMuchMore}))";
         $of = implode(', ', self::UNIT_COLUMNS);

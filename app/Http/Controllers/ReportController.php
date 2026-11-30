@@ -2137,7 +2137,7 @@ class ReportController extends Controller
                 'sections' => $payload['sections'] ?? null,
             ]);
 
-            $label = ['print' => 'printed', 'pdf' => 'downloaded as PDF', 'word' => 'downloaded as Word', 'csv' => 'downloaded as CSV'][$format] ?? $format;
+            $label = ['print' => 'print window opened', 'pdf' => 'downloaded as PDF', 'word' => 'downloaded as Word', 'csv' => 'downloaded as CSV'][$format] ?? $format;
             $this->createLog('Generate', 'Reports', "{$payload['reportTitle']} {$label} — " . ($payload['filterSummary'] ?? ''));
         } catch (\Throwable $e) {
             report($e);

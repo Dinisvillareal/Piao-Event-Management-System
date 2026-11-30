@@ -802,7 +802,8 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
       if (!ok) return;
     }
     setDrawerOpen(false);
-    // The browser's Print never reaches the server, so tell it for the Report History.
+    // The browser can't say whether Print or Cancel was pressed, so the Report History and Activity Logs record
+    // only that the print window was opened ("Print window opened"), never that a page was printed.
     api.post("/reports/history", { ...buildFilterParams(), type: reportType, sections: selectedSections[reportType].join(",") })
       .then(() => setHistoryKey((k) => k + 1))
       .catch(() => {});

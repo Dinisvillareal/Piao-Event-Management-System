@@ -66,7 +66,7 @@ export default function FormDrawer({
   const drawer = (
     <>
       <SlideOutGhost />
-      <div className={`staff-drawer-backdrop ${z} bg-black/80`} onClick={onClose} />
+      <div className={`staff-drawer-backdrop ${z} bg-black/80`} />
       {onSubmit ? (
         <form onSubmit={onSubmit} noValidate className={panelClass}>{inner}</form>
       ) : (

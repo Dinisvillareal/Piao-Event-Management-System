@@ -6,6 +6,7 @@ use App\Models\Membership;
 use App\Models\ActivityLog;
 use App\Models\AgeBracket;
 use App\Support\Paged;
+use App\Support\ArchiveReason;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -240,11 +241,12 @@ class MembershipController extends Controller
     // =========================
     // DELETE → NOW ARCHIVE
     // =========================
-  public function destroy($id)
+  public function destroy(Request $request, $id)
 {
     if (!$this->isStaff()) {
         return response()->json(['message' => 'Unauthorized'], 403);
     }
+    $reason = ArchiveReason::from($request);
 
     try {
         $membership = Membership::withoutTrashed()->findOrFail($id);
@@ -266,14 +268,14 @@ class MembershipController extends Controller
         DB::beginTransaction();
         
         // ✅ Pass the logged-in user's user_code
-        $membership->archive(null, auth()->user()?->user_code);
+        $membership->archive($reason, auth()->user()?->user_code);
         
         DB::commit();
         
         $this->createLog(
-            'Archive Membership',
-            'Membership',
-            "Archived membership '{$name}'"
+            'Archive',
+            'Archive',
+            "Archived membership '{$name}' — Reason: {$reason}"
         );
 
         return response()->json([
@@ -296,11 +298,12 @@ class MembershipController extends Controller
 }
 
     // ✅ NEW: Restore archived membership
-    public function restore($id)
+    public function restore(Request $request, $id)
     {
         if (!$this->isStaff()) {
             return response()->json(['message' => 'Unauthorized'], 403);
         }
+        $reason = ArchiveReason::from($request, 'restoring');
 
         DB::beginTransaction();
 
@@ -311,9 +314,9 @@ class MembershipController extends Controller
             $membership->unarchive();
 
             $this->createLog(
-                'Restore Membership',
-                'Membership',
-                "Restored membership '{$name}'"
+                'Unarchive',
+                'Archive',
+                "Restored membership '{$name}' from the archive — Reason: {$reason}"
             );
 
             DB::commit();

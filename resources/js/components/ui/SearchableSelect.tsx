@@ -98,20 +98,6 @@ export default function SearchableSelect({
     };
   }, [isOpen, filtered.length]);
 
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (
-        containerRef.current && !containerRef.current.contains(target) &&
-        panelRef.current && !panelRef.current.contains(target)
-      ) {
-        setIsOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
   const choose = (opt: SearchableSelectOption) => {
     onSelect(opt.value);
     setQuery("");
