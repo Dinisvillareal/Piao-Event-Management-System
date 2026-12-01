@@ -380,7 +380,7 @@ export default function Sidebar({ active, setActive, mobileOpen = false, onClose
             {isHeadStaff && (
                 <div className="mb-6 border-b border-white/10 pb-5">
                   <p className="mb-3 px-3 text-[11px] font-bold uppercase tracking-[0.12em] text-white/35">
-                    Head Staff
+                    {t("headStaffConsole")}
                   </p>
                   <div className="space-y-1.5">
                     {HEAD_STAFF_NAV.map((item) => (

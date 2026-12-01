@@ -464,6 +464,8 @@ class EventAttendanceController extends Controller
         $base = EventAttendance::query()
             ->leftJoin('events', fn ($j) => $j->on('events.id', '=', 'attendances.event_id')->whereNull('events.deleted_at'))
             ->where('attendances.user_id', $userId)
+            // A deleted event with no scan left behind is just an empty "Missed" row: hide it.
+            ->where(fn ($q) => $q->whereNotNull('events.id')->orWhereNotNull('attendances.time_in')->orWhereNotNull('attendances.time_out'))
             ->select('attendances.*');
         $allTotal = (clone $base)->count();
 

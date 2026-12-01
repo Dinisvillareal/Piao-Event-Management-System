@@ -562,10 +562,6 @@ class InventoryController extends Controller
             if ($log->undone_at) {
                 return $fail('This loss has already been voided.');
             }
-            $voidHours = \App\Models\AppSetting::voidWindowHours();
-            if ($log->created_at->lte(now()->subHours($voidHours))) {
-                return $fail('This loss was recorded more than ' . $voidHours . ' hours ago, so it can no longer be voided. If the units turned up, record them with Found and attach photos.');
-            }
 
             $event = \App\Models\Event::withoutTrashed()->find($log->event_id);
             if (!$event) {
@@ -757,7 +753,6 @@ class InventoryController extends Controller
         }
 
         $item = InventoryItem::withTrashed()->findOrFail($id);
-        $voidHours = \App\Models\AppSetting::voidWindowHours();
         // Older write-off entries (disposed / restored) are kept in the table but no longer shown.
         $logs = InventoryUnitLog::where('inventory_item_id', $item->id)
             ->whereNotIn('action', ['disposed', 'restored'])->latest('id')->limit(100)->get();
@@ -784,8 +779,7 @@ class InventoryController extends Controller
                 'reason' => $l->reason,
                 'statement' => $l->statement,
                 'undo_reason' => $l->undo_reason,
-                'can_void' => $l->action === 'lost' && $l->event_id && !$l->undone_at && $l->created_at && $l->created_at->gt(now()->subHours($voidHours)),
-                'void_until' => $l->action === 'lost' && $l->created_at ? $l->created_at->copy()->addHours($voidHours)->toIso8601String() : null,
+                'can_void' => $l->action === 'lost' && $l->event_id && !$l->undone_at,
                 'undone_at' => $l->undone_at?->toIso8601String(),
                 'undone_by' => $l->undone_by ? (($p = $people->get($l->undone_by)) ? trim($p->first_name . ' ' . $p->last_name) : $l->undone_by) : null,
                 'event_id' => $l->event_id,

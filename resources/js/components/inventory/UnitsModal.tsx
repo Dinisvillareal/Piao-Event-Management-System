@@ -48,7 +48,6 @@ interface UnitLog {
   statement?: string | null;
   undo_reason?: string | null;
   can_void?: boolean;
-  void_until?: string | null;
 }
 
 const LABELS = ["New", "Good", "Fair", "Poor"] as const;
@@ -481,7 +480,6 @@ export default function UnitsModal({
                         >
                           <Ban className="h-3.5 w-3.5" /> {t("voidLostBtn")}
                         </button>
-                        {l.void_until && <span className="text-[11px] text-white/40">{t("voidLostUntil").replace("{when}", when(l.void_until))}</span>}
                       </div>
                     )}
                     {l.action === "found" && l.undone_at && (

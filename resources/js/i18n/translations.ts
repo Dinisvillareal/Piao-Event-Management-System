@@ -161,6 +161,8 @@ export const translations: Dict = {
   signOut: { en: "Sign out", tl: "Mag-sign out", ceb: "Mag-sign out" },
   staffConsole: { en: "Staff Console", tl: "Panel ng Kawani", ceb: "Panel sa Kawani" },
   memberArea: { en: "Member Area", tl: "Bahagi ng Miyembro", ceb: "Bahin sa Miyembro" },
+  eventRemovedLabel: { en: "Event was removed", tl: "Inalis ang kaganapan", ceb: "Gikuha ang kalihokan" },
+  headStaffConsole: { en: "Head Staff Console", tl: "Panel ng Head Staff", ceb: "Panel sa Head Staff" },
   memberRole: { en: "Member · Resident", tl: "Miyembro · Residente", ceb: "Miyembro · Residente" },
 
   // Member: Dashboard

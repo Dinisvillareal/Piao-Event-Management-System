@@ -91,7 +91,6 @@ export const lostFoundTranslations: Dict = {
   lostReasonShown: { en: "Reason", tl: "Dahilan", ceb: "Hinungdan" },
   lostStatementShown: { en: "Statement", tl: "Pahayag", ceb: "Pahayag" },
   voidLostBtn: { en: "Void this loss", tl: "I-void ang pagkawala", ceb: "I-void ang pagkawala" },
-  voidLostUntil: { en: "Can be voided until {when}", tl: "Maaaring i-void hanggang {when}", ceb: "Mahimong i-void hangtod {when}" },
   voidLostTitle: { en: "Void this loss?", tl: "I-void ang pagkawala?", ceb: "I-void ang pagkawala?" },
   voidLostBody: { en: "{n} unit(s) of {item} go back on the event's loan as still borrowed. The loss stays in the history marked as voided, with your name and reason.", tl: "Babalik sa loan ng event ang {n} unit ng {item} bilang hiram pa. Mananatili ang pagkawala sa kasaysayan na may tatak na void, kasama ang pangalan at dahilan mo.", ceb: "Mobalik sa loan sa event ang {n} ka unit sa {item} isip gihulam pa. Magpabilin ang pagkawala sa kasaysayan nga gimarkahan nga void, uban sa imong ngalan ug hinungdan." },
   voidReasonLabel: { en: "Why are you voiding it? *", tl: "Bakit mo ito i-void? *", ceb: "Ngano nga i-void nimo kini? *" },

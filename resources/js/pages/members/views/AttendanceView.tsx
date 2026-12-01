@@ -452,7 +452,7 @@ export default function AttendanceView({ attendanceRecords, highlightText, allEv
       setPageRecords((body.data ?? []).map((item: any) => ({
         id: item.id,
         eventId: item.eventId,
-        eventTitle: item.eventTitle ?? '—',
+        eventTitle: item.eventTitle || (item.isEventDeleted ? t("eventRemovedLabel") : '—'),
         eventDate: item.eventDate ?? '',
         eventEnd: item.eventEnd ?? '',
         location: item.location ?? '—',

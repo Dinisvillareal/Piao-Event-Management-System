@@ -12,6 +12,7 @@ import DatePicker from "../../../components/ui/DatePicker";
 import FilterBar from "../../../components/ui/FilterBar";
 import SpeedDial from "../../../components/ui/SpeedDial";
 import NumberStepper from "../../../components/ui/NumberStepper";
+import FormSelect from "../../../components/ui/FormSelect";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog";
 import PhotoGallery, { PhotoItem, photoItemsFromUrls, appendPhotoFields, photoItemsChanged } from "../../../components/ui/PhotoGallery";
 import StatusModal from "../../../components/ui/StatusModal";
@@ -1459,16 +1460,15 @@ export default function ReturnsView() {
                         <div className="mt-4 space-y-3 rounded-2xl border border-red-400/25 p-3">
                           <div>
                             <label className="mb-1 block text-xs font-semibold text-white/70">{t("lostReasonLabel")} *</label>
-                            <select
+                            <FormSelect
                               value={lostInfoFor(it).reason}
                               onChange={(e) => setLostInfoField(it, { reason: e.target.value })}
-                              className="dash-card !shadow-none w-full rounded-xl px-3 py-2.5 text-sm text-white focus:border-red-400/60 focus:outline-none focus:ring-2 focus:ring-red-400/20"
                             >
-                              <option value="">{t("lostReasonPlaceholder")}</option>
+                              <option value="" disabled hidden>{t("lostReasonPlaceholder")}</option>
                               {(["not_returned", "damaged", "stolen", "unknown"] as const).map((r) => (
                                 <option key={r} value={r}>{t(`lostReason_${r}`)}</option>
                               ))}
-                            </select>
+                            </FormSelect>
                           </div>
                           <div>
                             <label className="mb-1 block text-xs font-semibold text-white/70">{t("lostStatementLabel")} *</label>

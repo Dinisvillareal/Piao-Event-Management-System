@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, Ban, Clock, Lock, ShieldCheck, Undo2 } from "lucide-react";
+import { AlertTriangle, Clock, Lock, ShieldCheck } from "lucide-react";
 import api from "../../../lib/api";
 import { useLanguage } from "../../../i18n/LanguageContext";
 import PasswordConfirmDialog from "../../../components/auth/PasswordConfirmDialog";
@@ -9,7 +9,7 @@ import StatusModal from "../../../components/ui/StatusModal";
 import SectionCard from "../../../components/ui/SectionCard";
 import Skeleton from "../../../components/ui/Skeleton";
 
-type Rules = { close_after_hours: number; edit_window_minutes: number; void_window_hours: number; return_edit_days: number };
+type Rules = { close_after_hours: number; edit_window_minutes: number };
 
 // Placeholder shaped like one rule card's body: number box + unit, preset chips, hint line.
 function RuleSkeleton({ chips }: { chips: number }) {
@@ -30,15 +30,13 @@ function RuleSkeleton({ chips }: { chips: number }) {
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
 // Settings -> Time Rules: how long members can send feedback after an
-// event, how long they can still edit it, and how long staff can void a recorded loss. Everyone on staff can read the
+// event and how long they can still edit it. Everyone on staff can read the
 // rules; only Head Staff can change them (and must re-enter their password).
 export default function FeedbackRulesView({ isHeadStaff }: { isHeadStaff: boolean }) {
   const { t } = useLanguage();
   const [saved, setSaved] = useState<Rules | null>(null);
   const [hours, setHours] = useState("");
   const [minutes, setMinutes] = useState("");
-  const [voidHours, setVoidHours] = useState("");
-  const [returnDays, setReturnDays] = useState("");
   const [askPw, setAskPw] = useState(false);
   // "Are you sure?" -> password -> success popup; Cancel asks before throwing edits away (same as Returns).
   const [confirmSave, setConfirmSave] = useState(false);
@@ -51,26 +49,20 @@ export default function FeedbackRulesView({ isHeadStaff }: { isHeadStaff: boolea
         setSaved(res.data);
         setHours(String(res.data.close_after_hours));
         setMinutes(String(res.data.edit_window_minutes));
-        setVoidHours(String(res.data.void_window_hours ?? 24));
-        setReturnDays(String(res.data.return_edit_days ?? 14));
       })
-      .catch(() => setSaved({ close_after_hours: 12, edit_window_minutes: 30, void_window_hours: 24, return_edit_days: 14 }));
+      .catch(() => setSaved({ close_after_hours: 12, edit_window_minutes: 30 }));
   }, []);
 
   const h = clamp(parseInt(hours, 10) || 0, 0, 720);
   const m = clamp(parseInt(minutes, 10) || 0, 0, 1440);
-  const vh = clamp(parseInt(voidHours, 10) || 0, 0, 168);
-  const rd = clamp(parseInt(returnDays, 10) || 0, 0, 90);
-  const valid = h >= 1 && /^\d+$/.test(minutes) && vh >= 1 && rd >= 1;
-  const dirty = !!saved && (h !== saved.close_after_hours || m !== saved.edit_window_minutes || vh !== saved.void_window_hours || rd !== saved.return_edit_days);
+  const valid = h >= 1 && /^\d+$/.test(minutes);
+  const dirty = !!saved && (h !== saved.close_after_hours || m !== saved.edit_window_minutes);
 
   const save = async (password: string) => {
-    const res = await api.put("/settings/feedback-rules", { close_after_hours: h, edit_window_minutes: m, void_window_hours: vh, return_edit_days: rd, password });
+    const res = await api.put("/settings/feedback-rules", { close_after_hours: h, edit_window_minutes: m, password });
     setSaved(res.data);
     setHours(String(res.data.close_after_hours));
     setMinutes(String(res.data.edit_window_minutes));
-    setVoidHours(String(res.data.void_window_hours));
-    setReturnDays(String(res.data.return_edit_days));
     setAskPw(false);
     setSavedOk(true);
   };
@@ -102,12 +94,6 @@ export default function FeedbackRulesView({ isHeadStaff }: { isHeadStaff: boolea
                 <RuleSkeleton chips={5} />
               </SectionCard>
               <SectionCard icon={<ShieldCheck className="h-5 w-5" />} title={t("fbRuleEditTitle")} desc={t("fbRuleEditDesc")} className="h-full">
-                <RuleSkeleton chips={5} />
-              </SectionCard>
-              <SectionCard icon={<Ban className="h-5 w-5" />} title={t("fbRuleVoidTitle")} desc={t("fbRuleVoidDesc")} className="h-full">
-                <RuleSkeleton chips={5} />
-              </SectionCard>
-              <SectionCard icon={<Undo2 className="h-5 w-5" />} title={t("fbRuleReturnTitle")} desc={t("fbRuleReturnDesc")} className="h-full">
                 <RuleSkeleton chips={5} />
               </SectionCard>
             </div>
@@ -153,38 +139,6 @@ export default function FeedbackRulesView({ isHeadStaff }: { isHeadStaff: boolea
                 )}
                 <p className="mt-4 text-sm text-white/45">{t("fbRuleRange").replace("{a}", "0").replace("{b}", "1440")} · {t("fbRuleZeroNote")}</p>
               </SectionCard>
-
-              <SectionCard icon={<Ban className="h-5 w-5" />} title={t("fbRuleVoidTitle")} desc={t("fbRuleVoidDesc")} className="h-full">
-                <div className="flex flex-wrap items-center gap-3">
-                  <input type="text" inputMode="numeric" value={voidHours} onChange={(e) => setVoidHours(e.target.value.replace(/\D/g, "").slice(0, 3))} disabled={!isHeadStaff} className={input} aria-label={t("fbRuleVoidTitle")} />
-                  <span className="text-base font-semibold text-white/70">{t("fbUnitHours")}</span>
-                </div>
-                {isHeadStaff && (
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    {[1, 6, 12, 24, 48].map((v) => (
-                      <button key={v} type="button" onClick={() => setVoidHours(String(v))} className={chip(vh === v && voidHours !== "")}>{v} {t("fbShortHours")}</button>
-                    ))}
-                  </div>
-                )}
-                {voidHours !== "" && vh < 1 && <p className="mt-3 text-sm text-red-400">{t("fbRuleCloseMin")}</p>}
-                <p className="mt-4 text-sm text-white/45">{t("fbRuleRange").replace("{a}", "1").replace("{b}", "168")}</p>
-              </SectionCard>
-
-              <SectionCard icon={<Undo2 className="h-5 w-5" />} title={t("fbRuleReturnTitle")} desc={t("fbRuleReturnDesc")} className="h-full">
-                <div className="flex flex-wrap items-center gap-3">
-                  <input type="text" inputMode="numeric" value={returnDays} onChange={(e) => setReturnDays(e.target.value.replace(/\D/g, "").slice(0, 2))} disabled={!isHeadStaff} className={input} aria-label={t("fbRuleReturnTitle")} />
-                  <span className="text-base font-semibold text-white/70">{t("fbUnitDays")}</span>
-                </div>
-                {isHeadStaff && (
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    {[3, 7, 14, 30, 60].map((v) => (
-                      <button key={v} type="button" onClick={() => setReturnDays(String(v))} className={chip(rd === v && returnDays !== "")}>{v} {t("fbShortDays")}</button>
-                    ))}
-                  </div>
-                )}
-                {returnDays !== "" && rd < 1 && <p className="mt-3 text-sm text-red-400">{t("fbRuleReturnMin")}</p>}
-                <p className="mt-4 text-sm text-white/45">{t("fbRuleRange").replace("{a}", "1").replace("{b}", "90")}</p>
-              </SectionCard>
             </div>
 
             <section className="dash-card rounded-[32px] p-5 sm:p-6">
@@ -192,8 +146,6 @@ export default function FeedbackRulesView({ isHeadStaff }: { isHeadStaff: boolea
               <ul className="mt-3 space-y-2.5 text-base text-white/85">
                 <li className="flex items-start gap-2.5"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#4FBEB0]" />{t("fbPreviewClose").replace("{n}", String(h || 0))}</li>
                 <li className="flex items-start gap-2.5"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#4FBEB0]" />{m > 0 ? t("fbPreviewEdit").replace("{n}", String(m)) : t("fbPreviewNoEdit")}</li>
-                <li className="flex items-start gap-2.5"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#4FBEB0]" />{t("fbPreviewVoid").replace("{n}", String(vh || 0))}</li>
-                <li className="flex items-start gap-2.5"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#4FBEB0]" />{t("fbPreviewReturn").replace("{n}", String(rd || 0))}</li>
               </ul>
             </section>
 
@@ -239,8 +191,6 @@ export default function FeedbackRulesView({ isHeadStaff }: { isHeadStaff: boolea
           if (saved) {
             setHours(String(saved.close_after_hours));
             setMinutes(String(saved.edit_window_minutes));
-            setVoidHours(String(saved.void_window_hours));
-            setReturnDays(String(saved.return_edit_days));
           }
           setConfirmDiscard(false);
         }}

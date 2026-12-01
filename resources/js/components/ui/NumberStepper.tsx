@@ -71,7 +71,22 @@ export default function NumberStepper({
     onChange(String(next));
   };
 
+  // Negatives only where the field itself allows them (min below 0). Letters, "e", "+", and a second "." are
+  // never accepted, from the keyboard or from paste.
+  const allowNegative = min !== undefined && min < 0;
+  const blockedKey = (k: string) =>
+    k === "e" || k === "E" || k === "+" || (!allowNegative && k === "-") || (decimals === 0 && (k === "." || k === ","));
+  const sanitize = (text: string) => {
+    let out = text.replace(/,/g, "").replace(allowNegative ? /[^0-9.\-]/g : /[^0-9.]/g, "");
+    if (allowNegative) out = (out.startsWith("-") ? "-" : "") + out.replace(/-/g, "");
+    const dot = out.indexOf(".");
+    if (dot !== -1) out = out.slice(0, dot + 1) + out.slice(dot + 1).replace(/\./g, "");
+    if (decimals === 0) out = out.replace(/\./g, "");
+    return out;
+  };
+
   const handleTyped = (raw: string) => {
+    if (!allowNegative && raw.startsWith("-")) return;
     // Reject the keystroke outright (don't call onChange) rather than
     // silently truncating after the fact -- for a controlled input, not
     // updating `value` means React just redraws the field back to what it
@@ -98,6 +113,19 @@ export default function NumberStepper({
         placeholder={placeholder}
         value={value}
         onChange={(e) => handleTyped(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.ctrlKey || e.metaKey || e.altKey) return;
+          if (e.key.length === 1 && blockedKey(e.key)) e.preventDefault();
+        }}
+        onPaste={(e) => {
+          const text = e.clipboardData.getData("text");
+          const clean = sanitize(text);
+          if (clean !== text.trim()) {
+            e.preventDefault();
+            if (clean) handleTyped(clean);
+          }
+        }}
+        onWheel={(e) => (e.currentTarget as HTMLInputElement).blur()}
         className={`min-w-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${className}`}
       />
       <div className="absolute right-1 top-1/2 -translate-y-1/2 flex flex-col">

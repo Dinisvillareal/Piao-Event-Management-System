@@ -1856,8 +1856,7 @@ class EventController extends Controller
         $page = max(1, (int) $request->query('page', 1));
         $search = trim((string) $request->query('search', ''));
 
-        $base = EventInventoryRelease::whereNull('undone_at')
-            ->where('created_at', '>=', now()->subDays(\App\Models\AppSetting::returnEditDays()));
+        $base = EventInventoryRelease::whereNull('undone_at');
 
         // Matches the same free-text search the overdue-events table above
         // uses (event name or item name) -- so typing something like
@@ -1947,19 +1946,6 @@ class EventController extends Controller
      * stock. This is the fix for "I released 3 but only meant to release
      * 2" -- undo the mistaken release of 3, then release 2 properly.
      */
-    /**
-     * A return can be edited or moved back only for the number of days set in Settings -> Time Rules after it was
-     * recorded. Returns a 422 response once that window has passed, otherwise null.
-     */
-    private function returnEditClosed(EventInventoryRelease $release)
-    {
-        $days = \App\Models\AppSetting::returnEditDays();
-        if ($release->created_at && $release->created_at->lte(now()->subDays($days))) {
-            return response()->json(['message' => "This return was recorded more than {$days} days ago, so it can no longer be edited or moved back."], 422);
-        }
-        return null;
-    }
-
     public function undoRelease(Request $request, $releaseId)
     {
         if (!$this->isStaff()) {
@@ -1970,9 +1956,6 @@ class EventController extends Controller
         // already carries its own evidence, so an undo stores none.
 
         $release = EventInventoryRelease::whereNull('undone_at')->findOrFail($releaseId);
-        if ($tooOld = $this->returnEditClosed($release)) {
-            return $tooOld;
-        }
         $event = Event::withoutTrashed()->find($release->event_id);
 
         if (!$event) {
@@ -2060,9 +2043,6 @@ class EventController extends Controller
         }
 
         $release = EventInventoryRelease::whereNull('undone_at')->findOrFail($releaseId);
-        if ($tooOld = $this->returnEditClosed($release)) {
-            return $tooOld;
-        }
         $event = Event::withoutTrashed()->find($release->event_id);
 
         if (!$event) {

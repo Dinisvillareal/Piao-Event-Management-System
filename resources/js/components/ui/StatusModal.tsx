@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { CheckCircle, AlertTriangle, XCircle } from "lucide-react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import Portal from "./Portal";
@@ -41,6 +41,16 @@ interface StatusModalProps {
 export default function StatusModal({ open, type, title, message, okLabel, onClose, z = 50, icon, secondaryLabel, onSecondary }: StatusModalProps) {
   const { t } = useLanguage();
   useEffect(() => { if (open) announceOverlayOpen(); }, [open]);
+  // A plain success notice has nothing to decide: no OK button, it closes itself after 1 second.
+  // (A success that offers a second action, like "View in ...", keeps its buttons.)
+  const autoClose = type === "success" && !(secondaryLabel && onSecondary);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    if (!open || !autoClose) return;
+    const timer = window.setTimeout(() => onCloseRef.current(), 1000);
+    return () => window.clearTimeout(timer);
+  }, [open, autoClose]);
   if (!open) return null;
   const { Icon, accent, button } = TYPE_STYLES[type];
   return (
@@ -56,7 +66,8 @@ export default function StatusModal({ open, type, title, message, okLabel, onClo
       >
         <div className={`mb-3 flex justify-center ${accent}`}>{icon ?? <Icon size={44} />}</div>
         <h3 className={`text-xl font-bold mb-2 ${type === "error" ? accent : "text-white"}`}>{title}</h3>
-        <p className="text-[15px] text-white/50 mb-6">{message}</p>
+        <p className={`text-[15px] text-white/50 ${autoClose ? "mb-2" : "mb-6"}`}>{message}</p>
+        {!autoClose && (
         <div className="flex flex-wrap items-center justify-center gap-3">
           {secondaryLabel && onSecondary && (
             <button
@@ -73,6 +84,7 @@ export default function StatusModal({ open, type, title, message, okLabel, onClo
             {okLabel ?? t("okLabel")}
           </button>
         </div>
+        )}
       </div>
     </div>
     </Portal>
