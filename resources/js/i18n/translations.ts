@@ -17,6 +17,7 @@ import { lostFoundTranslations } from "./locales/lostFound";
 import { photoViewerTranslations } from "./locales/photoViewer";
 import { recoveryPrintTranslations } from "./locales/recoveryPrint";
 import { activityExportTranslations } from "./locales/activityExport";
+import { activityLabelTranslations } from "./locales/activityLabels";
 
 export type LanguageCode = "en" | "tl" | "ceb";
 
@@ -1878,6 +1879,7 @@ export const translations: Dict = {
   timeAlreadyPassedError: { en: "That time has already passed today. Please pick a later time.", tl: "Lumipas na ang oras na iyon ngayong araw. Pumili ng mas huling oras.", ceb: "Milabay na ang oras karon nga adlaw. Palihug pili og mas ulahi nga oras." },
   setEndTimeFirstHint: { en: "Set End Time first", tl: "Itakda muna ang End Time", ceb: "I-set una ang End Time" },
   eventDateRequiredError: { en: "Please select an event date.", tl: "Pumili ng petsa ng kaganapan.", ceb: "Pili og petsa sa kalihokan." },
+  eventLocationRequiredError: { en: "Location (venue) is required. Type where the event will be held, for example Barangay Hall.", tl: "Kailangan ang lokasyon (lugar). Ilagay kung saan gaganapin ang kaganapan, halimbawa Barangay Hall.", ceb: "Gikinahanglan ang lokasyon (lugar). Isulat kung asa ipahigayon ang kalihokan, pananglitan Barangay Hall." },
   // Custom, on-brand replacements for the browser's own native "Please
   // enter a valid value" popup -- every number field below now runs its
   // own check (see noValidate on each form) and shows one of these
@@ -1952,6 +1954,9 @@ export const translations: Dict = {
   signOutClosedSuffix: { en: "-- sign-out is no longer available for this event.", tl: "-- hindi na available ang sign-out para sa event na ito.", ceb: "-- dili na available ang sign-out alang niini nga event." },
   allDatesLabel: { en: "All dates", tl: "Lahat ng petsa", ceb: "Tanang petsa" },
   todayLabel: { en: "Today", tl: "Ngayon", ceb: "Karon" },
+  prevWeekAria: { en: "Previous week", tl: "Nakaraang linggo", ceb: "Miaging semana" },
+  nextWeekAria: { en: "Next week", tl: "Susunod na linggo", ceb: "Sunod nga semana" },
+  mainNavAria: { en: "Main", tl: "Pangunahin", ceb: "Pangunang menu" },
   dateRangeThisWeek: { en: "This Week", tl: "Ngayong Linggo", ceb: "Karong Semana" },
   thisMonthLabel: { en: "This Month", tl: "Ngayong Buwan", ceb: "Karong Bulan" },
   thisYearLabel: { en: "This Year", tl: "Ngayong Taon", ceb: "Karong Tuig" },
@@ -1974,6 +1979,7 @@ export const translations: Dict = {
   ...photoViewerTranslations,
   ...recoveryPrintTranslations,
   ...activityExportTranslations,
+  ...activityLabelTranslations,
 
 };
 

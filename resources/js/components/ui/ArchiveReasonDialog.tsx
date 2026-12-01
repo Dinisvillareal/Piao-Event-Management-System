@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { AlertTriangle, RotateCcw } from "lucide-react";
 import ConfirmDialog from "./ConfirmDialog";
 import { useLanguage } from "../../i18n/LanguageContext";
+import { translate } from "../../i18n/translations";
 
 const MIN = 5;
 const MAX = 255;
@@ -42,7 +43,10 @@ export default function ArchiveReasonDialog({ open, mode, subject = "", busy = f
   const isOther = pick === "arcWhyOther";
   const noteOk = note.trim().length >= MIN;
   const ready = !!pick && (!isOther || noteOk);
-  const reason = !pick ? "" : isOther ? note.trim() : (note.trim() ? `${t(pick)}: ${note.trim()}` : t(pick));
+  // The reason is a record (Activity Log, Archive list), so a ready-made choice is always saved in English,
+  // whatever language the screen is in. Only the buttons the person clicks are translated.
+  const presetEn = pick ? translate(pick, "en") : "";
+  const reason = !pick ? "" : isOther ? note.trim() : (note.trim() ? `${presetEn}: ${note.trim()}` : presetEn);
   const subjectText = subject ? `“${subject}”` : t(mode === "archive" ? "arcTitle" : "arcRestoreTitle");
 
   const body = (

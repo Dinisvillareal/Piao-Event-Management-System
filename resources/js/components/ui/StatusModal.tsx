@@ -1,7 +1,8 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { CheckCircle, AlertTriangle, XCircle } from "lucide-react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import Portal from "./Portal";
+import { announceOverlayOpen } from "../../lib/overlayBus";
 
 type StatusType = "success" | "warning" | "error";
 
@@ -39,6 +40,7 @@ interface StatusModalProps {
  */
 export default function StatusModal({ open, type, title, message, okLabel, onClose, z = 50, icon, secondaryLabel, onSecondary }: StatusModalProps) {
   const { t } = useLanguage();
+  useEffect(() => { if (open) announceOverlayOpen(); }, [open]);
   if (!open) return null;
   const { Icon, accent, button } = TYPE_STYLES[type];
   return (

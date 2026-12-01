@@ -562,7 +562,7 @@ class EventController extends Controller
         $request->validate([
             'name'                 => 'required|string|max:255',
             'description'          => 'required|string',
-            'location'             => 'nullable|string|max:100',
+            'location'             => 'required|string|max:100',
             'event_start'          => 'required|date|after_or_equal:2020-01-01|before_or_equal:' . now()->addYears(3)->toDateString(),
             'event_end'            => 'required|date|after:event_start',
             // Call time = when sign-in/out actually opens, separate from
@@ -691,7 +691,7 @@ class EventController extends Controller
         $request->validate([
             'name'                 => 'required|string|max:255',
             'description'          => 'required|string',
-            'location'             => 'nullable|string|max:100',
+            'location'             => 'required|string|max:100',
             'event_start'          => 'required|date|after_or_equal:2020-01-01|before_or_equal:' . now()->addYears(3)->toDateString(),
             'event_end'            => 'required|date|after:event_start',
             // Strictly BEFORE event_start -- see store() above for why.

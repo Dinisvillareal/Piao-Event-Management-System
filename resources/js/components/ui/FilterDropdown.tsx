@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { ChevronDown, Search, X } from "lucide-react";
 import { matchesSearch } from "../../lib/search";
 import { useLanguage } from "../../i18n/LanguageContext";
+import { useCloseOnOverlay } from "../../lib/overlayBus";
 
 export interface FilterDropdownOption {
   value: string;
@@ -101,6 +102,7 @@ export default function FilterDropdown({
 }: FilterDropdownProps) {
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
+  useCloseOnOverlay(open, () => setOpen(false));
   const [query, setQuery] = useState("");
   const wrapperRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);

@@ -281,9 +281,11 @@ class UserController extends Controller
         // who doesn't match its required age bracket / civil status.
         $incomingMembershipIds = array_filter((array) $request->membership_ids);
         $incomingCurrentStatusIds = array_map('intval', array_filter((array) $request->current_status_ids));
-        if ($error = $this->employmentConflict($incomingCurrentStatusIds)) {
-            return response()->json(['errors' => ['current_status_ids' => [$error]]], 422);
-        }
+       
+        // if ($error = $this->employmentConflict($incomingCurrentStatusIds)) {
+        //     return response()->json(['errors' => ['current_status_ids' => [$error]]], 422);
+        // }
+
         if (!empty($incomingMembershipIds)) {
             $violations = $this->checkMembershipEligibility(
                 $incomingMembershipIds,
@@ -356,12 +358,24 @@ class UserController extends Controller
                         'errors' => ['is_household_head' => ['Link this resident to a household before making them the head.']],
                     ], 422);
                 }
+                // User::where('household_id', $user->household_id)->update(['is_household_head' => false]);
+                // $user->update(['is_household_head' => true]);
+
+                // $household = Household::find($user->household_id);
+                // if ($household) {
+                //     $household->backfillFromHead($user);
+                // }
+
                 User::where('household_id', $user->household_id)->update(['is_household_head' => false]);
                 $user->update(['is_household_head' => true]);
 
+                //BAG-O NIIIIIII PUD
                 $household = Household::find($user->household_id);
                 if ($household) {
-                    $household->backfillFromHead($user);
+                    $household->update([
+                        'address'        => $user->address ?: $household->address,
+                        'contact_number' => $user->contact_number ?: $household->contact_number,
+                    ]);
                 }
             }
 
@@ -390,7 +404,7 @@ class UserController extends Controller
                 'activation_slip' => $slip,
             ], 201);
 
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
 
             DB::rollBack();
 
@@ -412,9 +426,18 @@ class UserController extends Controller
                 ], 422);
             }
 
+            \Log::error('Resident creation failed', [
+                'message' => $e->getMessage(),
+                'file'    => $e->getFile(),
+                'line'    => $e->getLine(),
+                'trace'   => $e->getTraceAsString(),
+            ]);
+
             return response()->json([
-                'message' => 'Transaction failed',
-                'error' => $this->safeError($e),
+                'message' => $e->getMessage(),
+                'file'    => $e->getFile(),
+                'line'    => $e->getLine(),
+                'trace'   => collect($e->getTrace())->take(6),
             ], 500);
         }
     }

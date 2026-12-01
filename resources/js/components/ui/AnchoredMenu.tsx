@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import Portal from "./Portal";
+import { useCloseOnOverlay } from "../../lib/overlayBus";
 
 /**
  * A dropdown panel drawn on top of the whole page (in <body>, position: fixed) right under its button, so no
@@ -83,6 +84,7 @@ export default function AnchoredMenu({
     return () => { document.removeEventListener("keydown", onKey, true); window.removeEventListener("beforeprint", onPrint); };
   }, [open, anchorRef, onClose]);
 
+  useCloseOnOverlay(open, onClose);
   if (!open || !style) return null;
   return (
     <Portal>

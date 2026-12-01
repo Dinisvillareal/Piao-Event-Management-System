@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ActivityLog;
 use App\Models\User;
 use App\Support\ActivityLogReport;
+use App\Support\ApiMessageTranslator;
 use App\Support\CsvReport;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -22,6 +23,19 @@ class ActivityLogController extends Controller
         return ActivityLogReport::direction($request);
     }
 
+    /**
+     * The log is stored in English (it is the record). On screen the sentence is shown in the language the
+     * person picked (Filipino / Bisaya), using the same lang/{locale}/messages.php table as the API messages.
+     */
+    private function localized(ActivityLog $log): ActivityLog
+    {
+        $locale = app()->getLocale();
+        if ($locale !== 'en' && is_string($log->description) && $log->description !== '') {
+            $log->description = ApiMessageTranslator::translate($log->description, $locale);
+        }
+        return $log;
+    }
+
     public function index(Request $request)
     {
         if (!$this->isStaff()) {
@@ -36,6 +50,7 @@ class ActivityLogController extends Controller
                 ->orderBy('created_at', $this->direction($request))
                 ->orderBy('id', $this->direction($request))
                 ->paginate(20)
+                ->through(fn ($log) => $this->localized($log))
         );
     }
 
@@ -46,7 +61,7 @@ class ActivityLogController extends Controller
         }
 
         return response()->json(
-            ActivityLog::findOrFail($id)
+            $this->localized(ActivityLog::findOrFail($id))
         );
     }
 
@@ -62,6 +77,7 @@ class ActivityLogController extends Controller
                 ->orderBy('created_at', 'desc')
                 ->orderBy('id', 'desc')
                 ->paginate(20)
+                ->through(fn ($log) => $this->localized($log))
         );
     }
 
@@ -119,7 +135,7 @@ class ActivityLogController extends Controller
                     $names[$log->user_code] ?? '',
                     $log->action,
                     $log->module,
-                    $log->description,
+                    $this->localized($log)->description,
                     $log->ip_address ?? '',
                 ];
             }

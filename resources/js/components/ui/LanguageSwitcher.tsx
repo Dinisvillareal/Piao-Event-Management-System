@@ -3,6 +3,7 @@ import Portal from "./Portal";
 import { Check, ChevronDown, Languages } from "lucide-react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { LANGUAGES, LanguageCode } from "../../i18n/translations";
+import { useCloseOnOverlay } from "../../lib/overlayBus";
 
 interface LanguageSwitcherProps {
   userId?: string | number;
@@ -14,6 +15,7 @@ interface LanguageSwitcherProps {
 export default function LanguageSwitcher({ userId, className = "", grouped = false }: LanguageSwitcherProps) {
   const { language, setLanguage, t } = useLanguage();
   const [open, setOpen] = useState(false);
+  useCloseOnOverlay(open, () => setOpen(false));
   const [activeIndex, setActiveIndex] = useState(() =>
     Math.max(0, LANGUAGES.findIndex((l) => l.code === language))
   );

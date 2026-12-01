@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Search, ChevronDown, Plus } from "lucide-react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { matchesSearch } from "../../lib/search";
+import { useCloseOnOverlay } from "../../lib/overlayBus";
 
 export interface SearchableSelectOption {
   value: string;
@@ -46,6 +47,7 @@ export default function SearchableSelect({
   const { t } = useLanguage();
   const [query, setQuery] = useState("");
   const [isOpen, setIsOpen] = useState(false);
+  useCloseOnOverlay(isOpen, () => setIsOpen(false));
   const [highlightedIndex, setHighlightedIndex] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);

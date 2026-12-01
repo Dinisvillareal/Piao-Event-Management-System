@@ -28,4 +28,17 @@ return Application::configure(basePath: dirname(__DIR__))
                 ], 404);
             }
         });
+        // A database error nobody caught: say what is wrong in plain words (and never show SQL).
+        $exceptions->render(function (\Illuminate\Database\QueryException $e, \Illuminate\Http\Request $request) {
+            if (! ($request->expectsJson() || $request->ajax())) {
+                return null;
+            }
+            $known = \App\Support\FriendlyError::from($e);
+            \Illuminate\Support\Facades\Log::error($e->getMessage(), ['exception' => $e, 'url' => $request->fullUrl()]);
+            if ($known) {
+                return response()->json(['message' => $known[0]], $known[1]);
+            }
+
+            return null;
+        });
     })->create();

@@ -61,18 +61,20 @@ export default function ScanView({ events, residents, memberships, loading = fal
   const [attendance, setAttendance] = useState<Record<string, AttendanceEntry[]>>({});
   const [isCameraOn, setIsCameraOn] = useState(false);
 
-  // The camera opens full screen. It adds one history step so the phone's
-  // Back button simply closes the camera and returns to this page.
-  useEffect(() => {
-    if (!isCameraOn) return;
-    window.history.pushState({ scanCamera: true }, "");
-    const onPop = () => setIsCameraOn(false);
-    window.addEventListener("popstate", onPop);
-    return () => {
-      window.removeEventListener("popstate", onPop);
-      if (window.history.state && window.history.state.scanCamera) window.history.back();
-    };
-  }, [isCameraOn]);
+  //LAST WORKING IMPLEMENTATION
+  // // The camera opens full screen. It adds one history step so the phone's
+  // // Back button simply closes the camera and returns to this page.
+  // useEffect(() => {
+  //   if (!isCameraOn) return;
+  //   window.history.pushState({ scanCamera: true }, "");
+  //   const onPop = () => setIsCameraOn(false);
+  //   window.addEventListener("popstate", onPop);
+  //   return () => {
+  //     window.removeEventListener("popstate", onPop);
+  //     if (window.history.state && window.history.state.scanCamera) window.history.back();
+  //   };
+  // }, [isCameraOn]);
+
   const [closingTime, setClosingTime] = useState("");
   const [isDeadlineActive, setIsDeadlineActive] = useState(false);
   const [scanMode, setScanMode] = useState<"in" | "out">("in");
@@ -89,7 +91,17 @@ export default function ScanView({ events, residents, memberships, loading = fal
   const [eventSearchQuery, setEventSearchQuery] = useState("");
   const [eventDropdownOpen, setEventDropdownOpen] = useState(false);
   const eventDropdownRef = useRef<HTMLDivElement>(null);
-  const eventBtnRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!eventDropdownOpen) return;
+    const handleClick = (e: MouseEvent) => {
+      if (eventDropdownRef.current && !eventDropdownRef.current.contains(e.target as Node)) {
+        setEventDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, [eventDropdownOpen]);
 
   // Ticks every 15s so the "window not open yet" banner clears itself once
   // the sign-in/out window actually opens, without needing a page refresh.
@@ -128,17 +140,29 @@ export default function ScanView({ events, residents, memberships, loading = fal
       const d = new Date(String(raw).replace(" ", "T"));
       return isNaN(d.getTime()) ? null : d;
     };
+
+    //LAST WORKING IMPLEMENTATION NOV 29, 2026
+    // const start = toDate(e?.event_start || e?.date);
+    // const end = toDate(e?.event_end || e?.call_time_end) || start;
+    // const now = new Date();
+    // if (start && now < start) {
+    //   // Sign-in window ([call time start, event start]) is already open.
+    //   const open = toDate(e?.call_time_start);
+    //   return open && now >= open ? "checkin" : "upcoming";
+    // }
+    // if (end && now > end) return "past";
+    // return "ongoing";
+
     const start = toDate(e?.event_start || e?.date);
-    const end = toDate(e?.event_end || e?.call_time_end) || start;
+    const baseEnd = toDate(e?.event_end) || start;
+    const end = baseEnd ? new Date(baseEnd) : null;
+    if (end) end.setHours(23, 59, 59, 999);
     const now = new Date();
-    if (start && now < start) {
-      // Sign-in window ([call time start, event start]) is already open.
-      const open = toDate(e?.call_time_start);
-      return open && now >= open ? "checkin" : "upcoming";
-    }
+    if (start && now < start) return "upcoming";
     if (end && now > end) return "past";
     return "ongoing";
   };
+
   const statusPillCls: Record<string, string> = {
     ongoing: "border-emerald-400/30 bg-emerald-400/10 text-emerald-300",
     checkin: "border-sky-400/30 bg-sky-400/10 text-sky-300",
@@ -176,7 +200,10 @@ export default function ScanView({ events, residents, memberships, loading = fal
   const RESULT_SECONDS = 5;
   const scanLockRef = useRef(false);
   const resultTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
   const [scanNote, setScanNote] = useState<{ kind: 'success' | 'error' | 'info'; text: string } | null>(null);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+
   const [scanAuto, setScanAuto] = useState(false);
   const [nextScanIn, setNextScanIn] = useState(0);
   // The camera keeps reporting a QR that stays in view. A code only counts as
@@ -331,11 +358,21 @@ export default function ScanView({ events, residents, memberships, loading = fal
       const d = new Date(String(raw).replace(" ", "T"));
       return isNaN(d.getTime()) ? null : d;
     };
+
+    //LAST WORKING IMPLEMENTATION NOV 29, 2026
+    // return (events ?? [])
+    //   .filter((e: any) => {
+    //     const effectiveEnd = e.call_time_end || e.event_end || e.event_start || e.date;
+    //     if (!effectiveEnd) return true;
+    //     return nowDateTimeStr <= effectiveEnd;
+    //   })
+
     return (events ?? [])
       .filter((e: any) => {
-        const effectiveEnd = e.call_time_end || e.event_end || e.event_start || e.date;
-        if (!effectiveEnd) return true;
-        return nowDateTimeStr <= effectiveEnd;
+        const rawEnd = e.event_end || e.event_start || e.date;
+        if (!rawEnd) return true;
+        const dateOnly = String(rawEnd).slice(0, 10);
+        return nowDateTimeStr <= `${dateOnly} 23:59:59`;
       })
       .sort((a: any, b: any) => {
         // Happening now first, then what's coming up -- nearest date first,
@@ -413,9 +450,19 @@ export default function ScanView({ events, residents, memberships, loading = fal
 
     fetchEventAttendance();
 
-    const savedMode = localStorage.getItem(`qr_mode_${eventId}`);
-    if (savedMode === "in" || savedMode === "out") setScanMode(savedMode);
-    else setScanMode("in");
+   const currentEv = (events ?? []).find((e: any) => String(e.id) === String(eventId));
+    const signOutStart = currentEv?.event_end ? new Date(String(currentEv.event_end).replace(" ", "T")) : null;
+    const isPastSignOutTime = !!signOutStart && !isNaN(signOutStart.getTime()) && new Date() >= signOutStart;
+
+
+    // if (isPastSignOutTime) {
+    //   setScanMode("out");
+    // } else {
+    //   const savedMode = localStorage.getItem(`qr_mode_${eventId}`);
+    //   setScanMode(savedMode === "in" || savedMode === "out" ? savedMode : "in");
+    // }
+
+    setScanMode(isPastSignOutTime ? "out" : "in");
 
   }, [eventId]);
 
@@ -437,15 +484,31 @@ export default function ScanView({ events, residents, memberships, loading = fal
     return t("statusIncomplete");
   };
 
+  //LAST WORKING IMPLEMENTATION NOV 29, 2026
   // "Not open yet" banner: sign-in opens at Call Time (if set), sign-out
   // opens at the event's End Time. Null means either no event selected, no
   // such boundary configured, or the window is already open.
+
+  // const windowNotYetOpen = React.useMemo(() => {
+  //   if (!selectedEvent) return null;
+  //   const openTime = scanMode === "in" ? selectedEvent.call_time_start : selectedEvent.event_end;
+  //   if (!openTime) return null;
+  //   return nowDateTimeStr < openTime ? openTime : null;
+  // }, [selectedEvent, scanMode, nowDateTimeStr]);
+
+  // Scanning opens at event_start and stays open through the end of the day.
   const windowNotYetOpen = React.useMemo(() => {
     if (!selectedEvent) return null;
-    const openTime = scanMode === "in" ? selectedEvent.call_time_start : selectedEvent.event_end;
+    const openTime = selectedEvent.event_start;
     if (!openTime) return null;
     return nowDateTimeStr < openTime ? openTime : null;
-  }, [selectedEvent, scanMode, nowDateTimeStr]);
+  }, [selectedEvent, nowDateTimeStr]);
+
+  // Sign-Out officially opens once Sign-Out Time (event_end) is reached.
+  const isSignOutOpen = React.useMemo(() => {
+    if (!selectedEvent?.event_end) return false;
+    return nowDateTimeStr >= selectedEvent.event_end;
+  }, [selectedEvent, nowDateTimeStr]);
 
   useEffect(() => {
     if (!selectedEvent) {
@@ -453,24 +516,32 @@ export default function ScanView({ events, residents, memberships, loading = fal
       setIsDeadlineActive(false);
       return;
     }
-    if (scanMode === "in") {
-      // Sign-in closes at the event's own Start Time -- the FULL
-      // datetime (event_start), not just its "HH:MM" time-of-day. Bare
-      // time-of-day comparisons don't know what DATE the event is on, so
-      // e.g. selecting a 6:00 PM event while it's 11:29 PM *today* looked
-      // like the deadline had already passed even for an event days away
-      // -- that's what was causing the sign-in/out modals to fire
-      // immediately and flip-flop the scan mode back and forth.
-      const derived = selectedEvent.event_start || "";
-      setClosingTime(derived);
-      setIsDeadlineActive(!!derived);
-    } else {
-      // Sign-out closes at Call Time End, if the event set one; otherwise
-      // there's no upper bound (matches the backend's fallback behavior).
-      const derived = selectedEvent.call_time_end || "";
-      setClosingTime(derived);
-      setIsDeadlineActive(!!derived);
-    }
+
+    //LAST WORKING IMPLEMENTATION NOV 29, 2026
+    // if (scanMode === "in") {
+    //   // Sign-in closes at the event's own Start Time -- the FULL
+    //   // datetime (event_start), not just its "HH:MM" time-of-day. Bare
+    //   // time-of-day comparisons don't know what DATE the event is on, so
+    //   // e.g. selecting a 6:00 PM event while it's 11:29 PM *today* looked
+    //   // like the deadline had already passed even for an event days away
+    //   // -- that's what was causing the sign-in/out modals to fire
+    //   // immediately and flip-flop the scan mode back and forth.
+    //   const derived = selectedEvent.event_start || "";
+    //   setClosingTime(derived);
+    //   setIsDeadlineActive(!!derived);
+    // } else {
+    //   // Sign-out closes at Call Time End, if the event set one; otherwise
+    //   // there's no upper bound (matches the backend's fallback behavior).
+    //   const derived = selectedEvent.call_time_end || "";
+    //   setClosingTime(derived);
+    //   setIsDeadlineActive(!!derived);
+    // }
+
+    // Elder-friendly rule: no strict closing window for Sign-In or Sign-Out.
+    // Both stay open through the end of the event day so slower-moving
+    // attendees are never locked out.
+    setClosingTime("");
+    setIsDeadlineActive(false);
   }, [selectedEvent, scanMode]);
 
   useEffect(() => {
@@ -511,31 +582,31 @@ export default function ScanView({ events, residents, memberships, loading = fal
     windowOpenBaseline.current = { key, wasClosed: !!windowNotYetOpen };
   }, [windowNotYetOpen, selectedEvent, scanMode]);
 
+  // Automatically switch from Sign In to Sign Out the moment the clock crosses
+  // Sign-Out Time (event_end). Once crossed, it will NOT force-switch again so
+  // staff can still toggle back to Sign In for late-arriving elderly attendees.
+  const wasBeforeSignOutRef = useRef<Record<string, boolean>>({});
   useEffect(() => {
-    if (!isDeadlineActive || !closingTime) return;
+    if (!selectedEvent?.event_end) return;
+    const signOutTarget = new Date(String(selectedEvent.event_end).replace(" ", "T"));
+    if (isNaN(signOutTarget.getTime())) return;
 
-    const timer = setInterval(() => {
+    const eventKey = String(selectedEvent.id);
+
+    const checkAutoSwitch = () => {
       const now = new Date();
-      const nowFullStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
-
-      if (nowFullStr >= closingTime) {
-        const expiredMode = scanMode;
-        setScan(null);
-        setScanMode(prev => prev === "in" ? "out" : "in");
-        setIsDeadlineActive(false);
-        setClosingTime("");
-        setIsCameraOn(false);
-
-        if (expiredMode === "in") {
-          showModal('timeout-in', t("signInClosedTitle"), t("signInClosedMessage"));
-        } else {
-          showModal('timeout-out', t("signOutClosedTitle"), t("signOutClosedMessage"));
-        }
+      if (now < signOutTarget) {
+        wasBeforeSignOutRef.current[eventKey] = true;
+      } else if (wasBeforeSignOutRef.current[eventKey]) {
+        wasBeforeSignOutRef.current[eventKey] = false;
+        setScanMode("out");
       }
-    }, 1000);
+    };
 
+    checkAutoSwitch();
+    const timer = setInterval(checkAutoSwitch, 1000);
     return () => clearInterval(timer);
-  }, [isDeadlineActive, closingTime, scanMode]);
+  }, [selectedEvent?.id, selectedEvent?.event_end]);
 
   // Shared resolver used by both the camera QR path and the Manual / Physical
   // ID path ("2 in 1" adviser recommendation) — looks a resident up by id,
@@ -915,12 +986,68 @@ export default function ScanView({ events, residents, memberships, loading = fal
           </div>
 
           <div className="p-5 space-y-5">
+            {checkInMethod === "camera" && (
+              bodyLoading && !isCameraOn ? cameraSkeleton : (
+                <div className="dash-tile rounded-[24px] p-4 sm:p-5">
+                  {isCameraOn ? (
+                    <div className="relative mx-auto h-64 w-full overflow-hidden rounded-2xl border border-white/15 bg-black shadow-lg sm:h-72">
+                      <Scanner
+                        onScan={(result) => {
+                          if (result && result.length > 0) {
+                            setCameraError(null);
+                            onCameraDecode(result[0].rawValue);
+                          }
+                        }}
+                        onError={(error) => {
+                          setCameraError(error?.message || "Camera error");
+                        }}
+                        constraints={{ facingMode: "environment", advanced: [{ focusMode: "continuous" } as any] }}
+                        sound={false}
+                        allowMultiple
+                        scanDelay={400}
+                        components={{ finder: false }}
+                        styles={{ container: { width: '100%', height: '100%' }, video: { objectFit: 'cover' } }}
+                      />
+                      <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                        <div className="relative h-44 w-44">
+                          <span className="absolute left-0 top-0 h-6 w-6 rounded-tl-xl border-l-4 border-t-4 border-sage-300" />
+                          <span className="absolute right-0 top-0 h-6 w-6 rounded-tr-xl border-r-4 border-t-4 border-sage-300" />
+                          <span className="absolute left-0 bottom-0 h-6 w-6 rounded-bl-xl border-l-4 border-b-4 border-sage-300" />
+                          <span className="absolute right-0 bottom-0 h-6 w-6 rounded-br-xl border-r-4 border-b-4 border-sage-300" />
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setIsCameraOn(false)}
+                        aria-label={t("closeCameraButton")}
+                        title={t("closeCameraButton")}
+                        className="absolute top-3 right-3 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur hover:bg-black/80"
+                      >
+                        <X className="h-5 w-5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setIsCameraOn(true)}
+                      disabled={!selectedEvent || !!windowNotYetOpen}
+                      className="btn-live-navy group inline-flex w-full items-center justify-between gap-3 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] py-2 pl-6 pr-2 text-base font-semibold !text-white shadow-md transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] active:scale-95 disabled:pointer-events-none disabled:opacity-50"
+                    >
+                      {t("openCameraButton")}
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15 transition-colors duration-500 group-hover:bg-white/25">
+                        <Camera className="h-5 w-5 text-white" />
+                      </span>
+                    </button>
+                  )}
+                </div>
+              )
+            )}
+
             {bodyLoading ? stepsSkeleton : (
             <div className="dash-tile space-y-4 rounded-[24px] p-4 sm:p-5">
               <div ref={eventDropdownRef} className="relative">
                 <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#2E8E82]">{t("selectEventStep1")}</label>
                 <button
-                  ref={eventBtnRef}
                   type="button"
                   onClick={() => setEventDropdownOpen((v) => !v)}
                   className="dash-card flex h-12 w-full items-center justify-between gap-2 rounded-full px-4 text-left text-[14px] sm:px-5 sm:text-[15px] transition hover:border-[#4FBEB0] focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/30"
@@ -932,8 +1059,8 @@ export default function ScanView({ events, residents, memberships, loading = fal
                   <ChevronDown className={`h-4 w-4 shrink-0 text-white/40 transition-transform ${eventDropdownOpen ? "rotate-180" : ""}`} />
                 </button>
 
-                <AnchoredMenu open={eventDropdownOpen} anchorRef={eventBtnRef} onClose={() => setEventDropdownOpen(false)} align="left" matchWidth role="listbox" className="rounded-2xl border border-white/10 bg-[#0A0E1A] shadow-2xl">
-                  <div>
+                {eventDropdownOpen && (
+                  <div className="absolute left-0 right-0 top-[calc(100%+6px)] z-30 rounded-2xl border border-white/10 bg-[#0A0E1A] shadow-2xl overflow-hidden">
                     <div className="flex items-center justify-between border-b border-white/10 bg-white/[0.05] px-4 py-2">
                       <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-white/50">
                         <span className="h-1.5 w-1.5 rounded-full bg-[#4FBEB0] animate-pulse" />
@@ -999,7 +1126,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
                       )}
                     </div>
                   </div>
-                </AnchoredMenu>
+                )}
               </div>
 
               <div>
@@ -1026,7 +1153,8 @@ export default function ScanView({ events, residents, memberships, loading = fal
                 </div>
               </div>
 
-              <div>
+              {/**LAST WORKING IMPLEMENTATION NOV 26, 2026 */}
+              {/* <div>
                 <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#2E8E82]">{t("scanModeStep3")}</label>
                 <div className="flex gap-2">
                   <button
@@ -1052,6 +1180,40 @@ export default function ScanView({ events, residents, memberships, loading = fal
                     {t("signOutWord")}
                   </button>
                 </div>
+              </div> */}
+
+              <div>
+                <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#2E8E82]">{t("scanModeStep3")}</label>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setScanMode("in")}
+                    className={`flex-1 rounded-full px-3 py-3 text-[14px] font-semibold transition-colors sm:text-[15px] ${
+                      scanMode === "in"
+                        ? "bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm hover:brightness-125"
+                        : "dash-card text-white/60 hover:text-white"
+                    }`}
+                  >
+                    {t("signInWord")}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setScanMode("out")}
+                    disabled={!isSignOutOpen}
+                    title={!isSignOutOpen && selectedEvent?.event_end ? `${t("opensAtLabel")} ${formatEventOptionDateTime(selectedEvent.event_end)}` : undefined}
+                    className={`flex-1 rounded-full px-3 py-3 text-[14px] font-semibold transition-colors sm:text-[15px] ${
+                      scanMode === "out"
+                        ? "bg-gold-400 text-[#08130F] shadow-sm hover:bg-gold-500"
+                        : !isSignOutOpen
+                          ? "dash-card text-white/30 cursor-not-allowed opacity-50"
+                          : "dash-card text-white/60 hover:text-white"
+                    }`}
+                  >
+                    {t("signOutWord")}
+                  </button>
+
+                </div>
               </div>
 
               <div className="pt-4 border-t border-white/10">
@@ -1063,86 +1225,29 @@ export default function ScanView({ events, residents, memberships, loading = fal
                 {/* Read-only -- this window comes from the event's own Start
                     Time / Call Time fields (set on the Events screen), not
                     typed in here each session. */}
-                <div className="dash-card rounded-full px-4 py-3 text-[14px] text-white sm:px-5 sm:text-[15px]">
+
+                {/**LAST WORKING IMPLEMENTATION NOV 26, 2026 */}
+
+                {/* <div className="dash-card rounded-full px-4 py-3 text-[14px] text-white sm:px-5 sm:text-[15px]">
                   {windowNotYetOpen
                     ? `${t("opensAtLabel")} ${formatEventOptionDateTime(windowNotYetOpen) || windowNotYetOpen}`
                     : closingTime
                       ? `${t("closesAtLabel")} ${formatEventOptionDateTime(closingTime) || closingTime}`
+                      : t("noClosingTimeSet")}
+                </div> */}
+
+                <div className="dash-card rounded-full px-4 py-3 text-[14px] text-white sm:px-5 sm:text-[15px]">
+                  {windowNotYetOpen
+                    ? `${t("opensAtLabel")} ${formatEventOptionDateTime(windowNotYetOpen) || windowNotYetOpen}`
+                    : selectedEvent
+                      ? `${t("closesAtLabel")} ${formatEventOptionDateTime(`${String(selectedEvent.event_end || selectedEvent.event_start || selectedEvent.date).slice(0, 10)} 23:59:00`)}`
                       : t("noClosingTimeSet")}
                 </div>
               </div>
             </div>
             )}
 
-            {bodyLoading && !(checkInMethod === "camera" && isCameraOn) ? cameraSkeleton : checkInMethod === "camera" ? (
-              <div>
-                {isCameraOn ? (
-                  <Portal><div className="fixed inset-0 z-[70] bg-black">
-                    <Scanner
-                      onScan={(result) => {
-                        if (result && result.length > 0) {
-                          onCameraDecode(result[0].rawValue);
-                        }
-                      }}
-                      onError={(error) => {
-                        console.log("Camera error:", error?.message);
-                      }}
-                      constraints={{ facingMode: "environment", advanced: [{ focusMode: "continuous" } as any] }}
-                      sound={false}
-                      // Keep reporting a code that stays in front of the camera
-                      // (by default the scanner reports it once and then stays
-                      // silent until it leaves view, which made a re-scan of the
-                      // same QR look "stuck"). The 5-second lock in
-                      // handleQRCodeScan stops this from double-recording.
-                      allowMultiple
-                      scanDelay={400}
-                      components={{ finder: true }}
-                      styles={{ container: { width: '100%', height: '100%' }, video: { objectFit: 'cover' } }}
-                    />
-                    <div className="absolute top-4 left-4 inline-flex items-center gap-1.5 rounded-full bg-black/60 px-3 py-1 text-sm font-bold uppercase tracking-wide text-white backdrop-blur">
-                      <span className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" /> {t("cameraScanLabel")}
-                    </div>
-                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                      <div className="relative h-56 w-56">
-                        <span className="absolute left-0 top-0 h-8 w-8 rounded-tl-xl border-l-4 border-t-4 border-sage-300" />
-                        <span className="absolute right-0 top-0 h-8 w-8 rounded-tr-xl border-r-4 border-t-4 border-sage-300" />
-                        <span className="absolute left-0 bottom-0 h-8 w-8 rounded-bl-xl border-l-4 border-b-4 border-sage-300" />
-                        <span className="absolute right-0 bottom-0 h-8 w-8 rounded-br-xl border-r-4 border-b-4 border-sage-300" />
-                      </div>
-                    </div>
-                    <div className="absolute bottom-5 left-1/2 -translate-x-1/2 flex w-[90%] max-w-[300px] flex-col items-center gap-1.5 z-10">
-                      <div className="rounded-full bg-black/70 px-4 py-1.5 text-sm font-semibold text-white backdrop-blur">
-                        {t("scanningForQr")}
-                      </div>
-                      <div className="rounded-xl bg-black/50 px-4 py-1.5 text-center text-sm text-white/80 backdrop-blur">
-                        <span className="font-semibold text-white">{t("blurryLabel")}</span> {t("movePhoneCloserNote")}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setIsCameraOn(false)}
-                      aria-label={t("closeCameraButton")}
-                      title={t("closeCameraButton")}
-                      className="absolute right-4 top-4 z-20 flex h-11 w-11 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur transition hover:bg-black/80 active:scale-95"
-                    >
-                      <X className="h-5 w-5" />
-                    </button>
-                  </div></Portal>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setIsCameraOn(true)}
-                    disabled={!isDeadlineActive}
-                    className="btn-live-navy group inline-flex w-full items-center justify-between gap-3 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] py-2 pl-6 pr-2 text-base font-semibold !text-white shadow-md transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] active:scale-95 disabled:pointer-events-none disabled:opacity-50"
-                  >
-                    {t("openCameraButton")}
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15 transition-colors duration-500 group-hover:bg-white/25">
-                      <Camera className="h-5 w-5 text-white" />
-                    </span>
-                  </button>
-                )}
-              </div>
-            ) : (
+            {checkInMethod === "manual" && (
               // Adviser recommendation: "2 in 1 — Text/physical QR ID" manual lookup
               <div className="dash-tile rounded-[24px] min-h-[380px] p-5">
                 <div className="flex items-center gap-2 font-bold text-white mb-3">

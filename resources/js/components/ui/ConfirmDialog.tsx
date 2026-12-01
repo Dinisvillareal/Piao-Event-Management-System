@@ -1,6 +1,7 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import Portal from "./Portal";
+import { announceOverlayOpen } from "../../lib/overlayBus";
 
 type Tone = "brand" | "danger" | "warning";
 
@@ -64,6 +65,7 @@ export default function ConfirmDialog({
   size = "md",
 }: ConfirmDialogProps) {
   const { t } = useLanguage();
+  useEffect(() => { if (open) announceOverlayOpen(); }, [open]);
   if (!open) return null;
   const styles = dark ? TONE_STYLES_DARK[tone] : TONE_STYLES[tone];
   return (

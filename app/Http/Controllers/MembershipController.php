@@ -36,14 +36,15 @@ class MembershipController extends Controller
                 $like = Paged::like($word);
                 $query->where(fn ($q) => $q->whereRaw('LOWER(name) LIKE ?', [$like])->orWhereRaw("LOWER(COALESCE(description, '')) LIKE ?", [$like]));
             }
-            $paginator = $query->orderBy('id')->paginate(Paged::perPage($request, 6), ['*'], 'page', Paged::page($request));
+            // A to Z by name (id breaks ties) so the cards always come in the same, predictable order.
+            $paginator = $query->orderByRaw('LOWER(name) asc')->orderBy('id')->paginate(Paged::perPage($request, 6), ['*'], 'page', Paged::page($request));
 
             return response()->json(Paged::body($paginator, $paginator->getCollection()->values(), [
                 'all_total' => Membership::withoutTrashed()->where('is_active', true)->count(),
             ]));
         }
 
-        $memberships = $query->get();
+        $memberships = $query->orderByRaw('LOWER(name) asc')->orderBy('id')->get();
         // eligible_gender is a plain enum column (no relation to eager-load)
         
         return response()->json($memberships);

@@ -117,6 +117,7 @@ const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padSt
 
 /** Week card: a dark teal header band with a little timeline, then the week's dates as big date blocks. Click a day to filter the list to it, click again to clear. */
 function WeekStrip({ days, selected, onSelect, locale }: { days: Record<string, number>; selected: string; onSelect: (key: string) => void; locale: string }) {
+  const { t } = useLanguage();
   const startOfWeek = (d: Date) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
   const [start, setStart] = useState(() => startOfWeek(selected ? new Date(`${selected}T00:00:00`) : new Date()));
   const todayKey = dayKey(new Date());
@@ -140,9 +141,9 @@ function WeekStrip({ days, selected, onSelect, locale }: { days: Record<string, 
             <h2 className="truncate font-display text-xl font-extrabold capitalize tracking-tight text-white sm:text-2xl">{label}</h2>
           </div>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => setStart(startOfWeek(new Date()))} className={`${glass} px-4 text-xs font-bold`}>Today</button>
-            <button type="button" onClick={() => shift(-1)} aria-label="Previous week" className={`${glass} w-10`}><ChevronLeft className="h-4 w-4" /></button>
-            <button type="button" onClick={() => shift(1)} aria-label="Next week" className={`${glass} w-10`}><ChevronRight className="h-4 w-4" /></button>
+            <button type="button" onClick={() => setStart(startOfWeek(new Date()))} className={`${glass} px-4 text-xs font-bold`}>{t("todayLabel")}</button>
+            <button type="button" onClick={() => shift(-1)} aria-label={t("prevWeekAria")} className={`${glass} w-10`}><ChevronLeft className="h-4 w-4" /></button>
+            <button type="button" onClick={() => shift(1)} aria-label={t("nextWeekAria")} className={`${glass} w-10`}><ChevronRight className="h-4 w-4" /></button>
           </div>
         </div>
         <div className="relative mt-4 flex items-center">
@@ -999,6 +1000,12 @@ export function EventsView({
 
     if (!newEvent.date) {
       setErrorMessage(t("eventDateRequiredError"));
+      setShowErrorModal(true);
+      return;
+    }
+
+    if (!newEvent.location.trim()) {
+      setErrorMessage(t("eventLocationRequiredError"));
       setShowErrorModal(true);
       return;
     }
