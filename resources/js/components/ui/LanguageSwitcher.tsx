@@ -3,6 +3,7 @@ import Portal from "./Portal";
 import { Check, ChevronDown, Languages } from "lucide-react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { LANGUAGES, LanguageCode } from "../../i18n/translations";
+import { useCloseOnOverlay } from "../../lib/overlayBus";
 
 interface LanguageSwitcherProps {
   userId?: string | number;
@@ -14,6 +15,7 @@ interface LanguageSwitcherProps {
 export default function LanguageSwitcher({ userId, className = "", grouped = false }: LanguageSwitcherProps) {
   const { language, setLanguage, t } = useLanguage();
   const [open, setOpen] = useState(false);
+  useCloseOnOverlay(open, () => setOpen(false));
   const [activeIndex, setActiveIndex] = useState(() =>
     Math.max(0, LANGUAGES.findIndex((l) => l.code === language))
   );
@@ -39,18 +41,6 @@ export default function LanguageSwitcher({ userId, className = "", grouped = fal
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
     };
-  }, [open]);
-
-  // Close when clicking outside the trigger/panel.
-  useEffect(() => {
-    if (!open) return;
-    const handleClick = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (rootRef.current?.contains(target) || listRef.current?.contains(target)) return;
-      setOpen(false);
-    };
-    document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
   }, [open]);
 
   // Keyboard users land on the list as soon as it opens.
@@ -117,7 +107,7 @@ export default function LanguageSwitcher({ userId, className = "", grouped = fal
           tabIndex={-1}
           onKeyDown={handleListKeyDown}
           style={{ top: pos.top, right: pos.right }}
-          className="fixed z-[300] min-w-[10rem] overflow-hidden rounded-2xl border border-white/10 bg-[#0A0E1A] py-1 shadow-xl outline-none"
+          className="fixed z-[10040] min-w-[10rem] overflow-hidden rounded-2xl border border-white/10 bg-[#0A0E1A] py-1 shadow-xl outline-none"
         >
           {LANGUAGES.map((l, i) => {
             const selected = l.code === language;

@@ -11,6 +11,7 @@ import FilterBar, { type ExtraChip } from "../../../components/ui/FilterBar";
 import QuickTabs from "../../../components/ui/QuickTabs";
 import SpeedDial from "../../../components/ui/SpeedDial";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog";
+import ArchiveReasonDialog from "../../../components/ui/ArchiveReasonDialog";
 import StatusModal from "../../../components/ui/StatusModal";
 import NumberStepper from "../../../components/ui/NumberStepper";
 import PhotoAttachment from "../../../components/ui/PhotoAttachment";
@@ -431,10 +432,12 @@ export default function InventoryView() {
   };
 
 
-  const handleDelete = async () => {
-    if (deleteId === null) return;
+  const [archivingItem, setArchivingItem] = useState(false);
+  const handleDelete = async (reason: string) => {
+    if (deleteId === null || archivingItem) return;
+    setArchivingItem(true);
     try {
-      await api.delete(`/inventory/${deleteId}`);
+      await api.delete(`/inventory/${deleteId}`, { data: { reason } });
       setDeleteId(null);
       setSuccessMessage(t("itemDeletedSuccess"));
       fetchItems();
@@ -442,6 +445,8 @@ export default function InventoryView() {
     } catch (e) {
       setDeleteId(null);
       setError(apiErrorMessage(e, t("deleteItemFailed")));
+    } finally {
+      setArchivingItem(false);
     }
   };
 
@@ -869,10 +874,10 @@ export default function InventoryView() {
 
       {/* Unsaved-changes guard for the Add/Edit Item modal */}
       {showFormCancelConfirm && (
-        <Portal><div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-[60] px-4" onClick={() => setShowFormCancelConfirm(false)}>
+        <Portal><div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-[60] px-4">
           <div className="bg-[#0A0E1A] border border-white/10 rounded-[30px] w-full max-w-md p-6 shadow-2xl text-center max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-3 text-[#4FBEB0] flex justify-center"><AlertTriangle size={40} /></div>
-            <h3 className="text-xl font-bold text-white mb-3">{t("unsavedChangesTitle")}</h3>
+            <div className="mb-3 text-gold-300 flex justify-center"><AlertTriangle size={40} /></div>
+            <h3 className="text-xl font-bold text-gold-300 mb-3">{t("unsavedChangesTitle")}</h3>
             <p className="text-white/50 mb-5">{t("unsavedChangesMessage")}</p>
             <div className="flex justify-center gap-4">
               <button onClick={() => setShowFormCancelConfirm(false)} className="px-5 py-2.5 rounded-full border border-white/15 text-white hover:bg-white/10 transition">{t("stayButton")}</button>
@@ -881,7 +886,7 @@ export default function InventoryView() {
                   setShowFormCancelConfirm(false);
                   closeForm();
                 }}
-                className="px-5 py-2.5 rounded-full bg-sage-700 text-white hover:bg-sage-800 transition"
+                className="px-5 py-2.5 rounded-full bg-gold-400 hover:bg-gold-300 text-black font-semibold shadow-sm transition"
               >
                 {t("discardCloseButton")}
               </button>
@@ -910,19 +915,15 @@ export default function InventoryView() {
         />
       )}
 
-      {deleteId !== null && (
-        <Portal><div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-[70] px-4">
-          <div className="bg-[#0A0E1A] border border-white/10 rounded-[30px] w-full max-w-md p-6 shadow-2xl text-center max-h-[85vh] overflow-y-auto">
-            <div className="mb-3 text-red-400 flex justify-center"><Trash2 size={36} /></div>
-            <h3 className="text-lg font-bold text-red-400 mb-2">{t("removeItemConfirmTitle")}</h3>
-            <p className="text-sm text-white/50 mb-6">{t("removeItemConfirmBody")}</p>
-            <div className="flex justify-center gap-3">
-              <button onClick={() => setDeleteId(null)} className="px-5 py-2 rounded-full border border-white/15 text-white hover:bg-white/10 transition">{t("cancelLabel")}</button>
-              <button onClick={handleDelete} className="px-5 py-2 rounded-full bg-red-500 text-white hover:bg-red-600 transition">{t("yesRemove")}</button>
-            </div>
-          </div>
-        </div></Portal>
-      )}
+      <ArchiveReasonDialog
+        open={deleteId !== null}
+        mode="archive"
+        busy={archivingItem}
+        subject={items.find((i: any) => i.id === deleteId)?.name}
+        z={10000}
+        onCancel={() => setDeleteId(null)}
+        onConfirm={handleDelete}
+      />
 
       {/* Confirm-before-save step: shown on top of the open form when
           Add/Update is clicked, so the request only fires once the user

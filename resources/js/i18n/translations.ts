@@ -17,6 +17,7 @@ import { lostFoundTranslations } from "./locales/lostFound";
 import { photoViewerTranslations } from "./locales/photoViewer";
 import { recoveryPrintTranslations } from "./locales/recoveryPrint";
 import { activityExportTranslations } from "./locales/activityExport";
+import { activityLabelTranslations } from "./locales/activityLabels";
 
 export type LanguageCode = "en" | "tl" | "ceb";
 
@@ -91,6 +92,7 @@ export const translations: Dict = {
   editReturnHint: { en: "Fix the quantity or replace the photo right here -- nothing to undo and no new photo needed.", tl: "Ayusin ang dami o palitan ang larawan dito mismo -- walang kailangang i-undo at hindi kailangan ng bagong larawan.", ceb: "Ayuha ang kadaghan o ilisi ang hulagway diri mismo -- walay i-undo ug dili na kinahanglan og bag-ong hulagway." },
   returnedQtyLabel: { en: "Quantity returned", tl: "Dami na naibalik", ceb: "Kadaghan nga gibalik" },
   returnedQtyRangeHint: { en: "Between 1 and {max}", tl: "Mula 1 hanggang {max}", ceb: "Gikan 1 hangtod {max}" },
+  returnTilePending: { en: "{n} pending", tl: "{n} nakabinbin", ceb: "{n} gipaabot" },
   editMovesBackHint: { en: "{n} will move back to Pending Returns.", tl: "Babalik sa Hinihintay na Isauli ang {n}.", ceb: "Mobalik sa Gipaabot nga Ibalik ang {n}." },
   editReleasesMoreHint: { en: "{n} more will be released from the event's pending items.", tl: "May {n} pang ire-release mula sa nakabinbing item ng kaganapan.", ceb: "Naay {n} pa nga i-release gikan sa gipaabot nga item sa kalihokan." },
   evidencePhotoLabel: { en: "Evidence photo", tl: "Larawan bilang ebidensya", ceb: "Hulagway isip ebidensya" },
@@ -103,6 +105,7 @@ export const translations: Dict = {
   moveBackConfirmLabel: { en: "Yes, Move Back", tl: "Oo, Ibalik", ceb: "Oo, Ibalik" },
   editReturnSuccessTitle: { en: "Return Updated", tl: "Na-update ang Pagsasauli", ceb: "Na-update ang Pagbalik" },
   editReturnSuccessMessage: { en: "The return of {item} for \"{event}\" has been updated.", tl: "Na-update ang pagsasauli ng {item} para sa \"{event}\".", ceb: "Na-update ang pagbalik sa {item} alang sa \"{event}\"." },
+  editReturnSavedMessage: { en: "Changes saved successfully. The return of {item} for \"{event}\" is now up to date.", tl: "Matagumpay na na-save ang mga pagbabago. Napapanahon na ang pagsasauli ng {item} para sa \"{event}\".", ceb: "Malampuson nga na-save ang mga kausaban. Updated na ang pagbalik sa {item} alang sa \"{event}\"." },
   editMovedBackMessage: { en: "{qty}x {item} moved back to Pending Returns.", tl: "Ang {qty}x {item} ay ibinalik sa Hinihintay na Isauli.", ceb: "Ang {qty}x {item} gibalik sa Gipaabot nga Ibalik." },
   editReturnFailedMessage: { en: "Could not update this return. Please try again.", tl: "Hindi ma-update ang pagsasauling ito. Pakisubukang muli.", ceb: "Dili ma-update kini nga pagbalik. Palihug sulayi pag-usab." },
   saveChangesLabel: { en: "Save Changes", tl: "I-save ang Mga Pagbabago", ceb: "I-save ang Mga Giusab" },
@@ -158,6 +161,8 @@ export const translations: Dict = {
   signOut: { en: "Sign out", tl: "Mag-sign out", ceb: "Mag-sign out" },
   staffConsole: { en: "Staff Console", tl: "Panel ng Kawani", ceb: "Panel sa Kawani" },
   memberArea: { en: "Member Area", tl: "Bahagi ng Miyembro", ceb: "Bahin sa Miyembro" },
+  eventRemovedLabel: { en: "Event was removed", tl: "Inalis ang kaganapan", ceb: "Gikuha ang kalihokan" },
+  headStaffConsole: { en: "Head Staff Console", tl: "Panel ng Head Staff", ceb: "Panel sa Head Staff" },
   memberRole: { en: "Member · Resident", tl: "Miyembro · Residente", ceb: "Miyembro · Residente" },
 
   // Member: Dashboard
@@ -585,7 +590,7 @@ export const translations: Dict = {
   actDocHowTitle: { en: "How to activate your account", tl: "Paano i-activate ang account mo", ceb: "Unsaon pag-activate sa imong account" },
   actDocStep1: { en: "Open the PiaoConnect sign-in page and choose “Activate my account”.", tl: "Buksan ang sign-in page ng PiaoConnect at piliin ang “I-activate ang account ko”.", ceb: "Ablihi ang sign-in page sa PiaoConnect ug pilia ang “I-activate akong account”." },
   actDocStep2: { en: "Enter your user code and the activation code above.", tl: "Ilagay ang user code at ang activation code sa itaas.", ceb: "Isulod ang imong user code ug ang activation code sa ibabaw." },
-  actDocStep3: { en: "Choose your own password (at least 12 characters).", tl: "Pumili ng sarili mong password (hindi bababa sa 12 na character).", ceb: "Pagpili og imong kaugalingong password (labing menos 12 ka character)." },
+  actDocStep3: { en: "Choose your own password (at least 8 characters).", tl: "Pumili ng sarili mong password (hindi bababa sa 8 na character).", ceb: "Pagpili og imong kaugalingong password (labing menos 8 ka character)." },
   actDocStep4: { en: "Sign in with your user code and your new password.", tl: "Mag-sign in gamit ang user code at bagong password.", ceb: "Sulod gamit ang imong user code ug bag-ong password." },
   actDocNotice: { en: "Confidential. This code can be used once and stops working after the date above. Five wrong tries cancel it. Barangay staff will never ask for your password. Do not share this slip.", tl: "Kumpidensyal. Isang beses lang magagamit ang code na ito at hindi na gagana pagkatapos ng petsa sa itaas. Limang maling subok ay kakanselahin ito. Hindi hihingin ng staff ng barangay ang password mo. Huwag ibahagi ang slip na ito.", ceb: "Kompidensyal. Makausa ra magamit kini nga code ug dili na molihok human sa petsa sa ibabaw. Lima ka sayop nga pagsulay mokansela niini. Dili pangayoon sa staff sa barangay ang imong password. Ayaw ihatag kini nga slip." },
   actDocStaffSig: { en: "Issued by (Barangay Staff)", tl: "Inisyu ni (Staff ng Barangay)", ceb: "Gi-isyu ni (Staff sa Barangay)" },
@@ -1468,6 +1473,17 @@ export const translations: Dict = {
   bracketLabelPlaceholder: { en: "Label (e.g. Teen)", tl: "Label (hal. Teen)", ceb: "Label (pananglitan Teen)" },
   minAgePlaceholder: { en: "Min age", tl: "Pinakamababang edad", ceb: "Kinaubsan nga edad" },
   maxAgeOpenEndedPlaceholder: { en: "Max age (blank = no limit)", tl: "Pinakamataas na edad (blangko = walang limitasyon)", ceb: "Kinatas-an nga edad (blangko = walay limit)" },
+  bracketLabelField: { en: "Label", tl: "Label", ceb: "Label" },
+  bracketLabelExample: { en: "e.g. Teen", tl: "hal. Teen", ceb: "pananglitan Teen" },
+  minAgeField: { en: "Min age", tl: "Pinakamababang edad", ceb: "Kinaubsan nga edad" },
+  minAgeExample: { en: "e.g. 13", tl: "hal. 13", ceb: "pananglitan 13" },
+  maxAgeField: { en: "Max age", tl: "Pinakamataas na edad", ceb: "Kinatas-an nga edad" },
+  maxAgeExample: { en: "No limit", tl: "Walang limitasyon", ceb: "Walay limit" },
+  maxAgeHintText: { en: "Leave blank for no upper limit.", tl: "Iwanang blangko kung walang limitasyon.", ceb: "Pabiyaa nga blangko kung walay limit." },
+  statusLabelField: { en: "Status label", tl: "Label ng status", ceb: "Label sa status" },
+  statusExampleDivorced: { en: "e.g. Divorced", tl: "hal. Divorced", ceb: "pananglitan Divorced" },
+  statusExampleSolo: { en: "e.g. Solo Parent", tl: "hal. Solo Parent", ceb: "pananglitan Solo Parent" },
+  statusCategoryField: { en: "Category", tl: "Kategorya", ceb: "Kategorya" },
   editCivilStatusLabel: { en: "Edit Civil Status", tl: "I-edit ang Civil Status", ceb: "I-edit ang Civil Status" },
   addCivilStatusLabel: { en: "Add Civil Status", tl: "Magdagdag ng Civil Status", ceb: "Pagdugang og Civil Status" },
   editCurrentStatusLabel: { en: "Edit Current Status", tl: "I-edit ang Current Status", ceb: "I-edit ang Current Status" },
@@ -1865,6 +1881,7 @@ export const translations: Dict = {
   timeAlreadyPassedError: { en: "That time has already passed today. Please pick a later time.", tl: "Lumipas na ang oras na iyon ngayong araw. Pumili ng mas huling oras.", ceb: "Milabay na ang oras karon nga adlaw. Palihug pili og mas ulahi nga oras." },
   setEndTimeFirstHint: { en: "Set End Time first", tl: "Itakda muna ang End Time", ceb: "I-set una ang End Time" },
   eventDateRequiredError: { en: "Please select an event date.", tl: "Pumili ng petsa ng kaganapan.", ceb: "Pili og petsa sa kalihokan." },
+  eventLocationRequiredError: { en: "Location (venue) is required. Type where the event will be held, for example Barangay Hall.", tl: "Kailangan ang lokasyon (lugar). Ilagay kung saan gaganapin ang kaganapan, halimbawa Barangay Hall.", ceb: "Gikinahanglan ang lokasyon (lugar). Isulat kung asa ipahigayon ang kalihokan, pananglitan Barangay Hall." },
   // Custom, on-brand replacements for the browser's own native "Please
   // enter a valid value" popup -- every number field below now runs its
   // own check (see noValidate on each form) and shows one of these
@@ -1939,6 +1956,9 @@ export const translations: Dict = {
   signOutClosedSuffix: { en: "-- sign-out is no longer available for this event.", tl: "-- hindi na available ang sign-out para sa event na ito.", ceb: "-- dili na available ang sign-out alang niini nga event." },
   allDatesLabel: { en: "All dates", tl: "Lahat ng petsa", ceb: "Tanang petsa" },
   todayLabel: { en: "Today", tl: "Ngayon", ceb: "Karon" },
+  prevWeekAria: { en: "Previous week", tl: "Nakaraang linggo", ceb: "Miaging semana" },
+  nextWeekAria: { en: "Next week", tl: "Susunod na linggo", ceb: "Sunod nga semana" },
+  mainNavAria: { en: "Main", tl: "Pangunahin", ceb: "Pangunang menu" },
   dateRangeThisWeek: { en: "This Week", tl: "Ngayong Linggo", ceb: "Karong Semana" },
   thisMonthLabel: { en: "This Month", tl: "Ngayong Buwan", ceb: "Karong Bulan" },
   thisYearLabel: { en: "This Year", tl: "Ngayong Taon", ceb: "Karong Tuig" },
@@ -1961,6 +1981,7 @@ export const translations: Dict = {
   ...photoViewerTranslations,
   ...recoveryPrintTranslations,
   ...activityExportTranslations,
+  ...activityLabelTranslations,
 
 };
 

@@ -65,6 +65,7 @@ import DefaultAvatar from "../../../components/ui/DefaultAvatar";
 import { useLanguage } from "../../../i18n/LanguageContext";
 
 import { tc } from "../../../lib/contentTranslations";
+import ArchiveReasonDialog from "../../../components/ui/ArchiveReasonDialog";
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface Membership {
   id: number;
@@ -437,6 +438,7 @@ export default function ResidentsView({ isHeadStaff = false }: { isHeadStaff?: b
     return key ? key.charAt(0).toUpperCase() + key.slice(1) : "";
   };
   const [deleteRecord, setDeleteRecord] = useState<string | null>(null);
+  const [archivingResident, setArchivingResident] = useState(false);
   const [showDeleteSuccess, setShowDeleteSuccess] = useState(false);
   const [showUpdateSuccess, setShowUpdateSuccess] = useState(false);
   const [showAddSuccess, setShowAddSuccess] = useState(false);
@@ -1302,19 +1304,25 @@ export default function ResidentsView({ isHeadStaff = false }: { isHeadStaff?: b
   };
 
   // ─── DELETE ───────────────────────────────────────────────────────────────
-const handleDeleteResident = async () => {
-  if (!deleteRecord) return;
+const handleDeleteResident = async (reason: string) => {
+  if (!deleteRecord || archivingResident) return;
+  setArchivingResident(true);
   const rec = residentsData.find((r) => r.id === deleteRecord);
   if (!rec) return;
   try {
     const res = await fetch(`/users/${rec.real_id}`, {
       method: "DELETE",
-      headers: { Accept: "application/json", "X-CSRF-TOKEN": csrfToken() },
+      headers: { Accept: "application/json", "Content-Type": "application/json", "X-CSRF-TOKEN": csrfToken() },
+      body: JSON.stringify({ reason }),
     });
 
     if (!res.ok) {
       const body = await safeParseJson(res);
       console.error("Delete error:", body.message || res.statusText);
+      // Say why it was refused (e.g. the Head Staff can't be archived) instead of closing silently.
+      setDeleteRecord(null);
+      setApiErrorTitle(t("errorTitle"));
+      setApiError(body?.message || t("loadResidentsFailed"));
       return;
     }
 
@@ -1336,6 +1344,8 @@ const handleDeleteResident = async () => {
     }
   } catch (e) {
     console.error("Delete error:", e);
+  } finally {
+    setArchivingResident(false);
   }
 };
 
@@ -2669,7 +2679,7 @@ const handleDeleteResident = async () => {
             {showQrPanel && (
               <Portal><div
                 className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[60] flex flex-col items-center justify-center px-4 py-6"
-                onClick={() => setShowQrPanel(false)}
+               
               >
                 <div className="text-center max-w-2xl w-full" onClick={(e) => e.stopPropagation()}>
                   {/* Hi-res QR, off-screen, used only to paint the ID card */}
@@ -2697,11 +2707,11 @@ const handleDeleteResident = async () => {
                                     <div className="flex items-center justify-center gap-3">
                     <button
                       onClick={() => setShowQrDownloadConfirm(true)}
-                      className="group inline-flex min-w-[240px] items-center justify-center gap-4 rounded-full border border-[#E5E7EB] bg-white pl-6 pr-1.5 py-1.5 text-base font-semibold text-[#1A1A1A] shadow-sm transition-all duration-300 ease-out hover:bg-[#F3F4F6] hover:shadow-md"
+                      className="group inline-flex min-w-[240px] items-center justify-center gap-4 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] btn-live-navy pl-6 pr-1.5 py-1.5 text-base font-semibold !text-white shadow-sm transition-all duration-300 ease-out hover:border-[#274A77] hover:bg-[#274A77] hover:shadow-md"
                     >
                       {t("downloadLabel")}
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F3F4F6] transition-colors duration-300 ease-out group-hover:bg-white">
-                        <Download className="h-4 w-4 text-[#1A1A1A]" />
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/20 transition-colors duration-300 ease-out group-hover:bg-white/30">
+                        <Download className="h-4 w-4 text-white" />
                       </span>
                     </button>
                     <button
@@ -2758,7 +2768,7 @@ const handleDeleteResident = async () => {
       {showAddForm && createPortal(
         <>
         <SlideOutGhost />
-        <div className="staff-drawer-backdrop bg-black/80 z-50" onClick={handleCancelAdd} />
+        <div className="staff-drawer-backdrop bg-black/80 z-50" />
         <div className="resident-form-panel slide-over-in staff-drawer-panel fixed z-50 bg-[#0A0E1A] overflow-y-auto">
           <img
             src="/logo-removebg-preview.png"
@@ -3062,7 +3072,7 @@ const handleDeleteResident = async () => {
       {editRecord && editingResident && createPortal(
         <>
         <SlideOutGhost />
-        <div className="staff-drawer-backdrop bg-black/80 z-50" onClick={handleCancelEdit} />
+        <div className="staff-drawer-backdrop bg-black/80 z-50" />
         <div className="resident-form-panel slide-over-in staff-drawer-panel fixed z-50 bg-[#0A0E1A] overflow-y-auto">
           <img
             src="/logo-removebg-preview.png"
@@ -3450,7 +3460,7 @@ const handleDeleteResident = async () => {
         // the page moved to the dark theme.
         <Portal><div
           className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-[60] px-4"
-          onClick={() => !addHouseholdSaving && setShowAddHousehold(false)}
+         
         >
           <div
             className="bg-[#0A0E1A] border border-white/10 rounded-[30px] w-full max-w-xl p-6 shadow-2xl max-h-[90vh] overflow-y-auto"
@@ -3513,22 +3523,18 @@ const handleDeleteResident = async () => {
         </div></Portal>
       )}
 
-      {deleteRecord && (
-        <Portal><div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-[90] px-4">
-          <div className="bg-[#0A0E1A] border border-white/10 rounded-[30px] w-full max-w-md p-6 shadow-2xl text-center max-h-[85vh] overflow-y-auto">
-             <div className="mb-4 text-red-400 flex justify-center"><svg width="40" height="40" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg></div>
-            <h3 className="text-xl font-bold text-red-400 mb-3">{t("confirmDeletionTitle")}</h3>
-            <p className="text-[15px] text-white/50 mb-5">{t("moveToTrashConfirm")}</p>
-            <div className="flex justify-center gap-4">
-              <button onClick={() => setDeleteRecord(null)} className="px-5 py-2.5 rounded-full border border-white/15 text-white hover:bg-white/10 transition">{t("cancel")}</button>
-              <button onClick={handleDeleteResident} className="px-5 py-2.5 rounded-full bg-red-500 text-white hover:bg-red-600 transition">{t("yesDeleteButton")}</button>
-            </div>
-          </div>
-        </div></Portal>
-      )}
+      <ArchiveReasonDialog
+        open={!!deleteRecord}
+        mode="archive"
+        busy={archivingResident}
+        subject={(() => { const r = residentsData.find((x) => x.id === deleteRecord); return r ? [r.firstName, r.lastName].filter(Boolean).join(" ") : ""; })()}
+        z={10000}
+        onCancel={() => setDeleteRecord(null)}
+        onConfirm={handleDeleteResident}
+      />
 
       {exportDialog && (
-        <Portal><div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 px-4 py-6 backdrop-blur-sm" onClick={() => !exporting && setExportDialog(null)}>
+        <Portal><div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 px-4 py-6 backdrop-blur-sm">
           <div
             className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-[30px] border border-white/10 bg-[#0A0E1A] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
@@ -3689,7 +3695,7 @@ const handleDeleteResident = async () => {
         const steps = [t("acctCreateStep1"), t("acctCreateStep2"), t("acctCreateStep3")];
         return (
           <Portal>
-            <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/80 px-4 backdrop-blur-sm" onClick={() => !addAccountBusy && setAddAccountFor(null)}>
+            <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/80 px-4 backdrop-blur-sm">
               <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-[28px] border border-white/10 bg-[#0A0E1A] p-7 shadow-2xl sm:p-8" onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex items-center gap-3">
@@ -3789,8 +3795,8 @@ const handleDeleteResident = async () => {
       {showCancelConfirm && (
         <Portal><div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-[90] px-4">
           <div className="bg-[#0A0E1A] border border-white/10 rounded-[30px] w-full max-w-md p-6 shadow-2xl text-center max-h-[85vh] overflow-y-auto">
-            <div className="mb-3 text-[#4FBEB0] flex justify-center"><AlertTriangle size={40} /></div>
-            <h3 className="text-xl font-bold text-white mb-3">{t("unsavedChangesTitle")}</h3>
+            <div className="mb-3 text-gold-300 flex justify-center"><AlertTriangle size={40} /></div>
+            <h3 className="text-xl font-bold text-gold-300 mb-3">{t("unsavedChangesTitle")}</h3>
             <p className="text-white/50 mb-5">{t("unsavedChangesMessage")}</p>
             <div className="flex justify-center gap-4">
               <button onClick={() => setShowCancelConfirm(null)} className="px-5 py-2.5 rounded-full border border-white/15 text-white hover:bg-white/10 transition">{t("stayButton")}</button>
@@ -3800,7 +3806,7 @@ const handleDeleteResident = async () => {
                   if (showCancelConfirm === "add") setShowAddForm(false);
                   if (showCancelConfirm === "edit") closeEditForm();
                 }}
-                className="px-5 py-2.5 rounded-full bg-sage-700 text-white hover:bg-sage-800 transition"
+                className="px-5 py-2.5 rounded-full bg-gold-400 hover:bg-gold-300 text-black font-semibold shadow-sm transition"
               >
                 {t("discardCloseButton")}
               </button>

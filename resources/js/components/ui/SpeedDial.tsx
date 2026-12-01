@@ -26,7 +26,7 @@ export default function SpeedDial({ items, value, className = "" }: { items: Spe
 
   return (
     <div className={`fixed z-[60] sm:hidden print:hidden ${className}`}>
-      {open && <div className="fixed inset-0 z-40 bg-black/35 backdrop-blur-[1px]" onClick={() => setOpen(false)} aria-hidden="true" />}
+      {open && <div className="fixed inset-0 z-40 bg-black/35 backdrop-blur-[1px]" aria-hidden="true" />}
       <div className="speed-dial-fab fixed bottom-5 right-4 z-50 flex flex-col items-end gap-3">
         {open && items.map((it) => {
           const on = it.key === value;

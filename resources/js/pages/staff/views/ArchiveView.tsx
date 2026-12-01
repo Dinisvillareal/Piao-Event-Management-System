@@ -9,7 +9,7 @@ import StatusModal from '../../../components/ui/StatusModal';
 import { useLanguage } from "../../../i18n/LanguageContext";
 import StatCardSkeleton, { usePageOpenSkeleton } from "../../../components/ui/StatCardSkeleton";
 import PagerSkeleton from "../../../components/ui/PagerSkeleton";
-import Portal from "../../../components/ui/Portal";
+import ArchiveReasonDialog from "../../../components/ui/ArchiveReasonDialog";
 
 interface TrashedItem {
   id: string | number;
@@ -18,6 +18,8 @@ interface TrashedItem {
   deletedAt: string;
   deletedAtRaw: string;
   deletedBy: string;
+  /** Why it was archived (written by the staff member who archived it). */
+  reason?: string | null;
   originalData?: any;
 }
 
@@ -162,6 +164,7 @@ export default function ArchiveView() {
             deletedAt: formatTimeOnly(raw),
             deletedAtRaw: raw,
             deletedBy: item.deleted_by || item.deletedBy,
+            reason: item.reason ?? null,
             originalData: item.original_data || item
           };
         });
@@ -175,8 +178,8 @@ export default function ArchiveView() {
     }
   };
 
-  const handleRestoreConfirm = async () => {
-    if (!restoreItem) return;
+  const handleRestoreConfirm = async (reason: string) => {
+    if (!restoreItem || restoringId !== null) return;   // one restore at a time
 
     setRestoringId(restoreItem.id);
     try {
@@ -199,7 +202,8 @@ export default function ArchiveView() {
         },
         body: JSON.stringify({
           type: restoreType,
-          id: restoreItem.id
+          id: restoreItem.id,
+          reason,
         })
       });
 
@@ -226,7 +230,8 @@ export default function ArchiveView() {
   useEffect(() => {
     if (!showCategories) return;
     let cancelled = false;
-    const kinds = Object.keys(TYPE_LABEL_KEYS);
+    // Cancelled-event notices are not listed on their own: the event is the one record (restoring it brings them back).
+    const kinds = Object.keys(TYPE_LABEL_KEYS).filter((k) => k !== 'notification');
     Promise.all(kinds.map(async (k) => {
       try {
         const r = await fetch(`/api/archived?${new URLSearchParams({ paged: '1', type: k, page: '1', per_page: '1' })}`, {
@@ -312,7 +317,6 @@ export default function ArchiveView() {
     { value: 'household', label: t('households') },
     { value: 'inventory_item', label: t('inventory') },
     { value: 'membership', label: t('memberships') },
-    { value: 'notification', label: t('notify') },
     { value: 'resident', label: t('residents') },
   ];
 
@@ -493,6 +497,7 @@ export default function ArchiveView() {
                     <p className="text-[11px] font-bold uppercase tracking-wide text-white/45">{t("deletedAtColumn")}</p>
                     <p className="text-sm font-semibold text-white">{item.deletedAt}</p>
                     <p className="truncate text-xs text-white/45">{t("deletedByColumn")}: {item.deletedBy}</p>
+                    {item.reason && <p className="line-clamp-2 text-xs text-white/45">{t("arcReasonColumn")}: {item.reason}</p>}
                   </div>
                   <button
                     onClick={() => setRestoreItem(item)}
@@ -553,6 +558,7 @@ export default function ArchiveView() {
                   <th className="py-3 px-4 text-left text-[11px] font-bold uppercase tracking-wide text-white">{t("nameTitleColumn")}</th>
                   <th className="py-3 px-4 text-left text-[11px] font-bold uppercase tracking-wide text-white">{t("deletedAtColumn")}</th>
                   <th className="py-3 px-4 text-left text-[11px] font-bold uppercase tracking-wide text-white">{t("deletedByColumn")}</th>
+                  <th className="py-3 px-4 text-left text-[11px] font-bold uppercase tracking-wide text-white">{t("arcReasonColumn")}</th>
                   <th className="py-3 px-4 text-left text-[11px] font-bold uppercase tracking-wide text-white">{t("actionsColumn")}</th>
                 </tr>
               </thead>
@@ -570,6 +576,7 @@ export default function ArchiveView() {
                       <td className="py-3.5 px-4 font-semibold text-white">{highlightMatches(item.name, searchQuery)}</td>
                       <td className="py-3.5 px-4 text-white/60 whitespace-nowrap">{item.deletedAt}</td>
                       <td className="py-3.5 px-4 text-white/45">{highlightMatches(item.deletedBy, searchQuery)}</td>
+                      <td className="max-w-[18rem] py-3.5 px-4 text-white/60" title={item.reason || undefined}>{item.reason ? <span className="line-clamp-2">{item.reason}</span> : <span className="text-white/25">—</span>}</td>
                       <td className="py-3.5 px-4">
                         <button
                           onClick={() => setRestoreItem(item)}
@@ -621,34 +628,16 @@ export default function ArchiveView() {
       </div>
       </div>
 
-      {/* Restore Confirm Modal -- sage throughout (button, this confirm
-          step, and the success modal below) since restoring is the
-          positive/undo action here, not the app's usual save/delete. */}
-      {restoreItem && (
-        <Portal><div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-[90] px-4">
-          <div className="bg-[#0A0E1A] border border-white/10 rounded-[30px] w-full max-w-md p-6 shadow-2xl text-center max-h-[85vh] overflow-y-auto">
-            <div className="flex justify-center text-sage-400 mb-3"><RefreshCw size={40} /></div>
-            <h3 className="font-display text-xl font-bold text-white mb-3">{t("restoreItemModalTitle")}</h3>
-            <p className="text-white/50 mb-5">
-              {t("restoreConfirmPrefix")} <strong className="text-white">"{restoreItem.name}"</strong>{t("restoreConfirmSuffix")}
-            </p>
-            <div className="flex justify-center gap-4">
-              <button
-                onClick={() => setRestoreItem(null)}
-                className="px-5 py-2.5 rounded-full border border-white/15 text-white hover:bg-white/10 transition"
-              >
-                {t("cancelLabel")}
-              </button>
-              <button
-                onClick={handleRestoreConfirm}
-                className="px-5 py-2.5 rounded-full bg-sage-700 text-white hover:bg-sage-800 transition"
-              >
-                {t("yesRestore")}
-              </button>
-            </div>
-          </div>
-        </div></Portal>
-      )}
+      {/* Restoring asks for a written reason too (kept in the Activity Log). */}
+      <ArchiveReasonDialog
+        open={!!restoreItem}
+        mode="restore"
+        subject={restoreItem?.name}
+        busy={restoringId !== null}
+        z={10000}
+        onCancel={() => setRestoreItem(null)}
+        onConfirm={handleRestoreConfirm}
+      />
 
       <StatusModal open={showSuccessModal} type="success" title={t("successTitle")} message={t("itemRestoredSuccess")} okLabel={t("okLabel")} onClose={() => setShowSuccessModal(false)} />
       <StatusModal open={showErrorModal} type="error" title={t("restoreFailedTitle")} message={errorMessage} okLabel={t("okLabel")} onClose={() => setShowErrorModal(false)} />

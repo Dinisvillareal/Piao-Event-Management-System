@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import AnchoredMenu from "../../../components/ui/AnchoredMenu";
 import { Bell, CheckCheck, Heart, MessageSquareText, Star, Volume2, VolumeX, X } from "lucide-react";
 import api from "../../../lib/api";
 import { absenceKeyFromLabel } from "../../../lib/absence";
@@ -283,15 +284,6 @@ export default function NotificationBell() {
     return () => { document.title = base; };
   }, [unread]);
 
-  // Close on outside click / Escape.
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => { if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false); };
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); };
-  }, [open]);
 
   const markRead = async (a: StaffAlert) => {
     if (a.read) return;
@@ -352,8 +344,7 @@ export default function NotificationBell() {
         )}
       </button>
 
-      {open && (
-        <div className="fixed inset-x-3 top-[80px] z-[60] max-h-[calc(100dvh-96px)] overflow-y-auto rounded-2xl border border-white/10 bg-[#0A0E1A] shadow-2xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-[calc(100%+10px)] sm:w-[400px] sm:max-h-none sm:overflow-hidden">
+      <AnchoredMenu open={open} anchorRef={wrapRef} onClose={() => setOpen(false)} role="dialog" className="w-[400px] rounded-2xl border border-white/10 bg-[#0A0E1A] shadow-2xl">
           <div className="flex items-center justify-between gap-3 px-4 pt-4 pb-2">
             <h3 className="font-display text-lg font-bold text-white">{t("alertsTitle")}</h3>
             <div className="flex items-center gap-1">
@@ -432,8 +423,7 @@ export default function NotificationBell() {
               </span>
             )}
           </button>
-        </div>
-      )}
+      </AnchoredMenu>
 
       {toasts.length > 0 && createPortal(
         <div className="pointer-events-none fixed bottom-4 right-4 z-[10002] flex w-[min(92vw,320px)] flex-col-reverse">

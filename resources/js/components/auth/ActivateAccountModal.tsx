@@ -58,6 +58,9 @@ export default function ActivateAccountModal({ onClose, initialUserCode = "", on
   const step1Ready = userCode.trim().length >= 3 && parts.every((p) => p.length === 4) && !busy;
   //const strong = checkPassword(pw).every((c) => c.ok) && pw.length >= 12;
   const strong = isStrongPassword(pw);
+  // Same rules as everywhere else (lib/passwordPolicy): the checklist shows what is still missing.
+  const checks = checkPassword(pw);
+  const firstMissing = checks.find((c) => !c.ok);
   const step2Ready = strong && pw === pw2 && !busy;
 
   const checkSlip = async (e: React.FormEvent) => {
@@ -156,7 +159,8 @@ export default function ActivateAccountModal({ onClose, initialUserCode = "", on
                     value={userCode}
                     onChange={(e) => { setUserCode(e.target.value.toUpperCase()); setError(""); }}
                     placeholder={t("actUserCode")}
-                    autoComplete="username"
+                    autoComplete="off"
+                    spellCheck={false}
                     className={field}
                     disabled={busy}
                   />
@@ -203,9 +207,9 @@ export default function ActivateAccountModal({ onClose, initialUserCode = "", on
                   <PasswordField value={pw} onChange={(v) => { setPw(v); setError(""); }} placeholder={t("actNewPw")} disabled={busy} />
                   {pw.length > 0 && (
                     <ul className="grid grid-cols-1 gap-1">
-                      {checkPassword(pw).map((c) => (
-                        <li key={c.key} className={`flex items-center gap-2 text-xs ${c.ok ? "text-[#7DD8CB]" : "text-white/45"}`}>
-                          <span aria-hidden="true">{c.ok ? "✓" : "•"}</span>
+                      {checks.map((c) => (
+                        <li key={c.key} className={`flex items-center gap-2 text-xs ${c.ok ? "text-[#7DD8CB]" : "font-semibold text-gold-300"}`}>
+                          <span aria-hidden="true">{c.ok ? "✓" : "✗"}</span>
                           {t(`resPw_${c.key}`)}
                         </li>
                       ))}
@@ -214,6 +218,14 @@ export default function ActivateAccountModal({ onClose, initialUserCode = "", on
                   <PasswordField value={pw2} onChange={(v) => { setPw2(v); setError(""); }} placeholder={t("actConfirmPw")} disabled={busy} invalid={pw2.length > 0 && pw !== pw2} />
                   {error && <p className="rounded-xl border border-red-500/25 bg-red-500/10 px-4 py-2.5 text-sm text-red-400">{error}</p>}
                   <SaveButton className="w-full" active={step2Ready}>{busy ? t("savingLabel") : t("actSubmit")}</SaveButton>
+                  {/* Say why the button is still off, instead of leaving it greyed out with no explanation. */}
+                  {!busy && !step2Ready && pw.length > 0 && (
+                    <p role="status" className="text-center text-xs font-semibold text-gold-300">
+                      {!strong && firstMissing
+                        ? t("actStillNeeded").replace("{item}", t(`resPw_${firstMissing.key}`))
+                        : pw2.length === 0 ? t("actNeedConfirm") : t("actMismatch")}
+                    </p>
+                  )}
                   <button type="button" onClick={() => { setStep(1); setError(""); }} className="mx-auto flex items-center gap-1.5 text-sm font-semibold text-white/60 hover:text-white">
                     <ArrowLeft className="h-4 w-4" /> {t("actBackStep")}
                   </button>

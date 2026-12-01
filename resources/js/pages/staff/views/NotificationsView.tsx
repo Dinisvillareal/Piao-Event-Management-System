@@ -1,6 +1,6 @@
 import SpeedDial from "../../../components/ui/SpeedDial";
 import useFilterSwitching from "../../../hooks/useFilterSwitching";
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef, startTransition } from "react";
 import { Filter, Users, Bell, X, Send, MapPin, Calendar, Clock, MessageSquare, FileText, Smartphone, Home } from "lucide-react";
 import SearchBar from "../../../components/ui/SearchBar";
 import FilterBar from "../../../components/ui/FilterBar";
@@ -84,6 +84,7 @@ export default function NotificationsView({ memberships = [], highlightText, ini
    const [lastPage, setLastPage] = useState<number>(1);
    const [allTotal, setAllTotal] = useState<number>(0);
    const notifSeq = useRef(0);
+   const firstNotifLoad = useRef(true);
    const fetchNotifications = async (): Promise<void> => {
        const seq = ++notifSeq.current;
        setLoading(true);
@@ -122,7 +123,9 @@ export default function NotificationsView({ memberships = [], highlightText, ini
            prevNotifFilterKey.current = notifFilterKey;
            if (currentPage !== 1) { setCurrentPage(1); return; }
        }
-       const timer = setTimeout(fetchNotifications, 120);
+       // First load starts straight away (same moment as the SMS list); only later search / filter changes wait.
+       const timer = setTimeout(fetchNotifications, firstNotifLoad.current ? 0 : 120);
+       firstNotifLoad.current = false;
        return () => clearTimeout(timer);
        // eslint-disable-next-line react-hooks/exhaustive-deps
    }, [notifFilterKey, currentPage]);
@@ -146,12 +149,18 @@ export default function NotificationsView({ memberships = [], highlightText, ini
    const feedbackUnread = useStaffAlertsUnread();
    useEffect(() => { if (initialTab) setActiveTab(initialTab.tab); }, [initialTab?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
    // Switching tabs flashes the skeleton briefly, same as a page switch.
+   // The pill highlights at once (urgent update); the heavy list/toolbar swap
+   // happens as a low-priority transition so it can't hold the click back.
+   const [pillTab, setPillTab] = useState<"notifications" | "sms" | "feedback">(initialTab?.tab ?? "notifications");
+   useEffect(() => { setPillTab(activeTab); }, [activeTab]);
    const switchTab = (tab: "notifications" | "sms" | "feedback") => {
-       if (tab === activeTab) return;
-       setActiveTab(tab);
+       if (tab === pillTab) return;
+       setPillTab(tab);
+       startTransition(() => setActiveTab(tab));
        setPageSwitching(true);
        if (pageSwitchTimer.current) clearTimeout(pageSwitchTimer.current);
-       pageSwitchTimer.current = setTimeout(() => setPageSwitching(false), 0);
+       // Long enough to actually be seen (a 0ms flash is invisible).
+       pageSwitchTimer.current = setTimeout(() => setPageSwitching(false), 450);
    };
 
    // Server-paginated: each page is its own request, so the skeleton shows
@@ -189,6 +198,10 @@ export default function NotificationsView({ memberships = [], highlightText, ini
        fetchSmsLogs(smsPage);
    }, [smsPage, smsSearchApplied, smsStatus]); // eslint-disable-line react-hooks/exhaustive-deps
 
+
+   // Both tab counts show together: held back until the first load of each list has finished.
+   const [countsReady, setCountsReady] = useState(false);
+   useEffect(() => { if (!loading && !smsLoading) setCountsReady(true); }, [loading, smsLoading]);
 
    const filteredNotifications = { length: totalMatching };
    const totalPages = lastPage;
@@ -282,10 +295,10 @@ export default function NotificationsView({ memberships = [], highlightText, ini
 
                {/* Flow switcher -- same pill buttons as Returns */}
                <SpeedDial
-                   value={activeTab}
+                   value={pillTab}
                    items={[
-                       { key: "notifications", label: t("notify"), icon: Bell, count: loading && allTotal === 0 ? 0 : allTotal, onSelect: () => switchTab("notifications") },
-                       { key: "sms", label: t("householdSmsDeliveries"), icon: Smartphone, count: smsAllTotal, onSelect: () => switchTab("sms") },
+                       { key: "notifications", label: t("notify"), icon: Bell, count: countsReady ? allTotal : 0, onSelect: () => switchTab("notifications") },
+                       { key: "sms", label: t("householdSmsDeliveries"), icon: Smartphone, count: countsReady ? smsAllTotal : 0, onSelect: () => switchTab("sms") },
                        { key: "feedback", label: t("alertsTabLabel"), icon: MessageSquare, count: feedbackUnread, onSelect: () => switchTab("feedback") },
                    ]}
                />
@@ -296,15 +309,15 @@ export default function NotificationsView({ memberships = [], highlightText, ini
                        title={t("notify")}
                        aria-label={t("notify")}
                        className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-bold transition max-sm:gap-2 max-sm:px-5 max-sm:py-3 ${
-                           activeTab === "notifications"
+                           pillTab === "notifications"
                                ? "bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm"
                                : "dash-card text-white/60 hover:text-white"
                        }`}
                    >
                        <Bell className="h-4 w-4 max-sm:h-5 max-sm:w-5" />
                        <span className="max-sm:hidden">{t("notify")}</span>
-                       <span className={`inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full px-1.5 text-[11px] font-bold ${activeTab === "notifications" ? "bg-white/20 text-white" : "bg-white/10 text-white/70"}`}>
-                           {loading && allTotal === 0 ? 0 : allTotal}
+                       <span className={`inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full px-1.5 text-[11px] font-bold ${pillTab === "notifications" ? "bg-white/20 text-white" : "bg-white/10 text-white/70"}`}>
+                           {countsReady ? allTotal : 0}
                        </span>
                    </button>
                    <button
@@ -313,15 +326,15 @@ export default function NotificationsView({ memberships = [], highlightText, ini
                        title={t("householdSmsDeliveries")}
                        aria-label={t("householdSmsDeliveries")}
                        className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-bold transition max-sm:gap-2 max-sm:px-5 max-sm:py-3 ${
-                           activeTab === "sms"
+                           pillTab === "sms"
                                ? "bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm"
                                : "dash-card text-white/60 hover:text-white"
                        }`}
                    >
                        <Smartphone className="h-4 w-4 max-sm:h-5 max-sm:w-5" />
                        <span className="max-sm:hidden">{t("householdSmsDeliveries")}</span>
-                       <span className={`inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full px-1.5 text-[11px] font-bold ${activeTab === "sms" ? "bg-white/20 text-white" : "bg-white/10 text-white/70"}`}>
-                           {smsAllTotal}
+                       <span className={`inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full px-1.5 text-[11px] font-bold ${pillTab === "sms" ? "bg-white/20 text-white" : "bg-white/10 text-white/70"}`}>
+                           {countsReady ? smsAllTotal : 0}
                        </span>
                    </button>
                    <button
@@ -330,7 +343,7 @@ export default function NotificationsView({ memberships = [], highlightText, ini
                        title={t("alertsTabLabel")}
                        aria-label={t("alertsTabLabel")}
                        className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-bold transition max-sm:gap-2 max-sm:px-5 max-sm:py-3 ${
-                           activeTab === "feedback"
+                           pillTab === "feedback"
                                ? "bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm"
                                : "dash-card text-white/60 hover:text-white"
                        }`}
@@ -338,7 +351,7 @@ export default function NotificationsView({ memberships = [], highlightText, ini
                        <MessageSquare className="h-4 w-4 max-sm:h-5 max-sm:w-5" />
                        <span className="max-sm:hidden">{t("alertsTabLabel")}</span>
                        {feedbackUnread > 0 && (
-                           <span className={`inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full px-1.5 text-[11px] font-bold ${activeTab === "feedback" ? "bg-white/20 text-white" : "bg-white/10 text-white/70"}`}>
+                           <span className={`inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full px-1.5 text-[11px] font-bold ${pillTab === "feedback" ? "bg-white/20 text-white" : "bg-white/10 text-white/70"}`}>
                                {feedbackUnread > 99 ? "99+" : feedbackUnread}
                            </span>
                        )}
@@ -439,7 +452,7 @@ export default function NotificationsView({ memberships = [], highlightText, ini
            {/* Scrollable content area - only the list scrolls */}
            {activeTab === "feedback" ? (
            <div className="lg:flex-1 lg:min-h-0 lg:overflow-hidden">
-               <FeedbackAlertsPanel />
+               <FeedbackAlertsPanel forceSkeleton={pageSwitchingRaw} />
            </div>
            ) : activeTab === "notifications" ? (
            <div className="lg:flex-1 lg:overflow-y-auto pb-4">

@@ -103,7 +103,7 @@ class FeedbackController extends Controller
         $this->createLog(
             'Update Settings',
             'Feedback',
-            "Updated feedback rules: submit window {$rules['close_after_hours']}h, edit window {$rules['edit_window_minutes']}m"
+            "Updated time rules: submit window {$rules['close_after_hours']}h, edit window {$rules['edit_window_minutes']}m"
         );
 
         return response()->json($rules);

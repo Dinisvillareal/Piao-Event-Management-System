@@ -27,7 +27,7 @@ class StrongPassword implements ValidationRule
 
     public const MESSAGE = 'Password must be at least 8 characters and include a lowercase letter, an uppercase letter, a number, and a special character (no spaces).';
 
-    /** The Head Staff account is held to a longer minimum (12). */
+    /** One minimum (8) for every account. A longer one can still be passed in if a rule ever needs it. */
     public function __construct(private int $min = self::MIN)
     {
     }

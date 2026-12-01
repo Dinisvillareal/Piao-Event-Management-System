@@ -84,7 +84,7 @@ const MODULE_ICONS: Record<string, typeof ActivityIcon> = {
 const DEFAULT_MODULE_ICON = ActivityIcon;
 
 export default function ActivityLogsView() {
-  const { t, locale } = useLanguage();
+  const { t, locale, language } = useLanguage();
   const [activities, setActivities] = useState<Activity[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterType, setFilterType] = useState("all");
@@ -243,6 +243,13 @@ export default function ActivityLogsView() {
   // =========================
   // MAP MODULE TO TYPE
   // =========================
+  // Action / Module words are stored in English; show them in the chosen language (unknown ones stay as saved).
+  const logLabel = (prefix: string, value: string) => {
+    const key = prefix + String(value ?? "").trim().replace(/[^A-Za-z0-9]+/g, "_");
+    const out = t(key);
+    return out === key ? value : out;
+  };
+
   const mapType = (module: string): Activity["type"] => {
     switch (module) {
       case "Events": return "event";
@@ -323,6 +330,14 @@ export default function ActivityLogsView() {
   useEffect(() => {
     fetchActivities(currentPage);
   }, [currentPage, searchQuery, filterType, selectedDate, sortOrder]);
+
+  // The server writes each sentence in the chosen language, so a language switch needs a fresh copy of the list.
+  const firstLanguageRun = useRef(true);
+  useEffect(() => {
+    if (firstLanguageRun.current) { firstLanguageRun.current = false; return; }
+    fetchActivities(currentPage, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [language]);
 
   // Reset to page 1 when any filter changes
   useEffect(() => {
@@ -613,7 +628,7 @@ export default function ActivityLogsView() {
                         <div className="flex items-start justify-between gap-3 flex-wrap">
                           <div className="min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <p className="text-sm font-semibold text-white">{highlightMatches(act.action, searchQuery)}</p>
+                              <p className="text-sm font-semibold text-white">{highlightMatches(logLabel("logAct_", act.action), searchQuery)}</p>
                               {isFresh && (
                                 <span className="inline-flex items-center gap-1 rounded-full bg-[#4FBEB0]/15 text-[#7DD8CB] px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide">
                                   <span className="h-1.5 w-1.5 rounded-full bg-[#4FBEB0] animate-pulse" />
@@ -621,10 +636,14 @@ export default function ActivityLogsView() {
                                 </span>
                               )}
                             </div>
-                            <p className="text-sm text-white/50 mt-0.5">{highlightMatches(act.description, searchQuery)}</p>
+                            {(() => {
+                              // Older entries were written with the internal record names (age_bracket...); show them as plain words.
+                              const plain = (x: string) => x.replace(/\b(age|civil|current)_(bracket|status)\b/g, "$1 $2").replace(/\binventory_item\b/g, "inventory item");
+                              return <p className="text-sm text-white/50 mt-0.5">{highlightMatches(plain(act.description), searchQuery)}</p>;
+                            })()}
                             <div className="mt-1.5 flex items-center gap-2 flex-wrap">
                               <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold ${MODULE_BADGE_STYLES[act.type ?? ""] ?? DEFAULT_MODULE_BADGE}`}>
-                                {highlightMatches(act.module, searchQuery)}
+                                {highlightMatches(logLabel("logMod_", act.module), searchQuery)}
                               </span>
                               <span className="text-xs text-white/40">{t("staffColon")} {highlightMatches(act.user_code, searchQuery)}</span>
                             </div>

@@ -86,11 +86,17 @@ class Membership extends Model
             'deleted_by' => $deletedBy ?? auth()->user()?->user_code ?? 'SYSTEM',
         ]);
         $this->delete();
+        // The reason is stored right after the soft delete: the database only allows a reason on an archived row.
+        if ($reason !== null && $reason !== '') {
+            $this->archive_reason = $reason;
+            $this->save();
+        }
     }
     
     // ✅ ADD THIS METHOD - Restore
     public function unarchive(): void
     {
+        $this->archive_reason = null;
         $this->update([
             'is_active' => true,
             'deactivated_at' => null,

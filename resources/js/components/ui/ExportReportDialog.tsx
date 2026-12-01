@@ -98,7 +98,7 @@ export default function ExportReportDialog({
     <Portal>
       <div
         className="fixed inset-0 z-[70] flex items-end justify-center bg-black/80 backdrop-blur-sm sm:items-center sm:px-4 sm:py-6"
-        onClick={() => !busy && onClose()}
+       
       >
         <div
           role="dialog"

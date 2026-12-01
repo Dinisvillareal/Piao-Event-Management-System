@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\CurrentStatus;
 use App\Models\ActivityLog;
+use App\Support\ArchiveReason;
 use Illuminate\Http\Request;
 
 class CurrentStatusController extends Controller
@@ -91,15 +92,17 @@ class CurrentStatusController extends Controller
         return response()->json($status);
     }
 
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
+        $reason = ArchiveReason::from($request);
+
         // One change at a time per list: the "already exists" / "still in use"
         // checks and the write that follows must not be interleaved with
         // another staff member's change to the same list.
-        return $this->exclusively('lookup:current_statuses', fn () => $this->destroyLocked($id));
+        return $this->exclusively('lookup:current_statuses', fn () => $this->destroyLocked($id, $reason));
     }
 
-    private function destroyLocked($id)
+    private function destroyLocked($id, string $reason)
     {
         if (!$this->isStaff()) {
             return response()->json(['message' => 'Unauthorized'], 403);
@@ -123,22 +126,27 @@ class CurrentStatusController extends Controller
         $status->deleted_by = auth()->user()->user_code;
         $status->save();
         $status->delete();
+        // The reason is stored right after the soft delete: the database only allows a reason on an archived row.
+        $status->archive_reason = $reason;
+        $status->save();
 
         CurrentStatus::forgetCache();
-        $this->createLog('Delete Current Status', 'Profiling Settings', "Deleted current status '{$name}'");
+        $this->createLog('Archive', 'Archive', "Archived current status '{$name}' — Reason: {$reason}");
 
         return response()->json(['message' => 'Current status deleted successfully']);
     }
 
-    public function restore($id)
+    public function restore(Request $request, $id)
     {
+        $reason = ArchiveReason::from($request, 'restoring');
+
         // One change at a time per list: the "already exists" / "still in use"
         // checks and the write that follows must not be interleaved with
         // another staff member's change to the same list.
-        return $this->exclusively('lookup:current_statuses', fn () => $this->restoreLocked($id));
+        return $this->exclusively('lookup:current_statuses', fn () => $this->restoreLocked($id, $reason));
     }
 
-    private function restoreLocked($id)
+    private function restoreLocked($id, string $reason)
     {
         if (!$this->isStaff()) {
             return response()->json(['message' => 'Unauthorized'], 403);
@@ -146,10 +154,11 @@ class CurrentStatusController extends Controller
 
         $status = CurrentStatus::onlyTrashed()->findOrFail($id);
         $status->deleted_by = null;
+        $status->archive_reason = null;
         $status->restore();
 
         CurrentStatus::forgetCache();
-        $this->createLog('Restore Current Status', 'Profiling Settings', "Restored current status '{$status->label}'");
+        $this->createLog('Unarchive', 'Archive', "Restored current status '{$status->label}' from the archive — Reason: {$reason}");
 
         return response()->json(['message' => 'Current status restored successfully']);
     }

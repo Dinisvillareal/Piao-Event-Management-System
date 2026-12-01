@@ -21,7 +21,7 @@ export default function MobileBottomNav({ active, setActive, badges }: Props) {
   ];
   return (
     <nav
-      aria-label="Main"
+      aria-label={t("mainNavAria")}
       className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-[#0A0E1A] px-2 pt-2 xl:hidden"
       style={{ paddingBottom: "0.5rem" }}
     >

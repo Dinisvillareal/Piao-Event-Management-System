@@ -1,3 +1,4 @@
+import { BARANGAY_CONTACT_NUMBER } from "../../lib/barangayContact";
 import { useState, useRef, useEffect } from "react";
 import ForgotPasswordModal from "../../components/auth/ForgotPasswordModal";
 import ActivateAccountModal from "../../components/auth/ActivateAccountModal";
@@ -463,28 +464,13 @@ export default function LoginPage() {
     window.location.href = "/login";
   };
 
-  const contactNumber = "0917-123-4567";
+  const contactNumber = BARANGAY_CONTACT_NUMBER;
 
   const copyToClipboard = () => {
     navigator.clipboard.writeText(contactNumber);
     setShowCopiedToast(true);
     setTimeout(() => setShowCopiedToast(false), 1800);
   };
-
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        contactRef.current &&
-        !contactRef.current.contains(event.target as Node)
-      ) {
-        setShowContact(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
-  }, []);
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-[#0A0E1A] text-white font-sans">

@@ -79,7 +79,7 @@ export default function MyAccountView() {
     }
   }, []);
 
-  const minLength = me?.is_head_staff ? 12 : 8;
+  const minLength = 8; // one password rule for everyone (see lib/passwordPolicy)
 
   const startSetup = async (password: string) => {
     const res = await api.post("/two-factor/setup", { password });

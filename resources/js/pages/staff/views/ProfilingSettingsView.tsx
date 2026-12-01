@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import SaveButton from "../../../components/ui/SaveButton";
-import { Users2, Heart, Tag, Plus, Pencil, Trash2 } from "lucide-react";
+import { Users2, Heart, Tag, Plus, Pencil, Trash2, AlertTriangle } from "lucide-react";
 import SpeedDial from "../../../components/ui/SpeedDial";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog";
+import ArchiveReasonDialog from "../../../components/ui/ArchiveReasonDialog";
 import StatusModal from "../../../components/ui/StatusModal";
 import Skeleton from "../../../components/ui/Skeleton";
 import NumberStepper from "../../../components/ui/NumberStepper";
@@ -73,6 +74,7 @@ export default function ProfilingSettingsView() {
   const [pendingDelete, setPendingDelete] = useState<{ type: "bracket" | "civilStatus" | "currentStatus"; id: number; label: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [confirmBracketSave, setConfirmBracketSave] = useState(false);
+  const [discardTarget, setDiscardTarget] = useState<"brackets" | "civil" | "current" | null>(null);
   const [confirmStatusSave, setConfirmStatusSave] = useState(false);
   const [confirmCurrentStatusSave, setConfirmCurrentStatusSave] = useState(false);
   // Section switcher -- three standalone pill buttons (see render below),
@@ -189,6 +191,22 @@ export default function ProfilingSettingsView() {
     setOriginalCurrentStatusForm(empty);
     setFormTab(null);
   };
+  // Closing a form with typed-in changes asks first (yellow warning) instead of silently throwing them away.
+  const requestCloseForm = (kind: "brackets" | "civil" | "current") => {
+    const dirty =
+      kind === "brackets"
+        ? bracketForm.label !== originalBracketForm.label || bracketForm.min_age !== originalBracketForm.min_age || bracketForm.max_age !== originalBracketForm.max_age
+        : kind === "civil"
+        ? statusForm.label !== originalStatusForm.label
+        : currentStatusForm.label !== originalCurrentStatusForm.label || currentStatusForm.category !== originalCurrentStatusForm.category;
+    if (!dirty) {
+      if (kind === "brackets") resetBracketForm();
+      else if (kind === "civil") resetStatusForm();
+      else resetCurrentStatusForm();
+      return;
+    }
+    setDiscardTarget(kind);
+  };
   const isBracketFormUnchanged =
     !!bracketForm.id &&
     bracketForm.label === originalBracketForm.label &&
@@ -275,12 +293,13 @@ export default function ProfilingSettingsView() {
     }
   };
 
-  const deleteBracket = async (id: number) => {
+  const deleteBracket = async (id: number, reason: string) => {
     try {
       const res = await fetch(`/age-brackets/${id}`, {
         method: "DELETE",
         credentials: "include",
-        headers: { Accept: "application/json", "X-XSRF-TOKEN": csrfToken() },
+        headers: { Accept: "application/json", "Content-Type": "application/json", "X-XSRF-TOKEN": csrfToken() },
+        body: JSON.stringify({ reason }),
       });
       if (!res.ok) {
         // Surface the backend's specific reason (e.g. "currently in use by
@@ -348,12 +367,13 @@ export default function ProfilingSettingsView() {
     }
   };
 
-  const deleteStatus = async (id: number) => {
+  const deleteStatus = async (id: number, reason: string) => {
     try {
       const res = await fetch(`/civil-statuses/${id}`, {
         method: "DELETE",
         credentials: "include",
-        headers: { Accept: "application/json", "X-XSRF-TOKEN": csrfToken() },
+        headers: { Accept: "application/json", "Content-Type": "application/json", "X-XSRF-TOKEN": csrfToken() },
+        body: JSON.stringify({ reason }),
       });
       if (!res.ok) {
         // Surface the backend's specific reason (e.g. "currently in use")
@@ -421,12 +441,13 @@ export default function ProfilingSettingsView() {
     }
   };
 
-  const deleteCurrentStatus = async (id: number) => {
+  const deleteCurrentStatus = async (id: number, reason: string) => {
     try {
       const res = await fetch(`/current-statuses/${id}`, {
         method: "DELETE",
         credentials: "include",
-        headers: { Accept: "application/json", "X-XSRF-TOKEN": csrfToken() },
+        headers: { Accept: "application/json", "Content-Type": "application/json", "X-XSRF-TOKEN": csrfToken() },
+        body: JSON.stringify({ reason }),
       });
       if (!res.ok) {
         // Surface the backend's specific reason (e.g. "currently in use")
@@ -443,16 +464,16 @@ export default function ProfilingSettingsView() {
     }
   };
 
-  const confirmPendingDelete = async () => {
+  const confirmPendingDelete = async (reason: string) => {
     if (!pendingDelete) return;
     setDeleting(true);
     try {
       if (pendingDelete.type === "bracket") {
-        await deleteBracket(pendingDelete.id);
+        await deleteBracket(pendingDelete.id, reason);
       } else if (pendingDelete.type === "civilStatus") {
-        await deleteStatus(pendingDelete.id);
+        await deleteStatus(pendingDelete.id, reason);
       } else {
-        await deleteCurrentStatus(pendingDelete.id);
+        await deleteCurrentStatus(pendingDelete.id, reason);
       }
     } finally {
       setDeleting(false);
@@ -559,7 +580,7 @@ export default function ProfilingSettingsView() {
               <p className="font-display text-lg font-extrabold text-white">{t("ageBracketsTitle")}</p>
               <p className="text-[13px] text-white/45">{t("ageBracketsDesc")}</p>
             </div>
-            <button type="button" onClick={() => { resetBracketForm(); setFormTab("brackets"); }} className="ml-auto inline-flex h-12 shrink-0 items-center gap-2.5 max-sm:ml-0 max-sm:w-full max-sm:basis-full max-sm:flex-row-reverse max-sm:justify-between rounded-full border border-slate-200 bg-white px-6 text-[15px] font-semibold text-slate-700 shadow-[0_10px_24px_rgba(15,23,42,0.18)] transition hover:-translate-y-0.5 hover:bg-slate-50 active:scale-95"><Plus className="h-5 w-5" />{t("addAgeBracketLabel")}</button>
+            <button type="button" disabled={loading || tabSwitching} onClick={() => { resetBracketForm(); setFormTab("brackets"); }} className="ml-auto inline-flex h-12 shrink-0 items-center gap-2.5 max-sm:ml-0 max-sm:w-full max-sm:basis-full max-sm:flex-row-reverse max-sm:justify-between rounded-full border border-slate-200 bg-white px-6 text-[15px] font-semibold text-slate-700 shadow-[0_10px_24px_rgba(15,23,42,0.18)] transition hover:-translate-y-0.5 hover:bg-slate-50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:bg-white disabled:active:scale-100"><Plus className="h-5 w-5" />{t("addAgeBracketLabel")}</button>
           </div>
 
           {loading || tabSwitching ? (
@@ -621,43 +642,53 @@ export default function ProfilingSettingsView() {
               </div>
 
               {formTab === "brackets" && (
-              <Portal><div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm" onMouseDown={(e) => { if (e.target === e.currentTarget) resetBracketForm(); }}>
-              <form onSubmit={submitBracket} noValidate className="w-full max-w-md rounded-[30px] border border-white/10 bg-[#0A0E1A] p-6 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto">
-                <p className="font-display text-xl font-extrabold text-white">
+              <Portal><div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm">
+              <form onSubmit={submitBracket} noValidate className="w-full max-w-lg rounded-[30px] border border-white/10 bg-[#0A0E1A] p-7 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+                <p className="font-display text-2xl font-extrabold text-white">
                   {bracketForm.id ? t("editAgeBracketLabel") : t("addAgeBracketLabel")}
                 </p>
                 <div className="grid grid-cols-1 gap-3">
+                  <div>
+                  <label className="mb-1.5 block px-2 text-sm font-semibold text-white/70">{t("bracketLabelField")}</label>
                   <input
                     value={bracketForm.label}
                     onChange={(e) => setBracketForm((p) => ({ ...p, label: e.target.value }))}
-                    placeholder={t("bracketLabelPlaceholder")}
-                    className="dash-card !shadow-[0_8px_20px_rgba(15,23,42,0.16)] rounded-full px-5 py-3.5 text-base text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20 focus:border-[#4FBEB0]/50"
+                    placeholder={t("bracketLabelExample")}
+                    className="w-full dash-card !shadow-[0_8px_20px_rgba(15,23,42,0.16)] rounded-full px-5 py-3.5 text-base text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20 focus:border-[#4FBEB0]/50"
                     required
                   />
+                  </div>
                   {/* Our own stepper instead of the browser's native
                       <input type="number"> spinner -- the native arrows
                       follow the OS's own light/dark setting rather than
                       this page's theme, which is why they showed up barely
                       visible against the dark field. */}
+                  <div>
+                  <label className="mb-1.5 block px-2 text-sm font-semibold text-white/70">{t("minAgeField")}</label>
                   <NumberStepper
                     fullWidth
                     min={0}
                     value={bracketForm.min_age}
                     onChange={(v) => setBracketForm((p) => ({ ...p, min_age: v }))}
-                    placeholder={t("minAgePlaceholder")}
-                    className="w-full dash-card !shadow-[0_8px_20px_rgba(15,23,42,0.16)] rounded-full pl-5 pr-7 py-3 text-base text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20 focus:border-[#4FBEB0]/50"
+                    placeholder={t("minAgeExample")}
+                    className="w-full dash-card !shadow-[0_8px_20px_rgba(15,23,42,0.16)] rounded-full pl-5 pr-7 py-3.5 text-base text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20 focus:border-[#4FBEB0]/50"
                   />
+                  </div>
+                  <div>
+                  <label className="mb-1.5 block px-2 text-sm font-semibold text-white/70">{t("maxAgeField")}</label>
                   <NumberStepper
                     fullWidth
                     min={0}
                     value={bracketForm.max_age}
                     onChange={(v) => setBracketForm((p) => ({ ...p, max_age: v }))}
-                    placeholder={t("maxAgeOpenEndedPlaceholder")}
-                    className="w-full dash-card !shadow-[0_8px_20px_rgba(15,23,42,0.16)] rounded-full pl-5 pr-7 py-3 text-base text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20 focus:border-[#4FBEB0]/50"
+                    placeholder={t("maxAgeExample")}
+                    className="w-full dash-card !shadow-[0_8px_20px_rgba(15,23,42,0.16)] rounded-full pl-5 pr-7 py-3.5 text-base text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20 focus:border-[#4FBEB0]/50"
                   />
+                  <p className="mt-1.5 px-2 text-xs text-white/45">{t("maxAgeHintText")}</p>
+                  </div>
                 </div>
                 <div className="flex gap-2 justify-end [&>button]:flex-1">
-                                      <button type="button" onClick={resetBracketForm} className="dash-tile inline-flex min-h-10 items-center rounded-full px-5 text-sm font-semibold text-white/80 hover:text-white transition">
+                                      <button type="button" onClick={() => requestCloseForm("brackets")} className="dash-tile inline-flex min-h-11 items-center rounded-full px-5 text-sm font-semibold text-white/80 hover:text-white transition">
                       {t("cancelLabel")}
                     </button>
                   <SaveButton size="sm" className="w-full whitespace-nowrap" active={!(savingBracket || isBracketFormUnchanged)} title={isBracketFormUnchanged ? t("noChangesToSaveHint") : undefined}>{bracketForm.id ? t("saveChanges") : t("addAgeBracketLabel")}</SaveButton>
@@ -682,7 +713,7 @@ export default function ProfilingSettingsView() {
               <p className="font-display text-lg font-extrabold text-white">{t("civilStatusesTitle")}</p>
               <p className="text-[13px] text-white/45">{t("civilStatusesDesc")}</p>
             </div>
-            <button type="button" onClick={() => { resetStatusForm(); setFormTab("civil"); }} className="ml-auto inline-flex h-12 shrink-0 items-center gap-2.5 max-sm:ml-0 max-sm:w-full max-sm:basis-full max-sm:flex-row-reverse max-sm:justify-between rounded-full border border-slate-200 bg-white px-6 text-[15px] font-semibold text-slate-700 shadow-[0_10px_24px_rgba(15,23,42,0.18)] transition hover:-translate-y-0.5 hover:bg-slate-50 active:scale-95"><Plus className="h-5 w-5" />{t("addCivilStatusLabel")}</button>
+            <button type="button" disabled={loading || tabSwitching} onClick={() => { resetStatusForm(); setFormTab("civil"); }} className="ml-auto inline-flex h-12 shrink-0 items-center gap-2.5 max-sm:ml-0 max-sm:w-full max-sm:basis-full max-sm:flex-row-reverse max-sm:justify-between rounded-full border border-slate-200 bg-white px-6 text-[15px] font-semibold text-slate-700 shadow-[0_10px_24px_rgba(15,23,42,0.18)] transition hover:-translate-y-0.5 hover:bg-slate-50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:bg-white disabled:active:scale-100"><Plus className="h-5 w-5" />{t("addCivilStatusLabel")}</button>
           </div>
 
           {loading || tabSwitching ? (
@@ -738,21 +769,24 @@ export default function ProfilingSettingsView() {
               </div>
 
               {formTab === "civil" && (
-              <Portal><div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm" onMouseDown={(e) => { if (e.target === e.currentTarget) resetStatusForm(); }}>
-              <form onSubmit={submitStatus} noValidate className="w-full max-w-md rounded-[30px] border border-white/10 bg-[#0A0E1A] p-6 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto">
-                <p className="font-display text-xl font-extrabold text-white">
+              <Portal><div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm">
+              <form onSubmit={submitStatus} noValidate className="w-full max-w-lg rounded-[30px] border border-white/10 bg-[#0A0E1A] p-7 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+                <p className="font-display text-2xl font-extrabold text-white">
                   {statusForm.id ? t("editCivilStatusLabel") : t("addCivilStatusLabel")}
                 </p>
                 <div className="flex flex-col gap-3">
+                  <div>
+                  <label className="mb-1.5 block px-2 text-sm font-semibold text-white/70">{t("statusLabelField")}</label>
                   <input
                     value={statusForm.label}
                     onChange={(e) => setStatusForm((p) => ({ ...p, label: e.target.value }))}
-                    placeholder={t("statusLabelPlaceholder")}
-                    className="flex-1 dash-card !shadow-[0_8px_20px_rgba(15,23,42,0.16)] rounded-full px-5 py-3.5 text-base text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-gold-400/20 focus:border-gold-400/50"
+                    placeholder={t("statusExampleDivorced")}
+                    className="w-full dash-card !shadow-[0_8px_20px_rgba(15,23,42,0.16)] rounded-full px-5 py-3.5 text-base text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-gold-400/20 focus:border-gold-400/50"
                     required
                   />
+                  </div>
                   <div className="flex gap-2 justify-end [&>button]:flex-1">
-                                          <button type="button" onClick={resetStatusForm} className="dash-tile inline-flex min-h-10 items-center rounded-full px-5 text-sm font-semibold text-white/80 hover:text-white transition">
+                                          <button type="button" onClick={() => requestCloseForm("civil")} className="dash-tile inline-flex min-h-11 items-center rounded-full px-5 text-sm font-semibold text-white/80 hover:text-white transition">
                         {t("cancelLabel")}
                       </button>
                     <SaveButton size="sm" className="w-full whitespace-nowrap" active={!(savingStatus || isStatusFormUnchanged)} title={isStatusFormUnchanged ? t("noChangesToSaveHint") : undefined}>{statusForm.id ? t("saveChanges") : t("addCivilStatusLabel")}</SaveButton>
@@ -778,7 +812,7 @@ export default function ProfilingSettingsView() {
               <p className="font-display text-lg font-extrabold text-white">{t("currentStatusesTitle")}</p>
               <p className="text-[13px] text-white/45">{t("currentStatusesDesc")}</p>
             </div>
-            <button type="button" onClick={() => { resetCurrentStatusForm(); setFormTab("current"); }} className="ml-auto inline-flex h-12 shrink-0 items-center gap-2.5 max-sm:ml-0 max-sm:w-full max-sm:basis-full max-sm:flex-row-reverse max-sm:justify-between rounded-full border border-slate-200 bg-white px-6 text-[15px] font-semibold text-slate-700 shadow-[0_10px_24px_rgba(15,23,42,0.18)] transition hover:-translate-y-0.5 hover:bg-slate-50 active:scale-95"><Plus className="h-5 w-5" />{t("addCurrentStatusLabel")}</button>
+            <button type="button" disabled={loading || tabSwitching} onClick={() => { resetCurrentStatusForm(); setFormTab("current"); }} className="ml-auto inline-flex h-12 shrink-0 items-center gap-2.5 max-sm:ml-0 max-sm:w-full max-sm:basis-full max-sm:flex-row-reverse max-sm:justify-between rounded-full border border-slate-200 bg-white px-6 text-[15px] font-semibold text-slate-700 shadow-[0_10px_24px_rgba(15,23,42,0.18)] transition hover:-translate-y-0.5 hover:bg-slate-50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:bg-white disabled:active:scale-100"><Plus className="h-5 w-5" />{t("addCurrentStatusLabel")}</button>
           </div>
 
           {loading || tabSwitching ? (
@@ -837,20 +871,24 @@ export default function ProfilingSettingsView() {
               </div>
 
               {formTab === "current" && (
-              <Portal><div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm" onMouseDown={(e) => { if (e.target === e.currentTarget) resetCurrentStatusForm(); }}>
-              <form onSubmit={submitCurrentStatus} noValidate className="w-full max-w-md rounded-[30px] border border-white/10 bg-[#0A0E1A] p-6 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto">
-                <p className="font-display text-xl font-extrabold text-white">
+              <Portal><div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm">
+              <form onSubmit={submitCurrentStatus} noValidate className="w-full max-w-lg rounded-[30px] border border-white/10 bg-[#0A0E1A] p-7 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+                <p className="font-display text-2xl font-extrabold text-white">
                   {currentStatusForm.id ? t("editCurrentStatusLabel") : t("addCurrentStatusLabel")}
                 </p>
                 <div className="flex flex-col gap-3">
+                  <div>
+                  <label className="mb-1.5 block px-2 text-sm font-semibold text-white/70">{t("statusLabelField")}</label>
                   <input
                     value={currentStatusForm.label}
                     onChange={(e) => setCurrentStatusForm((p) => ({ ...p, label: e.target.value }))}
-                    placeholder={t("currentStatusLabelPlaceholder")}
-                    className="flex-1 dash-card !shadow-[0_8px_20px_rgba(15,23,42,0.16)] rounded-full px-5 py-3.5 text-base text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-sage-400/20 focus:border-sage-400/50"
+                    placeholder={t("statusExampleSolo")}
+                    className="w-full dash-card !shadow-[0_8px_20px_rgba(15,23,42,0.16)] rounded-full px-5 py-3.5 text-base text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-sage-400/20 focus:border-sage-400/50"
                     required
                   />
+                  </div>
                   <div className="w-full">
+                    <label className="mb-1.5 block px-2 text-sm font-semibold text-white/70">{t("statusCategoryField")}</label>
                     <FormSelect
                       value={currentStatusForm.category}
                       onChange={(e) => setCurrentStatusForm((p) => ({ ...p, category: e.target.value }))}
@@ -862,7 +900,7 @@ export default function ProfilingSettingsView() {
                     </FormSelect>
                   </div>
                   <div className="flex gap-2 justify-end [&>button]:flex-1">
-                                          <button type="button" onClick={resetCurrentStatusForm} className="dash-tile inline-flex min-h-10 items-center rounded-full px-5 text-sm font-semibold text-white/80 hover:text-white transition">
+                                          <button type="button" onClick={() => requestCloseForm("current")} className="dash-tile inline-flex min-h-11 items-center rounded-full px-5 text-sm font-semibold text-white/80 hover:text-white transition">
                         {t("cancelLabel")}
                       </button>
                     <SaveButton size="sm" className="w-full whitespace-nowrap" active={!(savingCurrentStatus || isCurrentStatusFormUnchanged)} title={isCurrentStatusFormUnchanged ? t("noChangesToSaveHint") : undefined}>{currentStatusForm.id ? t("saveChanges") : t("addCurrentStatusLabel")}</SaveButton>
@@ -877,12 +915,12 @@ export default function ProfilingSettingsView() {
         </div>
         )}
 
-        <StatusModal open={!!successMessage} type="success" title={t("successTitle")} message={successMessage || ""} okLabel={t("okLabel")} onClose={() => setSuccessMessage(null)} />
-        <StatusModal open={!!error} type="error" title={t("errorTitle")} message={error || ""} okLabel={t("okLabel")} onClose={() => setError(null)} />
+        <StatusModal z={110} open={!!successMessage} type="success" title={t("successTitle")} message={successMessage || ""} okLabel={t("okLabel")} onClose={() => setSuccessMessage(null)} />
+        <StatusModal z={110} open={!!error} type="error" title={t("errorTitle")} message={error || ""} okLabel={t("okLabel")} onClose={() => setError(null)} />
 
         <ConfirmDialog
           open={confirmBracketSave}
-          z={100}
+          z={105}
           icon={bracketForm.id ? <Pencil size={32} /> : <Plus size={32} />}
           title={bracketForm.id ? t("confirmUpdateAgeBracketTitle") : t("confirmAddAgeBracketTitle")}
           body={bracketForm.id ? t("confirmUpdateAgeBracketBody") : t("confirmAddAgeBracketBody")}
@@ -894,7 +932,7 @@ export default function ProfilingSettingsView() {
 
         <ConfirmDialog
           open={confirmStatusSave}
-          z={100}
+          z={105}
           icon={statusForm.id ? <Pencil size={32} /> : <Plus size={32} />}
           title={statusForm.id ? t("confirmUpdateCivilStatusTitle") : t("confirmAddCivilStatusTitle")}
           body={statusForm.id ? t("confirmUpdateCivilStatusBody") : t("confirmAddCivilStatusBody")}
@@ -906,7 +944,7 @@ export default function ProfilingSettingsView() {
 
         <ConfirmDialog
           open={confirmCurrentStatusSave}
-          z={100}
+          z={105}
           icon={currentStatusForm.id ? <Pencil size={32} /> : <Plus size={32} />}
           title={currentStatusForm.id ? t("confirmUpdateCurrentStatusTitle") : t("confirmAddCurrentStatusTitle")}
           body={currentStatusForm.id ? t("confirmUpdateCurrentStatusBody") : t("confirmAddCurrentStatusBody")}
@@ -916,19 +954,33 @@ export default function ProfilingSettingsView() {
           onConfirm={performSubmitCurrentStatus}
         />
 
-        {pendingDelete && (
-          <Portal><div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-[90] px-4">
-            <div className="bg-[#0A0E1A] border border-white/10 rounded-[30px] w-full max-w-md p-6 shadow-2xl text-center max-h-[85vh] overflow-y-auto">
-              <div className="mb-4 text-red-400 flex justify-center"><svg width="40" height="40" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg></div>
-              <h3 className="text-xl font-bold text-red-400 mb-3">{t("confirmDeletionTitle")}</h3>
-              <p className="text-[15px] text-white/50 mb-5">{t("moveToTrashConfirm")}</p>
-              <div className="flex justify-center gap-4">
-                <button onClick={() => setPendingDelete(null)} disabled={deleting} className="px-5 py-2.5 rounded-full border border-white/15 text-white hover:bg-white/10 transition disabled:opacity-60">{t("cancel")}</button>
-                <button onClick={confirmPendingDelete} disabled={deleting} className="px-5 py-2.5 rounded-full bg-red-500 text-white hover:bg-red-600 transition disabled:opacity-60">{t("yesDeleteButton")}</button>
-              </div>
-            </div>
-          </div></Portal>
-        )}
+        <ConfirmDialog
+          open={discardTarget !== null}
+          z={110}
+          icon={<span className="text-gold-300"><AlertTriangle size={36} /></span>}
+          title={t("unsavedChangesTitle")}
+          body={t("profDiscardBody")}
+          cancelLabel={t("fbRulesKeepEditing")}
+          confirmLabel={t("fbRulesDiscardYes")}
+          confirmClassName="bg-gold-400 hover:bg-gold-300 text-black font-semibold shadow-sm"
+          onCancel={() => setDiscardTarget(null)}
+          onConfirm={() => {
+            if (discardTarget === "brackets") resetBracketForm();
+            else if (discardTarget === "civil") resetStatusForm();
+            else if (discardTarget === "current") resetCurrentStatusForm();
+            setDiscardTarget(null);
+          }}
+        />
+
+        <ArchiveReasonDialog
+          open={!!pendingDelete}
+          mode="archive"
+          subject={pendingDelete?.label}
+          busy={deleting}
+          z={10000}
+          onCancel={() => setPendingDelete(null)}
+          onConfirm={confirmPendingDelete}
+        />
       </div>
     </div>
   );

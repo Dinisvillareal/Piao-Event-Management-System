@@ -65,7 +65,7 @@ export default function PasswordConfirmDialog({
 
   return (
     <Portal>
-    <div className="fixed inset-0 flex items-center justify-center bg-black/80 px-4 backdrop-blur-sm" style={{ zIndex: z }} onClick={() => !busy && onClose()}>
+    <div className="fixed inset-0 flex items-center justify-center bg-black/80 px-4 backdrop-blur-sm" style={{ zIndex: z }}>
       <form onSubmit={submit} onClick={(e) => e.stopPropagation()} className="w-full max-w-lg rounded-[30px] border border-white/10 bg-[#0A0E1A] p-8 text-center shadow-2xl">
         <div className={`mb-3 flex justify-center ${tone === "danger" ? "text-red-400" : "text-[#4FBEB0]"}`}><ShieldCheck size={44} /></div>
         <h3 className="mb-2 text-xl font-bold text-white">{title}</h3>

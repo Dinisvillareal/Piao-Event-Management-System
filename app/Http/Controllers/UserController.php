@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Support\BarangayOfficials;
 use App\Models\Household;
 use App\Models\ActivityLog;
+use App\Support\ArchiveReason;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -403,7 +404,7 @@ class UserController extends Controller
                 'activation_slip' => $slip,
             ], 201);
 
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
 
             DB::rollBack();
 
@@ -425,9 +426,18 @@ class UserController extends Controller
                 ], 422);
             }
 
+            \Log::error('Resident creation failed', [
+                'message' => $e->getMessage(),
+                'file'    => $e->getFile(),
+                'line'    => $e->getLine(),
+                'trace'   => $e->getTraceAsString(),
+            ]);
+
             return response()->json([
-                'message' => 'Transaction failed',
-                'error' => $this->safeError($e),
+                'message' => $e->getMessage(),
+                'file'    => $e->getFile(),
+                'line'    => $e->getLine(),
+                'trace'   => collect($e->getTrace())->take(6),
             ], 500);
         }
     }
@@ -1136,11 +1146,12 @@ class UserController extends Controller
     // DELETE USER
     // =========================
 
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
         if (!$this->isStaff()) {
             return response()->json(['message' => 'Unauthorized'], 403);
         }
+        $reason = ArchiveReason::from($request);
 
         DB::beginTransaction();
 
@@ -1194,11 +1205,14 @@ class UserController extends Controller
 
             // ✅ SOFT DELETE
             $user->delete();
+            // The reason is stored right after the soft delete: the database only allows a reason on an archived row.
+            $user->archive_reason = $reason;
+            $user->save();
 
             $this->createLog(
-                'Delete User',
-                'User',
-                "Deleted user {$user->user_code} by " . auth()->user()->user_code
+                'Archive',
+                'Archive',
+                "Archived user '{$user->user_code}' — Reason: {$reason}"
             );
 
             // The household just lost its head -- leave a warning in the
@@ -1235,19 +1249,22 @@ class UserController extends Controller
     // RESTORE USER
     // =========================
 
-    public function restore($id)
+    public function restore(Request $request, $id)
     {
         if (!$this->isStaff()) {
             return response()->json(['message' => 'Unauthorized'], 403);
         }
+        $reason = ArchiveReason::from($request, 'restoring');
 
         $user = User::onlyTrashed()->findOrFail($id);
+        $user->archive_reason = null;
+        $user->save();
         $user->restore();
 
         $this->createLog(
-            'Restore User',
-            'User',
-            "Restored user {$user->user_code}"
+            'Unarchive',
+            'Archive',
+            "Restored user '{$user->user_code}' from the archive — Reason: {$reason}"
         );
 
         return response()->json(['message' => 'Restored successfully']);
@@ -1284,7 +1301,7 @@ class UserController extends Controller
             'current_password' => ['required', 'string'],
             'new_password' => [
                 'required', 'string', 'confirmed',
-                new \App\Rules\StrongPassword($me->is_head_staff ? 12 : \App\Rules\StrongPassword::MIN),
+                new \App\Rules\StrongPassword(),
             ],
         ]);
 

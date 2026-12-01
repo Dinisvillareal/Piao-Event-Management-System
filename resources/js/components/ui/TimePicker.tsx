@@ -290,6 +290,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Clock, X } from "lucide-react";
 import { useLanguage } from "../../i18n/LanguageContext";
+import { useCloseOnOverlay } from "../../lib/overlayBus";
 
 interface TimePickerProps {
   value: string;
@@ -349,6 +350,7 @@ export default function TimePicker({
   const clearText = clearLabel ?? t("clearLabel");
   const [open, setOpen] = useState(false);
 
+  useCloseOnOverlay(open, () => setOpen(false));
   // --- LOCAL DRAFT STATE ---
   // While the panel is open, we hold a working copy of the time here so the
   // user can pick hour → minute → period (or any order) without each partial
@@ -419,22 +421,11 @@ export default function TimePicker({
 
   useEffect(() => {
     if (!open) return;
-    const handleClick = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (
-        wrapperRef.current && !wrapperRef.current.contains(target) &&
-        panelRef.current && !panelRef.current.contains(target)
-      ) {
-        closeAndCommit();
-      }
-    };
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === "Escape") closeAndCommit();
     };
-    document.addEventListener("mousedown", handleClick);
     document.addEventListener("keydown", handleEsc);
     return () => {
-      document.removeEventListener("mousedown", handleClick);
       document.removeEventListener("keydown", handleEsc);
     };
   }, [open, draft]); // eslint-disable-line react-hooks/exhaustive-deps

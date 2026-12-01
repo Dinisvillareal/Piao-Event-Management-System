@@ -1,3 +1,4 @@
+import AnchoredMenu from "./AnchoredMenu";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Calendar, ChevronDown, X } from "lucide-react";
 import MiniCalendar from "./Calendar";
@@ -57,7 +58,6 @@ export default function DateRangePicker({
   // Same fix as DatePicker.tsx: measure the trigger's actual position each
   // time the panel opens instead of always anchoring left-0, so it can't
   // render cut off past the right edge of the viewport.
-  const [panelPos, setPanelPos] = useState<{ left: number; openUp: boolean }>({ left: 0, openUp: false });
 
   useEffect(() => {
     setDraftFrom(from);
@@ -68,55 +68,7 @@ export default function DateRangePicker({
     if (open) setPickerTarget("from");
   }, [open]);
 
-  useLayoutEffect(() => {
-    if (!open || !wrapperRef.current) return;
 
-    const recompute = () => {
-      if (!wrapperRef.current) return;
-      const rect = wrapperRef.current.getBoundingClientRect();
-      const margin = 8;
-      const panelWidth = Math.min(window.innerWidth * 0.92, 340);
-      const panelHeightEstimate = 420;
-
-      let left = 0;
-      if (rect.left + left + panelWidth + margin > window.innerWidth) {
-        left = window.innerWidth - margin - panelWidth - rect.left;
-      }
-      if (rect.left + left < margin) {
-        left = margin - rect.left;
-      }
-
-      const openUp = rect.bottom + panelHeightEstimate > window.innerHeight && rect.top > panelHeightEstimate;
-
-      setPanelPos({ left, openUp });
-    };
-
-    recompute();
-    window.addEventListener("resize", recompute);
-    window.addEventListener("scroll", recompute, true);
-    return () => {
-      window.removeEventListener("resize", recompute);
-      window.removeEventListener("scroll", recompute, true);
-    };
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const handleClick = (e: MouseEvent) => {
-      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    };
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", handleClick);
-    document.addEventListener("keydown", handleEsc);
-    return () => {
-      document.removeEventListener("mousedown", handleClick);
-      document.removeEventListener("keydown", handleEsc);
-    };
-  }, [open]);
 
   const applyQuickRange = (f: Date, t: Date) => {
     setDraftFrom(toISODate(f));
@@ -231,13 +183,14 @@ export default function DateRangePicker({
         <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""} ${dark ? "text-white/40" : "text-gray-400"}`} />
       </button>
 
-      {open && (
-        <div
-          className={`absolute z-50 w-[min(92vw,340px)] rounded-[24px] border shadow-xl p-4 ${
-            dark ? "border-white/10 bg-[#0A0E1A] shadow-2xl" : "border-[#ddd5ca] bg-white"
-          } ${panelPos.openUp ? "bottom-[calc(100%+8px)]" : "top-[calc(100%+8px)]"}`}
-          style={{ left: panelPos.left }}
-        >
+      <AnchoredMenu
+        open={open}
+        anchorRef={wrapperRef}
+        onClose={() => setOpen(false)}
+        align="left"
+        role="dialog"
+        className={`w-[min(92vw,340px)] rounded-[24px] border shadow-xl p-4 ${dark ? "border-white/10 bg-[#0A0E1A] shadow-2xl" : "border-[#ddd5ca] bg-white"}`}
+      >
           <div className="grid grid-cols-2 gap-2 mb-3">
             {quickRanges.map((r) => (
               <button
@@ -324,8 +277,7 @@ export default function DateRangePicker({
               {applyLabel}
             </button>
           </div>
-        </div>
-      )}
+      </AnchoredMenu>
     </div>
   );
 }

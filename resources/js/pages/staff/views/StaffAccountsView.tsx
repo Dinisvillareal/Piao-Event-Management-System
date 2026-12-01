@@ -15,6 +15,7 @@ import FilterBar, { type ExtraChip } from "../../../components/ui/FilterBar";
 import QuickTabs from "../../../components/ui/QuickTabs";
 import SpeedDial from "../../../components/ui/SpeedDial";
 import Portal from "../../../components/ui/Portal";
+import AnchoredMenu from "../../../components/ui/AnchoredMenu";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog";
 import ActivationSlipModal, { type ActivationSlip } from "../../../components/auth/ActivationSlipModal";
 
@@ -51,14 +52,6 @@ const actNavy = "btn-live-navy inline-flex items-center gap-1.5 rounded-full bor
 function RowMenu({ label, children }: { label: string; children: (close: () => void) => React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); };
-  }, [open]);
   return (
     <div ref={ref} className="relative">
       <button
@@ -71,11 +64,9 @@ function RowMenu({ label, children }: { label: string; children: (close: () => v
       >
         <MoreVertical className="h-4 w-4" />
       </button>
-      {open && (
-        <div role="menu" className="absolute right-0 top-full z-30 mt-1.5 w-60 rounded-xl border border-white/15 bg-[#0A0E1A] p-1.5 shadow-2xl">
-          {children(() => setOpen(false))}
-        </div>
-      )}
+      <AnchoredMenu open={open} anchorRef={ref} onClose={() => setOpen(false)} className="w-60 rounded-xl border border-white/15 bg-[#0A0E1A] p-1.5 shadow-2xl">
+        {children(() => setOpen(false))}
+      </AnchoredMenu>
     </div>
   );
 }
@@ -504,6 +495,13 @@ export default function StaffAccountsView() {
         {/* ── Right: add people, hand over, recovery ── */}
         <div className="space-y-6">
           <SectionCard icon={<UserPlus className="h-5 w-5" />} title={t("secAddStaffTitle")} desc={t("secAddStaffDesc")}>
+            {loading ? (
+              <div aria-busy="true" className="space-y-3">
+                <Skeleton className="h-12 w-full !rounded-full" />
+                <Skeleton className="h-4 w-4/5" />
+              </div>
+            ) : (
+            <>
             <SearchBar dark value={search} onChange={setSearch} placeholder={t("secSearchResidents")} />
             {search.trim().length >= 2 && (
               <ul className="mt-3 space-y-2">
@@ -521,9 +519,22 @@ export default function StaffAccountsView() {
               </ul>
             )}
             <p className="mt-3 text-sm leading-relaxed text-white/45">{t("secAddStaffNote")}</p>
+            </>
+            )}
           </SectionCard>
 
           <SectionCard icon={<FileKey2 className="h-5 w-5" />} title={t("secRecoveryCodesTitle")} desc={t("secRecoveryCodesDesc")}>
+            {loading ? (
+              <div aria-busy="true" className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <Skeleton className="h-4 w-56" />
+                  <Skeleton className="h-10 w-40 !rounded-full" />
+                </div>
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-3/4" />
+              </div>
+            ) : (
+            <>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-white/70">
                 {data && data.recovery_codes_remaining > 0
@@ -533,6 +544,8 @@ export default function StaffAccountsView() {
               <button className={actNavy} onClick={() => setAction({ kind: "codes" })}><FileKey2 className="h-3.5 w-3.5" /> {t("secCreateCodes")}</button>
             </div>
             <p className="mt-3 text-sm leading-relaxed text-white/45">{t("secCodesAdvice")}</p>
+            </>
+            )}
           </SectionCard>
         </div>
       </div>

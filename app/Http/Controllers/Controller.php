@@ -87,13 +87,21 @@ abstract class Controller
             return $e->getMessage();
         }
 
+        $ref = strtoupper(\Illuminate\Support\Str::random(6));
         Log::error($e->getMessage(), [
             'exception' => $e,
+            'ref' => $ref,
             'user_code' => auth()->user()?->user_code,
             'url' => request()->fullUrl(),
         ]);
 
-        return 'Something went wrong. Please try again.';
+        // A known database problem is said exactly ("Location (venue) is required."); anything else keeps the
+        // generic line, with a short reference that is also written in storage/logs so the cause can be found.
+        if ($known = \App\Support\FriendlyError::message($e)) {
+            return $known;
+        }
+
+        return 'Something went wrong. Please try again. (Ref: ' . $ref . ')';
     }
 
     /**

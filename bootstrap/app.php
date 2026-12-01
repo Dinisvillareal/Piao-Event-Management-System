@@ -19,5 +19,26 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [\App\Http\Middleware\LocalizeApi::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        // A record that is gone (already archived, removed by someone else) answers in plain words,
+        // never with the internal model name.
+        $exceptions->render(function (\Illuminate\Database\Eloquent\ModelNotFoundException $e, \Illuminate\Http\Request $request) {
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json([
+                    'message' => 'This record was not found. It may have already been archived or changed by someone else. Please refresh the page.',
+                ], 404);
+            }
+        });
+        // A database error nobody caught: say what is wrong in plain words (and never show SQL).
+        $exceptions->render(function (\Illuminate\Database\QueryException $e, \Illuminate\Http\Request $request) {
+            if (! ($request->expectsJson() || $request->ajax())) {
+                return null;
+            }
+            $known = \App\Support\FriendlyError::from($e);
+            \Illuminate\Support\Facades\Log::error($e->getMessage(), ['exception' => $e, 'url' => $request->fullUrl()]);
+            if ($known) {
+                return response()->json(['message' => $known[0]], $known[1]);
+            }
+
+            return null;
+        });
     })->create();

@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { ChevronDown, Search, X } from "lucide-react";
 import { matchesSearch } from "../../lib/search";
 import { useLanguage } from "../../i18n/LanguageContext";
+import { useCloseOnOverlay } from "../../lib/overlayBus";
 
 export interface FilterDropdownOption {
   value: string;
@@ -101,6 +102,7 @@ export default function FilterDropdown({
 }: FilterDropdownProps) {
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
+  useCloseOnOverlay(open, () => setOpen(false));
   const [query, setQuery] = useState("");
   const wrapperRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -161,22 +163,11 @@ export default function FilterDropdown({
 
   useEffect(() => {
     if (!open) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (
-        wrapperRef.current && !wrapperRef.current.contains(target) &&
-        panelRef.current && !panelRef.current.contains(target)
-      ) {
-        setOpen(false);
-      }
-    };
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
-    document.addEventListener("mousedown", handleClickOutside);
     document.addEventListener("keydown", handleEsc);
     return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("keydown", handleEsc);
     };
   }, [open]);

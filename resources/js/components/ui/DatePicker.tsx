@@ -4,6 +4,7 @@ import { Calendar as CalendarIcon, X } from "lucide-react";
 import Calendar from "./Calendar";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { formatShortDate } from "./dateNames";
+import { useCloseOnOverlay } from "../../lib/overlayBus";
 
 interface DatePickerProps {
   /** ISO "yyyy-mm-dd" string, or "" for none selected. */
@@ -61,6 +62,7 @@ export default function DatePicker({
   const todayText = todayLabel ?? t("todayLabel");
   const clearText = clearLabel ?? t("clearLabel");
   const [open, setOpen] = useState(false);
+  useCloseOnOverlay(open, () => setOpen(false));
   const wrapperRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   // Portaled to document.body and positioned with `position: fixed` from
@@ -108,22 +110,11 @@ export default function DatePicker({
 
   useEffect(() => {
     if (!open) return;
-    const handleClick = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (
-        wrapperRef.current && !wrapperRef.current.contains(target) &&
-        panelRef.current && !panelRef.current.contains(target)
-      ) {
-        setOpen(false);
-      }
-    };
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
-    document.addEventListener("mousedown", handleClick);
     document.addEventListener("keydown", handleEsc);
     return () => {
-      document.removeEventListener("mousedown", handleClick);
       document.removeEventListener("keydown", handleEsc);
     };
   }, [open]);

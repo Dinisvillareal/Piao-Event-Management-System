@@ -1125,7 +1125,7 @@ export default function QRCodesView({ highlightText, userId, userCode, fullName 
           {showCardViewer && cardSides && (
             <Portal><div
               className="fixed inset-0 z-[80] flex flex-col items-center justify-center bg-black/80 px-4 py-6 backdrop-blur-sm"
-              onClick={() => setShowCardViewer(false)}
+             
             >
               <div onClick={(e) => e.stopPropagation()} className="w-full" style={{ maxWidth: "min(42rem, calc((100vh - 170px) * 1.585))" }}>
                 {/* Click the card to turn it over (front <-> back). */}
@@ -1141,11 +1141,11 @@ export default function QRCodesView({ highlightText, userId, userCode, fullName 
                 <button
                   type="button"
                   onClick={() => setShowDownloadConfirm(true)}
-                  className="group inline-flex min-w-[260px] items-center justify-center gap-4 rounded-full border border-[#E5E7EB] bg-white pl-6 pr-1.5 py-1.5 text-base font-semibold text-[#1A1A1A] shadow-sm transition-all duration-300 ease-out hover:bg-[#F3F4F6] hover:shadow-md"
+                  className="group inline-flex min-w-[260px] items-center justify-center gap-4 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] btn-live-navy pl-6 pr-1.5 py-1.5 text-base font-semibold !text-white shadow-sm transition-all duration-300 ease-out hover:border-[#274A77] hover:bg-[#274A77] hover:shadow-md"
                 >
                   {t("downloadQrCode")}
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F3F4F6] transition-colors duration-300 ease-out group-hover:bg-white">
-                    <Download className="h-4 w-4 text-[#1A1A1A]" />
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/20 transition-colors duration-300 ease-out group-hover:bg-white/30">
+                    <Download className="h-4 w-4 text-white" />
                   </span>
                 </button>
                 <button

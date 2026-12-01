@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ActivityLog;
 use App\Models\User;
 use App\Support\ActivityLogReport;
+use App\Support\ApiMessageTranslator;
 use App\Support\CsvReport;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -22,6 +23,19 @@ class ActivityLogController extends Controller
         return ActivityLogReport::direction($request);
     }
 
+    /**
+     * The log is stored in English (it is the record). On screen the sentence is shown in the language the
+     * person picked (Filipino / Bisaya), using the same lang/{locale}/messages.php table as the API messages.
+     */
+    private function localized(ActivityLog $log): ActivityLog
+    {
+        $locale = app()->getLocale();
+        if ($locale !== 'en' && is_string($log->description) && $log->description !== '') {
+            $log->description = ApiMessageTranslator::translate($log->description, $locale);
+        }
+        return $log;
+    }
+
     public function index(Request $request)
     {
         if (!$this->isStaff()) {
@@ -36,6 +50,7 @@ class ActivityLogController extends Controller
                 ->orderBy('created_at', $this->direction($request))
                 ->orderBy('id', $this->direction($request))
                 ->paginate(20)
+                ->through(fn ($log) => $this->localized($log))
         );
     }
 
@@ -46,7 +61,7 @@ class ActivityLogController extends Controller
         }
 
         return response()->json(
-            ActivityLog::findOrFail($id)
+            $this->localized(ActivityLog::findOrFail($id))
         );
     }
 
@@ -62,6 +77,7 @@ class ActivityLogController extends Controller
                 ->orderBy('created_at', 'desc')
                 ->orderBy('id', 'desc')
                 ->paginate(20)
+                ->through(fn ($log) => $this->localized($log))
         );
     }
 
@@ -119,7 +135,7 @@ class ActivityLogController extends Controller
                     $names[$log->user_code] ?? '',
                     $log->action,
                     $log->module,
-                    $log->description,
+                    $this->localized($log)->description,
                     $log->ip_address ?? '',
                 ];
             }
@@ -176,12 +192,28 @@ class ActivityLogController extends Controller
             'printedOn' => $data['printedOn'],
         ])->setPaper('a4', count($keys) <= 5 ? 'portrait' : 'landscape');
 
+        // Remember the last page that really holds a table row, so the repeated header is not stamped on a
+        // trailing page that only carries the signatures (it would sit there with nothing under it).
+        $lastRowPage = 1;
+        $pdf->getDomPDF()->setCallbacks([[
+            'event' => 'begin_frame',
+            'f' => function ($frame, $canvas) use (&$lastRowPage) {
+                $node = $frame->get_node();
+                if ($node && $node->nodeName === 'tr') {
+                    $table = $node->parentNode ? $node->parentNode->parentNode : null;
+                    if ($table && $table->nodeName === 'table' && strpos((string) $table->getAttribute('class'), 'list') === 0) {
+                        $lastRowPage = max($lastRowPage, (int) $canvas->get_page_number());
+                    }
+                }
+            },
+        ]]);
+
         // "Page X of Y" bottom-right, same stamp as the other reports.
         $pdf->render();
         $canvas = $pdf->getCanvas();
         $fontMetrics = $pdf->getFontMetrics();
         $font = $fontMetrics->getFont('DejaVu Sans');
-        $this->drawRepeatedHeader($canvas, $fontMetrics, array_map(fn ($c) => $c['label'], $data['columns']), array_map(fn ($k) => round(ActivityLogReport::COLUMNS[$k][1] / $weightTotal * 100, 4), $keys), array_map(fn ($k) => ActivityLogReport::COLUMNS[$k][2], $keys));
+        $this->drawRepeatedHeader($canvas, $fontMetrics, array_map(fn ($c) => $c['label'], $data['columns']), array_map(fn ($k) => round(ActivityLogReport::COLUMNS[$k][1] / $weightTotal * 100, 4), $keys), array_map(fn ($k) => ActivityLogReport::COLUMNS[$k][2], $keys), $lastRowPage);
         $size = 8;
         $pageCount = (string) $canvas->get_page_count();
         $width = $fontMetrics->getTextWidth('Page ' . str_repeat('0', strlen($pageCount)) . ' of ' . $pageCount, $font, $size);
@@ -212,7 +244,7 @@ class ActivityLogController extends Controller
      * @param float[]  $widths  percent of the table width, per column
      * @param bool[]   $centered
      */
-    private function drawRepeatedHeader($canvas, $fontMetrics, array $labels, array $widths, array $centered): void
+    private function drawRepeatedHeader($canvas, $fontMetrics, array $labels, array $widths, array $centered, int &$lastRowPage): void
     {
         $font = $fontMetrics->getFont('DejaVu Sans', 'bold');
         $mm = 72 / 25.4;
@@ -223,8 +255,8 @@ class ActivityLogController extends Controller
         $size = 7.1;                // 9.5px
         $pad = 5.25;                // 7px
 
-        $canvas->page_script(function ($pageNumber, $pageCount, $canvas, $fontMetrics) use ($labels, $widths, $centered, $font, $left, $tableWidth, $top, $height, $size, $pad) {
-            if ($pageNumber < 2) {
+        $canvas->page_script(function ($pageNumber, $pageCount, $canvas, $fontMetrics) use ($labels, $widths, $centered, $font, $left, $tableWidth, $top, $height, $size, $pad, &$lastRowPage) {
+            if ($pageNumber < 2 || $pageNumber > $lastRowPage) {
                 return;
             }
             $canvas->filled_rectangle($left, $top, $tableWidth, $height, [0.039, 0.055, 0.102]);

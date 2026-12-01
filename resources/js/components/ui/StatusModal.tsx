@@ -1,7 +1,8 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { CheckCircle, AlertTriangle, XCircle } from "lucide-react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import Portal from "./Portal";
+import { announceOverlayOpen } from "../../lib/overlayBus";
 
 type StatusType = "success" | "warning" | "error";
 
@@ -10,7 +11,7 @@ const TYPE_STYLES: Record<
   { Icon: React.ComponentType<{ size?: number; className?: string }>; accent: string; button: string }
 > = {
   success: { Icon: CheckCircle, accent: "text-sage-400", button: "bg-sage-700 hover:bg-sage-800 text-white" },
-  warning: { Icon: AlertTriangle, accent: "text-[#4FBEB0]", button: "bg-sage-700 hover:bg-sage-800 text-white" },
+  warning: { Icon: AlertTriangle, accent: "text-gold-300", button: "bg-gold-400 hover:bg-gold-300 text-black font-semibold" },
   error: { Icon: XCircle, accent: "text-red-400", button: "bg-red-500 hover:bg-red-600 text-white" },
 };
 
@@ -39,6 +40,17 @@ interface StatusModalProps {
  */
 export default function StatusModal({ open, type, title, message, okLabel, onClose, z = 50, icon, secondaryLabel, onSecondary }: StatusModalProps) {
   const { t } = useLanguage();
+  useEffect(() => { if (open) announceOverlayOpen(); }, [open]);
+  // A plain success notice has nothing to decide: no OK button, it closes itself after 1 second.
+  // (A success that offers a second action, like "View in ...", keeps its buttons.)
+  const autoClose = type === "success" && !(secondaryLabel && onSecondary);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    if (!open || !autoClose) return;
+    const timer = window.setTimeout(() => onCloseRef.current(), 1000);
+    return () => window.clearTimeout(timer);
+  }, [open, autoClose]);
   if (!open) return null;
   const { Icon, accent, button } = TYPE_STYLES[type];
   return (
@@ -46,7 +58,7 @@ export default function StatusModal({ open, type, title, message, okLabel, onClo
     <div
       className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center px-4"
       style={{ zIndex: z }}
-      onClick={onClose}
+     
     >
       <div
         className="bg-[#0A0E1A] border border-white/10 rounded-[30px] w-full max-w-md p-6 shadow-2xl text-center max-h-[85vh] overflow-y-auto"
@@ -54,7 +66,8 @@ export default function StatusModal({ open, type, title, message, okLabel, onClo
       >
         <div className={`mb-3 flex justify-center ${accent}`}>{icon ?? <Icon size={44} />}</div>
         <h3 className={`text-xl font-bold mb-2 ${type === "error" ? accent : "text-white"}`}>{title}</h3>
-        <p className="text-[15px] text-white/50 mb-6">{message}</p>
+        <p className={`text-[15px] text-white/50 ${autoClose ? "mb-2" : "mb-6"}`}>{message}</p>
+        {!autoClose && (
         <div className="flex flex-wrap items-center justify-center gap-3">
           {secondaryLabel && onSecondary && (
             <button
@@ -71,6 +84,7 @@ export default function StatusModal({ open, type, title, message, okLabel, onClo
             {okLabel ?? t("okLabel")}
           </button>
         </div>
+        )}
       </div>
     </div>
     </Portal>

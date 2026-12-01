@@ -19,7 +19,7 @@ export const STAFF_ROUTES = [
   { key: "archive", path: "archive" },
   { key: "profiling", path: "age-status-categories" },
   { key: "integrations", path: "integrations" },
-  { key: "feedbackrules", path: "feedback-rules" },
+  { key: "feedbackrules", path: "time-rules" },
   { key: "myaccount", path: "my-account" },
   { key: "staffaccounts", path: "staff-accounts" },
   { key: "memberDashboard", path: "member-dashboard" },
@@ -42,6 +42,8 @@ export function staffPathFor(key: string): string {
  *  to "dashboard" for anything unknown. */
 export function staffKeyFromPath(pathname: string): string {
   const last = pathname.split("/").filter(Boolean).pop() || "";
+  // "feedback-rules" was this page's old address (before it was renamed Time Rules): keep old bookmarks working.
+  if (last === "feedback-rules") return "feedbackrules";
   const hit = STAFF_ROUTES.find((r) => r.path === last || r.key === last);
   return hit ? hit.key : "dashboard";
 }

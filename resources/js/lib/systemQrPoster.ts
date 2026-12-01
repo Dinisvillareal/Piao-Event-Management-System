@@ -3,6 +3,8 @@
 // be scaled up to A3. Everything is drawn with canvas vector calls (no
 // external artwork), the barangay seal is the only image besides the QR.
 
+import { BARANGAY_CONTACT_NUMBER, BARANGAY_FACEBOOK_PAGE } from "./barangayContact";
+
 const W = 2480;
 const H = 3508;
 const NAVY = "#071B33";
@@ -378,7 +380,7 @@ export async function renderSystemQrPoster({ qr, url, logoSrc = "/logo-removebg-
   ctx.restore();
 
   // ---- how it works ----
-  const stepsY = 2910;
+  const stepsY = 2870;
   ctx.fillStyle = INK;
   ctx.textAlign = "center";
   ctx.font = `800 70px ${FONT}`;
@@ -412,22 +414,90 @@ export async function renderSystemQrPoster({ qr, url, logoSrc = "/logo-removebg-
   });
 
   // ---- footer ----
-  const fy = H - 190;
+  // A tall navy band: the brand and a short help line on the left, and two contact "chips" on the right
+  // (phone and Facebook), each with its own icon, a small caption and the value in large type.
+  const FH = 270;
+  const fy = H - FH;
   ctx.fillStyle = hg;
-  ctx.fillRect(0, fy, W, 190);
+  ctx.fillRect(0, fy, W, FH);
   ctx.fillStyle = GOLD;
   ctx.fillRect(0, fy - 14, W, 14);
-  ctx.textBaseline = "middle";
+  // a soft light edge under the gold bar, and a faint mint glow on the left for depth
+  const glow = ctx.createRadialGradient(330, fy + FH / 2, 20, 330, fy + FH / 2, 900);
+  glow.addColorStop(0, "rgba(79,190,176,0.16)");
+  glow.addColorStop(1, "rgba(79,190,176,0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, fy, W, FH);
+
+  const mid = fy + FH / 2;
   ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
   ctx.fillStyle = "#7DD8CB";
-  ctx.font = `900 64px ${FONT}`;
-  spaced(ctx, 8);
-  ctx.fillText("PIAO CONNECT", 230, fy + 95);
+  ctx.font = `900 84px ${FONT}`;
+  spaced(ctx, 9);
+  ctx.fillText("PIAO CONNECT", 230, mid + 4);
   spaced(ctx, 0);
-  ctx.textAlign = "right";
-  ctx.fillStyle = "rgba(255,255,255,0.85)";
-  ctx.font = `500 50px ${FONT}`;
-  ctx.fillText("Need help? Visit the Barangay Hall", W - 230, fy + 95);
+  ctx.fillStyle = "rgba(255,255,255,0.82)";
+  ctx.font = `500 46px ${FONT}`;
+  ctx.fillText("Need help? Visit the Barangay Hall", 230, mid + 74);
+
+  // contact chips
+  const chipW = 590;
+  const chipH = 156;
+  const gap = 30;
+  const chipsX = W - 230 - (chipW * 2 + gap);
+  const chipY = mid - chipH / 2;
+  const chips: Array<{ caption: string; value: string; icon: "phone" | "facebook" }> = [
+    { caption: "CALL US", value: BARANGAY_CONTACT_NUMBER, icon: "phone" },
+    { caption: "FACEBOOK PAGE", value: BARANGAY_FACEBOOK_PAGE, icon: "facebook" },
+  ];
+  chips.forEach((c, i) => {
+    const x = chipsX + i * (chipW + gap);
+    ctx.save();
+    rr(ctx, x, chipY, chipW, chipH, chipH / 2);
+    ctx.fillStyle = "rgba(255,255,255,0.07)";
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "rgba(232,184,74,0.55)";
+    ctx.stroke();
+    ctx.restore();
+
+    // icon tile
+    const ix = x + 20;
+    const iy = chipY + 20;
+    const is = chipH - 40; // 116
+    if (c.icon === "phone") {
+      ctx.fillStyle = GOLD;
+      ctx.beginPath(); ctx.arc(ix + is / 2, iy + is / 2, is / 2, 0, Math.PI * 2); ctx.fill();
+      ctx.save();
+      ctx.translate(ix + is * 0.19, iy + is * 0.19);
+      ctx.scale((is * 0.62) / 24, (is * 0.62) / 24);
+      ctx.fillStyle = NAVY;
+      ctx.fill(new Path2D("M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"));
+      ctx.restore();
+    } else {
+      ctx.fillStyle = "#1877F2";
+      ctx.beginPath(); ctx.arc(ix + is / 2, iy + is / 2, is / 2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = `800 ${Math.round(is * 0.82)}px Arial, ${FONT}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText("f", ix + is / 2 + is * 0.05, iy + is * 0.88);
+    }
+
+    // caption + value
+    const tx2 = ix + is + 26;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = GOLD;
+    ctx.font = `800 32px ${FONT}`;
+    spaced(ctx, 5);
+    ctx.fillText(c.caption, tx2, chipY + 66);
+    spaced(ctx, 0);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = `800 50px ${FONT}`;
+    ctx.fillText(c.value, tx2, chipY + 120);
+  });
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
 

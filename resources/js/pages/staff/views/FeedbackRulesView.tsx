@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { Clock, Lock, ShieldCheck } from "lucide-react";
+import { AlertTriangle, Clock, Lock, ShieldCheck } from "lucide-react";
 import api from "../../../lib/api";
 import { useLanguage } from "../../../i18n/LanguageContext";
 import PasswordConfirmDialog from "../../../components/auth/PasswordConfirmDialog";
 import SaveButton from "../../../components/ui/SaveButton";
+import ConfirmDialog from "../../../components/ui/ConfirmDialog";
+import StatusModal from "../../../components/ui/StatusModal";
 import SectionCard from "../../../components/ui/SectionCard";
 import Skeleton from "../../../components/ui/Skeleton";
 
@@ -27,8 +29,8 @@ function RuleSkeleton({ chips }: { chips: number }) {
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
-// Settings -> Feedback Rules: how long members can send feedback after an
-// event, and how long they can still edit it. Everyone on staff can read the
+// Settings -> Time Rules: how long members can send feedback after an
+// event and how long they can still edit it. Everyone on staff can read the
 // rules; only Head Staff can change them (and must re-enter their password).
 export default function FeedbackRulesView({ isHeadStaff }: { isHeadStaff: boolean }) {
   const { t } = useLanguage();
@@ -36,7 +38,10 @@ export default function FeedbackRulesView({ isHeadStaff }: { isHeadStaff: boolea
   const [hours, setHours] = useState("");
   const [minutes, setMinutes] = useState("");
   const [askPw, setAskPw] = useState(false);
-  const [notice, setNotice] = useState("");
+  // "Are you sure?" -> password -> success popup; Cancel asks before throwing edits away (same as Returns).
+  const [confirmSave, setConfirmSave] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [savedOk, setSavedOk] = useState(false);
 
   useEffect(() => {
     api.get("/settings/feedback-rules")
@@ -59,8 +64,7 @@ export default function FeedbackRulesView({ isHeadStaff }: { isHeadStaff: boolea
     setHours(String(res.data.close_after_hours));
     setMinutes(String(res.data.edit_window_minutes));
     setAskPw(false);
-    setNotice(t("fbRulesSaved"));
-    window.setTimeout(() => setNotice(""), 4000);
+    setSavedOk(true);
   };
 
   const input = "dash-card !shadow-[0_8px_20px_rgba(15,23,42,0.16)] w-32 rounded-full px-4 py-3.5 text-center text-2xl font-bold text-white focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40 disabled:opacity-60";
@@ -82,7 +86,6 @@ export default function FeedbackRulesView({ isHeadStaff }: { isHeadStaff: boolea
             <Lock className="h-4 w-4 shrink-0" /> {t("fbRulesHeadOnly")}
           </p>
         )}
-        {notice && <p className="rounded-xl border border-[#4FBEB0]/30 bg-[#4FBEB0]/10 px-4 py-3 text-sm font-semibold text-[#7DD8CB]">{notice}</p>}
 
         {!saved ? (
           <div className="space-y-6" aria-busy="true">
@@ -104,7 +107,7 @@ export default function FeedbackRulesView({ isHeadStaff }: { isHeadStaff: boolea
             {isHeadStaff && <Skeleton className="h-[54px] w-full !rounded-full" />}
           </div>
         ) : (
-          <form onSubmit={(e) => { e.preventDefault(); if (isHeadStaff && valid && dirty) setAskPw(true); }} noValidate className="space-y-6">
+          <form onSubmit={(e) => { e.preventDefault(); if (isHeadStaff && valid && dirty) setConfirmSave(true); }} noValidate className="space-y-6">
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
               <SectionCard icon={<Clock className="h-5 w-5" />} title={t("fbRuleCloseTitle")} desc={t("fbRuleCloseDesc")} className="h-full">
                 <div className="flex flex-wrap items-center gap-3">
@@ -151,7 +154,7 @@ export default function FeedbackRulesView({ isHeadStaff }: { isHeadStaff: boolea
                 {dirty && (
                   <button
                     type="button"
-                    onClick={() => { if (saved) { setHours(String(saved.close_after_hours)); setMinutes(String(saved.edit_window_minutes)); } }}
+                    onClick={() => setConfirmDiscard(true)}
                     className="dash-tile inline-flex min-h-[54px] items-center rounded-full px-7 text-sm font-semibold text-white/80 transition hover:text-white"
                   >
                     {t("cancelLabel")}
@@ -163,6 +166,45 @@ export default function FeedbackRulesView({ isHeadStaff }: { isHeadStaff: boolea
           </form>
         )}
       </div>
+
+      <ConfirmDialog
+        open={confirmSave}
+        icon={<ShieldCheck size={32} />}
+        title={t("fbRulesConfirmTitle")}
+        body={t("fbRulesSureBody")}
+        cancelLabel={t("cancelLabel")}
+        confirmLabel={t("fbRulesSureYes")}
+        onCancel={() => setConfirmSave(false)}
+        onConfirm={() => { setConfirmSave(false); setAskPw(true); }}
+      />
+
+      <ConfirmDialog
+        open={confirmDiscard}
+        icon={<span className="text-gold-300"><AlertTriangle size={36} /></span>}
+        title={t("unsavedChangesTitle")}
+        body={t("fbRulesDiscardBody")}
+        cancelLabel={t("fbRulesKeepEditing")}
+        confirmLabel={t("fbRulesDiscardYes")}
+        confirmClassName="bg-gold-400 hover:bg-gold-300 text-black font-semibold shadow-sm"
+        onCancel={() => setConfirmDiscard(false)}
+        onConfirm={() => {
+          if (saved) {
+            setHours(String(saved.close_after_hours));
+            setMinutes(String(saved.edit_window_minutes));
+          }
+          setConfirmDiscard(false);
+        }}
+      />
+
+      <StatusModal
+        open={savedOk}
+        type="success"
+        title={t("successTitle")}
+        message={t("fbRulesSaved")}
+        okLabel={t("okLabel")}
+        onClose={() => setSavedOk(false)}
+        z={10100}
+      />
 
       <PasswordConfirmDialog
         open={askPw}

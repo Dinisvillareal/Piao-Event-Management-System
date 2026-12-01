@@ -6,6 +6,7 @@ use App\Models\Household;
 use App\Models\User;
 use App\Models\ActivityLog;
 use App\Support\Paged;
+use App\Support\ArchiveReason;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -258,13 +259,14 @@ class HouseholdController extends Controller
         }));
     }
 
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
         if (!$this->isStaff()) {
             return response()->json(['message' => 'Unauthorized'], 403);
         }
+        $reason = ArchiveReason::from($request);
 
-        return $this->exclusively("household-{$id}", fn () => DB::transaction(function () use ($id) {
+        return $this->exclusively("household-{$id}", fn () => DB::transaction(function () use ($id, $reason) {
             $household = Household::lockForUpdate()->findOrFail($id);
 
             // Un-link members rather than blocking the delete -- but remember who
@@ -286,8 +288,11 @@ class HouseholdController extends Controller
             $household->deleted_by = auth()->user()->user_code;
             $household->save();
             $household->delete();
+            // The reason is stored right after the soft delete: the database only allows a reason on an archived row.
+            $household->archive_reason = $reason;
+            $household->save();
 
-            $this->createLog('Delete', "Deleted household '{$code}'");
+            $this->createLog('Archive', 'Archive', "Archived household '{$code}' — Reason: {$reason}");
 
             return response()->json(['message' => 'Household deleted successfully']);
         }));

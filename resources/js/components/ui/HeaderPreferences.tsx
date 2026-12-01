@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import AnchoredMenu from "./AnchoredMenu";
 import { Check, ChevronDown, Languages, Moon, SlidersHorizontal, Sun } from "lucide-react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { LANGUAGES, LanguageCode } from "../../i18n/translations";
@@ -10,17 +11,9 @@ export default function HeaderPreferences({ userId }: { userId?: string | number
   const { theme, toggle } = useTheme();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const toLight = theme === "dark";
   const current = LANGUAGES.find((l) => l.code === language) ?? LANGUAGES[0];
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); };
-  }, [open]);
 
   const choose = (code: LanguageCode) => { setLanguage(code, { userId }); setOpen(false); };
   const row = "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-white/85 transition hover:bg-white/10";
@@ -28,6 +21,7 @@ export default function HeaderPreferences({ userId }: { userId?: string | number
   return (
     <div ref={ref} className="relative">
       <button
+        ref={buttonRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="menu"
@@ -42,8 +36,7 @@ export default function HeaderPreferences({ userId }: { userId?: string | number
         <ChevronDown className={`h-4 w-4 shrink-0 text-white/70 transition-transform duration-150 ${open ? "rotate-180" : ""}`} />
       </button>
 
-      {open && (
-        <div role="menu" className="absolute right-0 top-full z-50 mt-2 w-64 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-white/15 bg-[#0A0E1A] p-2 shadow-2xl">
+      <AnchoredMenu open={open} anchorRef={ref} onClose={() => setOpen(false)} className="w-64 rounded-2xl border border-white/15 bg-[#0A0E1A] p-2 shadow-2xl">
           <button type="button" role="menuitem" onClick={toggle} className={row}>
             {toLight ? <Sun className="h-4 w-4 text-white/60" /> : <Moon className="h-4 w-4 text-white/60" />}
             {toLight ? t("switchToLightMode") : t("switchToDarkMode")}
@@ -71,8 +64,7 @@ export default function HeaderPreferences({ userId }: { userId?: string | number
               );
             })}
           </div>
-        </div>
-      )}
+      </AnchoredMenu>
     </div>
   );
 }

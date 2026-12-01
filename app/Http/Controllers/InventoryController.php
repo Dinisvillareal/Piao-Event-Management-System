@@ -6,6 +6,7 @@ use App\Models\InventoryItem;
 use App\Models\InventoryUnitLog;
 use App\Support\PhotoSet;
 use App\Models\ActivityLog;
+use App\Support\ArchiveReason;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use App\Http\Requests\StoreInventoryItemRequest;
@@ -527,6 +528,84 @@ class InventoryController extends Controller
     }
 
     /**
+     * Voids a loss that was entered by mistake. Staff only, within the Time Rules void window (24 hours by default), and
+     * only with a written reason -- after that, units can come back only through "Found", which needs photos.
+     * The loss entry is never changed or deleted: it is marked voided (who, when, why) and stays in the ledger.
+     * The units go back onto the event's loan, exactly as they were lost, so the event is back to owing them.
+     * The database enforces the written reason; the time limit is the Time Rules setting.
+     */
+    public function voidLost(Request $request, $id, $logId)
+    {
+        if (!$this->isStaff()) {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
+
+        $data = $request->validate(['reason' => 'required|string|min:5|max:255']);
+        $reason = trim($data['reason']);
+        if (mb_strlen($reason) < 5) {
+            return response()->json(['message' => 'Write why this loss is being voided (at least 5 characters).'], 422);
+        }
+
+        $fail = fn (string $message) => throw new \Illuminate\Http\Exceptions\HttpResponseException(
+            response()->json(['message' => $message], 422)
+        );
+
+        $item = null;
+        $log = null;
+        \DB::transaction(function () use ($id, $logId, $reason, &$item, &$log, $fail) {
+            $item = InventoryItem::withTrashed()->lockForUpdate()->findOrFail($id);
+            $log = InventoryUnitLog::where('inventory_item_id', $item->id)->lockForUpdate()->findOrFail($logId);
+
+            if ($log->action !== 'lost' || !$log->event_id) {
+                return $fail('Only a loss reported from an event\'s loan can be voided.');
+            }
+            if ($log->undone_at) {
+                return $fail('This loss has already been voided.');
+            }
+
+            $event = \App\Models\Event::withoutTrashed()->find($log->event_id);
+            if (!$event) {
+                return $fail('That event no longer exists, so this loss can\'t be voided. Record the units with Found if they turned up.');
+            }
+
+            $units = [];
+            foreach (array_keys(InventoryItem::CONDITION_COLUMNS) as $label) {
+                $units[$label] = max(0, (int) ($log->units[$label] ?? 0));
+            }
+            $qty = array_sum($units);
+
+            // Back onto the event's loan. The units are not in stock, and a loan may not take more than the stock
+            // holds, so they pass through stock inside this one transaction: in, onto the loan, out again.
+            $main = $item->condition ?? 'Good';
+            $borrow = $event->borrowedItems()->where('inventory_item_id', $item->id)->lockForUpdate()->first();
+            if (!$borrow) {
+                $borrow = new \App\Models\EventInventoryItem([
+                    'event_id' => $event->id,
+                    'inventory_item_id' => $item->id,
+                    'quantity' => 0,
+                ]);
+            }
+            $item->giveUnits($units);
+            $borrow->addUnits($units, $main);
+            $borrow->save();
+            $item->takeUnits($units);
+
+            $item->refresh();
+            $item->lost_quantity = max(0, (int) $item->lost_quantity - $qty);
+            $item->save();
+
+            $log->undone_at = now();
+            $log->undone_by = auth()->user()?->user_code;
+            $log->undo_reason = $reason;
+            $log->save();
+        });
+
+        $this->createLog('Void Lost', 'Inventory', "Voided a reported loss of {$log->quantity}x {$item->name}; the units are back on the event's loan -- reason: {$reason}");
+
+        return response()->json(['message' => 'Loss voided.', 'item' => $item->refresh()]);
+    }
+
+    /**
      * Corrects how many units a found report covered, per condition (for example 1
      * found instead of 2), and optionally its evidence photos (kept unless replaced,
      * 1-5 required, same as on Returns). The old entry is marked undone and a
@@ -697,6 +776,10 @@ class InventoryController extends Controller
                 'quantity' => $l->quantity,
                 'units' => $l->units,
                 'photo_urls' => $l->photo_urls,
+                'reason' => $l->reason,
+                'statement' => $l->statement,
+                'undo_reason' => $l->undo_reason,
+                'can_void' => $l->action === 'lost' && $l->event_id && !$l->undone_at,
                 'undone_at' => $l->undone_at?->toIso8601String(),
                 'undone_by' => $l->undone_by ? (($p = $people->get($l->undone_by)) ? trim($p->first_name . ' ' . $p->last_name) : $l->undone_by) : null,
                 'event_id' => $l->event_id,
@@ -707,18 +790,19 @@ class InventoryController extends Controller
         ]);
     }
 
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
         if (!$this->isStaff()) {
             return response()->json(['message' => 'Unauthorized'], 403);
         }
+        $reason = ArchiveReason::from($request);
 
         // The borrow check and the soft delete happen in ONE transaction on a locked row. Without
         // the lock, an event could borrow the item in the instant between "no borrows found" and
         // "deleted", leaving that event pointing at a deleted item.
         $blocked = null;
         $item = null;
-        \DB::transaction(function () use ($id, &$item, &$blocked) {
+        \DB::transaction(function () use ($id, $reason, &$item, &$blocked) {
             $item = InventoryItem::lockForUpdate()->findOrFail($id);
 
             // Block deleting an item that's currently lent out to a live event.
@@ -737,13 +821,16 @@ class InventoryController extends Controller
             $item->deleted_by = auth()->user()->user_code;
             $item->save();
             $item->delete();
+            // The reason is stored right after the soft delete: the database only allows a reason on an archived row.
+            $item->archive_reason = $reason;
+            $item->save();
         });
 
         if ($blocked !== null) {
             return response()->json(['message' => $blocked], 409);
         }
 
-        $this->createLog('Delete', "Removed inventory item: {$item->name}");
+        $this->createLog('Archive', 'Archive', "Archived inventory item '{$item->name}' — Reason: {$reason}");
 
         return response()->json(['message' => 'Item removed']);
     }

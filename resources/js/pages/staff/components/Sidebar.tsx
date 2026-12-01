@@ -53,7 +53,7 @@ export const NAV = [
 
 export const HEAD_STAFF_NAV = [
   { key: "staffaccounts", path: staffPathFor("staffaccounts"), label: "Staff Accounts", icon: ShieldCheck },
-  { key: "feedbackrules", path: staffPathFor("feedbackrules"), label: "Feedback Rules", icon: MessageSquareText },
+  { key: "feedbackrules", path: staffPathFor("feedbackrules"), label: "Time Rules", icon: MessageSquareText },
 ];
 
 export const SETTINGS_NAV = [
@@ -67,7 +67,7 @@ export const SETTINGS_NAV = [
   // Configuration
   { key: "profiling", section: "config", path: staffPathFor("profiling"), label: "Age & Status Categories", icon: Tags },
   { key: "integrations", section: "config", path: staffPathFor("integrations"), label: "Integrations", icon: Link2 },
-  //{ key: "feedbackrules", section: "config", path: staffPathFor("feedbackrules"), label: "Feedback Rules", icon: MessageSquareText },
+  { key: "feedbackrules", section: "config", path: staffPathFor("feedbackrules"), label: "Time Rules", icon: MessageSquareText },
 ];
 
 const STAFF_MEMBER_KEY_MAP: Record<string, string> = {
@@ -150,7 +150,8 @@ export default function Sidebar({ active, setActive, mobileOpen = false, onClose
   const securityUnread = useSecurityUnread();
   //const settingsNav = useMemo(() => SETTINGS_NAV.filter((i) => (i.key !== "staffaccounts" && i.key !== "feedbackrules") || isHeadStaff), [isHeadStaff]);
   const headStaffNav = useMemo(() => (isHeadStaff ? HEAD_STAFF_NAV : []), [isHeadStaff]);
-  const settingsNav = SETTINGS_NAV;
+  // Time Rules shows once: in the Head Staff block for the Head Staff, in Configuration for the other staff.
+  const settingsNav = useMemo(() => SETTINGS_NAV.filter((i) => !(i.key === "feedbackrules" && isHeadStaff)), [isHeadStaff]);
   useEffect(() => {
     let cancelled = false;
     api.get("/households/alerts")
@@ -283,7 +284,7 @@ export default function Sidebar({ active, setActive, mobileOpen = false, onClose
   return (
     <>
       {mobileOpen && (
-        <div className="print:hidden fixed inset-0 bg-black/55 z-30 xl:hidden" onClick={onCloseMobile} />
+        <div className="print:hidden fixed inset-0 bg-black/55 z-30 xl:hidden" />
       )}
 
       <aside
@@ -379,7 +380,7 @@ export default function Sidebar({ active, setActive, mobileOpen = false, onClose
             {isHeadStaff && (
                 <div className="mb-6 border-b border-white/10 pb-5">
                   <p className="mb-3 px-3 text-[11px] font-bold uppercase tracking-[0.12em] text-white/35">
-                    Head Staff
+                    {t("headStaffConsole")}
                   </p>
                   <div className="space-y-1.5">
                     {HEAD_STAFF_NAV.map((item) => (

@@ -27,14 +27,14 @@ class SecurityHeaders
         // (stored XSS) is refused, and nothing may frame the site or send a form elsewhere. Skipped only while
         // the Vite development server is running, which loads scripts from another port.
         if (! is_file(public_path('hot'))) {
-            $response->headers->set('Content-Security-Policy', implode('; ', [
+           $response->headers->set('Content-Security-Policy', implode('; ', [
                 "default-src 'self'",
-                "script-src 'self' 'nonce-{$nonce}'",
+                "script-src 'self' 'nonce-{$nonce}' 'wasm-unsafe-eval' blob: https://fastly.jsdelivr.net",
                 "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
                 "font-src 'self' https://fonts.gstatic.com data:",
                 "img-src 'self' data: blob:",
                 "media-src 'self' blob:",
-                "connect-src 'self'",
+                "connect-src 'self' https://fastly.jsdelivr.net data: blob:",
                 "frame-src 'self' blob:",
                 "worker-src 'self' blob:",
                 "object-src 'none'",

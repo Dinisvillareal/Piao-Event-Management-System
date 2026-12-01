@@ -4,6 +4,7 @@ import FormDrawer, { FormSection } from "../ui/FormDrawer";
 import { Wallet, Plus, X, AlertTriangle, CheckCircle, Lock, Trash2, Pencil, Paperclip, FileText, Download, FileSpreadsheet, Banknote, PiggyBank, Search, Eye, RefreshCw, History, Check, ChevronLeft, ChevronRight } from "lucide-react";
 import StatusModal from "../ui/StatusModal";
 import api, { apiErrorMessage } from "../../lib/api";
+import ArchiveReasonDialog from "../../components/ui/ArchiveReasonDialog";
 import { exportExpenseReportXlsx } from "../../lib/expenseReportExport";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import NumberStepper from "../ui/NumberStepper";
@@ -62,6 +63,8 @@ interface EventBudgetWorkspaceProps {
   onSummary?: (summary: ExpenseSummary) => void;
   /** Show the event title / date / status header (hide it where the page already shows it). */
   showHeader?: boolean;
+  /** Tells the parent drawer whether the Add Expense form has unsaved typing, so closing can ask first. */
+  onDirtyChange?: (dirty: boolean) => void;
   /** Change this to make the workspace quietly re-read the numbers. */
   reloadToken?: string | number;
 }
@@ -73,7 +76,7 @@ interface EventBudgetWorkspaceProps {
  * an event's own Budget tab, so the two can never drift apart and every
  * change made in one shows up in the other.
  */
-export default function EventBudgetWorkspace({ event, onChanged, onSummary, showHeader = true, reloadToken }: EventBudgetWorkspaceProps) {
+export default function EventBudgetWorkspace({ event, onChanged, onSummary, showHeader = true, reloadToken, onDirtyChange }: EventBudgetWorkspaceProps) {
   const { t, locale, language } = useLanguage();
   const { formatTimeFriendly, parseEventDateTime, getEventStatus, eventStatusLabel, relativeLabel } = makeEventTiming(t);
   const selectedEventId = String(event.id);
@@ -253,6 +256,11 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
   const isAddExpenseEmpty =
     !form.item.trim() && !form.amount.trim() && !form.notes.trim() && receiptItems.length === 0;
 
+  useEffect(() => {
+    onDirtyChange?.(!isAddExpenseEmpty);
+    return () => onDirtyChange?.(false);
+  }, [isAddExpenseEmpty]);
+
   const resetAddExpenseForm = () => {
     setForm({ item: "", amount: "", notes: "" });
     setReceiptItems([]);
@@ -431,12 +439,12 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
     }
   };
 
-  const confirmDeleteExpense = async () => {
+  const confirmDeleteExpense = async (reason: string) => {
     if (!deleteExpense || !selectedEventId) return;
     setDeletingExpense(true);
     try {
       const wasOver = !!summary?.is_over_budget;
-      const result = await api.delete(`/events/${selectedEventId}/expenses/${deleteExpense.id}`);
+      const result = await api.delete(`/events/${selectedEventId}/expenses/${deleteExpense.id}`, { data: { reason } });
       setDeleteExpense(null);
       loadSummary(selectedEventId);
       onChanged?.();
@@ -1099,10 +1107,10 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
 
       {/* Unsaved-changes guard for the Edit Expense modal */}
       {showEditCancelConfirm && (
-        <Portal><div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-[60] px-4" onClick={() => setShowEditCancelConfirm(false)}>
+        <Portal><div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-[60] px-4">
           <div className="bg-[#0A0E1A] border border-white/10 rounded-[30px] w-full max-w-md p-6 shadow-2xl text-center max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-3 text-[#4FBEB0] flex justify-center"><AlertTriangle size={40} /></div>
-            <h3 className="text-xl font-bold text-white mb-3">{t("unsavedChangesTitle")}</h3>
+            <div className="mb-3 text-gold-300 flex justify-center"><AlertTriangle size={40} /></div>
+            <h3 className="text-xl font-bold text-gold-300 mb-3">{t("unsavedChangesTitle")}</h3>
             <p className="text-white/50 mb-5">{t("unsavedChangesMessage")}</p>
             <div className="flex justify-center gap-4">
               <button onClick={() => setShowEditCancelConfirm(false)} className="px-5 py-2.5 rounded-full border border-white/15 text-white hover:bg-white/10 transition">{t("stayButton")}</button>
@@ -1111,7 +1119,7 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
                   setShowEditCancelConfirm(false);
                   setEditingExpense(null);
                 }}
-                className="px-5 py-2.5 rounded-full bg-sage-700 text-white hover:bg-sage-800 transition"
+                className="px-5 py-2.5 rounded-full bg-gold-400 hover:bg-gold-300 text-black font-semibold shadow-sm transition"
               >
                 {t("discardCloseButton")}
               </button>
@@ -1216,27 +1224,23 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
         onClose={() => setExportCsvSuccess(false)}
       />
 
-      {deleteExpense && (
-        <Portal><div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-[90] px-4" onClick={() => !deletingExpense && setDeleteExpense(null)}>
-          <div className="bg-[#0A0E1A] border border-white/10 rounded-[30px] w-full max-w-md p-6 shadow-2xl text-center max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-4 text-red-400 flex justify-center"><Trash2 size={36} /></div>
-            <h3 className="text-xl font-bold text-red-400 mb-3">{t("confirmDeletionTitle")}</h3>
-            <p className="text-[15px] text-white/50 mb-3">{t("deleteExpenseConfirm")} "{deleteExpense.item}" ({money(deleteExpense.amount)})?</p>
-            {(() => {
-              const imp = computeImpact(-deleteExpense.amount);
-              return imp && imp.wasOver && imp.kind === "within" ? (
-                <p className="mb-5 rounded-xl border border-[#4FBEB0]/30 bg-[#4FBEB0]/10 px-3.5 py-2.5 text-sm text-[#9BE3D8]">
-                  {t("impactBackWithin").replace("{left}", money(imp.leftAfter))}
-                </p>
-              ) : <div className="mb-2" />;
-            })()}
-            <div className="flex justify-center gap-4">
-              <button onClick={() => setDeleteExpense(null)} disabled={deletingExpense} className="px-5 py-2.5 rounded-full border border-white/15 text-white hover:bg-white/10 transition disabled:opacity-60">{t("cancel")}</button>
-              <button onClick={confirmDeleteExpense} disabled={deletingExpense} className="px-5 py-2.5 rounded-full bg-red-500 text-white hover:bg-red-600 transition disabled:opacity-60">{t("yesDeleteButton")}</button>
-            </div>
-          </div>
-        </div></Portal>
-      )}
+      <ArchiveReasonDialog
+        open={!!deleteExpense}
+        mode="archive"
+        subject={deleteExpense ? `${deleteExpense.item} (${money(deleteExpense.amount)})` : ""}
+        busy={deletingExpense}
+        z={10000}
+        onCancel={() => setDeleteExpense(null)}
+        onConfirm={confirmDeleteExpense}
+        extra={(() => {
+          const imp = deleteExpense ? computeImpact(-deleteExpense.amount) : null;
+          return imp && imp.wasOver && imp.kind === "within" ? (
+            <p className="rounded-xl border border-[#4FBEB0]/30 bg-[#4FBEB0]/10 px-3.5 py-2.5 text-center text-sm text-[#9BE3D8]">
+              {t("impactBackWithin").replace("{left}", money(imp.leftAfter))}
+            </p>
+          ) : null;
+        })()}
+      />
 
       {/* Approved budget dialog */}
       {budgetEdit !== null && (

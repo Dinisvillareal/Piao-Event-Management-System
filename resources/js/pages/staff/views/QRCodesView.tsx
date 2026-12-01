@@ -6,10 +6,12 @@ import React, { useState, useMemo, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Users, Plus, Pencil, Trash2, Search, CheckCircle, AlertCircle, AlertTriangle, Layers, ChevronRight, ChevronDown, X, Save } from "lucide-react";
 import FormSelect from "../../../components/ui/FormSelect";
+import AnchoredMenu from "../../../components/ui/AnchoredMenu";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog";
 import Skeleton from "../../../components/ui/Skeleton";
 import { useLanguage } from "../../../i18n/LanguageContext";
 import { tc } from "../../../lib/contentTranslations";
+import ArchiveReasonDialog from "../../../components/ui/ArchiveReasonDialog";
 import PagerSkeleton from "../../../components/ui/PagerSkeleton";
 
 
@@ -80,14 +82,6 @@ function AgeBracketPicker({ options, selected, onChange }: {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); setOpen(false); } };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey, true);
-    return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey, true); };
-  }, [open]);
 
   const toggle = (id: number) => onChange(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
   const summary = options.filter((b) => selected.includes(b.id)).map((b) => tc(b.label, language as any)).join(", ");
@@ -105,8 +99,7 @@ function AgeBracketPicker({ options, selected, onChange }: {
         {summary || t("anyOptionLabel")}
         <ChevronDown className={`pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-white/60 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
-      {open && (
-        <div role="listbox" aria-multiselectable="true" className="absolute left-0 right-0 z-30 mt-2 max-h-64 overflow-y-auto rounded-2xl border border-white/15 bg-[#0A0E1A] p-1.5 shadow-2xl">
+      <AnchoredMenu open={open} anchorRef={ref} onClose={() => setOpen(false)} align="left" matchWidth role="listbox" className="rounded-2xl border border-white/15 bg-[#0A0E1A] p-1.5 shadow-2xl">
           <button
             type="button"
             role="option"
@@ -138,8 +131,7 @@ function AgeBracketPicker({ options, selected, onChange }: {
               </button>
             );
           })}
-        </div>
-      )}
+      </AnchoredMenu>
       <p className="mt-1.5 text-xs text-white/50">{t("eligibleAgeBracketsHint")}</p>
     </div>
   );
@@ -270,6 +262,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
 
   // Delete confirmation state
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [archivingMembership, setArchivingMembership] = useState(false);
   const [membershipToDelete, setMembershipToDelete] = useState<{id: number | string, name: string} | null>(null);
 
   // NEW: Deletion failed modal state
@@ -576,8 +569,9 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
     setShowDeleteConfirm(true);
   };
 
-  const handleConfirmDelete = async () => {
-    if (!membershipToDelete) return;
+  const handleConfirmDelete = async (reason: string) => {
+    if (!membershipToDelete || archivingMembership) return;
+    setArchivingMembership(true);
 
     try {
       const token = document.cookie
@@ -592,12 +586,14 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
         credentials: 'include',
         headers: {
           'Accept': 'application/json',
+          'Content-Type': 'application/json',
           'X-Requested-With': 'XMLHttpRequest',
           'X-XSRF-TOKEN': decodedToken
-        }
+        },
+        body: JSON.stringify({ reason }),
       });
 
-      const result = await response.json();
+      const result = await response.json().catch(() => ({}));
 
       if (response.ok) {
         setShowDeleteSuccess(true);
@@ -611,6 +607,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
       console.error('Error archiving membership:', error);
       setShowDeleteFailed(true);
     } finally {
+      setArchivingMembership(false);
       setShowDeleteConfirm(false);
       setMembershipToDelete(null);
     }
@@ -1035,7 +1032,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
         <div
           className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 sm:p-0"
           style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}
-          onClick={handleBackdropClick}
+         
         >
           <div className="bg-[#0A0E1A] border border-white/10 rounded-[32px] w-full max-w-2xl max-h-[85vh] overflow-hidden shadow-2xl relative mx-4 sm:mx-auto">
             <div className="bg-[#0A0E1A] px-5 sm:px-7 pt-6 pb-5 flex items-start gap-4">
@@ -1107,7 +1104,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
         <div
           className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 sm:p-0"
           style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}
-          onClick={() => setEligibilityCheck(null)}
+         
         >
           <div
             className="bg-[#0A0E1A] border border-white/10 rounded-2xl w-full max-w-lg max-h-[85vh] overflow-hidden shadow-2xl relative mx-4 sm:mx-auto"
@@ -1372,44 +1369,23 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
         document.body
       )}
 
-      {/* Delete Confirmation Modal */}
-      {showDeleteConfirm && membershipToDelete && createPortal(
-        <div
-          className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-sm px-4"
-          style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}
-          onClick={handleDeleteBackdropClick}
-        >
-          <div className="bg-[#0A0E1A] border border-white/10 rounded-[30px] w-full max-w-sm p-6 shadow-2xl relative text-center max-h-[85vh] overflow-y-auto">
-            <div className="mb-4 text-red-400 flex justify-center">
-              <Trash2 size={36} />
-            </div>
-            <h3 className="text-lg font-bold text-red-400 mb-2">{t("confirmDeletionTitle")}</h3>
-            <p className="text-[15px] text-white/50 mb-6">{t("confirmDeletionBody")}</p>
-            <div className="flex justify-center gap-4">
-              <button
-                onClick={closeDeleteConfirm}
-                className="px-5 py-2 rounded-full border border-white/15 text-white hover:bg-white/10 transition"
-              >
-                {t("cancelLabel")}
-              </button>
-              <button
-                onClick={handleConfirmDelete}
-                className="px-5 py-2 rounded-full bg-red-500 text-white hover:bg-red-600 transition"
-              >
-                {t("yesDelete")}
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
+      {/* Archive Membership: asks for a written reason (kept in the Activity Log) */}
+      <ArchiveReasonDialog
+        open={showDeleteConfirm && !!membershipToDelete}
+        mode="archive"
+        busy={archivingMembership}
+        subject={membershipToDelete?.name}
+        z={10000}
+        onCancel={closeDeleteConfirm}
+        onConfirm={handleConfirmDelete}
+      />
 
       {/* Add Success Modal */}
       {showAddSuccess && createPortal(
         <div
           className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-[90] px-4"
           style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}
-          onClick={handleAddSuccessBackdropClick}
+         
         >
           <div className="bg-[#0A0E1A] border border-white/10 rounded-[30px] w-full max-w-md p-6 shadow-2xl text-center max-h-[85vh] overflow-y-auto">
             <div className="mb-3 text-[#4FBEB0] flex justify-center">
@@ -1433,7 +1409,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
         <div
           className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-[90] px-4"
           style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}
-          onClick={handleDeleteSuccessBackdropClick}
+         
         >
           <div className="bg-[#0A0E1A] border border-white/10 rounded-[30px] w-full max-w-md p-6 shadow-2xl text-center max-h-[85vh] overflow-y-auto">
             <div className="mb-3 text-[#4FBEB0] flex justify-center">
@@ -1456,7 +1432,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
         <div
           className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-[90] px-4"
           style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}
-          onClick={handleUpdateSuccessBackdropClick}
+         
         >
           <div className="bg-[#0A0E1A] border border-white/10 rounded-[30px] w-full max-w-md p-6 shadow-2xl text-center max-h-[85vh] overflow-y-auto">
             <div className="mb-3 text-[#4FBEB0] flex justify-center">
@@ -1480,7 +1456,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
         <div
           className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-sm px-4"
           style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}
-          onClick={handleDeleteFailedBackdropClick}
+         
         >
           <div className="bg-[#0A0E1A] border border-white/10 rounded-[30px] w-full max-w-sm p-6 shadow-2xl relative text-center max-h-[85vh] overflow-y-auto">
             <div className="mb-4 text-red-400 flex justify-center">
@@ -1504,7 +1480,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
         <div
           className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-sm px-4"
           style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}
-          onClick={handleGenericErrorBackdropClick}
+         
         >
           <div className="bg-[#0A0E1A] border border-white/10 rounded-[30px] w-full max-w-sm p-6 shadow-2xl relative text-center max-h-[85vh] overflow-y-auto">
             <div className="mb-4 text-red-400 flex justify-center">
@@ -1528,9 +1504,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
         <div
           className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-sm px-4"
           style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setShowCancelConfirm(null);
-          }}
+         
         >
           <div className="bg-[#0A0E1A] border border-white/10 rounded-[30px] w-full max-w-md p-6 shadow-2xl text-center max-h-[85vh] overflow-y-auto">
             <div className="mb-3 text-gold-300 flex justify-center"><AlertTriangle size={40} /></div>
@@ -1545,7 +1519,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
                   if (target === "add") closeAddModal();
                   if (target === "edit") closeEditModal();
                 }}
-                className="px-5 py-2.5 rounded-full bg-sage-700 hover:bg-sage-800 text-white font-bold transition"
+                className="px-5 py-2.5 rounded-full bg-gold-400 hover:bg-gold-300 text-black font-semibold shadow-sm transition"
               >
                 {t("discardCloseButton")}
               </button>

@@ -36,6 +36,7 @@ export const reportsProTranslations: Dict = {
   rpCoversHeading: { en: "This report covers", tl: "Saklaw ng ulat na ito", ceb: "Sakop niining report" },
   rpFormatHeading: { en: "Format", tl: "Format", ceb: "Format" },
   rpFmtPrint: { en: "Print", tl: "I-print", ceb: "I-print" },
+  rpFmtPrintLogged: { en: "Print window opened", tl: "Binuksan ang print window", ceb: "Gibuksan ang print window" },
   rpFmtPrintDesc: { en: "Opens your printer dialog", tl: "Bubuksan ang printer dialog", ceb: "Mag-abli sa printer dialog" },
   rpFmtPdf: { en: "PDF", tl: "PDF", ceb: "PDF" },
   rpFmtPdfDesc: { en: "Official copy to save or share", tl: "Opisyal na kopya para i-save o ibahagi", ceb: "Opisyal nga kopya aron i-save o ipaambit" },

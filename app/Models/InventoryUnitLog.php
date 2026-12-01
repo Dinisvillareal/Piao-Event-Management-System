@@ -20,6 +20,9 @@ class InventoryUnitLog extends Model
 {
     use JoinsHashChain;
 
+    /** Why units were reported lost (stored in `reason`). */
+    public const LOSS_REASONS = ['not_returned', 'damaged', 'stolen', 'unknown'];
+
     /** The chain fingerprints are for verification only; they never leave the server in a response. */
     protected $hidden = ['prev_hash', 'row_hash'];
 
@@ -32,8 +35,11 @@ class InventoryUnitLog extends Model
         'photo_path',
         'extra_photo_paths',
         'user_code',
+        'reason',
+        'statement',
         'undone_at',
         'undone_by',
+        'undo_reason',
     ];
 
     protected $casts = [

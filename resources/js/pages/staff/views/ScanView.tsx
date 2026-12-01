@@ -1,3 +1,4 @@
+import AnchoredMenu from "../../../components/ui/AnchoredMenu";
 import { highlightMatches } from "../../../lib/highlight";
 import useFilterSwitching from "../../../hooks/useFilterSwitching";
 import PagerSkeleton from "../../../components/ui/PagerSkeleton";
@@ -60,18 +61,20 @@ export default function ScanView({ events, residents, memberships, loading = fal
   const [attendance, setAttendance] = useState<Record<string, AttendanceEntry[]>>({});
   const [isCameraOn, setIsCameraOn] = useState(false);
 
-  // The camera opens full screen. It adds one history step so the phone's
-  // Back button simply closes the camera and returns to this page.
-  useEffect(() => {
-    if (!isCameraOn) return;
-    window.history.pushState({ scanCamera: true }, "");
-    const onPop = () => setIsCameraOn(false);
-    window.addEventListener("popstate", onPop);
-    return () => {
-      window.removeEventListener("popstate", onPop);
-      if (window.history.state && window.history.state.scanCamera) window.history.back();
-    };
-  }, [isCameraOn]);
+  //LAST WORKING IMPLEMENTATION
+  // // The camera opens full screen. It adds one history step so the phone's
+  // // Back button simply closes the camera and returns to this page.
+  // useEffect(() => {
+  //   if (!isCameraOn) return;
+  //   window.history.pushState({ scanCamera: true }, "");
+  //   const onPop = () => setIsCameraOn(false);
+  //   window.addEventListener("popstate", onPop);
+  //   return () => {
+  //     window.removeEventListener("popstate", onPop);
+  //     if (window.history.state && window.history.state.scanCamera) window.history.back();
+  //   };
+  // }, [isCameraOn]);
+
   const [closingTime, setClosingTime] = useState("");
   const [isDeadlineActive, setIsDeadlineActive] = useState(false);
   const [scanMode, setScanMode] = useState<"in" | "out">("in");
@@ -197,7 +200,10 @@ export default function ScanView({ events, residents, memberships, loading = fal
   const RESULT_SECONDS = 5;
   const scanLockRef = useRef(false);
   const resultTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
   const [scanNote, setScanNote] = useState<{ kind: 'success' | 'error' | 'info'; text: string } | null>(null);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+
   const [scanAuto, setScanAuto] = useState(false);
   const [nextScanIn, setNextScanIn] = useState(0);
   // The camera keeps reporting a QR that stays in view. A code only counts as
@@ -980,6 +986,63 @@ export default function ScanView({ events, residents, memberships, loading = fal
           </div>
 
           <div className="p-5 space-y-5">
+            {checkInMethod === "camera" && (
+              bodyLoading && !isCameraOn ? cameraSkeleton : (
+                <div className="dash-tile rounded-[24px] p-4 sm:p-5">
+                  {isCameraOn ? (
+                    <div className="relative mx-auto h-64 w-full overflow-hidden rounded-2xl border border-white/15 bg-black shadow-lg sm:h-72">
+                      <Scanner
+                        onScan={(result) => {
+                          if (result && result.length > 0) {
+                            setCameraError(null);
+                            onCameraDecode(result[0].rawValue);
+                          }
+                        }}
+                        onError={(error) => {
+                          setCameraError(error?.message || "Camera error");
+                        }}
+                        constraints={{ facingMode: "environment", advanced: [{ focusMode: "continuous" } as any] }}
+                        sound={false}
+                        allowMultiple
+                        scanDelay={400}
+                        components={{ finder: false }}
+                        styles={{ container: { width: '100%', height: '100%' }, video: { objectFit: 'cover' } }}
+                      />
+                      <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                        <div className="relative h-44 w-44">
+                          <span className="absolute left-0 top-0 h-6 w-6 rounded-tl-xl border-l-4 border-t-4 border-sage-300" />
+                          <span className="absolute right-0 top-0 h-6 w-6 rounded-tr-xl border-r-4 border-t-4 border-sage-300" />
+                          <span className="absolute left-0 bottom-0 h-6 w-6 rounded-bl-xl border-l-4 border-b-4 border-sage-300" />
+                          <span className="absolute right-0 bottom-0 h-6 w-6 rounded-br-xl border-r-4 border-b-4 border-sage-300" />
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setIsCameraOn(false)}
+                        aria-label={t("closeCameraButton")}
+                        title={t("closeCameraButton")}
+                        className="absolute top-3 right-3 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur hover:bg-black/80"
+                      >
+                        <X className="h-5 w-5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setIsCameraOn(true)}
+                      disabled={!selectedEvent || !!windowNotYetOpen}
+                      className="btn-live-navy group inline-flex w-full items-center justify-between gap-3 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] py-2 pl-6 pr-2 text-base font-semibold !text-white shadow-md transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] active:scale-95 disabled:pointer-events-none disabled:opacity-50"
+                    >
+                      {t("openCameraButton")}
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15 transition-colors duration-500 group-hover:bg-white/25">
+                        <Camera className="h-5 w-5 text-white" />
+                      </span>
+                    </button>
+                  )}
+                </div>
+              )
+            )}
+
             {bodyLoading ? stepsSkeleton : (
             <div className="dash-tile space-y-4 rounded-[24px] p-4 sm:p-5">
               <div ref={eventDropdownRef} className="relative">
@@ -1184,87 +1247,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
             </div>
             )}
 
-            {bodyLoading && !(checkInMethod === "camera" && isCameraOn) ? cameraSkeleton : checkInMethod === "camera" ? (
-              <div>
-                {isCameraOn ? (
-                  <Portal><div className="fixed inset-0 z-[70] bg-black">
-                    <Scanner
-                      onScan={(result) => {
-                        if (result && result.length > 0) {
-                          onCameraDecode(result[0].rawValue);
-                        }
-                      }}
-                      onError={(error) => {
-                        console.log("Camera error:", error?.message);
-                      }}
-                      constraints={{ facingMode: "environment", advanced: [{ focusMode: "continuous" } as any] }}
-                      sound={false}
-                      // Keep reporting a code that stays in front of the camera
-                      // (by default the scanner reports it once and then stays
-                      // silent until it leaves view, which made a re-scan of the
-                      // same QR look "stuck"). The 5-second lock in
-                      // handleQRCodeScan stops this from double-recording.
-                      allowMultiple
-                      scanDelay={400}
-                      components={{ finder: true }}
-                      styles={{ container: { width: '100%', height: '100%' }, video: { objectFit: 'cover' } }}
-                    />
-                    <div className="absolute top-4 left-4 inline-flex items-center gap-1.5 rounded-full bg-black/60 px-3 py-1 text-sm font-bold uppercase tracking-wide text-white backdrop-blur">
-                      <span className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" /> {t("cameraScanLabel")}
-                    </div>
-                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                      <div className="relative h-56 w-56">
-                        <span className="absolute left-0 top-0 h-8 w-8 rounded-tl-xl border-l-4 border-t-4 border-sage-300" />
-                        <span className="absolute right-0 top-0 h-8 w-8 rounded-tr-xl border-r-4 border-t-4 border-sage-300" />
-                        <span className="absolute left-0 bottom-0 h-8 w-8 rounded-bl-xl border-l-4 border-b-4 border-sage-300" />
-                        <span className="absolute right-0 bottom-0 h-8 w-8 rounded-br-xl border-r-4 border-b-4 border-sage-300" />
-                      </div>
-                    </div>
-                    <div className="absolute bottom-5 left-1/2 -translate-x-1/2 flex w-[90%] max-w-[300px] flex-col items-center gap-1.5 z-10">
-                      <div className="rounded-full bg-black/70 px-4 py-1.5 text-sm font-semibold text-white backdrop-blur">
-                        {t("scanningForQr")}
-                      </div>
-                      <div className="rounded-xl bg-black/50 px-4 py-1.5 text-center text-sm text-white/80 backdrop-blur">
-                        <span className="font-semibold text-white">{t("blurryLabel")}</span> {t("movePhoneCloserNote")}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setIsCameraOn(false)}
-                      aria-label={t("closeCameraButton")}
-                      title={t("closeCameraButton")}
-                      className="absolute right-4 top-4 z-20 flex h-11 w-11 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur transition hover:bg-black/80 active:scale-95"
-                    >
-                      <X className="h-5 w-5" />
-                    </button>
-                  </div></Portal>
-                ) 
-                
-                //LAST WORKING IMPLEMENTATION NOV 26, 2026
-                // : (
-                //   <button
-                //     type="button"
-                //     onClick={() => setIsCameraOn(true)}
-                //     disabled={!isDeadlineActive}
-                //     className="btn-live-navy group inline-flex w-full items-center justify-between gap-3 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] py-2 pl-6 pr-2 text-base font-semibold !text-white shadow-md transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] active:scale-95 disabled:pointer-events-none disabled:opacity-50"
-                //   >
-                //     {t("openCameraButton")}
-
-                 : (
-                  <button
-                    type="button"
-                    onClick={() => setIsCameraOn(true)}
-                    disabled={!selectedEvent || !!windowNotYetOpen}
-                    className="btn-live-navy group inline-flex w-full items-center justify-between gap-3 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] py-2 pl-6 pr-2 text-base font-semibold !text-white shadow-md transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] active:scale-95 disabled:pointer-events-none disabled:opacity-50"
-                  >
-                    {t("openCameraButton")}
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15 transition-colors duration-500 group-hover:bg-white/25">
-                      <Camera className="h-5 w-5 text-white" />
-                    </span>
-                  </button>
-                )}
-              </div>
-            ) : (
+            {checkInMethod === "manual" && (
               // Adviser recommendation: "2 in 1 — Text/physical QR ID" manual lookup
               <div className="dash-tile rounded-[24px] min-h-[380px] p-5">
                 <div className="flex items-center gap-2 font-bold text-white mb-3">
