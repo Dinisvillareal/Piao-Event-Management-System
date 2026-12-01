@@ -1152,7 +1152,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
                   </button>
                 </div>
               </div>
-
+              
               {/**LAST WORKING IMPLEMENTATION NOV 26, 2026 */}
               {/* <div>
                 <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#2E8E82]">{t("scanModeStep3")}</label>
@@ -1196,7 +1196,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
                   >
                     {t("signInWord")}
                   </button>
-
+                  
                   <button
                     type="button"
                     onClick={() => setScanMode("out")}
@@ -1225,9 +1225,9 @@ export default function ScanView({ events, residents, memberships, loading = fal
                 {/* Read-only -- this window comes from the event's own Start
                     Time / Call Time fields (set on the Events screen), not
                     typed in here each session. */}
-
+                
                 {/**LAST WORKING IMPLEMENTATION NOV 26, 2026 */}
-
+                
                 {/* <div className="dash-card rounded-full px-4 py-3 text-[14px] text-white sm:px-5 sm:text-[15px]">
                   {windowNotYetOpen
                     ? `${t("opensAtLabel")} ${formatEventOptionDateTime(windowNotYetOpen) || windowNotYetOpen}`

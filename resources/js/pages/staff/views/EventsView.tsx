@@ -866,15 +866,24 @@ export function EventsView({
     const start = parseEventDateTime(event.event_start) ?? parseEventDateTime(event.date) ?? parseEventDateTime(event.startDate);
     if (!start) return upcoming;
 
+    //LAST WORKING IMPLEMENTATION NOV 29, 2026
     // Prefer the event's own end time, then the attendance window's
     // close, then (for legacy records with neither) end-of-day on the
     // start date so a record with no end info at all doesn't read as
     // "Ongoing" forever.
-    let end = parseEventDateTime(event.event_end) ?? parseEventDateTime(event.call_time_end);
-    if (!end) {
-      end = new Date(start);
-      end.setHours(23, 59, 59, 999);
-    }
+    // let end = parseEventDateTime(event.event_end) ?? parseEventDateTime(event.call_time_end);
+    // if (!end) {
+    //   end = new Date(start);
+    //   end.setHours(23, 59, 59, 999);
+    // }
+
+    // if (now < start) return upcoming;
+    // if (now > end) return past;
+    // return ongoing;
+
+    const baseEnd = parseEventDateTime(event.event_end) ?? start;
+    const end = new Date(baseEnd);
+    end.setHours(23, 59, 59, 999);
 
     if (now < start) return upcoming;
     if (now > end) return past;
@@ -1022,30 +1031,48 @@ export function EventsView({
       return;
     }
 
-    if (newEvent.callTimeStart && newEvent.time && newEvent.callTimeStart === newEvent.time) {
-      // Call Time Start must be strictly earlier than the event's own
-      // Start Time -- equal would leave a zero-length sign-in window
-      // (e.g. event starts 7:00, call time can't also be 7:00). Matches
-      // the backend's before:event_start rule (was before_or_equal).
-      setErrorMessage(t("callTimeEqualsStartError"));
-      setShowErrorModal(true);
-      return;
-    }
+    //LAST WORKING IMPLEMENTATION NOV 29, 2026
+    // if (newEvent.callTimeStart && newEvent.time && newEvent.callTimeStart === newEvent.time) {
+    //   // Call Time Start must be strictly earlier than the event's own
+    //   // Start Time -- equal would leave a zero-length sign-in window
+    //   // (e.g. event starts 7:00, call time can't also be 7:00). Matches
+    //   // the backend's before:event_start rule (was before_or_equal).
+    //   setErrorMessage(t("callTimeEqualsStartError"));
+    //   setShowErrorModal(true);
+    //   return;
+    // }
+
+    // {
+    //   // The earliest moment in the whole event window is Call Time Start
+    //   // (it's required to be < the event's own Start Time), so checking
+    //   // it here catches a past Start Time too. Runs for both create and
+    //   // edit now -- editing an Upcoming event into a past time was never
+    //   // actually blocked before, only creating one was.
+    //   //
+    //   // When editing, only flag this if the earliest time is actually
+    //   // being CHANGED to a past value -- it's normal for an Upcoming
+    //   // event's Call Time (sign-in opens) to have already passed while
+    //   // the event itself hasn't started yet, and that alone must not
+    //   // block unrelated edits (e.g. fixing the description). Matches the
+    //   // same "only if changed" rule the backend now enforces.
+    //   const earliestTimeField = newEvent.callTimeStart || newEvent.time;
+    //   const selectedDateTime = new Date(`${newEvent.date}T${earliestTimeField}`);
+    //   const now = new Date();
+
+    //   let earliestTimeUnchanged = false;
+    //   if (editingEvent) {
+    //     const timeOnly = (value?: string) => (value ? new Date(value).toTimeString().slice(0, 5) : "");
+    //     const originalDate = editingEvent.event_start
+    //       ? new Date(editingEvent.event_start).toISOString().split("T")[0]
+    //       : editingEvent.date;
+    //     const originalEarliest = editingEvent.call_time_start
+    //       ? timeOnly(editingEvent.call_time_start)
+    //       : (editingEvent.callStartTime || editingEvent.startTime || "");
+    //     earliestTimeUnchanged = originalDate === newEvent.date && originalEarliest === earliestTimeField;
+    //   }
 
     {
-      // The earliest moment in the whole event window is Call Time Start
-      // (it's required to be < the event's own Start Time), so checking
-      // it here catches a past Start Time too. Runs for both create and
-      // edit now -- editing an Upcoming event into a past time was never
-      // actually blocked before, only creating one was.
-      //
-      // When editing, only flag this if the earliest time is actually
-      // being CHANGED to a past value -- it's normal for an Upcoming
-      // event's Call Time (sign-in opens) to have already passed while
-      // the event itself hasn't started yet, and that alone must not
-      // block unrelated edits (e.g. fixing the description). Matches the
-      // same "only if changed" rule the backend now enforces.
-      const earliestTimeField = newEvent.callTimeStart || newEvent.time;
+      const earliestTimeField = newEvent.time;
       const selectedDateTime = new Date(`${newEvent.date}T${earliestTimeField}`);
       const now = new Date();
 
@@ -1055,9 +1082,9 @@ export function EventsView({
         const originalDate = editingEvent.event_start
           ? new Date(editingEvent.event_start).toISOString().split("T")[0]
           : editingEvent.date;
-        const originalEarliest = editingEvent.call_time_start
-          ? timeOnly(editingEvent.call_time_start)
-          : (editingEvent.callStartTime || editingEvent.startTime || "");
+        const originalEarliest = editingEvent.event_start
+          ? timeOnly(editingEvent.event_start)
+          : (editingEvent.startTime || "");
         earliestTimeUnchanged = originalDate === newEvent.date && originalEarliest === earliestTimeField;
       }
 
@@ -1086,8 +1113,36 @@ export function EventsView({
     setShowSaveConfirm(true);
   };
 
-  useEffect(() => {
-    const { location, date, time, endTime, callTimeStart } = newEvent;
+  //LAST WORKING IMPLEMENTATION NOV 29 2026
+  // useEffect(() => {
+  //   const { location, date, time, endTime, callTimeStart } = newEvent;
+  //   if (!formOpen || !location.trim() || !date || !time || !endTime) {
+  //     setVenueConflict(null);
+  //     return;
+  //   }
+  //   const controller = new AbortController();
+  //   const timer = setTimeout(async () => {
+  //     try {
+  //       const res = await api.get("/events/venue-check", {
+  //         params: {
+  //           location,
+  //           event_start: `${date} ${time}:00`,
+  //           event_end: `${date} ${endTime}:00`,
+  //           call_time_start: callTimeStart ? `${date} ${callTimeStart}:00` : undefined,
+  //           exclude_id: editingEvent?.id,
+  //         },
+  //         signal: controller.signal,
+  //       });
+  //       setVenueConflict(res.data?.conflict ?? null);
+  //     } catch {
+  //       // No answer is not a conflict: the server checks again when the event is saved.
+  //     }
+  //   }, 350);
+  //   return () => { clearTimeout(timer); controller.abort(); };
+  // }, [formOpen, newEvent.location, newEvent.date, newEvent.time, newEvent.endTime, newEvent.callTimeStart, editingEvent?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+useEffect(() => {
+    const { location, date, time, endTime } = newEvent;
     if (!formOpen || !location.trim() || !date || !time || !endTime) {
       setVenueConflict(null);
       return;
@@ -1100,7 +1155,6 @@ export function EventsView({
             location,
             event_start: `${date} ${time}:00`,
             event_end: `${date} ${endTime}:00`,
-            call_time_start: callTimeStart ? `${date} ${callTimeStart}:00` : undefined,
             exclude_id: editingEvent?.id,
           },
           signal: controller.signal,
@@ -1111,7 +1165,8 @@ export function EventsView({
       }
     }, 350);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [formOpen, newEvent.location, newEvent.date, newEvent.time, newEvent.endTime, newEvent.callTimeStart, editingEvent?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [formOpen, newEvent.location, newEvent.date, newEvent.time, newEvent.endTime, editingEvent?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
 
   const performSaveEvent = async () => {
     setShowSaveConfirm(false);
@@ -1125,10 +1180,18 @@ export function EventsView({
       description: newEvent.description,
       notification_message: newEvent.notificationMessage,
       location: newEvent.location,
+
+      //LAST WORKING IMPLEMENTATION NOV 29, 2026
+      // event_start: `${newEvent.date} ${newEvent.time}:00`,
+      // event_end: newEvent.endTime ? `${newEvent.date} ${newEvent.endTime}:00` : null,
+      // call_time_start: newEvent.callTimeStart ? `${newEvent.date} ${newEvent.callTimeStart}:00` : null,
+      // call_time_end: newEvent.callTimeEnd ? `${newEvent.date} ${newEvent.callTimeEnd}:00` : null,
+
       event_start: `${newEvent.date} ${newEvent.time}:00`,
       event_end: newEvent.endTime ? `${newEvent.date} ${newEvent.endTime}:00` : null,
-      call_time_start: newEvent.callTimeStart ? `${newEvent.date} ${newEvent.callTimeStart}:00` : null,
-      call_time_end: newEvent.callTimeEnd ? `${newEvent.date} ${newEvent.callTimeEnd}:00` : null,
+      call_time_start: null,
+      call_time_end: null,
+
       membership_ids: membershipIds,
       approved_budget: newEvent.approvedBudget !== "" ? newEvent.approvedBudget : null,
       borrowed_items: newEvent.borrowedItems
@@ -2825,7 +2888,8 @@ export function EventsView({
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                 {/*LAST WORKING IMPLEMENTATION NOV 29, 2026 */}
+                  {/* <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-base font-semibold text-white mb-1.5">{t("startTimeRequired")}</label>
                       <TimePicker required value={newEvent.time} onChange={(v) => handleTimeFieldChange("time", v)} className="px-5 py-3.5" error={!!timeFieldErrors.time} dark />
@@ -2836,10 +2900,10 @@ export function EventsView({
                       <TimePicker required value={newEvent.endTime} onChange={(v) => handleTimeFieldChange("endTime", v)} className="px-5 py-3.5" error={!!timeFieldErrors.endTime} dark />
                       {timeFieldErrors.endTime && <p className="mt-1 text-sm text-red-400">{timeFieldErrors.endTime}</p>}
                     </div>
-                  </div>
+                  </div> */}
 
                   {/* Call time: sign-in/out attendance window, separate from the event's own start/end */}
-                  <div className="rounded-2xl border border-dashed border-white/20 bg-white/[0.02] p-4 space-y-3">
+                  {/* <div className="rounded-2xl border border-dashed border-white/20 bg-white/[0.02] p-4 space-y-3">
                     <p className="text-xs font-bold uppercase tracking-wide text-white/50">{t("callTimeSectionTitle")}</p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
@@ -2854,6 +2918,19 @@ export function EventsView({
                       </div>
                     </div>
                     <p className="text-sm text-white/50">{t("callTimeHint")}</p>
+                  </div> */}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-base font-semibold text-white mb-1.5">Sign-In Time *</label>
+                      <TimePicker required value={newEvent.time} onChange={(v) => handleTimeFieldChange("time", v)} className="px-5 py-3.5" error={!!timeFieldErrors.time} dark />
+                      {timeFieldErrors.time && <p className="mt-1 text-sm text-red-400">{timeFieldErrors.time}</p>}
+                    </div>
+                    <div>
+                      <label className="block text-base font-semibold text-white mb-1.5">Sign-Out Time *</label>
+                      <TimePicker required value={newEvent.endTime} onChange={(v) => handleTimeFieldChange("endTime", v)} className="px-5 py-3.5" error={!!timeFieldErrors.endTime} dark />
+                      {timeFieldErrors.endTime && <p className="mt-1 text-sm text-red-400">{timeFieldErrors.endTime}</p>}
+                    </div>
                   </div>
 
                   <div>
@@ -3006,7 +3083,7 @@ export function EventsView({
                   </div>
 
                   {/* Adviser recommendation: "2 in 1 — Facebook Page (Developer Portal / API)" */}
-                  {!editingEvent && (
+                  {/* {!editingEvent && (
                     <label className="flex items-center gap-2 cursor-pointer text-base">
                       <input
                         type="checkbox"
@@ -3016,7 +3093,7 @@ export function EventsView({
                       />
                       <span className="font-medium text-white">{t("alsoPostToFacebook")}</span>
                     </label>
-                  )}
+                  )} */}
                 </div>
               </section>
 

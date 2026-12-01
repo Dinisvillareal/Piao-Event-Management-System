@@ -669,12 +669,12 @@ class UserController extends Controller
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 
-        if ($request->has('current_status_ids')) {
-            $ids = array_map('intval', array_filter((array) $request->current_status_ids));
-            if ($error = $this->employmentConflict($ids)) {
-                return response()->json(['errors' => ['current_status_ids' => [$error]]], 422);
-            }
-        }
+        // if ($request->has('current_status_ids')) {
+        //     $ids = array_map('intval', array_filter((array) $request->current_status_ids));
+        //     if ($error = $this->employmentConflict($ids)) {
+        //         return response()->json(['errors' => ['current_status_ids' => [$error]]], 422);
+        //     }
+        // }
 
         DB::beginTransaction();
 
@@ -869,10 +869,23 @@ class UserController extends Controller
             // filled in from whatever the head's Residents-page record
             // now has -- but only for a field the household doesn't
             // already have its own value for (see backfillFromHead()).
+
+
+            // if ($user->is_household_head && $user->household_id) {
+            //     $household = Household::find($user->household_id);
+            //     if ($household) {
+            //         $household->backfillFromHead($user);
+            //     }
+            // }
+
+            //BAG-O NIIIIIIIII
             if ($user->is_household_head && $user->household_id) {
                 $household = Household::find($user->household_id);
                 if ($household) {
-                    $household->backfillFromHead($user);
+                    $household->update([
+                        'address'        => $user->address ?: $household->address,
+                        'contact_number' => $user->contact_number ?: $household->contact_number,
+                    ]);
                 }
             }
 

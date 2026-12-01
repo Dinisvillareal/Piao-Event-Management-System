@@ -54,32 +54,56 @@ export function makeEventTiming(t: (key: string) => string) {
     const ongoing = { label: "Ongoing" as const, color: "bg-gold-400/15 text-gold-300", dot: "bg-gold-400" };
     const past = { label: "Past" as const, color: "bg-white/10 text-white/50", dot: "bg-[#8A8474]" };
 
+    //LAST WORKING IMPLEMENTATION NOV 29, 2026
+    // const start = parseEventDateTime(event.event_start) ?? parseEventDateTime(event.date);
+    // if (!start) return upcoming;
+
+    // let end = parseEventDateTime(event.event_end) ?? parseEventDateTime(event.call_time_end);
+    // if (!end) {
+    //   end = new Date(start);
+    //   end.setHours(23, 59, 59, 999);
+    // }
+
+    // if (now < start) return upcoming;
+    // if (now > end) return past;
+    // return ongoing;
+
     const start = parseEventDateTime(event.event_start) ?? parseEventDateTime(event.date);
     if (!start) return upcoming;
 
-    let end = parseEventDateTime(event.event_end) ?? parseEventDateTime(event.call_time_end);
-    if (!end) {
-      end = new Date(start);
-      end.setHours(23, 59, 59, 999);
-    }
+    const baseEnd = parseEventDateTime(event.event_end) ?? start;
+    const end = new Date(baseEnd);
+    end.setHours(23, 59, 59, 999);
 
     if (now < start) return upcoming;
     if (now > end) return past;
     return ongoing;
+
   };
 
   const eventStatusLabel = (label: "Upcoming" | "Ongoing" | "Past") =>
     label === "Upcoming" ? t("upcomingBadge") : label === "Ongoing" ? t("ongoingBadge") : t("pastBadge");
 
   // Start/end of an event, with the same end-of-day fallback getEventStatus uses.
+  
+  //LAST WORKING IMPLEMENTATION NOV 29, 2026
+  // const eventWindow = (event: EventTimingInput): { start: Date | null; end: Date | null } => {
+  //   const start = parseEventDateTime(event.event_start) ?? parseEventDateTime(event.date);
+  //   if (!start) return { start: null, end: null };
+  //   let end = parseEventDateTime(event.event_end) ?? parseEventDateTime(event.call_time_end);
+  //   if (!end) {
+  //     end = new Date(start);
+  //     end.setHours(23, 59, 59, 999);
+  //   }
+  //   return { start, end };
+  // };
+
   const eventWindow = (event: EventTimingInput): { start: Date | null; end: Date | null } => {
     const start = parseEventDateTime(event.event_start) ?? parseEventDateTime(event.date);
     if (!start) return { start: null, end: null };
-    let end = parseEventDateTime(event.event_end) ?? parseEventDateTime(event.call_time_end);
-    if (!end) {
-      end = new Date(start);
-      end.setHours(23, 59, 59, 999);
-    }
+    const baseEnd = parseEventDateTime(event.event_end) ?? start;
+    const end = new Date(baseEnd);
+    end.setHours(23, 59, 59, 999);
     return { start, end };
   };
 

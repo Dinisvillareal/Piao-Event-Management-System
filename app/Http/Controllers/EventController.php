@@ -70,10 +70,15 @@ class EventController extends Controller
             return false;
         }
 
-        $end = $event->event_end ?? $event->call_time_end;
-        if (!$end) {
-            $end = $start->copy()->endOfDay();
-        }
+        //LAST WORKING IMPLEMENTATION NOV 29, 2026
+        // $end = $event->event_end ?? $event->call_time_end;
+        // if (!$end) {
+        //     $end = $start->copy()->endOfDay();
+        // }
+
+        // return $now->gte($start) && $now->lte($end);
+
+        $end = ($event->event_end ?? $start)->copy()->endOfDay();
 
         return $now->gte($start) && $now->lte($end);
     }
@@ -116,7 +121,7 @@ class EventController extends Controller
 
             if ($hasCallTime) {
                 $parts[] = "⏰ Sign-in opens at " . $callStart->format('g:i A') .
-                    " — please arrive early for check-in";
+                    " - please arrive early for check-in";
             }
 
             if ($event->location) {
@@ -279,7 +284,10 @@ class EventController extends Controller
 
         $now = now();
         $nowSql = $now->toDateTimeString();
-        $endExpr = "COALESCE(event_end, call_time_end, CONCAT(DATE(event_start), ' 23:59:59'))";
+        
+        //LAST WORKING IMPLEMENTATION
+        //$endExpr = "COALESCE(event_end, call_time_end, CONCAT(DATE(event_start), ' 23:59:59'))";
+        $endExpr = "CONCAT(DATE(COALESCE(event_end, event_start)), ' 23:59:59')";
 
         $applyTab = function ($q, string $tab) use ($now, $endExpr) {
             if ($tab === 'feedback') {
@@ -565,14 +573,56 @@ class EventController extends Controller
             'location'             => 'required|string|max:100',
             'event_start'          => 'required|date|after_or_equal:2020-01-01|before_or_equal:' . now()->addYears(3)->toDateString(),
             'event_end'            => 'required|date|after:event_start',
+
             // Call time = when sign-in/out actually opens, separate from
             // the event's own start/end (e.g. call time 6:00, event starts
             // 7:00 -- sign-in is only open 6:00-7:00). Strictly BEFORE
             // event_start (not before_or_equal) -- a call time equal to
             // the event's own start time would leave a zero-length sign-in
             // window, which defeats the point of having one.
-            'call_time_start'      => 'required|date|before:event_start|after_or_equal:now',
-            'call_time_end'        => 'required|date|after_or_equal:event_end',
+
+            //LAST WORKING IMPLEMENTATION NOV 29, 2026
+        //     'call_time_start'      => 'required|date|before:event_start|after_or_equal:now',
+        //     'call_time_end'        => 'required|date|after_or_equal:event_end',
+        //     'membership_ids'       => 'nullable|array',
+        //     'membership_ids.*'     => 'integer|exists:memberships,id',
+        //     'notification_message' => 'nullable|string|max:500',
+        //     'approved_budget'      => 'nullable|numeric|decimal:0,2|min:0|max:99999999.99',
+        //     'post_to_facebook'     => 'nullable|boolean',
+        //     'borrowed_items'                     => 'nullable|array',
+        //     'borrowed_items.*.inventory_item_id'  => 'required_with:borrowed_items|integer|exists:inventory_items,id',
+        //     'borrowed_items.*.quantity'           => 'required_with:borrowed_items|integer|min:1|max:1000000',
+        //     // Which units to borrow, per condition (e.g. Good => 10, New => 5).
+        //     // When sent, their sum is the quantity borrowed.
+        //     'borrowed_items.*.conditions'         => 'nullable|array',
+        //     'borrowed_items.*.conditions.*'       => 'integer|min:0|max:1000000',
+        // ]);
+
+        // // Double-booking guard: two events can't share the same physical venue
+        // // at overlapping times (residents and staff would have no way to tell
+        // // which one they're actually at). The venue is free-typed, so names are
+        // // compared ignoring capitals, spaces and punctuation, and a venue counts
+        // // as taken from the call time (when people start gathering), not only
+        // // from the printed start time.
+        // if ($response = $this->venueConflictResponse($request, null)) {
+        //     return $response;
+        // }
+
+        // DB::beginTransaction();
+
+        // try {
+        //     $event = Event::create([
+        //         'name'                 => $request->name,
+        //         'description'          => $request->description,
+        //         'location'             => $request->location,
+        //         'event_start'          => $request->event_start,
+        //         'event_end'            => $request->event_end,
+        //         'call_time_start'      => $request->call_time_start,
+        //         'call_time_end'        => $request->call_time_end,
+
+
+        'call_time_start'      => 'nullable|date',
+            'call_time_end'        => 'nullable|date',
             'membership_ids'       => 'nullable|array',
             'membership_ids.*'     => 'integer|exists:memberships,id',
             'notification_message' => 'nullable|string|max:500',
@@ -588,11 +638,7 @@ class EventController extends Controller
         ]);
 
         // Double-booking guard: two events can't share the same physical venue
-        // at overlapping times (residents and staff would have no way to tell
-        // which one they're actually at). The venue is free-typed, so names are
-        // compared ignoring capitals, spaces and punctuation, and a venue counts
-        // as taken from the call time (when people start gathering), not only
-        // from the printed start time.
+        // at overlapping times.
         if ($response = $this->venueConflictResponse($request, null)) {
             return $response;
         }
@@ -606,8 +652,8 @@ class EventController extends Controller
                 'location'             => $request->location,
                 'event_start'          => $request->event_start,
                 'event_end'            => $request->event_end,
-                'call_time_start'      => $request->call_time_start,
-                'call_time_end'        => $request->call_time_end,
+                'call_time_start'      => null,
+                'call_time_end'        => null,
                 'membership_ids'       => $request->membership_ids ?? [],
                 'notification_message' => $request->notification_message,
                 'approved_budget'      => $request->approved_budget,
@@ -616,38 +662,58 @@ class EventController extends Controller
             $event->createAttendanceRecords();
             $this->applyBorrowedItems($event, $request->borrowed_items ?? []);
             $this->sendEventNotifications($event, false);
-
+            
+            //LAST WORKING IMPLEMENTATION
             // Adviser recommendation: "2 in 1 — Facebook Page" second announcement channel
-            if (filter_var($request->post_to_facebook, FILTER_VALIDATE_BOOLEAN)) {
-                // Build the Facebook post body: Description first (the "what is
-                // this event" context), then the short Message reminder underneath
-                // (the call to action), then the schedule + venue. Every part is
-                // optional, so this only includes whichever ones actually have
-                // content.
-                $facebookBody = trim(
-                    ($event->description ? $event->description : '') .
-                    ($event->notification_message ? "\n\n" . $event->notification_message : '') .
-                    "\n\n" . $this->eventScheduleLine($event, 'facebook')
-                );
+            // if (filter_var($request->post_to_facebook, FILTER_VALIDATE_BOOLEAN)) {
+            //     // Build the Facebook post body: Description first (the "what is
+            //     // this event" context), then the short Message reminder underneath
+            //     // (the call to action), then the schedule + venue. Every part is
+            //     // optional, so this only includes whichever ones actually have
+            //     // content.
+            //     $facebookBody = trim(
+            //         ($event->description ? $event->description : '') .
+            //         ($event->notification_message ? "\n\n" . $event->notification_message : '') .
+            //         "\n\n" . $this->eventScheduleLine($event, 'facebook')
+            //     );
 
-                // postEvent() never throws -- it returns [ok, message]. Keep the
-                // result so a failed post is visible (laravel.log + response)
-                // instead of the event saving as if Facebook had worked.
-                [$fbOk, $fbMessage] = app(FacebookService::class)->postEvent(
-                    'New Event: ' . $event->name,
-                    $facebookBody
-                );
+            //     // postEvent() never throws -- it returns [ok, message]. Keep the
+            //     // result so a failed post is visible (laravel.log + response)
+            //     // instead of the event saving as if Facebook had worked.
+            //     [$fbOk, $fbMessage] = app(FacebookService::class)->postEvent(
+            //         'New Event: ' . $event->name,
+            //         $facebookBody
+            //     );
 
-                if ($fbOk) {
-                    // Remember that this event's announcement was actually
-                    // published, so update() can decide whether a future edit
-                    // should re-announce it. An event that was never posted on
-                    // create stays silent on edit, even if its schedule changes.
-                    $event->posted_to_facebook = true;
-                    $event->save();
-                } else {
-                    \Illuminate\Support\Facades\Log::warning('Facebook post failed: ' . $fbMessage, ['event' => $event->name]);
-                }
+            //     if ($fbOk) {
+            //         // Remember that this event's announcement was actually
+            //         // published, so update() can decide whether a future edit
+            //         // should re-announce it. An event that was never posted on
+            //         // create stays silent on edit, even if its schedule changes.
+            //         $event->posted_to_facebook = true;
+            //         $event->save();
+            //     } else {
+            //         \Illuminate\Support\Facades\Log::warning('Facebook post failed: ' . $fbMessage, ['event' => $event->name]);
+            //     }
+            // }
+
+            // Automatically publish every new event announcement to the Facebook Page.
+            $facebookBody = trim(
+                ($event->description ? $event->description : '') .
+                ($event->notification_message ? "\n\n" . $event->notification_message : '') .
+                "\n\n" . $this->eventScheduleLine($event, 'facebook')
+            );
+
+            [$fbOk, $fbMessage] = app(FacebookService::class)->postEvent(
+                'New Event: ' . $event->name,
+                $facebookBody
+            );
+
+            if ($fbOk) {
+                $event->posted_to_facebook = true;
+                $event->save();
+            } else {
+                \Illuminate\Support\Facades\Log::warning('Facebook post failed: ' . $fbMessage, ['event' => $event->name]);
             }
 
             DB::commit();
@@ -694,9 +760,91 @@ class EventController extends Controller
             'location'             => 'required|string|max:100',
             'event_start'          => 'required|date|after_or_equal:2020-01-01|before_or_equal:' . now()->addYears(3)->toDateString(),
             'event_end'            => 'required|date|after:event_start',
-            // Strictly BEFORE event_start -- see store() above for why.
-            'call_time_start'      => 'required|date|before:event_start',
-            'call_time_end'        => 'required|date|after_or_equal:event_end',
+            
+            
+            //LAST WORKING IMPLEMENTATION NOV 29, 2026
+
+        //     // Strictly BEFORE event_start -- see store() above for why.
+        //     'call_time_start'      => 'required|date|before:event_start',
+        //     'call_time_end'        => 'required|date|after_or_equal:event_end',
+        //     'membership_ids'       => 'nullable|array',
+        //     'membership_ids.*'     => 'integer|exists:memberships,id',
+        //     'notification_message' => 'nullable|string|max:500',
+        //     'approved_budget'      => 'nullable|numeric|decimal:0,2|min:0|max:99999999.99',
+        //     'borrowed_items'                     => 'nullable|array',
+        //     'borrowed_items.*.inventory_item_id'  => 'required_with:borrowed_items|integer|exists:inventory_items,id',
+        //     'borrowed_items.*.quantity'           => 'required_with:borrowed_items|integer|min:1|max:1000000',
+        //     // Which units to borrow, per condition (e.g. Good => 10, New => 5).
+        //     // When sent, their sum is the quantity borrowed.
+        //     'borrowed_items.*.conditions'         => 'nullable|array',
+        //     'borrowed_items.*.conditions.*'       => 'integer|min:0|max:1000000',
+        // ]);
+
+        // // ✅ MODIFIED: Find event excluding soft-deleted
+        // $event = Event::withoutTrashed()->findOrFail($id);
+
+        // // Ongoing/Past events are locked -- same rule the frontend already
+        // // shows (disabled Edit button + hint), now enforced here too so it
+        // // can't be bypassed by calling the API directly.
+        // if ($this->isEventOngoing($event)) {
+        //     return response()->json([
+        //         'message' => "\"{$event->name}\" is currently ongoing and can't be edited until it ends.",
+        //     ], 409);
+        // }
+
+        // if ($event->event_end && now()->gt($event->event_end)) {
+        //     return response()->json([
+        //         'message' => "\"{$event->name}\" has already ended and can't be edited.",
+        //     ], 409);
+        // }
+
+        // // Only block a past call_time_start when it's actually being
+        // // changed to one -- the existing value is resubmitted on every
+        // // save, and it's normal for an Upcoming event's sign-in window to
+        // // have already opened (call_time_start passed) while the event
+        // // itself hasn't started yet, so that alone must not block
+        // // unrelated edits (e.g. fixing the description).
+        // $requestedCallStart = \Carbon\Carbon::parse($request->call_time_start);
+        // $callStartChanged = !$event->call_time_start || !$requestedCallStart->eq($event->call_time_start);
+        // if ($callStartChanged && $requestedCallStart->lt(now())) {
+        //     return response()->json([
+        //         'message' => 'Call Time (sign-in opens) can\'t be set to a time in the past.',
+        //     ], 422);
+        // }
+
+        // // Same double-booking guard as store(), excluding this event
+        // // itself so re-saving an event without changing its time/venue
+        // // doesn't flag a conflict against its own previous record.
+        // if ($response = $this->venueConflictResponse($request, $event->id)) {
+        //     return $response;
+        // }
+
+        // $originalMessage = $event->notification_message;
+        // $originalMembershipIds = $event->membership_ids ?? [];
+        // $newMembershipIds = $request->membership_ids ?? [];
+        // $membershipChanged = $originalMembershipIds != $newMembershipIds;
+
+        // // Track the details residents actually rely on -- schedule and
+        // // venue -- not just the notification message, so a rescheduled or
+        // // moved event re-notifies people too (see $scheduleOrVenueChanged below).
+        // $originalEventStart = optional($event->event_start)->toDateTimeString();
+        // $originalLocation = $event->location;
+
+        // DB::beginTransaction();
+
+        // try {
+        //     $event->update([
+        //         'name'                 => $request->name,
+        //         'description'          => $request->description,
+        //         'location'             => $request->location,
+        //         'event_start'          => $request->event_start,
+        //         'event_end'            => $request->event_end,
+        //         'call_time_start'      => $request->call_time_start,
+        //         'call_time_end'        => $request->call_time_end,
+
+
+        'call_time_start'      => 'nullable|date',
+            'call_time_end'        => 'nullable|date',
             'membership_ids'       => 'nullable|array',
             'membership_ids.*'     => 'integer|exists:memberships,id',
             'notification_message' => 'nullable|string|max:500',
@@ -722,24 +870,10 @@ class EventController extends Controller
             ], 409);
         }
 
-        if ($event->event_end && now()->gt($event->event_end)) {
+        if ($event->event_end && now()->gt($event->event_end->copy()->endOfDay())) {
             return response()->json([
                 'message' => "\"{$event->name}\" has already ended and can't be edited.",
             ], 409);
-        }
-
-        // Only block a past call_time_start when it's actually being
-        // changed to one -- the existing value is resubmitted on every
-        // save, and it's normal for an Upcoming event's sign-in window to
-        // have already opened (call_time_start passed) while the event
-        // itself hasn't started yet, so that alone must not block
-        // unrelated edits (e.g. fixing the description).
-        $requestedCallStart = \Carbon\Carbon::parse($request->call_time_start);
-        $callStartChanged = !$event->call_time_start || !$requestedCallStart->eq($event->call_time_start);
-        if ($callStartChanged && $requestedCallStart->lt(now())) {
-            return response()->json([
-                'message' => 'Call Time (sign-in opens) can\'t be set to a time in the past.',
-            ], 422);
         }
 
         // Same double-booking guard as store(), excluding this event
@@ -769,8 +903,8 @@ class EventController extends Controller
                 'location'             => $request->location,
                 'event_start'          => $request->event_start,
                 'event_end'            => $request->event_end,
-                'call_time_start'      => $request->call_time_start,
-                'call_time_end'        => $request->call_time_end,
+                'call_time_start'      => null,
+                'call_time_end'        => null,
                 'membership_ids'       => $newMembershipIds,
                 'notification_message' => $request->notification_message,
                 'approved_budget'      => $request->approved_budget,
@@ -901,7 +1035,7 @@ class EventController extends Controller
                 ->update([
                     'type' => 'event_deleted',
                     'title' => 'Event Cancelled: ' . $eventName,
-                    'message' => 'Staff: ' . $user->last_name . ' • ' . $eventName . ' — Event cancelled. We apologize for the inconvenience.',
+                    'message' => 'Staff: ' . $user->last_name . ' • ' . $eventName . ' - Event cancelled. We apologize for the inconvenience.',
                     'is_updated' => true,
                     'read' => false,
                     'updated_at_notification' => now(),
@@ -923,7 +1057,7 @@ class EventController extends Controller
             try {
                 app(SmsService::class)->broadcastToAllHouseholdHeads(
                     $event->id,
-                    'CANCELLED: ' . $eventName . ' — Event cancelled. We apologize for the inconvenience.'
+                    'CANCELLED: ' . $eventName . ' - Event cancelled. We apologize for the inconvenience.'
                 );
             } catch (\Throwable $e) {
                 \Illuminate\Support\Facades\Log::warning('SMS cancel broadcast failed: ' . $e->getMessage(), ['event' => $eventName]);
@@ -1054,8 +1188,8 @@ class EventController extends Controller
         // notification_message is kept short.
         $smsMessage = $smsPrefix . trim(
             $event->name
-            . ' — ' . ($event->notification_message ?? 'New event announced by Barangay Piao.')
-            . ' — ' . $this->eventScheduleLine($event, 'sms')
+            . ' - ' . ($event->notification_message ?? 'New event announced by Barangay Piao.')
+            . ' - ' . $this->eventScheduleLine($event, 'sms')
         );
 
         // Broadcast the SMS to EVERY household head in the barangay, not
@@ -1074,7 +1208,7 @@ class EventController extends Controller
             ? 'Event Updated: ' . $event->name
             : 'New Event: ' . $event->name;
 
-        $messageWithStaff = $staffName . ' • ' . $event->name . ' — ' .
+        $messageWithStaff = $staffName . ' - ' . $event->name . ' - ' .
             ($event->notification_message ?? 'New event announced');
 
         foreach ($userIds as $userId) {
