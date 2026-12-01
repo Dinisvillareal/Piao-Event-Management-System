@@ -115,19 +115,40 @@ class EventAttendanceController extends Controller
         // have no early bound at all (sign-in just stays open any time up
         // to event_start) -- NOT the same instant as event_start, which
         // would make the window zero-width.
-        $currentTime = $scannedAt->timestamp;
-        $windowOpen = $event->call_time_start ? strtotime($event->call_time_start) : null;
-        $windowClose = strtotime($event->event_start);
+        
+        //LAST WORKING IMPLEMENTATION NOV 29, 2026
+        // $currentTime = $scannedAt->timestamp;
+        // $windowOpen = $event->call_time_start ? strtotime($event->call_time_start) : null;
+        // $windowClose = strtotime($event->event_start);
 
-        if ($windowOpen !== null && $currentTime < $windowOpen) {
+        // if ($windowOpen !== null && $currentTime < $windowOpen) {
+        //     return response()->json([
+        //         'message' => 'Sign-in is not open yet. It opens at ' . date('g:i A', $windowOpen) . '.',
+        //     ], 403);
+        // }
+
+        // if ($currentTime > $windowClose) {
+        //     return response()->json([
+        //         'message' => 'Sign-in window has closed. It closed at ' . date('g:i A', $windowClose) . '.',
+        //     ], 403);
+        // }
+
+        // Elder-friendly rule: sign-in opens at event_start and stays open
+        // all day without a strict closing window so slower-moving attendees
+        // are never locked out.
+        $currentTime = $scannedAt->timestamp;
+        $windowOpen = strtotime($event->event_start);
+        $dayEnd = \Carbon\Carbon::parse($event->event_start)->endOfDay()->timestamp;
+
+        if ($currentTime < $windowOpen) {
             return response()->json([
                 'message' => 'Sign-in is not open yet. It opens at ' . date('g:i A', $windowOpen) . '.',
             ], 403);
         }
 
-        if ($currentTime > $windowClose) {
+        if ($currentTime > $dayEnd) {
             return response()->json([
-                'message' => 'Sign-in window has closed. It closed at ' . date('g:i A', $windowClose) . '.',
+                'message' => 'This event has already ended.',
             ], 403);
         }
 
@@ -249,24 +270,45 @@ class EventAttendanceController extends Controller
         // event_end skip this check entirely (old behavior -- no
         // restriction). Events with event_end but no call_time_end get an
         // open-ended window starting at event_end (no upper bound).
-        if ($event->event_end) {
-            $currentTime = $scannedAt->timestamp;
-            $windowOpen = strtotime($event->event_end);
+        
+        //LAST WORKING IMPLEMENTATION NOV 29, 2026
+        // if ($event->event_end) {
+        //     $currentTime = $scannedAt->timestamp;
+        //     $windowOpen = strtotime($event->event_end);
 
-            if ($currentTime < $windowOpen) {
-                return response()->json([
-                    'message' => 'Sign-out is not open yet. It opens at ' . date('g:i A', $windowOpen) . '.',
-                ], 403);
-            }
+        //     if ($currentTime < $windowOpen) {
+        //         return response()->json([
+        //             'message' => 'Sign-out is not open yet. It opens at ' . date('g:i A', $windowOpen) . '.',
+        //         ], 403);
+        //     }
 
-            if ($event->call_time_end) {
-                $windowClose = strtotime($event->call_time_end);
-                if ($currentTime > $windowClose) {
-                    return response()->json([
-                        'message' => 'Sign-out window has closed. It closed at ' . date('g:i A', $windowClose) . '.',
-                    ], 403);
-                }
-            }
+        //     if ($event->call_time_end) {
+        //         $windowClose = strtotime($event->call_time_end);
+        //         if ($currentTime > $windowClose) {
+        //             return response()->json([
+        //                 'message' => 'Sign-out window has closed. It closed at ' . date('g:i A', $windowClose) . '.',
+        //             ], 403);
+        //         }
+        //     }
+        // }
+
+        // Elder-friendly rule: sign-out is allowed anytime from event_start
+        // through the end of the event day (accommodates elders who need to
+        // leave early as well as those who take extra time scanning out).
+        $currentTime = $scannedAt->timestamp;
+        $eventOpen = strtotime($event->event_start);
+        $dayEnd = \Carbon\Carbon::parse($event->event_end ?? $event->event_start)->endOfDay()->timestamp;
+
+        if ($currentTime < $eventOpen) {
+            return response()->json([
+                'message' => 'Sign-out is not open yet. The event starts at ' . date('g:i A', $eventOpen) . '.',
+            ], 403);
+        }
+
+        if ($currentTime > $dayEnd) {
+            return response()->json([
+                'message' => 'This event has already ended.',
+            ], 403);
         }
 
         DB::beginTransaction();

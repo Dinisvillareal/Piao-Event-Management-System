@@ -282,9 +282,19 @@ class Event extends Model
      * True once the event is over: money records (budget, expenses) are locked from then on.
      * One rule, used by the expense screens and by the Archive's restore.
      */
+
+    //LAST WORKING IMPLEMENTATION NOV 29, 2026
+    // public function hasEnded(): bool
+    // {
+    //     $end = $this->event_end ?? $this->call_time_end ?? optional($this->event_start)->copy()->endOfDay();
+
+    //     return $end !== null && now()->gt($end);
+    // }
+
     public function hasEnded(): bool
     {
-        $end = $this->event_end ?? $this->call_time_end ?? optional($this->event_start)->copy()->endOfDay();
+        $base = $this->event_end ?? $this->event_start;
+        $end = optional($base)->copy()->endOfDay();
 
         return $end !== null && now()->gt($end);
     }
