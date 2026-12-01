@@ -22,7 +22,7 @@ export default function ForgotPasswordModal({ onClose }: { onClose: () => void }
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
 
-  const strong = checkPassword(pw).every((c) => c.ok) && pw.length >= 12;
+  const strong = checkPassword(pw).every((c) => c.ok);
   const ready = userCode.trim() !== "" && code.trim() !== "" && strong && pw === pw2 && !busy;
 
   const submit = async (e: React.FormEvent) => {

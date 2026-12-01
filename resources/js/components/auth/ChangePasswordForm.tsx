@@ -9,7 +9,7 @@ import ConfirmDialog from "../ui/ConfirmDialog";
 
 // Change your OWN password: current password + new password twice, with a
 // live checklist. Used by My Account and by the forced "choose a new
-// password" screen. `minLength` is 12 for the Head Staff account.
+// password" screen. `minLength` is 8 for every account.
 export default function ChangePasswordForm({
   userId,
   minLength = 8,

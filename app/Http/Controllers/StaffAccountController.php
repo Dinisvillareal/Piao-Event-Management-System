@@ -483,7 +483,7 @@ class StaffAccountController extends Controller
         $request->validate([
             'user_code' => 'required|string|max:50',
             'recovery_code' => 'required|string|max:40',
-            'new_password' => ['required', 'string', 'confirmed', new StrongPassword(12)],
+            'new_password' => ['required', 'string', 'confirmed', new StrongPassword()],
         ]);
 
         $fail = fn () => response()->json(['message' => 'Those recovery details are not valid.'], 422);

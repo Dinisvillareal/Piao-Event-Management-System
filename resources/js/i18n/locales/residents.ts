@@ -46,7 +46,6 @@ export const residentsTranslations: Dict = {
   resPw_upper: { en: "Uppercase letter (A-Z)", tl: "Malaking titik (A-Z)", ceb: "Dako nga letra (A-Z)" },
   resPw_number: { en: "Number (0-9)", tl: "Numero (0-9)", ceb: "Numero (0-9)" },
   resPw_special: { en: "Special character (!@#$%…)", tl: "Espesyal na karakter (!@#$%…)", ceb: "Espesyal nga karakter (!@#$%…)" },
-  resPw_length12: { en: "At least 12 characters, no spaces", tl: "Hindi bababa sa 12 karakter, walang espasyo", ceb: "Dili moubos sa 12 ka karakter, walay espasyo" },
   actStillNeeded: { en: "Not ready yet. Still needed: {item}", tl: "Hindi pa handa. Kulang pa: {item}", ceb: "Dili pa andam. Kulang pa: {item}" },
   actNeedConfirm: { en: "Type the same password again in the second box.", tl: "I-type muli ang parehong password sa pangalawang kahon.", ceb: "I-type pag-usab ang samang password sa ikaduhang kahon." },
   actMismatch: { en: "The two passwords do not match.", tl: "Hindi magkapareho ang dalawang password.", ceb: "Dili parehas ang duha ka password." },

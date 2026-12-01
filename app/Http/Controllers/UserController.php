@@ -1301,7 +1301,7 @@ class UserController extends Controller
             'current_password' => ['required', 'string'],
             'new_password' => [
                 'required', 'string', 'confirmed',
-                new \App\Rules\StrongPassword($me->is_head_staff ? 12 : \App\Rules\StrongPassword::MIN),
+                new \App\Rules\StrongPassword(),
             ],
         ]);
 
