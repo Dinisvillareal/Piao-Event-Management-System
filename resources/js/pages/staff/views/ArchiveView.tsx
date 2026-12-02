@@ -130,7 +130,10 @@ export default function ArchiveView() {
 
   const restoreEventDetails = useMemo(() => {
     if (!restoreItem || (restoreItem.type !== "event" && restoreItem.type !== "notification")) return null;
-    const d = restoreItem.originalData?.details || restoreItem.originalData || {};
+    
+    //LAST WORKING IMPLEMENTATION
+    {/*const d = restoreItem.originalData?.details || restoreItem.originalData || {};*/}
+    const d = { ...(restoreItem.originalData || {}), ...(restoreItem.originalData?.details || {}) };
     const startMs = d.event_start ? new Date(d.event_start).getTime() : null;
     const hasStarted = typeof d.has_started === "boolean" ? d.has_started : (startMs !== null && startMs <= Date.now());
     const hasAttendance = Boolean(d.has_attendance || (typeof d.attendance_count === "number" && d.attendance_count > 0));
@@ -145,12 +148,29 @@ export default function ArchiveView() {
     };
   }, [restoreItem]);
 
+  // useEffect(() => {
+  //   if (restoreItem) {
+  //     setRescheduleForm({ startDate: "", startTime: "", endDate: "", endTime: "" });
+  //     setRescheduleError("");
+  //   }
+  // }, [restoreItem]);
+
   useEffect(() => {
     if (restoreItem) {
       setRescheduleForm({ startDate: "", startTime: "", endDate: "", endTime: "" });
       setRescheduleError("");
     }
   }, [restoreItem]);
+
+  const rescheduleReady = useMemo(() => {
+    if (!restoreEventDetails?.needsReschedule) return true;
+    const { startDate, startTime, endTime } = rescheduleForm;
+    if (!startDate || !startTime || !endTime) return false;
+    const start = new Date(`${startDate}T${startTime}:00`);
+    const end = new Date(`${startDate}T${endTime}:00`);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return false;
+    return start.getTime() > Date.now() && end.getTime() > start.getTime();
+  }, [restoreEventDetails, rescheduleForm]);
 
   // Real-time refresh -- other staff can delete or restore records any
   // time, so this polls quietly in the background rather than relying on
@@ -278,24 +298,24 @@ export default function ArchiveView() {
     };
 
     if (restoreEventDetails?.needsReschedule) {
-      const { startDate, startTime, endDate, endTime } = rescheduleForm;
-      if (!startDate || !startTime || !endDate || !endTime) {
-        setRescheduleError("Please select the new start date/time and end date/time.");
+      const { startDate, startTime, endTime } = rescheduleForm;
+      if (!startDate || !startTime || !endTime) {
+        setRescheduleError("Please select the event date, sign-in time, and sign-out time.");
         return;
       }
       const startDt = new Date(`${startDate}T${startTime}:00`);
-      const endDt = new Date(`${endDate}T${endTime}:00`);
+      const endDt = new Date(`${startDate}T${endTime}:00`);
       if (Number.isNaN(startDt.getTime()) || startDt.getTime() <= Date.now()) {
-        setRescheduleError("The new start date and time must be in the future.");
+        setRescheduleError("The event date and sign-in time must be in the future.");
         return;
       }
       if (Number.isNaN(endDt.getTime()) || endDt.getTime() <= startDt.getTime()) {
-        setRescheduleError("The end date and time must be after the start date and time.");
+        setRescheduleError("Sign-out time must be after sign-in time.");
         return;
       }
       setRescheduleError("");
       payload.event_start = `${startDate} ${startTime}:00`;
-      payload.event_end = `${endDate} ${endTime}:00`;
+      payload.event_end = `${startDate} ${endTime}:00`;
       if (restoreEventDetails.hasAttendance) {
         payload.duplicate_as_new = true;
       }
@@ -769,9 +789,10 @@ export default function ArchiveView() {
         mode="restore"
         subject={restoreItem?.name}
         busy={restoringId !== null}
-        z={10000}
+        z={9000}
         onCancel={() => setRestoreItem(null)}
         onConfirm={handleRestoreConfirm}
+        extraReady={rescheduleReady}
         extra={restoreEventDetails?.needsReschedule ? (
           <div className="space-y-4 rounded-2xl border border-[#4FBEB0]/30 bg-white/[0.04] p-4">
             <div className="flex items-start gap-2.5 text-sm text-white/85">
@@ -785,7 +806,7 @@ export default function ArchiveView() {
                 <p className="mt-0.5 text-xs text-white/65">
                   {restoreEventDetails.hasAttendance
                     ? `This event already has ${restoreEventDetails.attendanceCount} recorded attendance scan(s). To protect historical records, it will be copied as a new event with a clean attendance list.`
-                    : "This event's original start time has already passed. Set a new future schedule before restoring so sign-in does not open on an expired date."}
+                    : "This event's original schedule has already passed. Set a new future date and time before restoring so sign-in does not open on an expired schedule."}
                 </p>
                 {restoreEventDetails.oldStart && (
                   <p className="mt-1 text-xs text-white/45">
@@ -796,59 +817,55 @@ export default function ArchiveView() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-4">
               <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-white/60">New Start Date</label>
+                <label className="block text-base font-semibold text-white mb-1.5">{t("dateRequired")}</label>
                 <DatePicker
-                  dark
                   value={rescheduleForm.startDate}
                   min={new Date().toISOString().slice(0, 10)}
+                  className="px-5 py-3.5"
+                  required
+                  dark
                   onChange={(iso) => {
                     setRescheduleError("");
                     setRescheduleForm((p) => ({
                       ...p,
                       startDate: iso,
-                      endDate: p.endDate && p.endDate >= iso ? p.endDate : iso,
+                      endDate: iso,
                     }));
                   }}
                 />
               </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-white/60">New Start Time</label>
-                <TimePicker
-                  dark
-                  value={rescheduleForm.startTime}
-                  onChange={(val) => {
-                    setRescheduleError("");
-                    setRescheduleForm((p) => ({ ...p, startTime: val }));
-                  }}
-                />
-              </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-white/60">New End Date</label>
-                <DatePicker
-                  dark
-                  value={rescheduleForm.endDate}
-                  min={rescheduleForm.startDate || new Date().toISOString().slice(0, 10)}
-                  onChange={(iso) => {
-                    setRescheduleError("");
-                    setRescheduleForm((p) => ({ ...p, endDate: iso }));
-                  }}
-                />
-              </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-white/60">New End Time</label>
-                <TimePicker
-                  dark
-                  value={rescheduleForm.endTime}
-                  onChange={(val) => {
-                    setRescheduleError("");
-                    setRescheduleForm((p) => ({ ...p, endTime: val }));
-                  }}
-                />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-base font-semibold text-white mb-1.5">Sign-In Time *</label>
+                  <TimePicker
+                    required
+                    value={rescheduleForm.startTime}
+                    className="px-5 py-3.5"
+                    dark
+                    onChange={(val) => {
+                      setRescheduleError("");
+                      setRescheduleForm((p) => ({ ...p, startTime: val }));
+                    }}
+                  />
+                </div>
+                <div>
+                  <label className="block text-base font-semibold text-white mb-1.5">Sign-Out Time *</label>
+                  <TimePicker
+                    required
+                    value={rescheduleForm.endTime}
+                    className="px-5 py-3.5"
+                    dark
+                    onChange={(val) => {
+                      setRescheduleError("");
+                      setRescheduleForm((p) => ({ ...p, endTime: val }));
+                    }}
+                  />
+                </div>
               </div>
             </div>
-
             {rescheduleError && (
               <p className="text-xs font-semibold text-gold-300">{rescheduleError}</p>
             )}

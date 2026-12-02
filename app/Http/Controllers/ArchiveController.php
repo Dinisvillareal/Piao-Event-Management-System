@@ -284,7 +284,10 @@ class ArchiveController extends Controller
             try {
                 $evs = DB::table('events')->whereIn('id', $eventIds)
                     ->select('id', 'description', 'location', 'event_start', 'event_end', 'membership_ids')->get();
-                $scannedCounts = DB::table('event_attendances')
+
+                    //LAST WORKING IMPLEMENTATION DEC 2, 2026
+                    //$scannedCounts = DB::table('event_attendances')
+                    $scannedCounts = DB::table('attendances')
                     ->whereIn('event_id', $eventIds)
                     ->where(function ($q) {
                         $q->whereNotNull('time_in')->orWhereNotNull('time_out');
@@ -590,7 +593,7 @@ class ArchiveController extends Controller
 
                             $newEvent->createAttendanceRecords();
 
-                            $newSchedText = $newStart->format('M j, Y g:i A') . ' – ' . $newEnd->format('g:i A');
+                            $newSchedText = $newStart->format('M j, Y g:i A') . ' - ' . $newEnd->format('g:i A');
                             $eligibleResidents = $newEvent->getEligibleResidents();
                             $nowTs = now();
                             $notifRows = [];
@@ -660,7 +663,7 @@ class ArchiveController extends Controller
 
                         $wasRescheduled = ($newStart !== null && $newEnd !== null);
                         $newSchedText = $wasRescheduled
-                            ? $newStart->format('M j, Y g:i A') . ' – ' . $newEnd->format('g:i A')
+                            ? $newStart->format('M j, Y g:i A') . ' - ' . $newEnd->format('g:i A') 
                             : ($item->event_start ? $item->event_start->format('M j, Y g:i A') : '');
 
                         $restoredTitle = $wasRescheduled
@@ -761,7 +764,7 @@ class ArchiveController extends Controller
                         DB::commit();
 
                         $logDetail = $wasRescheduled
-                            ? "Restored and rescheduled event '{$itemName}' from ({$oldStartStr} – {$oldEndStr}) to ({$newSchedText}) — Reason: {$reason}"
+                            ? "Restored and rescheduled event '{$itemName}' from ({$oldStartStr} - {$oldEndStr}) to ({$newSchedText}) — Reason: {$reason}"
                             : "Restored event '{$itemName}' from the archive — Reason: {$reason}";
 
                         $this->createLog('Unarchive', 'Archive', $logDetail);
