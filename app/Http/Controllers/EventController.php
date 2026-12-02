@@ -1042,27 +1042,45 @@ class EventController extends Controller
                     'updated_at' => now(),
                 ]);
 
+            //LAST WORKING IMPLEMENTATION DEC 2, 2026
+            //  [$fbOk, $fbMessage] = app(FacebookService::class)->postEvent(
+            //     '❌ Event Cancelled: ' . $eventName,
+            //     //'Staff: ' . $user->last_name . ' • ' . $eventName . ' — Event cancelled. We apologize for the inconvenience.'
+            //     'We apologize for the inconvenience.'
+            // );
+            // if (!$fbOk) {
+            //     \Illuminate\Support\Facades\Log::warning('Facebook cancel post failed: ' . $fbMessage, ['event' => $eventName]);
+            // }
 
-             [$fbOk, $fbMessage] = app(FacebookService::class)->postEvent(
+
+            // // Same SMS parity as FB: blast the cancellation to household heads.
+            // try {
+            //     app(SmsService::class)->broadcastToAllHouseholdHeads(
+            //         $event->id,
+            //         'CANCELLED: ' . $eventName . ' - Event cancelled. We apologize for the inconvenience.'
+            //     );
+            // } catch (\Throwable $e) {
+            //     \Illuminate\Support\Facades\Log::warning('SMS cancel broadcast failed: ' . $e->getMessage(), ['event' => $eventName]);
+            // }
+
+            [$fbOk, $fbMessage] = app(FacebookService::class)->postEvent(
                 '❌ Event Cancelled: ' . $eventName,
-                //'Staff: ' . $user->last_name . ' • ' . $eventName . ' — Event cancelled. We apologize for the inconvenience.'
-                'We apologize for the inconvenience.'
+                "Reason: {$reason}\n\nWe apologize for the inconvenience."
             );
             if (!$fbOk) {
                 \Illuminate\Support\Facades\Log::warning('Facebook cancel post failed: ' . $fbMessage, ['event' => $eventName]);
             }
 
 
-            // Same SMS parity as FB: blast the cancellation to household heads.
+            // Same SMS parity as FB: blast the cancellation (with archive reason) to household heads.
             try {
                 app(SmsService::class)->broadcastToAllHouseholdHeads(
                     $event->id,
-                    'CANCELLED: ' . $eventName . ' - Event cancelled. We apologize for the inconvenience.'
+                    "CANCELLED: {$eventName} - Event cancelled. Reason: {$reason}. We apologize for the inconvenience."
                 );
             } catch (\Throwable $e) {
                 \Illuminate\Support\Facades\Log::warning('SMS cancel broadcast failed: ' . $e->getMessage(), ['event' => $eventName]);
             }
-
 
             // ✅ Step 3: Log the archive action
             $this->createLog('Archive', 'Archive', "Archived event '{$eventName}' — Reason: {$reason}");
