@@ -114,7 +114,7 @@ class EventController extends Controller
         if ($channel === 'facebook') {
             $when = $start->format('F j, Y g:i A');
             if ($end) {
-                $when .= ' – ' . $end->format('g:i A');
+                $when .= ' - ' . $end->format('g:i A');
             }
 
             $parts = ["📅 {$when}"];
