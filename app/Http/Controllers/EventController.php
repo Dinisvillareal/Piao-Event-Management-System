@@ -1098,39 +1098,55 @@ class EventController extends Controller
     }
 
     // ✅ NEW: Restore soft-deleted event (admin feature)
+    //LAST WORKING IMPLEMENTATION
+    // public function restore(Request $request, $id)
+    // {
+    //     // Only Staff restore archived events -- same reasoning as store() above.
+    //     if (!$this->isStaff()) {
+    //         return response()->json(['message' => 'Unauthorized'], 403);
+    //     }
+    //     $reason = ArchiveReason::from($request, 'restoring');
+
+    //     $user = auth()->user();
+
+    //     $event = Event::onlyTrashed()->findOrFail($id);
+    //     $eventName = $event->name;
+
+    //     try {
+    //         // ✅ Clear the deleted_by when restoring
+    //         $event->deleted_by = null;
+    //         $event->archive_reason = null;
+    //         $event->save();
+
+    //         $event->restore();
+
+    //         $this->createLog('Unarchive', 'Archive', "Restored event '{$eventName}' from the archive — Reason: {$reason}");
+
+    //         return response()->json([
+    //             'message' => 'Event restored successfully',
+    //             'event'   => $event,
+    //         ]);
+
+    //     } catch (\Exception $e) {
+    //         return response()->json([
+    //             'message' => 'Failed to restore event: ' . $this->safeError($e)
+    //         ], 500);
+    //     }
+    // }
+
+    // ✅ NEW: Restore soft-deleted event (delegates to ArchiveController so reschedule/duplicate rules always apply)
     public function restore(Request $request, $id)
     {
-        // Only Staff restore archived events -- same reasoning as store() above.
         if (!$this->isStaff()) {
             return response()->json(['message' => 'Unauthorized'], 403);
         }
-        $reason = ArchiveReason::from($request, 'restoring');
 
-        $user = auth()->user();
+        $request->merge([
+            'type' => 'event',
+            'id'   => (int) $id,
+        ]);
 
-        $event = Event::onlyTrashed()->findOrFail($id);
-        $eventName = $event->name;
-
-        try {
-            // ✅ Clear the deleted_by when restoring
-            $event->deleted_by = null;
-            $event->archive_reason = null;
-            $event->save();
-
-            $event->restore();
-
-            $this->createLog('Unarchive', 'Archive', "Restored event '{$eventName}' from the archive — Reason: {$reason}");
-
-            return response()->json([
-                'message' => 'Event restored successfully',
-                'event'   => $event,
-            ]);
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'message' => 'Failed to restore event: ' . $this->safeError($e)
-            ], 500);
-        }
+        return app(ArchiveController::class)->restore($request);
     }
 
     // ✅ NEW: Force delete (permanent) - for admin only

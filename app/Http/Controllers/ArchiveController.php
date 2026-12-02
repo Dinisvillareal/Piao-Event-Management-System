@@ -245,14 +245,53 @@ class ArchiveController extends Controller
             'reason' => $r->archive_reason,
         ])->values();
 
+        //LAST WORKING IMPLEMENTATION
         // Extra detail for deleted events (when/where/who it was for), so the phone screen can show the
         // event as its usual card. Best effort only -- the list works without it.
+        // $eventDetails = [];
+        // $eventIds = $rows->where('type', 'event')->pluck('id')->all();
+        // if (!empty($eventIds)) {
+        //     try {
+        //         $evs = DB::table('events')->whereIn('id', $eventIds)
+        //             ->select('id', 'description', 'location', 'event_start', 'event_end', 'membership_ids')->get();
+        //         $decode = function ($raw) {
+        //             if (is_array($raw)) return $raw;
+        //             $d = is_string($raw) ? json_decode($raw, true) : null;
+        //             return is_array($d) ? $d : [];
+        //         };
+        //         $memberIds = [];
+        //         foreach ($evs as $e) {
+        //             $memberIds = array_merge($memberIds, $decode($e->membership_ids));
+        //         }
+        //         $memberNames = empty($memberIds) ? collect() : DB::table('memberships')->whereIn('id', array_unique($memberIds))->pluck('name', 'id');
+        //         foreach ($evs as $e) {
+        //             $eventDetails[(int) $e->id] = [
+        //                 'description' => $e->description,
+        //                 'location' => $e->location,
+        //                 'event_start' => $e->event_start ? date('c', strtotime($e->event_start)) : null,
+        //                 'event_end' => $e->event_end ? date('c', strtotime($e->event_end)) : null,
+        //                 'coverage' => collect($decode($e->membership_ids))->map(fn ($i) => $memberNames[$i] ?? null)->filter()->values()->all(),
+        //             ];
+        //         }
+        //     } catch (\Throwable $ex) {
+        //         $eventDetails = [];
+        //     }
+        // }
+
         $eventDetails = [];
         $eventIds = $rows->where('type', 'event')->pluck('id')->all();
         if (!empty($eventIds)) {
             try {
                 $evs = DB::table('events')->whereIn('id', $eventIds)
                     ->select('id', 'description', 'location', 'event_start', 'event_end', 'membership_ids')->get();
+                $scannedCounts = DB::table('event_attendances')
+                    ->whereIn('event_id', $eventIds)
+                    ->where(function ($q) {
+                        $q->whereNotNull('time_in')->orWhereNotNull('time_out');
+                    })
+                    ->selectRaw('event_id, COUNT(*) as cnt')
+                    ->groupBy('event_id')
+                    ->pluck('cnt', 'event_id');
                 $decode = function ($raw) {
                     if (is_array($raw)) return $raw;
                     $d = is_string($raw) ? json_decode($raw, true) : null;
@@ -264,18 +303,24 @@ class ArchiveController extends Controller
                 }
                 $memberNames = empty($memberIds) ? collect() : DB::table('memberships')->whereIn('id', array_unique($memberIds))->pluck('name', 'id');
                 foreach ($evs as $e) {
+                    $scannedCount = (int) ($scannedCounts[$e->id] ?? 0);
+                    $hasStarted = $e->event_start ? strtotime($e->event_start) <= time() : false;
                     $eventDetails[(int) $e->id] = [
                         'description' => $e->description,
                         'location' => $e->location,
                         'event_start' => $e->event_start ? date('c', strtotime($e->event_start)) : null,
                         'event_end' => $e->event_end ? date('c', strtotime($e->event_end)) : null,
                         'coverage' => collect($decode($e->membership_ids))->map(fn ($i) => $memberNames[$i] ?? null)->filter()->values()->all(),
+                        'has_attendance' => $scannedCount > 0,
+                        'attendance_count' => $scannedCount,
+                        'has_started' => $hasStarted,
                     ];
                 }
             } catch (\Throwable $ex) {
                 $eventDetails = [];
             }
         }
+
         $rows = $rows->map(function ($r) use ($eventDetails) {
             if ($r['type'] === 'event' && isset($eventDetails[$r['id']])) {
                 $r['details'] = $eventDetails[$r['id']];
@@ -378,6 +423,89 @@ class ArchiveController extends Controller
                     $item->restore();
                     $item->update(['is_active' => true, 'deactivated_at' => null]);
                     break;
+                
+                //LAST WORKING IMPLEMENTATION DEC 2, 2026
+                // case 'notification':
+                // case 'event':
+                //     $item = Event::withTrashed()->findOrFail($request->id);
+                //     $itemName = $item->name;
+
+                //     if (!$item->trashed()) {
+                //         // Someone else restored it a moment ago: nothing to do,
+                //         // and nothing to log or notify a second time.
+                //         return response()->json(['message' => 'Item restored successfully']);
+                //     }
+
+                //     DB::beginTransaction();
+                //     try {
+                //         $item->deleted_by = null;
+                //     $item->archive_reason = null;
+                //         $item->save();
+
+                //         if ($item->trashed()) {
+                //             $item->restore();
+                //         }
+
+                //         $staffName       = 'Staff: ' . (auth()->user()->last_name ?? 'Unknown');
+                //         $restoredTitle   = 'Event Restored: ' . $item->name;
+                //         $restoredMessage = $staffName . ' • ' . $item->name . ' — ' .
+                //             ($item->notification_message ?? 'This event has been restored and is active again.');
+
+                //         $affectedNotifications = Notification::where('event_id', $item->id)
+                //             ->where('type', 'event_deleted')
+                //             ->update([
+                //                 'type'                    => 'event_updated',
+                //                 'title'                   => $restoredTitle,
+                //                 'message'                 => $restoredMessage,
+                //                 'is_updated'              => true,
+                //                 'updated_at_notification' => now(),
+                //                 'read'                    => false,
+                //                 'updated_at'              => now(),
+                //             ]);
+
+                //         [$fbOk, $fbMessage] = app(\App\Services\FacebookService::class)->postEvent(
+                //             '✅ Event Re-opened: ' . $item->name,
+                //             //$staffName . ' • ' . $item->name . ' — This event has been re-opened and is active again. Please check the app for the updated schedule.'
+                //             'This event has been re-opened and is active again. Please check the app for the updated schedule.'
+                //         );
+                //         if (!$fbOk) {
+                //             \Illuminate\Support\Facades\Log::warning('Facebook reopen post failed: ' . $fbMessage, ['event' => $item->name]);
+                //         }
+
+                //         // Same SMS parity as FB: blast the re-opening to household heads.
+                //         try {
+                //             app(\App\Services\SmsService::class)->broadcastToAllHouseholdHeads(
+                //                 $item->id,
+                //                 'RE-OPENED: ' . $item->name . ' - This event has been re-opened. Check the app for the updated schedule.'
+                //             );
+                //         } catch (\Throwable $e) {
+                //             \Illuminate\Support\Facades\Log::warning('SMS reopen broadcast failed: ' . $e->getMessage(), ['event' => $item->name]);
+                //         }
+
+                //         DB::commit();
+
+                //         // ✅ Log the event restore
+                //         $this->createLog(
+                //             'Unarchive',
+                //             'Archive',
+                //             "Restored event '{$itemName}' from the archive — Reason: {$reason}"
+                //         );
+
+                //         // ✅ Log the notification update separately
+                //         $this->createLog(
+                //             'Update',
+                //             'Notifications',
+                //             "Restored notifications for event: '{$itemName}' — {$affectedNotifications} recipient(s) notified"
+                //         );
+
+                //         // ✅ Override the generic log below so we don't double-log
+                //         $itemName = '';
+
+                //     } catch (\Exception $e) {
+                //         DB::rollBack();
+                //         throw $e;
+                //     }
+                //     break;
 
                 case 'notification':
                 case 'event':
@@ -385,25 +513,162 @@ class ArchiveController extends Controller
                     $itemName = $item->name;
 
                     if (!$item->trashed()) {
-                        // Someone else restored it a moment ago: nothing to do,
-                        // and nothing to log or notify a second time.
                         return response()->json(['message' => 'Item restored successfully']);
                     }
 
+                    $hasStarted = $item->event_start && now()->gte($item->event_start);
+                    $hasAttendance = $item->attendances()
+                        ->where(function ($q) {
+                            $q->whereNotNull('time_in')->orWhereNotNull('time_out');
+                        })
+                        ->exists();
+                    $duplicateAsNew = $request->boolean('duplicate_as_new');
+
+                    // Events with existing attendance scans must be duplicated into a new event
+                    // so historical attendance records are never mixed with a future date.
+                    if ($hasAttendance && !$duplicateAsNew) {
+                        return response()->json([
+                            'message' => "\"{$item->name}\" already has recorded attendance scans and cannot be rescheduled in place. Use 'Duplicate as new event' instead.",
+                            'requires_duplicate' => true,
+                        ], 422);
+                    }
+
+                    $needsNewSchedule = $hasStarted || $duplicateAsNew || $request->filled('event_start') || $request->filled('event_end');
+                    $newStart = null;
+                    $newEnd = null;
+
+                    if ($needsNewSchedule) {
+                        if (!$request->filled('event_start') || !$request->filled('event_end')) {
+                            return response()->json([
+                                'message' => 'Please choose a new future start and end date/time before restoring this event.',
+                                'requires_reschedule' => true,
+                            ], 422);
+                        }
+
+                        $newStart = \Illuminate\Support\Carbon::parse($request->input('event_start'));
+                        $newEnd = \Illuminate\Support\Carbon::parse($request->input('event_end'));
+
+                        if ($newStart->lte(now())) {
+                            return response()->json([
+                                'message' => 'The new start date and time must be in the future.',
+                            ], 422);
+                        }
+
+                        if ($newEnd->lte($newStart)) {
+                            return response()->json([
+                                'message' => 'The end date and time must be after the start date and time.',
+                            ], 422);
+                        }
+
+                        $conflict = Event::venueConflict($item->location, null, $newStart, $newEnd, $duplicateAsNew ? null : $item->id);
+                        if ($conflict) {
+                            return response()->json([
+                                'message' => "\"{$item->location}\" is already booked for \"{$conflict->name}\" during that time. Please choose a different time.",
+                            ], 422);
+                        }
+                    }
+
+                    $oldStartStr = $item->event_start ? $item->event_start->format('M j, Y g:i A') : 'N/A';
+                    $oldEndStr = $item->event_end ? $item->event_end->format('M j, Y g:i A') : 'N/A';
+                    $staffName = 'Staff: ' . (auth()->user()->last_name ?? 'Unknown');
+
                     DB::beginTransaction();
                     try {
+                        if ($duplicateAsNew) {
+                            $newEvent = Event::create([
+                                'name'                 => $item->name,
+                                'description'          => $item->description,
+                                'location'             => $item->location,
+                                'event_start'          => $newStart,
+                                'event_end'            => $newEnd,
+                                'call_time_start'      => null,
+                                'call_time_end'        => null,
+                                'membership_ids'       => $item->membership_ids ?? [],
+                                'notification_message' => $item->notification_message,
+                                'approved_budget'      => $item->approved_budget,
+                            ]);
+
+                            $newEvent->createAttendanceRecords();
+
+                            $newSchedText = $newStart->format('M j, Y g:i A') . ' – ' . $newEnd->format('g:i A');
+                            $eligibleResidents = $newEvent->getEligibleResidents();
+                            $nowTs = now();
+                            $notifRows = [];
+                            foreach ($eligibleResidents as $res) {
+                                $notifRows[] = [
+                                    'user_id'    => $res->id,
+                                    'event_id'   => $newEvent->id,
+                                    'type'       => 'event_announcement',
+                                    'title'      => 'New Event Scheduled: ' . $newEvent->name,
+                                    'message'    => "{$staffName} • {$newEvent->name} ({$newSchedText}) — " . ($newEvent->notification_message ?? 'A new event has been scheduled.'),
+                                    'is_updated' => false,
+                                    'read'       => false,
+                                    'created_at' => $nowTs,
+                                    'updated_at' => $nowTs,
+                                ];
+                            }
+                            if (!empty($notifRows)) {
+                                Notification::insert($notifRows);
+                            }
+
+                            [$fbOk, $fbMessage] = app(\App\Services\FacebookService::class)->postEvent(
+                                '📅 New Event Scheduled: ' . $newEvent->name,
+                                "New Schedule: {$newSchedText}\nLocation: {$newEvent->location}\n\n" . ($newEvent->notification_message ?? 'Please check the app for details.')
+                            );
+                            if (!$fbOk) {
+                                \Illuminate\Support\Facades\Log::warning('Facebook duplicate event post failed: ' . $fbMessage, ['event' => $newEvent->name]);
+                            }
+
+                            try {
+                                app(\App\Services\SmsService::class)->broadcastToAllHouseholdHeads(
+                                    $newEvent->id,
+                                    "NEW EVENT: {$newEvent->name} scheduled on {$newSchedText} at {$newEvent->location}. Check the app for details."
+                                );
+                            } catch (\Throwable $e) {
+                                \Illuminate\Support\Facades\Log::warning('SMS duplicate event broadcast failed: ' . $e->getMessage(), ['event' => $newEvent->name]);
+                            }
+
+                            DB::commit();
+
+                            $this->createLog(
+                                'Create',
+                                'Events',
+                                "Duplicated archived event '{$itemName}' as a new event scheduled for {$newSchedText} — Reason: {$reason}"
+                            );
+
+                            return response()->json([
+                                'message' => 'Event duplicated as a new scheduled event.',
+                                'duplicated' => true,
+                                'event' => $newEvent,
+                            ]);
+                        }
+
+                        // Standard or Rescheduled Unarchive (keeps same event, budget, borrowed items, feedback & targeting)
                         $item->deleted_by = null;
-                    $item->archive_reason = null;
+                        $item->archive_reason = null;
+                        if ($newStart && $newEnd) {
+                            $item->event_start = $newStart;
+                            $item->event_end = $newEnd;
+                            $item->call_time_start = null;
+                            $item->call_time_end = null;
+                        }
                         $item->save();
 
                         if ($item->trashed()) {
                             $item->restore();
                         }
 
-                        $staffName       = 'Staff: ' . (auth()->user()->last_name ?? 'Unknown');
-                        $restoredTitle   = 'Event Restored: ' . $item->name;
-                        $restoredMessage = $staffName . ' • ' . $item->name . ' — ' .
-                            ($item->notification_message ?? 'This event has been restored and is active again.');
+                        $wasRescheduled = ($newStart !== null && $newEnd !== null);
+                        $newSchedText = $wasRescheduled
+                            ? $newStart->format('M j, Y g:i A') . ' – ' . $newEnd->format('g:i A')
+                            : ($item->event_start ? $item->event_start->format('M j, Y g:i A') : '');
+
+                        $restoredTitle = $wasRescheduled
+                            ? 'Event Postponed & Rescheduled: ' . $item->name
+                            : 'Event Restored: ' . $item->name;
+                        $restoredMessage = $wasRescheduled
+                            ? "{$staffName} • {$item->name} — Postponed to {$newSchedText}. Reason: {$reason}"
+                            : "{$staffName} • {$item->name} — " . ($item->notification_message ?? 'This event has been restored and is active again.');
 
                         $affectedNotifications = Notification::where('event_id', $item->id)
                             ->where('type', 'event_deleted')
@@ -417,42 +682,96 @@ class ArchiveController extends Controller
                                 'updated_at'              => now(),
                             ]);
 
-                        [$fbOk, $fbMessage] = app(\App\Services\FacebookService::class)->postEvent(
-                            '✅ Event Re-opened: ' . $item->name,
-                            //$staffName . ' • ' . $item->name . ' — This event has been re-opened and is active again. Please check the app for the updated schedule.'
-                            'This event has been re-opened and is active again. Please check the app for the updated schedule.'
-                        );
+                        // If no cancelled notification rows existed yet, notify eligible members directly
+                        if ($affectedNotifications === 0 && $wasRescheduled) {
+                            $eligibleResidents = $item->getEligibleResidents();
+                            $nowTs = now();
+                            $notifRows = [];
+                            foreach ($eligibleResidents as $res) {
+                                $notifRows[] = [
+                                    'user_id'    => $res->id,
+                                    'event_id'   => $item->id,
+                                    'type'       => 'event_updated',
+                                    'title'      => $restoredTitle,
+                                    'message'    => $restoredMessage,
+                                    'is_updated' => true,
+                                    'updated_at_notification' => $nowTs,
+                                    'read'       => false,
+                                    'created_at' => $nowTs,
+                                    'updated_at' => $nowTs,
+                                ];
+                            }
+                            if (!empty($notifRows)) {
+                                Notification::insert($notifRows);
+                                $affectedNotifications = count($notifRows);
+                            }
+                        }
+
+                        //LAST WORKING IMPLEMENTATION
+                        // if ($wasRescheduled) {
+                        //     [$fbOk, $fbMessage] = app(\App\Services\FacebookService::class)->postEvent(
+                        //         '📅 Event Rescheduled: ' . $item->name,
+                        //         "New Schedule: {$newSchedText}\nLocation: {$item->location}\nReason: {$reason}\n\nPlease check the app for the updated schedule."
+                        //     );
+
+                        // } else {
+                        //     [$fbOk, $fbMessage] = app(\App\Services\FacebookService::class)->postEvent(
+                        //         '✅ Event Re-opened: ' . $item->name,
+                        //         "This event has been re-opened and is active again. Schedule: {$newSchedText}."
+                        //     );
+                        // }
+                        // if (!$fbOk) {
+                        //     \Illuminate\Support\Facades\Log::warning('Facebook reopen post failed: ' . $fbMessage, ['event' => $item->name]);
+                        // }
+
+                        // try {
+                        //     $smsBody = $wasRescheduled
+                        //         ? "RESCHEDULED: {$item->name} moved to {$newSchedText} at {$item->location}. Reason: {$reason}."
+                        //         : "RE-OPENED: {$item->name} - This event has been re-opened ({$newSchedText}). Check the app for details.";
+
+                        //     app(\App\Services\SmsService::class)->broadcastToAllHouseholdHeads($item->id, $smsBody);
+                        // } catch (\Throwable $e) {
+                        //     \Illuminate\Support\Facades\Log::warning('SMS reopen broadcast failed: ' . $e->getMessage(), ['event' => $item->name]);
+                        // }
+
+                        if ($wasRescheduled) {
+                            [$fbOk, $fbMessage] = app(\App\Services\FacebookService::class)->postEvent(
+                                '📅 Event Rescheduled: ' . $item->name,
+                                "New Schedule: {$newSchedText}\nLocation: {$item->location}\nReason: {$reason}\n\nPlease check the app for the updated schedule."
+                            );
+                        } else {
+                            [$fbOk, $fbMessage] = app(\App\Services\FacebookService::class)->postEvent(
+                                '✅ Event Re-opened: ' . $item->name,
+                                "This event has been re-opened and is active again.\nSchedule: {$newSchedText}\nLocation: {$item->location}\nReason: {$reason}"
+                            );
+                        }
                         if (!$fbOk) {
                             \Illuminate\Support\Facades\Log::warning('Facebook reopen post failed: ' . $fbMessage, ['event' => $item->name]);
                         }
 
-                        // Same SMS parity as FB: blast the re-opening to household heads.
                         try {
-                            app(\App\Services\SmsService::class)->broadcastToAllHouseholdHeads(
-                                $item->id,
-                                'RE-OPENED: ' . $item->name . ' - This event has been re-opened. Check the app for the updated schedule.'
-                            );
+                            $smsBody = $wasRescheduled
+                                ? "RESCHEDULED: {$item->name} moved to {$newSchedText} at {$item->location}. Reason: {$reason}."
+                                : "RE-OPENED: {$item->name} ({$newSchedText} at {$item->location}) is active again. Reason: {$reason}.";
+                            app(\App\Services\SmsService::class)->broadcastToAllHouseholdHeads($item->id, $smsBody);
                         } catch (\Throwable $e) {
                             \Illuminate\Support\Facades\Log::warning('SMS reopen broadcast failed: ' . $e->getMessage(), ['event' => $item->name]);
                         }
 
                         DB::commit();
 
-                        // ✅ Log the event restore
-                        $this->createLog(
-                            'Unarchive',
-                            'Archive',
-                            "Restored event '{$itemName}' from the archive — Reason: {$reason}"
-                        );
+                        $logDetail = $wasRescheduled
+                            ? "Restored and rescheduled event '{$itemName}' from ({$oldStartStr} – {$oldEndStr}) to ({$newSchedText}) — Reason: {$reason}"
+                            : "Restored event '{$itemName}' from the archive — Reason: {$reason}";
 
-                        // ✅ Log the notification update separately
+                        $this->createLog('Unarchive', 'Archive', $logDetail);
+
                         $this->createLog(
                             'Update',
                             'Notifications',
-                            "Restored notifications for event: '{$itemName}' — {$affectedNotifications} recipient(s) notified"
+                            "Notified {$affectedNotifications} recipient(s) for restored event: '{$itemName}'"
                         );
 
-                        // ✅ Override the generic log below so we don't double-log
                         $itemName = '';
 
                     } catch (\Exception $e) {
