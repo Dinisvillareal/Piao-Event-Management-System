@@ -346,9 +346,11 @@ interface AttendanceViewProps {
   loading?: boolean;
   /** The signed-in member; the list is fetched page by page for this id. */
   memberId?: string | number;
+  /** Show the loading skeleton regardless of the data (used when a tab is opened inside the staff Member Area). */
+  forceSkeleton?: boolean;
 }
 
-export default function AttendanceView({ attendanceRecords, highlightText, allEvents = [], userMemberships = [], loading: parentLoading = false, memberId }: AttendanceViewProps) {
+export default function AttendanceView({ attendanceRecords, highlightText, allEvents = [], userMemberships = [], loading: parentLoading = false, memberId, forceSkeleton = false }: AttendanceViewProps) {
   const { t, language, locale } = useLanguage();
   const statusLabel = (status: string) => {
     if (status === "complete") return t("statusComplete");
@@ -365,7 +367,7 @@ export default function AttendanceView({ attendanceRecords, highlightText, allEv
   const [selectedDate, setSelectedDate] = useState("");
   const [pageSwitchingRaw, setPageSwitching] = useState(false);
   const filterSwitching = useFilterSwitching([attendanceSearch, attendanceFilter, membershipFilter, selectedDate]);
-  const pageSwitching = pageSwitchingRaw || filterSwitching;
+  const pageSwitching = pageSwitchingRaw || filterSwitching || forceSkeleton;
   const pageSwitchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const listTopRef = useRef<HTMLSpanElement | null>(null);
   const goToPage = (updater: number | ((p: number) => number)) => {

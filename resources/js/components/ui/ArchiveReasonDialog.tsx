@@ -94,12 +94,12 @@ export default function ArchiveReasonDialog({ open, mode, subject = "", busy = f
       open={open}
       z={z}
       size="lg"
-      icon={mode === "archive" ? <span className="text-gold-300"><AlertTriangle size={36} /></span> : <RotateCcw size={34} />}
+      icon={mode === "archive" ? <AlertTriangle size={36} /> : <RotateCcw size={34} />}
       title={t(mode === "archive" ? "arcTitle" : "arcRestoreTitle")}
       body={body}
       cancelLabel={t("cancelLabel")}
       confirmLabel={busy ? t("arcWorking") : t(mode === "archive" ? "arcYesArchive" : "arcYesRestore")}
-      confirmClassName={mode === "archive" ? "bg-gold-400 hover:bg-gold-300 text-black font-semibold shadow-sm" : undefined}
+      tone={mode === "archive" ? "warning" : "brand"}
       confirmDisabled={!ready || busy}
       onCancel={() => { if (!busy) onCancel(); }}
       onConfirm={() => { if (ready && !busy) onConfirm(reason); }}

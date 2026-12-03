@@ -1422,6 +1422,8 @@ interface EventsViewProps {
   member?: { first_name?: string | null; last_name?: string | null } | null;
   feedbackRules?: { close_after_hours: number; edit_window_minutes: number };
   loading?: boolean;
+  /** Show the loading skeleton regardless of the data (used when a tab is opened inside the staff Member Area). */
+  forceSkeleton?: boolean;
 }
 
 export default function EventsView({
@@ -1439,6 +1441,7 @@ export default function EventsView({
   member,
   feedbackRules,
   loading = false,
+  forceSkeleton = false,
 }: EventsViewProps) {
   const { t, locale, language } = useLanguage();
 
@@ -1864,7 +1867,7 @@ export default function EventsView({
                     ],
                   },
                 ]}
-                count={pageSwitching || pageLoading ? undefined : { shown: eventMeta.total, total: visibleTotal }}
+                count={pageSwitching || pageLoading || forceSkeleton ? undefined : { shown: eventMeta.total, total: visibleTotal }}
                 extraChips={dateFilter ? [{ key: "date", label: `${t("fltDateChip")}: ${new Date(dateFilter).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}`, onRemove: () => setDateFilter("") }] : []}
                 onClearExtras={() => setDateFilter("")}
               >
@@ -1903,7 +1906,7 @@ export default function EventsView({
         </div>
 
         <div className="pl-1">
-          {pageSwitching || pageLoading ? (
+          {pageSwitching || pageLoading || forceSkeleton ? (
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
               {Array.from({ length: 4 }).map((_, i) => (
                 <div

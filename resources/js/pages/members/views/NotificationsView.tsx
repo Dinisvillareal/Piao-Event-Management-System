@@ -37,10 +37,12 @@ interface Notification {
 
 interface NotificationsViewProps {
    highlightText: (text: string, query: string) => React.ReactNode;
+   /** Show the loading skeleton regardless of the data (used when a tab is opened inside the staff Member Area). */
+   forceSkeleton?: boolean;
 }
 
 
-export default function NotificationsView({ highlightText }: NotificationsViewProps) {
+export default function NotificationsView({ highlightText, forceSkeleton = false }: NotificationsViewProps) {
    const { t, language, locale } = useLanguage();
    // Only the current page is held here; search, filters and paging are done by the server.
    const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -64,7 +66,7 @@ export default function NotificationsView({ highlightText }: NotificationsViewPr
    const [selectedDate, setSelectedDate] = useState(""); // YYYY-MM-DD, matches the date shown on the card
    const [pageSwitchingRaw, setPageSwitching] = useState(false);
    const filterSwitching = useFilterSwitching([tab, notificationSearch, dateFilter, statusFilter, eventFilter, selectedDate]);
-   const pageSwitching = pageSwitchingRaw || filterSwitching;
+   const pageSwitching = pageSwitchingRaw || filterSwitching || forceSkeleton;
    const pageSwitchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
    const listTopRef = useRef<HTMLSpanElement | null>(null);
    const goToPage = (updater: number | ((p: number) => number)) => {

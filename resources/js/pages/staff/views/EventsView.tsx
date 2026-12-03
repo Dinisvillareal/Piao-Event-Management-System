@@ -3150,12 +3150,12 @@ useEffect(() => {
       {/* Result popups -- every Add / Update / Delete lands on one of these. */}
       <ConfirmDialog
         open={confirmDiscardEvent}
-        icon={<span className="text-gold-300"><AlertTriangle size={36} /></span>}
+        icon={<AlertTriangle size={36} />}
         title={t("unsavedChangesTitle")}
         body={t("unsavedChangesMessage")}
         cancelLabel={t("stayButton")}
         confirmLabel={t("discardCloseButton")}
-        confirmClassName="bg-gold-400 hover:bg-gold-300 text-black font-semibold shadow-sm"
+        tone="warning"
         onCancel={() => setConfirmDiscardEvent(false)}
         onConfirm={() => { setConfirmDiscardEvent(false); closeEventModal(); }}
         z={10000}

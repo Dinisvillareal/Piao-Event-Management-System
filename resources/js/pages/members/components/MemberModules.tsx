@@ -61,6 +61,21 @@ class DashboardErrorBoundary extends React.Component<
   }
 }
 
+/**
+ * True for a short moment every time a Member Area tab is opened (first open AND every reopen), so all five
+ * tabs show their loading skeleton the same way instead of some flashing it and some not.
+ */
+function useTabOpenSkeleton(tab: string, ms = 450): boolean {
+  const [state, setState] = useState({ tab, done: false });
+  useEffect(() => {
+    setState({ tab, done: false });
+    const id = window.setTimeout(() => setState({ tab, done: true }), ms);
+    return () => window.clearTimeout(id);
+  }, [tab, ms]);
+  // On the render where the tab has just changed, state.tab is still the old one -> skeleton, never a flash of content.
+  return !(state.tab === tab && state.done);
+}
+
 export default function MemberModules({
   active,
   onNavigate,
@@ -75,6 +90,9 @@ export default function MemberModules({
   const [notifications, setNotifications] = useState<any[]>([]);
   const [myFeedback, setMyFeedback] = useState<any[]>([]);
   const [myAbsences, setMyAbsences] = useState<AbsenceEntry[]>([]);
+  const tabLoading = useTabOpenSkeleton(active);
+  // The dashboard's numbers come from the member's own attendance fetch below; hold its skeleton until it lands.
+  const [dataReady, setDataReady] = useState(!!externalState);
   const [feedbackRules, setFeedbackRules] = useState({
     close_after_hours: 12,
     edit_window_minutes: 30,
@@ -151,7 +169,8 @@ export default function MemberModules({
           })
         );
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setDataReady(true));
   }, [member?.id, externalState]);
 
   const loadFeedbackData = React.useCallback(() => {
@@ -260,6 +279,7 @@ export default function MemberModules({
             upcomingEvents={upcomingEvents}
             pastEventsCount={pastEventsCount}
             highlightText={highlightText}
+            loading={tabLoading || !dataReady}
           />
         </DashboardErrorBoundary>
       )}
@@ -270,6 +290,7 @@ export default function MemberModules({
           userId={String(member.id)}
           userCode={member.user_code}
           fullName={member.name}
+          forceSkeleton={tabLoading}
         />
       )}
 
@@ -281,6 +302,7 @@ export default function MemberModules({
           allEvents={safeEvents}
           userMemberships={safeMemberships}
           loading={externalState?.attendanceLoading}
+          forceSkeleton={tabLoading}
         />
       )}
 
@@ -296,6 +318,7 @@ export default function MemberModules({
           member={member}
           feedbackRules={feedbackRules}
           loading={externalState?.eventsLoading}
+          forceSkeleton={tabLoading}
           focusEventId={externalState?.focusEventId}
           onFocusHandled={externalState?.onFocusHandled}
           onAbsenceSubmitted={(entry) =>
@@ -314,7 +337,7 @@ export default function MemberModules({
       )}
 
       {active === "notify" && (
-        <NotificationsView highlightText={highlightText} />
+        <NotificationsView highlightText={highlightText} forceSkeleton={tabLoading} />
       )}
     </div>
   );

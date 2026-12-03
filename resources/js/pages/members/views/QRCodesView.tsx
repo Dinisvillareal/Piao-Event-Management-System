@@ -876,7 +876,7 @@ import IdCardFlip from "../../../components/ui/IdCardFlip";
 import { useBarangayOfficials } from "../../../lib/barangayOfficials";
 import PagerSkeleton from "../../../components/ui/PagerSkeleton";
 
-export default function QRCodesView({ highlightText, userId, userCode, fullName }: any) {
+export default function QRCodesView({ highlightText, userId, userCode, fullName, forceSkeleton = false }: any) {
   const { t, language } = useLanguage();
   // Barangay Captain printed on the back of the ID card (set under Residents -> Barangay Position).
   const captainName = useBarangayOfficials().captain?.name ?? "";
@@ -1030,7 +1030,7 @@ export default function QRCodesView({ highlightText, userId, userCode, fullName 
     return JSON.stringify({ user_code: userCode, name: fullName });
   }, [userId, userCode, fullName]);
 
-  if (loading) {
+  if (loading || forceSkeleton) {
     // Mirrors the loaded layout class-for-class (same wrappers, gutter, sticky
     // column widths, spacing and card ratio) so every block sits exactly where
     // its real counterpart will land and nothing shifts when the data arrives.

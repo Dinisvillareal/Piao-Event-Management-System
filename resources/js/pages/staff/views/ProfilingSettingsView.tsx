@@ -957,12 +957,12 @@ export default function ProfilingSettingsView() {
         <ConfirmDialog
           open={discardTarget !== null}
           z={110}
-          icon={<span className="text-gold-300"><AlertTriangle size={36} /></span>}
+          icon={<AlertTriangle size={36} />}
           title={t("unsavedChangesTitle")}
           body={t("profDiscardBody")}
           cancelLabel={t("fbRulesKeepEditing")}
           confirmLabel={t("fbRulesDiscardYes")}
-          confirmClassName="bg-gold-400 hover:bg-gold-300 text-black font-semibold shadow-sm"
+          tone="warning"
           onCancel={() => setDiscardTarget(null)}
           onConfirm={() => {
             if (discardTarget === "brackets") resetBracketForm();
