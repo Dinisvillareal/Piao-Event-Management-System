@@ -11,6 +11,7 @@ import { useLanguage } from "../../../i18n/LanguageContext";
 import PagerSkeleton from "../../../components/ui/PagerSkeleton";
 import FilterBar from "../../../components/ui/FilterBar";
 import Portal from "../../../components/ui/Portal";
+import PurokSelect from "../../../components/ui/PurokSelect";
 
 /**
  * Real Household module -- staff pick an existing household (or create one)
@@ -799,11 +800,9 @@ export default function HouseholdsView() {
           <FormSection title={t("secHouseholdDetails")} className="space-y-5">
             <div>
               <label className="block text-base font-semibold text-white mb-1.5">{t("addressLabel")}</label>
-              <input
+              <PurokSelect
                 value={editForm.address}
-                onChange={(e) => setEditForm((p) => ({ ...p, address: e.target.value }))}
-                placeholder={t("householdAddressPlaceholder")}
-                className="w-full rounded-full border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20 focus:border-[#4FBEB0]/50"
+                onChange={(purok) => setEditForm((p) => ({ ...p, address: purok }))}
               />
             </div>
             <div>

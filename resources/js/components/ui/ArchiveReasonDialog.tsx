@@ -22,15 +22,17 @@ interface Props {
   onConfirm: (reason: string) => void;
   /** Optional extra note shown above the reason (e.g. what happens to the budget). */
   extra?: React.ReactNode;
+  /** Optional extra readiness check (e.g. required reschedule date/time fields). */
+  extraReady?: boolean;
   z?: number;
 }
 
 /**
- * The one pop-up every module uses to archive or restore a record: pick a reason (or choose Other
- * and write one) and the confirm button stays off until the reason is good enough. The server checks
- * it again and writes it to the Activity Log.
+- The one pop-up every module uses to archive or restore a record: pick a reason (or choose Other
+- and write one) and the confirm button stays off until the reason is good enough. The server checks
+- it again and writes it to the Activity Log.
  */
-export default function ArchiveReasonDialog({ open, mode, subject = "", busy = false, onCancel, onConfirm, extra, z = 10000 }: Props) {
+export default function ArchiveReasonDialog({ open, mode, subject = "", busy = false, onCancel, onConfirm, extra, extraReady = true, z = 10000 }: Props) {
   const { t } = useLanguage();
   const keys = mode === "archive" ? ARCHIVE_REASONS : RESTORE_REASONS;
   const [pick, setPick] = useState<string>("");
@@ -42,7 +44,8 @@ export default function ArchiveReasonDialog({ open, mode, subject = "", busy = f
 
   const isOther = pick === "arcWhyOther";
   const noteOk = note.trim().length >= MIN;
-  const ready = !!pick && (!isOther || noteOk);
+  const ready = !!pick && (!isOther || noteOk) && extraReady;
+
   // The reason is a record (Activity Log, Archive list), so a ready-made choice is always saved in English,
   // whatever language the screen is in. Only the buttons the person clicks are translated.
   const presetEn = pick ? translate(pick, "en") : "";

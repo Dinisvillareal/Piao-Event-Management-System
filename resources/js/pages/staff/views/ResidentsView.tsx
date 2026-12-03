@@ -546,14 +546,18 @@ export default function ResidentsView({ isHeadStaff = false }: { isHeadStaff?: b
   // this household already has a head, the checkbox stays disabled and
   // explains who to uncheck first. It goes back to editable the moment
   // that person steps down (or is removed from the household).
-  const addFormExistingHead = useMemo(() => {
-    if (!newResident.householdId) return null;
-    return (
-      residentsData.find(
-        (r) => r.household?.id === newResident.householdId && r.isHouseholdHead
-      ) ?? null
-    );
-  }, [residentsData, newResident.householdId]);
+  
+  //LAST WORKING IMPLEMENTATION
+  // const addFormExistingHead = useMemo(() => {
+  //   if (!newResident.householdId) return null;
+  //   return (
+  //     residentsData.find(
+  //       (r) => r.household?.id === newResident.householdId && r.isHouseholdHead
+  //     ) ?? null
+  //   );
+  // }, [residentsData, newResident.householdId]);
+
+
 
   const editFormExistingHead = useMemo(() => {
     if (!editingResident?.householdId) return null;
@@ -1026,9 +1030,11 @@ export default function ResidentsView({ isHeadStaff = false }: { isHeadStaff?: b
     if (newResident.address) fd.append("address", newResident.address);
     if (newResident.civilStatusId) fd.append("civil_status_id", String(newResident.civilStatusId));
     newResident.currentStatusIds.forEach((id) => fd.append("current_status_ids[]", String(id)));
+    // if (newResident.gender) fd.append("gender", newResident.gender);
+    // if (newResident.householdId) fd.append("household_id", String(newResident.householdId));
+    // fd.append("is_household_head", newResident.isHouseholdHead ? "1" : "0");
+
     if (newResident.gender) fd.append("gender", newResident.gender);
-    if (newResident.householdId) fd.append("household_id", String(newResident.householdId));
-    fd.append("is_household_head", newResident.isHouseholdHead ? "1" : "0");
 
     try {
       const res = await fetch("/users", {
@@ -2964,60 +2970,6 @@ const handleDeleteResident = async (reason: string) => {
                     </div>
                   </div>
                   <CurrentStatusCheckboxes isEdit={false} />
-                  <div>
-                    <label className="block text-base font-semibold text-white mb-1.5">{t("householdCodeLabel")}</label>
-                    <SearchableSelect
-                      options={householdOptions.map((h) => ({
-                        value: String(h.id),
-                        label: h.code,
-                        hint: h.address ? `(${h.address})` : undefined,
-                      }))}
-                      onSelect={(value) => setNewResident((p) => ({ ...p, householdId: Number(value), isHouseholdHead: false }))}
-                      placeholder={t("householdCodePlaceholder")}
-                      noResultsLabel={t("householdLinkNoResults")}
-                      footerLabel={t("resAddNewHousehold")}
-                      onFooterClick={() => setShowAddHousehold({ isEdit: false })}
-                      dark
-                    />
-                    <p className="mt-1 text-sm text-white/60">{t("manageHouseholdHint")}</p>
-                    {newResident.householdId && (() => {
-                      const picked = householdOptions.find((h) => h.id === newResident.householdId);
-                      return (
-                        <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#4FBEB0]/10 text-[#7DD8CB] text-xs font-medium px-3 py-1">
-                          🏠 {picked?.code ?? `#${newResident.householdId}`}
-                          <button
-                            type="button"
-                            onClick={() => setNewResident((p) => ({ ...p, householdId: null, isHouseholdHead: false }))}
-                            className="ml-1 text-[#7DD8CB]/70 hover:text-[#7DD8CB]"
-                          >
-                            ×
-                          </button>
-                        </div>
-                      );
-                    })()}
-                  </div>
-                  <label className={`flex items-center gap-2 text-base ${newResident.householdId && !addFormExistingHead ? "cursor-pointer" : "cursor-not-allowed"}`}>
-                    <input
-                      type="checkbox"
-                      checked={newResident.isHouseholdHead}
-                      disabled={!newResident.householdId || !!addFormExistingHead}
-                      onChange={(e) => setNewResident((p) => ({ ...p, isHouseholdHead: e.target.checked }))}
-                      className="w-5 h-5 text-[#4FBEB0] disabled:opacity-40"
-                    />
-                    <span className={`font-medium ${newResident.householdId && !addFormExistingHead ? "text-white" : "text-white/60"}`}>{t("headOfHouseholdCheckboxLabel")}</span>
-                    <span className="text-white/60">
-                      {!newResident.householdId
-                        ? t("householdHeadDisabledHint")
-                        : addFormExistingHead
-                        ? t("householdHeadTakenHint")
-                        : t("receivesEventSmsNote")}
-                    </span>
-                  </label>
-                  {addFormExistingHead && (
-                    <p className="text-xs text-gold-300 bg-gold-500/10 border border-gold-500/25 rounded-full px-3 py-1.5">
-                      ⚠️ {t("currentHeadLabel")}: <span className="font-medium">{[addFormExistingHead.firstName, addFormExistingHead.lastName].filter(Boolean).join(" ")}</span> · {t("uncheckHeadFirstNote")}
-                    </p>
-                  )}
                 </div>
               </section>
 

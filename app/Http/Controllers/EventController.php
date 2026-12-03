@@ -114,7 +114,7 @@ class EventController extends Controller
         if ($channel === 'facebook') {
             $when = $start->format('F j, Y g:i A');
             if ($end) {
-                $when .= ' – ' . $end->format('g:i A');
+                $when .= ' - ' . $end->format('g:i A');
             }
 
             $parts = ["📅 {$when}"];
@@ -1042,27 +1042,45 @@ class EventController extends Controller
                     'updated_at' => now(),
                 ]);
 
+            //LAST WORKING IMPLEMENTATION DEC 2, 2026
+            //  [$fbOk, $fbMessage] = app(FacebookService::class)->postEvent(
+            //     '❌ Event Cancelled: ' . $eventName,
+            //     //'Staff: ' . $user->last_name . ' • ' . $eventName . ' — Event cancelled. We apologize for the inconvenience.'
+            //     'We apologize for the inconvenience.'
+            // );
+            // if (!$fbOk) {
+            //     \Illuminate\Support\Facades\Log::warning('Facebook cancel post failed: ' . $fbMessage, ['event' => $eventName]);
+            // }
 
-             [$fbOk, $fbMessage] = app(FacebookService::class)->postEvent(
+
+            // // Same SMS parity as FB: blast the cancellation to household heads.
+            // try {
+            //     app(SmsService::class)->broadcastToAllHouseholdHeads(
+            //         $event->id,
+            //         'CANCELLED: ' . $eventName . ' - Event cancelled. We apologize for the inconvenience.'
+            //     );
+            // } catch (\Throwable $e) {
+            //     \Illuminate\Support\Facades\Log::warning('SMS cancel broadcast failed: ' . $e->getMessage(), ['event' => $eventName]);
+            // }
+
+            [$fbOk, $fbMessage] = app(FacebookService::class)->postEvent(
                 '❌ Event Cancelled: ' . $eventName,
-                //'Staff: ' . $user->last_name . ' • ' . $eventName . ' — Event cancelled. We apologize for the inconvenience.'
-                'We apologize for the inconvenience.'
+                "Reason: {$reason}\n\nWe apologize for the inconvenience."
             );
             if (!$fbOk) {
                 \Illuminate\Support\Facades\Log::warning('Facebook cancel post failed: ' . $fbMessage, ['event' => $eventName]);
             }
 
 
-            // Same SMS parity as FB: blast the cancellation to household heads.
+            // Same SMS parity as FB: blast the cancellation (with archive reason) to household heads.
             try {
                 app(SmsService::class)->broadcastToAllHouseholdHeads(
                     $event->id,
-                    'CANCELLED: ' . $eventName . ' - Event cancelled. We apologize for the inconvenience.'
+                    "CANCELLED: {$eventName} - Event cancelled. Reason: {$reason}. We apologize for the inconvenience."
                 );
             } catch (\Throwable $e) {
                 \Illuminate\Support\Facades\Log::warning('SMS cancel broadcast failed: ' . $e->getMessage(), ['event' => $eventName]);
             }
-
 
             // ✅ Step 3: Log the archive action
             $this->createLog('Archive', 'Archive', "Archived event '{$eventName}' — Reason: {$reason}");
@@ -1080,39 +1098,55 @@ class EventController extends Controller
     }
 
     // ✅ NEW: Restore soft-deleted event (admin feature)
+    //LAST WORKING IMPLEMENTATION
+    // public function restore(Request $request, $id)
+    // {
+    //     // Only Staff restore archived events -- same reasoning as store() above.
+    //     if (!$this->isStaff()) {
+    //         return response()->json(['message' => 'Unauthorized'], 403);
+    //     }
+    //     $reason = ArchiveReason::from($request, 'restoring');
+
+    //     $user = auth()->user();
+
+    //     $event = Event::onlyTrashed()->findOrFail($id);
+    //     $eventName = $event->name;
+
+    //     try {
+    //         // ✅ Clear the deleted_by when restoring
+    //         $event->deleted_by = null;
+    //         $event->archive_reason = null;
+    //         $event->save();
+
+    //         $event->restore();
+
+    //         $this->createLog('Unarchive', 'Archive', "Restored event '{$eventName}' from the archive — Reason: {$reason}");
+
+    //         return response()->json([
+    //             'message' => 'Event restored successfully',
+    //             'event'   => $event,
+    //         ]);
+
+    //     } catch (\Exception $e) {
+    //         return response()->json([
+    //             'message' => 'Failed to restore event: ' . $this->safeError($e)
+    //         ], 500);
+    //     }
+    // }
+
+    // ✅ NEW: Restore soft-deleted event (delegates to ArchiveController so reschedule/duplicate rules always apply)
     public function restore(Request $request, $id)
     {
-        // Only Staff restore archived events -- same reasoning as store() above.
         if (!$this->isStaff()) {
             return response()->json(['message' => 'Unauthorized'], 403);
         }
-        $reason = ArchiveReason::from($request, 'restoring');
 
-        $user = auth()->user();
+        $request->merge([
+            'type' => 'event',
+            'id'   => (int) $id,
+        ]);
 
-        $event = Event::onlyTrashed()->findOrFail($id);
-        $eventName = $event->name;
-
-        try {
-            // ✅ Clear the deleted_by when restoring
-            $event->deleted_by = null;
-            $event->archive_reason = null;
-            $event->save();
-
-            $event->restore();
-
-            $this->createLog('Unarchive', 'Archive', "Restored event '{$eventName}' from the archive — Reason: {$reason}");
-
-            return response()->json([
-                'message' => 'Event restored successfully',
-                'event'   => $event,
-            ]);
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'message' => 'Failed to restore event: ' . $this->safeError($e)
-            ], 500);
-        }
+        return app(ArchiveController::class)->restore($request);
     }
 
     // ✅ NEW: Force delete (permanent) - for admin only

@@ -10,6 +10,8 @@ import { useLanguage } from "../../../i18n/LanguageContext";
 import StatCardSkeleton, { usePageOpenSkeleton } from "../../../components/ui/StatCardSkeleton";
 import PagerSkeleton from "../../../components/ui/PagerSkeleton";
 import ArchiveReasonDialog from "../../../components/ui/ArchiveReasonDialog";
+import DatePicker from "../../../components/ui/DatePicker";
+import TimePicker from "../../../components/ui/TimePicker";
 
 interface TrashedItem {
   id: string | number;
@@ -105,11 +107,70 @@ export default function ArchiveView() {
   useEffect(() => () => { if (pageSwitchTimer.current) clearTimeout(pageSwitchTimer.current); }, []);
   const itemsPerPage = 20;
 
+  //LAST WORKING IMPLEMENTATION DEC 2, 2026
+  // // State for modals
+  // const [restoreItem, setRestoreItem] = useState<TrashedItem | null>(null);
+  // const [showSuccessModal, setShowSuccessModal] = useState(false);
+  // const [showErrorModal, setShowErrorModal] = useState(false);
+  // const [errorMessage, setErrorMessage] = useState('');
+
   // State for modals
   const [restoreItem, setRestoreItem] = useState<TrashedItem | null>(null);
+  const [rescheduleForm, setRescheduleForm] = useState({
+    startDate: "",
+    startTime: "",
+    endDate: "",
+    endTime: "",
+  });
+  const [rescheduleError, setRescheduleError] = useState("");
   const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [successMessage, setSuccessMessage] = useState("");
   const [showErrorModal, setShowErrorModal] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+
+  const restoreEventDetails = useMemo(() => {
+    if (!restoreItem || (restoreItem.type !== "event" && restoreItem.type !== "notification")) return null;
+    
+    //LAST WORKING IMPLEMENTATION
+    {/*const d = restoreItem.originalData?.details || restoreItem.originalData || {};*/}
+    const d = { ...(restoreItem.originalData || {}), ...(restoreItem.originalData?.details || {}) };
+    const startMs = d.event_start ? new Date(d.event_start).getTime() : null;
+    const hasStarted = typeof d.has_started === "boolean" ? d.has_started : (startMs !== null && startMs <= Date.now());
+    const hasAttendance = Boolean(d.has_attendance || (typeof d.attendance_count === "number" && d.attendance_count > 0));
+    return {
+      hasStarted,
+      hasAttendance,
+      attendanceCount: Number(d.attendance_count || 0),
+      needsReschedule: hasStarted || hasAttendance,
+      oldStart: d.event_start ? new Date(d.event_start) : null,
+      oldEnd: d.event_end ? new Date(d.event_end) : null,
+      location: d.location || "",
+    };
+  }, [restoreItem]);
+
+  // useEffect(() => {
+  //   if (restoreItem) {
+  //     setRescheduleForm({ startDate: "", startTime: "", endDate: "", endTime: "" });
+  //     setRescheduleError("");
+  //   }
+  // }, [restoreItem]);
+
+  useEffect(() => {
+    if (restoreItem) {
+      setRescheduleForm({ startDate: "", startTime: "", endDate: "", endTime: "" });
+      setRescheduleError("");
+    }
+  }, [restoreItem]);
+
+  const rescheduleReady = useMemo(() => {
+    if (!restoreEventDetails?.needsReschedule) return true;
+    const { startDate, startTime, endTime } = rescheduleForm;
+    if (!startDate || !startTime || !endTime) return false;
+    const start = new Date(`${startDate}T${startTime}:00`);
+    const end = new Date(`${startDate}T${endTime}:00`);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return false;
+    return start.getTime() > Date.now() && end.getTime() > start.getTime();
+  }, [restoreEventDetails, rescheduleForm]);
 
   // Real-time refresh -- other staff can delete or restore records any
   // time, so this polls quietly in the background rather than relying on
@@ -178,8 +239,87 @@ export default function ArchiveView() {
     }
   };
 
+  //LAST WORKING IMPLEMENTATION DEC 2, 2026
+  // const handleRestoreConfirm = async (reason: string) => {
+  //   if (!restoreItem || restoringId !== null) return;   // one restore at a time
+
+  //   setRestoringId(restoreItem.id);
+  //   try {
+  //     const token = document.cookie
+  //       .split('; ')
+  //       .find(row => row.startsWith('XSRF-TOKEN='))
+  //       ?.split('=')[1];
+  //     const decodedToken = token ? decodeURIComponent(token) : '';
+
+  //     const restoreType = restoreItem.type === 'notification' ? 'event' : restoreItem.type;
+
+  //     const response = await fetch('/api/archive/restore', {
+  //       method: 'POST',
+  //       credentials: 'include',
+  //       headers: {
+  //         'Accept': 'application/json',
+  //         'Content-Type': 'application/json',
+  //         'X-Requested-With': 'XMLHttpRequest',
+  //         'X-XSRF-TOKEN': decodedToken
+  //       },
+  //       body: JSON.stringify({
+  //         type: restoreType,
+  //         id: restoreItem.id,
+  //         reason,
+  //       })
+  //     });
+
+  //     if (response.ok) {
+  //       fetchArchivedItems();
+  //       // Show success modal instead of alert
+  //       setShowSuccessModal(true);
+  //     } else {
+  //       const result = await response.json();
+  //       setErrorMessage(result.message || t("restoreItemFailedDefault"));
+  //       setShowErrorModal(true);
+  //     }
+  //   } catch (error) {
+  //     console.error('Error restoring:', error);
+  //     setErrorMessage(t("restoreErrorOccurred"));
+  //     setShowErrorModal(true);
+  //   } finally {
+  //     setRestoringId(null);
+  //     setRestoreItem(null); // Close confirmation modal
+  //   }
+  // };
+
   const handleRestoreConfirm = async (reason: string) => {
     if (!restoreItem || restoringId !== null) return;   // one restore at a time
+
+    const payload: Record<string, any> = {
+      type: restoreItem.type === 'notification' ? 'event' : restoreItem.type,
+      id: restoreItem.id,
+      reason,
+    };
+
+    if (restoreEventDetails?.needsReschedule) {
+      const { startDate, startTime, endTime } = rescheduleForm;
+      if (!startDate || !startTime || !endTime) {
+        setRescheduleError("Please select the event date, sign-in time, and sign-out time.");
+        return;
+      }
+      const startDt = new Date(`${startDate}T${startTime}:00`);
+      const endDt = new Date(`${startDate}T${endTime}:00`);
+      if (Number.isNaN(startDt.getTime()) || startDt.getTime() <= Date.now()) {
+        setRescheduleError("The event date and sign-in time must be in the future.");
+        return;
+      }
+      if (Number.isNaN(endDt.getTime()) || endDt.getTime() <= startDt.getTime()) {
+        setRescheduleError("Sign-out time must be after sign-in time.");
+        return;
+      }
+      setRescheduleError("");
+      payload.event_start = `${startDate} ${startTime}:00`;
+      payload.event_end = `${startDate} ${endTime}:00`;
+      if (restoreEventDetails.hasAttendance) {
+        payload.duplicate_as_new = true;
+      }
+    }
 
     setRestoringId(restoreItem.id);
     try {
@@ -188,8 +328,6 @@ export default function ArchiveView() {
         .find(row => row.startsWith('XSRF-TOKEN='))
         ?.split('=')[1];
       const decodedToken = token ? decodeURIComponent(token) : '';
-
-      const restoreType = restoreItem.type === 'notification' ? 'event' : restoreItem.type;
 
       const response = await fetch('/api/archive/restore', {
         method: 'POST',
@@ -200,19 +338,22 @@ export default function ArchiveView() {
           'X-Requested-With': 'XMLHttpRequest',
           'X-XSRF-TOKEN': decodedToken
         },
-        body: JSON.stringify({
-          type: restoreType,
-          id: restoreItem.id,
-          reason,
-        })
+        body: JSON.stringify(payload)
       });
+
+      const result = await response.json().catch(() => ({}));
 
       if (response.ok) {
         fetchArchivedItems();
-        // Show success modal instead of alert
+        setSuccessMessage(
+          result.duplicated
+            ? "Event duplicated as a new upcoming event with a clean attendance list."
+            : restoreEventDetails?.needsReschedule
+            ? "Event restored and rescheduled. Members have been notified."
+            : t("itemRestoredSuccess")
+        );
         setShowSuccessModal(true);
       } else {
-        const result = await response.json();
         setErrorMessage(result.message || t("restoreItemFailedDefault"));
         setShowErrorModal(true);
       }
@@ -628,7 +769,8 @@ export default function ArchiveView() {
       </div>
       </div>
 
-      {/* Restoring asks for a written reason too (kept in the Activity Log). */}
+      {/**LAST WORKING IMPLEMENTATION */}
+      {/* Restoring asks for a written reason too (kept in the Activity Log).
       <ArchiveReasonDialog
         open={!!restoreItem}
         mode="restore"
@@ -639,7 +781,99 @@ export default function ArchiveView() {
         onConfirm={handleRestoreConfirm}
       />
 
-      <StatusModal open={showSuccessModal} type="success" title={t("successTitle")} message={t("itemRestoredSuccess")} okLabel={t("okLabel")} onClose={() => setShowSuccessModal(false)} />
+      <StatusModal open={showSuccessModal} type="success" title={t("successTitle")} message={t("itemRestoredSuccess")} okLabel={t("okLabel")} onClose={() => setShowSuccessModal(false)} /> */}
+
+      {/* Restoring asks for a written reason too (kept in the Activity Log). */}
+      <ArchiveReasonDialog
+        open={!!restoreItem}
+        mode="restore"
+        subject={restoreItem?.name}
+        busy={restoringId !== null}
+        z={9000}
+        onCancel={() => setRestoreItem(null)}
+        onConfirm={handleRestoreConfirm}
+        extraReady={rescheduleReady}
+        extra={restoreEventDetails?.needsReschedule ? (
+          <div className="space-y-4 rounded-2xl border border-[#4FBEB0]/30 bg-white/[0.04] p-4">
+            <div className="flex items-start gap-2.5 text-sm text-white/85">
+              <AlertTriangle size={18} className="mt-0.5 shrink-0 text-gold-300" />
+              <div>
+                <p className="font-semibold text-white">
+                  {restoreEventDetails.hasAttendance
+                    ? "Duplicate as New Event (Attendance History Preserved)"
+                    : "Restore & Reschedule Required"}
+                </p>
+                <p className="mt-0.5 text-xs text-white/65">
+                  {restoreEventDetails.hasAttendance
+                    ? `This event already has ${restoreEventDetails.attendanceCount} recorded attendance scan(s). To protect historical records, it will be copied as a new event with a clean attendance list.`
+                    : "This event's original schedule has already passed. Set a new future date and time before restoring so sign-in does not open on an expired schedule."}
+                </p>
+                {restoreEventDetails.oldStart && (
+                  <p className="mt-1 text-xs text-white/45">
+                    Previous schedule: {restoreEventDetails.oldStart.toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}
+                    {restoreEventDetails.oldEnd ? ` – ${restoreEventDetails.oldEnd.toLocaleTimeString([], { timeStyle: "short" })}` : ""}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-base font-semibold text-white mb-1.5">{t("dateRequired")}</label>
+                <DatePicker
+                  value={rescheduleForm.startDate}
+                  min={new Date().toISOString().slice(0, 10)}
+                  className="px-5 py-3.5"
+                  required
+                  dark
+                  onChange={(iso) => {
+                    setRescheduleError("");
+                    setRescheduleForm((p) => ({
+                      ...p,
+                      startDate: iso,
+                      endDate: iso,
+                    }));
+                  }}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-base font-semibold text-white mb-1.5">Sign-In Time *</label>
+                  <TimePicker
+                    required
+                    value={rescheduleForm.startTime}
+                    className="px-5 py-3.5"
+                    dark
+                    onChange={(val) => {
+                      setRescheduleError("");
+                      setRescheduleForm((p) => ({ ...p, startTime: val }));
+                    }}
+                  />
+                </div>
+                <div>
+                  <label className="block text-base font-semibold text-white mb-1.5">Sign-Out Time *</label>
+                  <TimePicker
+                    required
+                    value={rescheduleForm.endTime}
+                    className="px-5 py-3.5"
+                    dark
+                    onChange={(val) => {
+                      setRescheduleError("");
+                      setRescheduleForm((p) => ({ ...p, endTime: val }));
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+            {rescheduleError && (
+              <p className="text-xs font-semibold text-gold-300">{rescheduleError}</p>
+            )}
+          </div>
+        ) : undefined}
+      />
+
+      <StatusModal open={showSuccessModal} type="success" title={t("successTitle")} message={successMessage || t("itemRestoredSuccess")} okLabel={t("okLabel")} onClose={() => setShowSuccessModal(false)} />
       <StatusModal open={showErrorModal} type="error" title={t("restoreFailedTitle")} message={errorMessage} okLabel={t("okLabel")} onClose={() => setShowErrorModal(false)} />
     </>
   );
