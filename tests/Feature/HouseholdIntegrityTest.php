@@ -96,11 +96,11 @@ class HouseholdIntegrityTest extends TestCase
         [$hh, $head, $members] = $this->household(4);
         $staff = $this->staff();
 
-        $this->actingAs($staff)->deleteJson("/households/{$hh->id}")->assertOk();
+        $this->actingAs($staff)->deleteJson("/households/{$hh->id}", ['reason' => 'Test reason'])->assertOk();
         $this->assertNull($head->fresh()->household_id);
         $this->assertNull($members[0]->fresh()->household_id);
 
-        $this->actingAs($staff)->postJson('/api/archive/restore', ['type' => 'household', 'id' => $hh->id])
+        $this->actingAs($staff)->postJson('/api/archive/restore', ['reason' => 'Test reason', 'type' => 'household', 'id' => $hh->id])
             ->assertOk()->assertJson(['relinked' => 5, 'not_relinked' => 0]);
 
         $this->assertSame(5, User::where('household_id', $hh->id)->count());
@@ -113,12 +113,12 @@ class HouseholdIntegrityTest extends TestCase
         [$hh, $head, $members] = $this->household(2);
         $staff = $this->staff();
 
-        $this->actingAs($staff)->deleteJson("/households/{$hh->id}")->assertOk();
+        $this->actingAs($staff)->deleteJson("/households/{$hh->id}", ['reason' => 'Test reason'])->assertOk();
 
         $other = Household::create(['code' => 'HH-0002', 'address' => 'Purok 2']);
         $this->actingAs($staff)->postJson("/households/{$other->id}/members", ['user_id' => $members[0]->id])->assertOk();
 
-        $this->actingAs($staff)->postJson('/api/archive/restore', ['type' => 'household', 'id' => $hh->id])
+        $this->actingAs($staff)->postJson('/api/archive/restore', ['reason' => 'Test reason', 'type' => 'household', 'id' => $hh->id])
             ->assertOk()->assertJson(['relinked' => 2, 'not_relinked' => 1]);
 
         $this->assertSame($other->id, $members[0]->fresh()->household_id, 'not pulled out of the household that took them');
@@ -132,7 +132,7 @@ class HouseholdIntegrityTest extends TestCase
         // Archiving fails after the members were unlinked.
         Household::deleting(function () { throw new \RuntimeException('disk full'); });
         try {
-            $this->actingAs($this->staff())->deleteJson("/households/{$hh->id}");
+            $this->actingAs($this->staff())->deleteJson("/households/{$hh->id}", ['reason' => 'Test reason']);
         } catch (\Throwable) {
             // the failure is the point of the test
         } finally {
@@ -153,7 +153,7 @@ class HouseholdIntegrityTest extends TestCase
         $juan->forceFill(['first_name' => 'Juan', 'last_name' => 'Dela Cruz'])->save();
         $staff = $this->staff();
 
-        $this->actingAs($staff)->deleteJson("/households/{$hh->id}/members/{$juan->id}")->assertOk();
+        $this->actingAs($staff)->deleteJson("/households/{$hh->id}/members/{$juan->id}", ['reason' => 'Test reason'])->assertOk();
 
         $res = $this->actingAs($staff)->putJson("/households/{$hh->id}/head", ['user_id' => $juan->id])->assertStatus(422);
         $this->assertSame('Juan Dela Cruz is no longer in this household. Please refresh and try again.', $res->json('message'));
@@ -168,8 +168,8 @@ class HouseholdIntegrityTest extends TestCase
         [$hh, $head, $members] = $this->household(1);
         $staff = $this->staff();
 
-        $this->actingAs($staff)->deleteJson("/households/{$hh->id}/members/{$members[0]->id}")->assertOk();
-        $this->actingAs($staff)->deleteJson("/households/{$hh->id}/members/{$members[0]->id}")
+        $this->actingAs($staff)->deleteJson("/households/{$hh->id}/members/{$members[0]->id}", ['reason' => 'Test reason'])->assertOk();
+        $this->actingAs($staff)->deleteJson("/households/{$hh->id}/members/{$members[0]->id}", ['reason' => 'Test reason'])
             ->assertStatus(422)->assertJsonPath('message', fn ($m) => str_contains($m, 'is no longer in this household'));
     }
 
@@ -177,7 +177,7 @@ class HouseholdIntegrityTest extends TestCase
     {
         [$hh, $head, $members] = $this->household(2);
 
-        $this->actingAs($this->staff())->deleteJson("/households/{$hh->id}/members/{$head->id}")->assertOk();
+        $this->actingAs($this->staff())->deleteJson("/households/{$hh->id}/members/{$head->id}", ['reason' => 'Test reason'])->assertOk();
 
         $this->assertNull($head->fresh()->household_id);
         $this->assertFalse((bool) $head->fresh()->is_household_head);
@@ -189,7 +189,7 @@ class HouseholdIntegrityTest extends TestCase
     {
         [$hh, $head, $members] = $this->household(1);
         $staff = $this->staff();
-        $this->actingAs($staff)->deleteJson("/households/{$hh->id}/members/{$members[0]->id}")->assertOk();
+        $this->actingAs($staff)->deleteJson("/households/{$hh->id}/members/{$members[0]->id}", ['reason' => 'Test reason'])->assertOk();
 
         $tl = $this->actingAs($staff)->withCredentials()->withUnencryptedCookie('piao_lang', 'tl')
             ->putJson("/households/{$hh->id}/head", ['user_id' => $members[0]->id]);

@@ -272,7 +272,7 @@ export default function App() {
   if (!loading) {
     if (userRole && forcedPwUser) {
       // ── Must choose a new password before anything else ───────────────
-      content = <ForcedPasswordChange userId={forcedPwUser.id} minLength={forcedPwUser.head ? 12 : 8} />;
+      content = <ForcedPasswordChange userId={forcedPwUser.id} minLength={8} />;
     } else if (!userRole) {
       // ── Not authenticated → Login ──────────────────────────────────────
       content = <LoginPage />;

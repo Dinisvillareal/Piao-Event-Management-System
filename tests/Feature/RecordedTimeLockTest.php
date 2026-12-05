@@ -193,8 +193,8 @@ class RecordedTimeLockTest extends TestCase
         $a = DB::table('attendances')->insertGetId(['event_id' => $event, 'user_id' => $user, 'status' => 'missed']);
         $row = fn () => DB::table('attendances')->where('id', $a);
 
-        $row()->update(['time_in' => now()->subDays(2)->setTime(8, 30)->toDateTimeString(), 'status' => 'Incomplete']);   // from empty
-        $this->refused(fn () => $row()->update(['time_in' => now()->subDays(2)->setTime(8, 45)->toDateTimeString()]), 'Time in cannot be changed once it is saved');
+        $row()->update(['time_in' => now()->subDays(2)->setTime(9, 30)->toDateTimeString(), 'status' => 'Incomplete']);   // from empty
+        $this->refused(fn () => $row()->update(['time_in' => now()->subDays(2)->setTime(9, 45)->toDateTimeString()]), 'Time in cannot be changed once it is saved');
         $this->refused(fn () => $row()->update(['time_in' => null, 'status' => 'missed']), 'Time in cannot be changed once it is saved');
 
         $row()->update(['time_out' => now()->subDays(2)->setTime(12, 30)->toDateTimeString(), 'status' => 'Complete']);

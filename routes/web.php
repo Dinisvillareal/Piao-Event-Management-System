@@ -99,8 +99,8 @@ Route::middleware(['auth', SessionGuard::class, SecurityHeaders::class, 'throttl
     |--------------------------------------------------------------------------
     */
     Route::get('/puroks', [PurokController::class, 'index']);
-    Route::post('/puroks', [PurokController::class, 'store']);
-    Route::delete('/puroks/{purok}', [PurokController::class, 'destroy']);
+    Route::post('/puroks', [PurokController::class, 'store'])->middleware(EnsureStaff::class);
+    Route::delete('/puroks/{purok}', [PurokController::class, 'destroy'])->middleware(EnsureStaff::class);
 
 
     /*
@@ -258,7 +258,7 @@ Route::middleware(['auth', SessionGuard::class, SecurityHeaders::class, 'throttl
     |--------------------------------------------------------------------------
     */
     Route::get('/activity-logs', [ActivityLogController::class, 'index'])->middleware(EnsureStaff::class);
-    Route::get('/dashboard/stats', [DashboardController::class, 'stats'])->middleware(EnsureStaff::class);
+    Route::get('/overview/stats', [DashboardController::class, 'stats'])->middleware(EnsureStaff::class);
     Route::get('/activity-logs/today', [ActivityLogController::class, 'today'])->middleware(EnsureStaff::class);
     Route::get('/activity-logs/export/csv', [ActivityLogController::class, 'exportCsv'])->middleware(EnsureStaff::class);
     Route::post('/activity-logs/export/pdf', [ActivityLogController::class, 'pdf'])->middleware(EnsureStaff::class);

@@ -32,7 +32,7 @@ export default function DashboardView({
   pastEventsCount = 0
 }: DashboardViewProps) {
   const { t, locale, language } = useLanguage();
-  // Headline numbers, all worked out by the server (GET /dashboard/stats) so they
+  // Headline numbers, all worked out by the server (GET /overview/stats) so they
   // match the Residents / Memberships / Events pages and the Activity Log exactly.
   const [stats, setStats] = useState({
     residents: 0,
@@ -172,7 +172,7 @@ export default function DashboardView({
 
   const fetchAllStats = async () => {
     try {
-      const { data } = await api.get('/dashboard/stats');
+      const { data } = await api.get('/overview/stats');
       setStats({
         residents: Number(data.residents) || 0,
         memberships: Number(data.memberships) || 0,

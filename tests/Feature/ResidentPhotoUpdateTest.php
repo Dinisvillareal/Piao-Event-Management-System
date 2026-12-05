@@ -14,9 +14,9 @@ class ResidentPhotoUpdateTest extends TestCase
 {
     use RefreshDatabase, Support;
 
-    private function resident(): User
+    private function resident(User $staff): User
     {
-        $this->actingAs($this->staff())->postJson('/users', [
+        $this->actingAs($staff)->postJson('/users', [
             'first_name' => 'Juan', 'last_name' => 'Dela Cruz', 'contact_number' => '09171234567', 'role' => 'Resident',
         ])->assertStatus(201);
 
@@ -26,16 +26,17 @@ class ResidentPhotoUpdateTest extends TestCase
     public function test_staff_can_replace_a_residents_photo_and_the_old_file_is_removed(): void
     {
         Storage::fake('public');
-        $user = $this->resident();
+        $staff = $this->staff();   // one staff member for the whole test: a new one would take the code the new resident was just given
+        $user = $this->resident($staff);
 
-        $this->actingAs($this->staff())
-            ->post("/users/{$user->id}/photo", ['validation_id' => UploadedFile::fake()->image('first.jpg')], ['Accept' => 'application/json'])
+        $this->actingAs($staff)
+            ->post("/users/{$user->id}/photo", ['validation_id' => $this->fakeImage('first.jpg')], ['Accept' => 'application/json'])
             ->assertOk()->assertJsonStructure(['validation_id_url']);
         $first = $user->fresh()->validation_id;
         Storage::disk('public')->assertExists($first);
 
-        $this->actingAs($this->staff())
-            ->post("/users/{$user->id}/photo", ['validation_id' => UploadedFile::fake()->image('second.png')], ['Accept' => 'application/json'])
+        $this->actingAs($staff)
+            ->post("/users/{$user->id}/photo", ['validation_id' => $this->fakeImage('second.png')], ['Accept' => 'application/json'])
             ->assertOk();
 
         $second = $user->fresh()->validation_id;
@@ -47,9 +48,10 @@ class ResidentPhotoUpdateTest extends TestCase
     public function test_only_pictures_are_accepted(): void
     {
         Storage::fake('public');
-        $user = $this->resident();
+        $staff = $this->staff();   // one staff member for the whole test: a new one would take the code the new resident was just given
+        $user = $this->resident($staff);
 
-        $this->actingAs($this->staff())
+        $this->actingAs($staff)
             ->post("/users/{$user->id}/photo", ['validation_id' => UploadedFile::fake()->create('note.pdf', 10, 'application/pdf')], ['Accept' => 'application/json'])
             ->assertStatus(422);
     }
@@ -57,11 +59,12 @@ class ResidentPhotoUpdateTest extends TestCase
     public function test_an_archived_record_keeps_its_photo(): void
     {
         Storage::fake('public');
-        $user = $this->resident();
-        $user->delete();
+        $staff = $this->staff();   // one staff member for the whole test: a new one would take the code the new resident was just given
+        $user = $this->resident($staff);
+        $this->archived($user, $staff->user_code);
 
-        $this->actingAs($this->staff())
-            ->post("/users/{$user->id}/photo", ['validation_id' => UploadedFile::fake()->image('x.jpg')], ['Accept' => 'application/json'])
+        $this->actingAs($staff)
+            ->post("/users/{$user->id}/photo", ['validation_id' => $this->fakeImage('x.jpg')], ['Accept' => 'application/json'])
             ->assertStatus(422);
     }
 }

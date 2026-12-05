@@ -22,8 +22,22 @@ export default function ForgotPasswordModal({ onClose }: { onClose: () => void }
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
 
+  // The recovery code is 5 + 5 characters. The dash is put in for the person as they type or paste (a pasted code
+  // may use plain, en or em dashes, spaces or none), and deleting works normally right through the dash.
+  const formatCode = (raw: string, deleting: boolean) => {
+    const c = raw.replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 10);
+    if (c.length > 5) return `${c.slice(0, 5)}-${c.slice(5)}`;
+    return c.length === 5 && !deleting ? `${c}-` : c;
+  };
+  const onCodeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const v = e.target.value;
+    setCode(formatCode(v, v.length < code.length));
+    setError("");
+  };
+  const codeComplete = code.replace(/-/g, "").length === 10;
+
   const strong = checkPassword(pw).every((c) => c.ok);
-  const ready = userCode.trim() !== "" && code.trim() !== "" && strong && pw === pw2 && !busy;
+  const ready = userCode.trim() !== "" && codeComplete && strong && pw === pw2 && !busy;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,7 +94,7 @@ export default function ForgotPasswordModal({ onClose }: { onClose: () => void }
                 <h3 className="border-b-2 border-white/30 pb-2 text-sm font-bold uppercase tracking-wider text-white">{t("secHeadRecoveryTitle")}</h3>
                 <p className="text-sm text-white/55">{t("secHeadRecoveryBody")}</p>
                 <input value={userCode} onChange={(e) => setUserCode(e.target.value)} placeholder="PR-0001" autoComplete="username" className={field} disabled={busy} />
-                <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="XXXXX-XXXXX" autoComplete="off" className={`${field} tracking-widest`} disabled={busy} />
+                <input value={code} onChange={onCodeChange} placeholder="XXXXX-XXXXX" aria-label="XXXXX-XXXXX" inputMode="text" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} className={`${field} font-mono tracking-[0.2em]`} disabled={busy} />
                 <PasswordField value={pw} onChange={setPw} placeholder={t("secNewPassword12")} disabled={busy} />
                 <PasswordField value={pw2} onChange={setPw2} placeholder={t("secConfirmNewPassword")} disabled={busy} invalid={pw2.length > 0 && pw !== pw2} />
                 {error && <p className="rounded-xl border border-red-500/25 bg-red-500/10 px-4 py-2.5 text-sm text-red-400">{error}</p>}

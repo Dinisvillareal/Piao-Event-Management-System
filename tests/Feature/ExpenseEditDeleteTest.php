@@ -113,7 +113,7 @@ class ExpenseEditDeleteTest extends TestCase
         $this->add($e, 'Food', 4000);
         $snack = $this->add($e, 'Snacks', 500);
 
-        $res = $this->actingAs($this->staff())->deleteJson("/events/{$e->id}/expenses/{$snack->id}")->assertOk();
+        $res = $this->actingAs($this->staff())->deleteJson("/events/{$e->id}/expenses/{$snack->id}", ['reason' => 'Test reason'])->assertOk();
 
         $this->assertEquals(4000, $res->json('total_expenses'));
         $this->assertEquals(6000, $res->json('remaining'));
@@ -127,7 +127,7 @@ class ExpenseEditDeleteTest extends TestCase
         $e = $this->event();
         $x = $this->add($e, 'Snacks', 500);
 
-        $this->actingAs($this->staff())->deleteJson("/events/{$e->id}/expenses/{$x->id}")->assertOk();
+        $this->actingAs($this->staff())->deleteJson("/events/{$e->id}/expenses/{$x->id}", ['reason' => 'Test reason'])->assertOk();
 
         $this->assertNull(EventExpense::find($x->id));
         $this->assertNotNull(EventExpense::withTrashed()->find($x->id));
@@ -139,11 +139,11 @@ class ExpenseEditDeleteTest extends TestCase
         $e = $this->event(1000);
         $x = $this->add($e, 'Sound system', 1500);
 
-        $res = $this->actingAs($this->staff())->deleteJson("/events/{$e->id}/expenses/{$x->id}")->assertOk();
+        $res = $this->actingAs($this->staff())->deleteJson("/events/{$e->id}/expenses/{$x->id}", ['reason' => 'Test reason'])->assertOk();
 
         $this->assertFalse($res->json('is_over_budget'));
         $this->assertEquals(1000, $res->json('remaining'));
-        $this->assertTrue(ActivityLog::where('action', 'Delete')->where('description', 'like', '%back within its approved budget%')->exists());
+        $this->assertTrue(ActivityLog::where('action', 'Archive')->where('description', 'like', '%back within its approved budget%')->exists());
     }
 
     // ---------------------------------------------------------------- archive and restore
@@ -152,7 +152,7 @@ class ExpenseEditDeleteTest extends TestCase
     {
         $e = $this->event();
         $x = $this->add($e, 'Snacks', 500);
-        $this->actingAs($this->staff())->deleteJson("/events/{$e->id}/expenses/{$x->id}")->assertOk();
+        $this->actingAs($this->staff())->deleteJson("/events/{$e->id}/expenses/{$x->id}", ['reason' => 'Test reason'])->assertOk();
 
         $row = collect($this->actingAs($this->staff())->getJson('/api/archived')->json())
             ->first(fn ($r) => $r['type'] === 'expense' && $r['id'] === $x->id);
@@ -167,14 +167,14 @@ class ExpenseEditDeleteTest extends TestCase
         $this->add($e, 'Food', 4000);
         $snack = $this->add($e, 'Snacks', 500);
         $staff = $this->staff();
-        $this->actingAs($staff)->deleteJson("/events/{$e->id}/expenses/{$snack->id}")->assertOk();
+        $this->actingAs($staff)->deleteJson("/events/{$e->id}/expenses/{$snack->id}", ['reason' => 'Test reason'])->assertOk();
         $this->assertEquals(4000, $e->fresh()->total_expenses);
 
-        $this->actingAs($staff)->postJson('/api/archive/restore', ['type' => 'expense', 'id' => $snack->id])->assertOk();
+        $this->actingAs($staff)->postJson('/api/archive/restore', ['reason' => 'Test reason', 'type' => 'expense', 'id' => $snack->id])->assertOk();
 
         $this->assertNull($snack->fresh()->deleted_at);
         $this->assertEquals(4500, $e->fresh()->total_expenses);
-        $this->assertTrue(ActivityLog::where('action', 'Restore')->where('description', 'like', "%Snacks%")->exists());
+        $this->assertTrue(ActivityLog::where('action', 'Unarchive')->where('description', 'like', "%Snacks%")->exists());
     }
 
     public function test_an_expense_cannot_be_restored_into_an_event_that_has_ended(): void
@@ -183,26 +183,26 @@ class ExpenseEditDeleteTest extends TestCase
         $this->add($e, 'Food', 4000);
         $snack = $this->add($e, 'Snacks', 500);
         $staff = $this->staff();
-        $this->actingAs($staff)->deleteJson("/events/{$e->id}/expenses/{$snack->id}")->assertOk();
+        $this->actingAs($staff)->deleteJson("/events/{$e->id}/expenses/{$snack->id}", ['reason' => 'Test reason'])->assertOk();
 
         // The event finishes; its books are now closed.
         $e->update(['event_start' => now()->subDays(2), 'event_end' => now()->subDay(), 'call_time_start' => now()->subDays(2)->subHour(), 'call_time_end' => now()->subDay()]);
 
-        $res = $this->actingAs($staff)->postJson('/api/archive/restore', ['type' => 'expense', 'id' => $snack->id])->assertStatus(422);
+        $res = $this->actingAs($staff)->postJson('/api/archive/restore', ['reason' => 'Test reason', 'type' => 'expense', 'id' => $snack->id])->assertStatus(422);
 
         $this->assertStringContainsString('already ended', (string) $res->json('message'));
         $this->assertNotNull(EventExpense::withTrashed()->find($snack->id)->deleted_at, 'still archived');
         $this->assertEquals(4000, $e->fresh()->total_expenses, 'the closed total did not change');
-        $this->assertFalse(ActivityLog::where('action', 'Restore')->exists());
+        $this->assertFalse(ActivityLog::where('action', 'Unarchive')->exists());
     }
 
     public function test_residents_cannot_restore_expenses(): void
     {
         $e = $this->event();
         $x = $this->add($e, 'Snacks', 500);
-        $this->actingAs($this->staff())->deleteJson("/events/{$e->id}/expenses/{$x->id}")->assertOk();
+        $this->actingAs($this->staff())->deleteJson("/events/{$e->id}/expenses/{$x->id}", ['reason' => 'Test reason'])->assertOk();
 
-        $this->actingAs($this->makeUser('Resident'))->postJson('/api/archive/restore', ['type' => 'expense', 'id' => $x->id])->assertStatus(403);
+        $this->actingAs($this->makeUser('Resident'))->postJson('/api/archive/restore', ['reason' => 'Test reason', 'type' => 'expense', 'id' => $x->id])->assertStatus(403);
 
         $this->assertNotNull(EventExpense::withTrashed()->find($x->id)->deleted_at);
     }
@@ -311,7 +311,7 @@ class ExpenseEditDeleteTest extends TestCase
         $x = $this->add($fiesta, 'Food', 800);
 
         $this->edit($other, $x, ['item' => 'Hacked', 'amount' => 1])->assertStatus(404);
-        $this->actingAs($this->staff())->deleteJson("/events/{$other->id}/expenses/{$x->id}")->assertStatus(404);
+        $this->actingAs($this->staff())->deleteJson("/events/{$other->id}/expenses/{$x->id}", ['reason' => 'Test reason'])->assertStatus(404);
 
         $x = $x->fresh();
         $this->assertSame('Food', $x->item);
@@ -326,9 +326,9 @@ class ExpenseEditDeleteTest extends TestCase
         $resident = $this->makeUser('Resident');
 
         $this->edit($e, $x, ['item' => 'Changed', 'amount' => 1], $resident)->assertStatus(403);
-        $this->actingAs($resident)->deleteJson("/events/{$e->id}/expenses/{$x->id}")->assertStatus(403);
+        $this->actingAs($resident)->deleteJson("/events/{$e->id}/expenses/{$x->id}", ['reason' => 'Test reason'])->assertStatus(403);
         auth()->logout();
-        $this->deleteJson("/events/{$e->id}/expenses/{$x->id}")->assertStatus(401);
+        $this->deleteJson("/events/{$e->id}/expenses/{$x->id}", ['reason' => 'Test reason'])->assertStatus(401);
 
         $this->assertSame('Food', $x->fresh()->item);
         $this->assertNull($x->fresh()->deleted_at);
@@ -341,7 +341,7 @@ class ExpenseEditDeleteTest extends TestCase
         $e->update(['event_start' => now()->subDays(2), 'event_end' => now()->subDay(), 'call_time_start' => now()->subDays(2)->subHour(), 'call_time_end' => now()->subDay()]);
 
         $this->edit($e, $x, ['item' => 'Food', 'amount' => 900])->assertStatus(422);
-        $this->actingAs($this->staff())->deleteJson("/events/{$e->id}/expenses/{$x->id}")->assertStatus(422);
+        $this->actingAs($this->staff())->deleteJson("/events/{$e->id}/expenses/{$x->id}", ['reason' => 'Test reason'])->assertStatus(422);
 
         $this->assertEquals(800, $x->fresh()->amount);
         $this->assertNull($x->fresh()->deleted_at);

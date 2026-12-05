@@ -169,15 +169,15 @@ class ReturnLostAndArchiveLockTest extends TestCase
         $staff = $this->staff();
         $url = "/events/{$event->id}/borrowed-items/{$loanId}/lost";
 
-        $this->actingAs($staff)->postJson($url, ['lost_units' => ['Good' => 20]])->assertStatus(422);   // the app says no first
+        $this->actingAs($staff)->postJson($url, ['lost_units' => ['Good' => 20], 'reason' => 'not_returned', 'statement' => 'Not returned after the event.'])->assertStatus(422);   // the app says no first
         $this->assertSame(0, (int) $item->fresh()->lost_quantity);
 
-        $this->actingAs($staff)->postJson($url, ['lost_units' => ['Good' => 2]])->assertOk();
+        $this->actingAs($staff)->postJson($url, ['lost_units' => ['Good' => 2], 'reason' => 'not_returned', 'statement' => 'Not returned after the event.'])->assertOk();
         $this->assertSame(2, (int) $item->fresh()->lost_quantity);
         $this->assertSame(3, (int) DB::table('event_inventory_items')->where('id', $loanId)->value('quantity'));
         $this->assertSame(1, DB::table('inventory_unit_logs')->where('action', 'lost')->where('quantity', 2)->count());
 
-        $this->actingAs($staff)->postJson($url, ['lost_units' => ['Good' => 3]])->assertOk();   // the rest of the loan
+        $this->actingAs($staff)->postJson($url, ['lost_units' => ['Good' => 3], 'reason' => 'not_returned', 'statement' => 'Not returned after the event.'])->assertOk();   // the rest of the loan
         $this->assertSame(0, DB::table('event_inventory_items')->count());
         $this->assertSame(5, (int) $item->fresh()->lost_quantity);
     }

@@ -52,7 +52,7 @@ class EventAttendanceSeeder extends Seeder
                 if ($hasHappened && !$hasEnded && $outcome === 'complete') {
                     $outcome = 'incomplete';
                 }
-                [$timeIn, $timeOut, $status] = $this->timesFor($event, $outcome);
+                [$timeIn, $timeOut, $status] = $this->timesFor($event, $outcome, $now);
 
                 $rows[] = [
                     'event_id' => $event->id,
@@ -85,26 +85,30 @@ class EventAttendanceSeeder extends Seeder
         return 'missed';
     }
 
-    private function timesFor(Event $event, string $outcome): array
+    private function timesFor(Event $event, string $outcome, Carbon $now): array
     {
         if ($outcome === 'missed') {
             return [null, null, 'missed'];
         }
 
-        // Times must follow the same windows the scan screen enforces (and the database now checks):
-        // sign-in from the call time up to the event start, sign-out from the event end up to the call-time end.
-        $open = Carbon::parse($event->call_time_start ?? $event->event_start);
-        $close = Carbon::parse($event->event_start);
+        // Times must follow the same "event day" windows the scan screen and the database enforce:
+        // sign-in from the event start to the end of its first day, sign-out from the event start to the end of its last day,
+        // and no time is ever in the future.
+        $start = Carbon::parse($event->event_start);
         $end = Carbon::parse($event->event_end ?? $event->event_start);
-        $signOutClose = $event->call_time_end ? Carbon::parse($event->call_time_end) : $end->copy()->addMinutes(30);
+        $signInClose = $start->copy()->endOfDay();
+        $signOutClose = $end->copy()->endOfDay();
+        $latest = $now->copy()->subMinute();
 
-        // A believable spread of arrival times after the call time opens,
+        // A believable spread of arrival times after the event starts,
         // instead of every attendee clocking in at the exact same second.
         $arrivalOffsets = [0, 3, 8, 12, 18, 25, 30, 40];
-        $timeIn = $open->copy()->addMinutes($arrivalOffsets[array_rand($arrivalOffsets)]);
-        if ($timeIn->greaterThan($close)) {
-            // Sign-in closes when the event starts.
-            $timeIn = $close->copy();
+        $timeIn = $start->copy()->addMinutes($arrivalOffsets[array_rand($arrivalOffsets)]);
+        if ($timeIn->greaterThan($signInClose)) {
+            $timeIn = $signInClose->copy();
+        }
+        if ($timeIn->greaterThan($latest)) {
+            $timeIn = $latest->greaterThan($start) ? $latest->copy() : $start->copy();
         }
 
         if ($outcome === 'incomplete') {
@@ -115,6 +119,12 @@ class EventAttendanceSeeder extends Seeder
         $timeOut = $end->copy()->addMinutes($departureOffsets[array_rand($departureOffsets)]);
         if ($timeOut->greaterThan($signOutClose)) {
             $timeOut = $signOutClose->copy();
+        }
+        if ($timeOut->greaterThan($latest)) {
+            $timeOut = $latest->copy();
+        }
+        if ($timeOut->lessThan($timeIn)) {
+            $timeOut = $timeIn->copy();
         }
 
         return [$timeIn->format('Y-m-d H:i:s'), $timeOut->format('Y-m-d H:i:s'), 'Complete'];

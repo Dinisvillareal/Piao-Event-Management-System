@@ -32,8 +32,33 @@ export default function ActivateAccountModal({ onClose, initialUserCode = "", on
   }, [initialUserCode]);
 
   const clean = (v: string) => v.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
-  // Typing or pasting fills the boxes in order (a pasted full code with or without dashes spreads over all three).
+  // Find a whole code (4 + 4 + 4 characters) in pasted text. The dashes can be plain, en or em dashes, spaces or
+  // nothing at all, and the code may sit inside other text ("Activation code: PXN9-YBH3-MZ8S").
+  const findFullCode = (text: string): string[] | null => {
+    const all = clean(text);
+    if (all.length === 12) return [all.slice(0, 4), all.slice(4, 8), all.slice(8, 12)];
+    // three four-character words in a row; if several triples exist, prefer the one that has digits (not plain words)
+    const words = text.toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
+    let best: string[] | null = null;
+    let bestScore = -1;
+    for (let k = 0; k + 2 < words.length; k++) {
+      const triple = words.slice(k, k + 3);
+      if (!triple.every((w) => w.length === 4)) continue;
+      const score = triple.filter((w) => /\d/.test(w)).length;
+      if (score > bestScore) { best = triple; bestScore = score; }
+    }
+    return best;
+  };
+  // Typing fills a box and moves on to the next one when it is full. Anything longer than one box (a pasted or
+  // auto-filled code) spreads over the boxes, and a whole code always fills all three, whichever box it landed in.
   const setSegment = (i: number, raw: string) => {
+    const whole = findFullCode(raw);
+    if (whole) {
+      setParts(whole);
+      setError("");
+      segRefs[2].current?.focus();
+      return;
+    }
     const chars = clean(raw);
     const next = [...parts];
     let pos = i;
@@ -51,12 +76,24 @@ export default function ActivateAccountModal({ onClose, initialUserCode = "", on
       segRefs[next[last].length === 4 && last < 2 ? last + 1 : last].current?.focus();
     }
   };
+  const onSegPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const whole = findFullCode(e.clipboardData.getData("text"));
+    if (!whole) return;                                       // a short paste is handled by onChange
+    e.preventDefault();
+    setParts(whole);
+    setError("");
+    segRefs[2].current?.focus();
+  };
   const onSegKey = (i: number, e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Backspace" && parts[i] === "" && i > 0) { e.preventDefault(); segRefs[i - 1].current?.focus(); }
+    // typing the dash (or a space) after a finished box jumps to the next one, like typing the code with its dashes
+    if ((e.key === "-" || e.key === "–" || e.key === "—" || e.key === " ") && i < 2) { e.preventDefault(); if (parts[i].length > 0) segRefs[i + 1].current?.focus(); }
+    if (e.key === "ArrowRight" && i < 2 && e.currentTarget.selectionStart === e.currentTarget.value.length) { e.preventDefault(); segRefs[i + 1].current?.focus(); }
+    if (e.key === "ArrowLeft" && i > 0 && e.currentTarget.selectionStart === 0) { e.preventDefault(); segRefs[i - 1].current?.focus(); }
   };
 
   const step1Ready = userCode.trim().length >= 3 && parts.every((p) => p.length === 4) && !busy;
-  //const strong = checkPassword(pw).every((c) => c.ok) && pw.length >= 12;
+  //const strong = checkPassword(pw).every((c) => c.ok) && pw.length >= 8;
   const strong = isStrongPassword(pw);
   // Same rules as everywhere else (lib/passwordPolicy): the checklist shows what is still missing.
   const checks = checkPassword(pw);
@@ -174,6 +211,7 @@ export default function ActivateAccountModal({ onClose, initialUserCode = "", on
                             value={parts[i]}
                             onChange={(e) => setSegment(i, e.target.value)}
                             onKeyDown={(e) => onSegKey(i, e)}
+                            onPaste={onSegPaste}
                             onFocus={(e) => e.currentTarget.select()}
                             aria-label={`${t("actSlipCode")} ${i + 1}/3`}
                             autoComplete="off"

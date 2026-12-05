@@ -227,7 +227,8 @@ export default function StaffDashboard() {
   }, []);
 
   useEffect(() => {
-  if (currentUser && !currentUser.is_head_staff && (active === "feedbackrules" || active === "staffaccounts")) {
+  // Staff Accounts is Head Staff only. Time Rules stays open to every staff member (read only unless Head Staff).
+  if (currentUser && !currentUser.is_head_staff && active === "staffaccounts") {
     setActive("dashboard");
   }
 }, [currentUser, active]);

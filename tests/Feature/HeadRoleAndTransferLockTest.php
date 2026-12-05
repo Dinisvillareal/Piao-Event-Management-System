@@ -143,7 +143,7 @@ class HeadRoleAndTransferLockTest extends TestCase
         ])->assertStatus(201)->json('id');
 
         $this->assertTrue((bool) $a->fresh()->is_household_head);
-        $this->actingAs($staff)->deleteJson("/households/{$id}/members/{$a->id}")->assertOk();   // removing the head clears both fields together
+        $this->actingAs($staff)->deleteJson("/households/{$id}/members/{$a->id}", ['reason' => 'Test reason'])->assertOk();   // removing the head clears both fields together
         $this->assertNull($a->fresh()->household_id);
         $this->assertFalse((bool) $a->fresh()->is_household_head);
     }

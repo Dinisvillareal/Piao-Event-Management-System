@@ -358,7 +358,7 @@ export async function exportExpenseReportXlsx(options: ExpenseReportOptions): Pr
   band(ws, r, 1, 3, "Barangay Secretary", signTitle);
   band(ws, r, 5, 7, "Barangay Captain", signTitle);
   r += 2;
-  band(ws, r, FIRST_COL, LAST_COL, `Generated via Piao Connect — Barangay Information Management System · ${generatedFull}`, {
+  band(ws, r, FIRST_COL, LAST_COL, `Generated via Piao Connect — Barangay Event Management System · ${generatedFull}`, {
     font: { name: FONT, size: 8, color: { argb: FAINT } },
     alignment: { horizontal: "center" },
   });

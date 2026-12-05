@@ -57,18 +57,18 @@ class LocalizedApiMessagesTest extends TestCase
         $staff = $this->staff();
         $item = $this->borrowedItem();
 
-        $en = $this->actingAs($staff)->deleteJson("/inventory/{$item->id}");
+        $en = $this->actingAs($staff)->deleteJson("/inventory/{$item->id}", ['reason' => 'Test reason']);
         $en->assertStatus(409);
         $this->assertStringContainsString('is currently borrowed for an event', $en->json('message'));
 
-        $tl = $this->actingAs($staff)->withCredentials()->withUnencryptedCookie('piao_lang', 'tl')->deleteJson("/inventory/{$item->id}");
+        $tl = $this->actingAs($staff)->withCredentials()->withUnencryptedCookie('piao_lang', 'tl')->deleteJson("/inventory/{$item->id}", ['reason' => 'Test reason']);
         $tl->assertStatus(409);
         $this->assertStringContainsString('Kasalukuyang hiniram ang "Plastic Chairs"', $tl->json('message'));
 
-        $ceb = $this->actingAs($staff)->withCredentials()->withUnencryptedCookie('piao_lang', 'ceb')->deleteJson("/inventory/{$item->id}");
+        $ceb = $this->actingAs($staff)->withCredentials()->withUnencryptedCookie('piao_lang', 'ceb')->deleteJson("/inventory/{$item->id}", ['reason' => 'Test reason']);
         $this->assertStringContainsString('Gihulam karon ang "Plastic Chairs"', $ceb->json('message'));
 
-        $bad = $this->actingAs($staff)->withCredentials()->withUnencryptedCookie('piao_lang', 'xx')->deleteJson("/inventory/{$item->id}");
+        $bad = $this->actingAs($staff)->withCredentials()->withUnencryptedCookie('piao_lang', 'xx')->deleteJson("/inventory/{$item->id}", ['reason' => 'Test reason']);
         $this->assertStringContainsString('is currently borrowed', $bad->json('message'));
     }
 

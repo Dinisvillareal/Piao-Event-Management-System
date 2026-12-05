@@ -10,7 +10,7 @@ type T = (key: string) => string;
 export function ChartCard({ title, desc, right, children, className = "", delay = 0 }: { title: ReactNode; desc?: ReactNode; right?: ReactNode; children: ReactNode; className?: string; delay?: number }) {
   return (
     <div
-      className={`report-rise print:break-inside-avoid min-w-0 dash-card rounded-[32px] p-5 sm:p-6 print:border-[#ddd5ca] print:bg-white ${className}`}
+      className={`report-rise print:break-inside-avoid min-w-0 dash-card rounded-[32px] p-5 sm:p-6 print:border-[#d9dee5] print:bg-white ${className}`}
       style={delay ? { animationDelay: `${delay}ms` } : undefined}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -74,7 +74,7 @@ function EventRankTile({ index, ev, color, onOpen, t }: { index: number; ev: any
       <span className="self-start rounded-full bg-white/[0.06] px-2 py-0.5 text-[11px] font-bold tabular-nums text-white/55 print:bg-gray-100 print:text-gray-500">#{index + 1}</span>
     </>
   );
-  const cls = "flex min-w-0 items-center gap-3.5 dash-tile rounded-2xl p-3.5 print:break-inside-avoid print:border-[#ddd5ca] print:bg-white";
+  const cls = "flex min-w-0 items-center gap-3.5 dash-tile rounded-2xl p-3.5 print:break-inside-avoid print:border-[#d9dee5] print:bg-white";
   return onOpen ? (
     <button type="button" onClick={onOpen} title={ev.name} className={`${cls} w-full text-left transition hover:bg-white/5 print:hover:bg-white`}>{body}</button>
   ) : (

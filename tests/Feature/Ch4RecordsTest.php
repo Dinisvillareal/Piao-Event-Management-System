@@ -36,6 +36,15 @@ class Ch4RecordsTest extends TestCase
         ], $extra));
     }
 
+    /** An event that began earlier today, so sign-in is open right now. */
+    private function startedEvent(array $extra = []): Event
+    {
+        return $this->event(array_merge([
+            'event_start' => now()->startOfDay(), 'event_end' => now()->endOfDay(),
+            'call_time_start' => now()->startOfDay()->subHour(), 'call_time_end' => now()->endOfDay()->addHour(),
+        ], $extra));
+    }
+
     // ---------------------------------------------------------------- residents
     private function residentPayload(array $o = []): array
     {
@@ -78,29 +87,29 @@ class Ch4RecordsTest extends TestCase
     {
         $s = $this->staff();
         $r = $this->makeUser('Resident');
-        $this->actingAs($s)->deleteJson("/users/{$r->id}")->assertOk();
+        $this->actingAs($s)->deleteJson("/users/{$r->id}", ['reason' => 'Test reason'])->assertOk();
         $this->assertSoftDeleted('users', ['id' => $r->id]);
-        $this->actingAs($s)->postJson("/users/{$r->id}/restore")->assertOk();
+        $this->actingAs($s)->postJson("/users/{$r->id}/restore", ['reason' => 'Test reason'])->assertOk();
         $this->assertNotSoftDeleted('users', ['id' => $r->id]);
     }
 
     public function test_tc24b_a_staff_member_cannot_archive_their_own_account(): void
     {
         $s = $this->staff();
-        $this->actingAs($s)->deleteJson("/users/{$s->id}")->assertStatus(422);
+        $this->actingAs($s)->deleteJson("/users/{$s->id}", ['reason' => 'Test reason'])->assertStatus(422);
     }
 
     // ---------------------------------------------------------------- attendance
     public function test_tc27_valid_scan_records_sign_in(): void
     {
-        $s = $this->staff(); $r = $this->makeUser('Resident'); $e = $this->event();
+        $s = $this->staff(); $r = $this->makeUser('Resident'); $e = $this->startedEvent();
         $this->actingAs($s)->postJson('/attendance/time-in', ['event_id' => $e->id, 'user_id' => $r->id])->assertSuccessful();
         $this->assertNotNull(\App\Models\EventAttendance::where(['event_id' => $e->id, 'user_id' => $r->id])->first()->time_in);
     }
 
     public function test_tc28_second_scan_of_the_same_qr_is_flagged(): void
     {
-        $s = $this->staff(); $r = $this->makeUser('Resident'); $e = $this->event();
+        $s = $this->staff(); $r = $this->makeUser('Resident'); $e = $this->startedEvent();
         $this->actingAs($s)->postJson('/attendance/time-in', ['event_id' => $e->id, 'user_id' => $r->id])->assertSuccessful();
         $this->actingAs($s)->postJson('/attendance/time-in', ['event_id' => $e->id, 'user_id' => $r->id])->assertStatus(400);
         $this->assertSame(1, \App\Models\EventAttendance::where(['event_id' => $e->id, 'user_id' => $r->id])->count());
@@ -114,11 +123,15 @@ class Ch4RecordsTest extends TestCase
         $this->actingAs($s)->postJson('/attendance/time-in', ['event_id' => $e->id, 'user_id' => $r->id])->assertStatus(403);
     }
 
-    public function test_tc29b_scan_after_the_sign_in_window_is_refused(): void
+    public function test_tc29b_scan_outside_the_sign_in_window_is_refused(): void
     {
+        // Sign-in opens when the event starts and closes at the end of that day.
         $s = $this->staff(); $r = $this->makeUser('Resident');
-        $e = $this->event(['event_start' => now()->subHour(), 'event_end' => now()->addHour(), 'call_time_start' => now()->subHours(3)]);
-        $this->actingAs($s)->postJson('/attendance/time-in', ['event_id' => $e->id, 'user_id' => $r->id])->assertStatus(403);
+        $notYet = $this->event();   // starts in 3 hours
+        $this->actingAs($s)->postJson('/attendance/time-in', ['event_id' => $notYet->id, 'user_id' => $r->id])->assertStatus(403);
+
+        $over = $this->event(['event_start' => now()->subDays(2), 'event_end' => now()->subDays(2)->addHours(2), 'call_time_start' => now()->subDays(2)->subHour(), 'call_time_end' => now()->subDays(2)->addHours(3)]);
+        $this->actingAs($s)->postJson('/attendance/time-in', ['event_id' => $over->id, 'user_id' => $r->id])->assertStatus(403);
     }
 
     public function test_tc29c_resident_cannot_scan_attendance(): void
@@ -196,7 +209,7 @@ class Ch4RecordsTest extends TestCase
         // the event now ends
         $e->forceFill(['event_start' => now()->subDays(2), 'event_end' => now()->subDay(), 'call_time_start' => now()->subDays(3), 'call_time_end' => now()->subDay()])->save();
         $this->actingAs($s)->putJson("/events/{$e->id}/expenses/{$expense->id}", ['item' => 'Changed', 'amount' => 999])->assertStatus(422);
-        $this->actingAs($s)->deleteJson("/events/{$e->id}/expenses/{$expense->id}")->assertStatus(422);
+        $this->actingAs($s)->deleteJson("/events/{$e->id}/expenses/{$expense->id}", ['reason' => 'Test reason'])->assertStatus(422);
         $this->assertSame('Tarpaulin', $expense->fresh()->item);
         $this->assertSame(1, $e->expenses()->count());
         // history stays readable

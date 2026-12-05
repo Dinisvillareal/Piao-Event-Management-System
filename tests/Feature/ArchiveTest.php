@@ -135,7 +135,7 @@ class ArchiveTest extends TestCase
             'item' => 'Sound system', 'amount' => 900, 'receipt' => $this->fakeImage('r.jpg'),
         ], ['Accept' => 'application/json'])->assertStatus(201)->json('expense.id');
 
-        $this->actingAs($ben)->deleteJson("/events/{$e->id}/expenses/{$x}")->assertOk();
+        $this->actingAs($ben)->deleteJson("/events/{$e->id}/expenses/{$x}", ['reason' => 'Test reason'])->assertOk();
 
         $row = collect($this->archive()['data'])->firstWhere('type', 'expense');
         $this->assertSame($ben->user_code, $row['deletedBy']);
@@ -143,18 +143,18 @@ class ArchiveTest extends TestCase
         $this->assertSame($ben->user_code, EventExpense::withTrashed()->find($x)->deleted_by);
     }
 
-    public function test_a_cancelled_event_appears_as_the_event_and_as_its_announcement(): void
+    public function test_a_cancelled_event_appears_once_as_the_event_and_not_as_a_separate_announcement(): void
     {
         $staff = $this->staff();
         $e = $this->event('Sports Fest');
         Notification::create(['user_id' => $staff->id, 'event_id' => $e->id, 'type' => 'event_announcement', 'title' => 'New Event: Sports Fest', 'message' => 'm', 'read' => false]);
 
-        $this->actingAs($staff)->deleteJson("/events/{$e->id}")->assertOk();
+        $this->actingAs($staff)->deleteJson("/events/{$e->id}", ['reason' => 'Test reason'])->assertOk();
 
         $rows = collect($this->archive()['data'])->whereIn('type', ['event', 'notification'])->keyBy('type');
         $this->assertSame('Sports Fest', $rows['event']['name']);
-        $this->assertSame($e->id, $rows['notification']['id']);
-        $this->assertStringContainsString('Sports Fest', $rows['notification']['name']);
+        $this->assertSame($e->id, $rows['event']['id']);
+        $this->assertArrayNotHasKey('notification', $rows->all(), 'the announcement is no longer listed on its own');
     }
 
     public function test_the_totals_cover_the_whole_archive_whatever_filter_is_on_screen(): void
@@ -248,7 +248,7 @@ class ArchiveTest extends TestCase
     public function test_only_staff_can_open_the_archive(): void
     {
         $this->actingAs($this->makeUser('Resident'))->getJson('/api/archived?paged=1')->assertStatus(403);
-        $this->actingAs($this->makeUser('Resident'))->postJson('/api/archive/restore', ['type' => 'household', 'id' => 1])->assertStatus(403);
+        $this->actingAs($this->makeUser('Resident'))->postJson('/api/archive/restore', ['reason' => 'Test reason', 'type' => 'household', 'id' => 1])->assertStatus(403);
         auth()->logout();
         $this->getJson('/api/archived?paged=1')->assertStatus(401);
     }
@@ -261,7 +261,7 @@ class ArchiveTest extends TestCase
         $staff = $this->staff();
 
         foreach ($ids as $type => $id) {
-            $this->actingAs($staff)->postJson('/api/archive/restore', ['type' => $type, 'id' => $id])
+            $this->actingAs($staff)->postJson('/api/archive/restore', ['reason' => 'Test reason', 'type' => $type, 'id' => $id])
                 ->assertOk()->assertJsonPath('message', 'Item restored successfully');
         }
 
@@ -276,7 +276,7 @@ class ArchiveTest extends TestCase
         $this->assertNull(Household::withTrashed()->find($ids['household'])->deleted_at);
 
         $this->assertSame(0, $this->archive()['stats']['total']);
-        $this->assertSame(9, ActivityLog::where('action', 'Restore')->count(), 'every restore is logged exactly once');
+        $this->assertSame(9, ActivityLog::where('action', 'Unarchive')->count(), 'every restore is logged exactly once');
         $this->assertSame(0, ActivityLog::where('description', "Restored event ''")->count(), 'no blank-name log line');
     }
 
@@ -284,8 +284,8 @@ class ArchiveTest extends TestCase
     {
         $ids = $this->archiveOneOfEach();
 
-        $this->actingAs($this->staff())->postJson('/api/archive/restore', ['type' => 'household', 'id' => $ids['household']])->assertOk();
-        $this->actingAs($this->staff())->postJson('/api/archive/restore', ['type' => 'expense', 'id' => $ids['expense']])->assertOk();
+        $this->actingAs($this->staff())->postJson('/api/archive/restore', ['reason' => 'Test reason', 'type' => 'household', 'id' => $ids['household']])->assertOk();
+        $this->actingAs($this->staff())->postJson('/api/archive/restore', ['reason' => 'Test reason', 'type' => 'expense', 'id' => $ids['expense']])->assertOk();
 
         $this->assertNull(Household::find($ids['household'])->deleted_by);
         $this->assertNull(EventExpense::find($ids['expense'])->deleted_by);
@@ -296,9 +296,9 @@ class ArchiveTest extends TestCase
         $staff = $this->staff();
         $e = $this->event('Sports Fest');
         Notification::create(['user_id' => $staff->id, 'event_id' => $e->id, 'type' => 'event_announcement', 'title' => 'New Event: Sports Fest', 'message' => 'm', 'read' => false]);
-        $this->actingAs($staff)->deleteJson("/events/{$e->id}")->assertOk();
+        $this->actingAs($staff)->deleteJson("/events/{$e->id}", ['reason' => 'Test reason'])->assertOk();
 
-        $this->actingAs($staff)->postJson('/api/archive/restore', ['type' => 'notification', 'id' => $e->id])->assertOk();
+        $this->actingAs($staff)->postJson('/api/archive/restore', ['reason' => 'Test reason', 'type' => 'notification', 'id' => $e->id])->assertOk();
 
         $this->assertNull(Event::withTrashed()->find($e->id)->deleted_at);
         $this->assertSame([], collect($this->archive(['type' => 'event'])['data'])->all());
@@ -308,9 +308,9 @@ class ArchiveTest extends TestCase
     {
         $staff = $this->staff();
 
-        $this->actingAs($staff)->postJson('/api/archive/restore', ['type' => 'household', 'id' => 99999])->assertStatus(500);
-        $this->actingAs($staff)->postJson('/api/archive/restore', ['type' => 'bank_account', 'id' => 1])->assertStatus(422);
-        $this->actingAs($staff)->postJson('/api/archive/restore', ['type' => 'household'])->assertStatus(422);
+        $this->actingAs($staff)->postJson('/api/archive/restore', ['reason' => 'Test reason', 'type' => 'household', 'id' => 99999])->assertStatus(500);
+        $this->actingAs($staff)->postJson('/api/archive/restore', ['reason' => 'Test reason', 'type' => 'bank_account', 'id' => 1])->assertStatus(422);
+        $this->actingAs($staff)->postJson('/api/archive/restore', ['reason' => 'Test reason', 'type' => 'household'])->assertStatus(422);
     }
 
     public function test_nothing_can_be_permanently_deleted_from_the_archive(): void

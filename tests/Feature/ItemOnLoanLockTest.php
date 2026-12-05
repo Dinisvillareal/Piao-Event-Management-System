@@ -102,11 +102,11 @@ class ItemOnLoanLockTest extends TestCase
         $item = $this->item();
         $this->loanRow($event, $item, 2);
 
-        $this->actingAs($staff)->deleteJson("/inventory/{$item}")->assertStatus(409);   // the app says no first, in its own words
+        $this->actingAs($staff)->deleteJson("/inventory/{$item}", ['reason' => 'Test reason'])->assertStatus(409);   // the app says no first, in its own words
         $this->assertNull(DB::table('inventory_items')->where('id', $item)->value('deleted_at'));
 
         DB::table('event_inventory_items')->delete();
-        $this->actingAs($staff)->deleteJson("/inventory/{$item}")->assertOk();
+        $this->actingAs($staff)->deleteJson("/inventory/{$item}", ['reason' => 'Test reason'])->assertOk();
         $this->assertNotNull(DB::table('inventory_items')->where('id', $item)->value('deleted_at'));
     }
 

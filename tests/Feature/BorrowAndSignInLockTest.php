@@ -163,30 +163,33 @@ class BorrowAndSignInLockTest extends TestCase
         $this->assertSame(2, InventoryItem::find($item)->quantity);
     }
 
-    // ------------------------------------------------------------------ sign-in window
+    // ------------------------------------------------------------------ sign-in / sign-out (the "event day" rule)
+    //
+    // 2026_12_02_000001 replaced the older call-time windows: sign-in runs from event_start to the end of the start
+    // day, sign-out from event_start to the end of the event's last day (event_end, or the start day without one).
 
-    public function test_a_sign_in_must_fall_between_call_time_start_and_event_start(): void
+    public function test_a_sign_in_must_fall_between_event_start_and_the_end_of_the_start_day(): void
     {
-        $event = $this->event();
+        $event = $this->event();   // starts 09:00 on 2026-10-10
 
-        $this->refused(fn () => $this->attendance($event, '2026-10-10 07:59:59', null), 'Sign-in is outside the sign-in window');   // before the call time
-        $this->refused(fn () => $this->attendance($event, '2026-10-10 09:00:01', null), 'Sign-in is outside the sign-in window');   // after the event started
-        $this->refused(fn () => $this->attendance($event, '2026-10-11 08:30:00', null), 'Sign-in is outside the sign-in window');
+        $this->refused(fn () => $this->attendance($event, '2026-10-10 08:59:59', null), 'Sign-in is outside the sign-in window');   // not open yet
+        $this->refused(fn () => $this->attendance($event, '2026-10-11 00:00:00', null), 'Sign-in is outside the sign-in window');   // the next day
 
-        $this->attendance($event, '2026-10-10 08:00:00', null);   // the moment it opens
-        $this->attendance($event, '2026-10-10 08:30:00', null);
-        $this->attendance($event, '2026-10-10 09:00:00', null);   // the moment the event starts
+        $this->attendance($event, '2026-10-10 09:00:00', null);   // the moment it opens
+        $this->attendance($event, '2026-10-10 11:30:00', null);   // late, still the same day
+        $this->attendance($event, '2026-10-10 23:59:59', null);   // the last second of the day
         $this->attendance($event, null, null);                    // a placeholder row, nobody scanned yet
         $this->assertSame(4, DB::table('attendances')->count());
     }
 
-    public function test_an_event_without_a_call_time_lets_people_sign_in_any_time_up_to_its_start(): void
+    public function test_the_call_time_no_longer_limits_sign_in(): void
     {
-        $event = $this->event(['call_time_start' => null, 'call_time_end' => null]);
+        $withCall = $this->event();                                                    // call time 08:00
+        $withoutCall = $this->event(['call_time_start' => null, 'call_time_end' => null]);
 
-        $this->attendance($event, '2026-10-01 06:00:00', null);
-        $this->attendance($event, '2026-10-10 09:00:00', null);
-        $this->refused(fn () => $this->attendance($event, '2026-10-10 09:00:01', null), 'Sign-in is outside the sign-in window');
+        $this->attendance($withCall, '2026-10-10 09:30:00', null);                     // after the event started: allowed
+        $this->attendance($withoutCall, '2026-10-10 09:30:00', null);
+        $this->refused(fn () => $this->attendance($withCall, '2026-10-10 08:30:00', null), 'Sign-in is outside the sign-in window');   // call time is not an opening time
     }
 
     public function test_changing_a_sign_in_time_is_judged_but_other_edits_are_not(): void
@@ -194,44 +197,49 @@ class BorrowAndSignInLockTest extends TestCase
         $event = $this->event();
         $a = $this->attendance($event, null, null);   // a sign-in time is written once, from empty, as the scan does
 
-        $this->refused(fn () => DB::table('attendances')->where('id', $a)->update(['time_in' => '2026-10-10 10:00:00', 'status' => 'Incomplete']), 'Sign-in is outside the sign-in window');
-        DB::table('attendances')->where('id', $a)->update(['time_in' => '2026-10-10 08:45:00', 'status' => 'Incomplete']);
+        $this->refused(fn () => DB::table('attendances')->where('id', $a)->update(['time_in' => '2026-10-10 08:00:00', 'status' => 'Incomplete']), 'Sign-in is outside the sign-in window');
+        DB::table('attendances')->where('id', $a)->update(['time_in' => '2026-10-10 10:45:00', 'status' => 'Incomplete']);
         DB::table('attendances')->where('id', $a)->update(['updated_at' => now()]);   // not a time change
         $this->assertSame('Incomplete', DB::table('attendances')->where('id', $a)->value('status'));
     }
 
-    // ------------------------------------------------------------------ sign-out window
-
-    public function test_a_sign_out_must_fall_between_event_end_and_call_time_end(): void
+    public function test_a_sign_out_must_fall_between_event_start_and_the_end_of_the_last_day(): void
     {
-        $event = $this->event();
+        $event = $this->event();   // 09:00 to 12:00 on 2026-10-10
 
-        $this->refused(fn () => $this->attendance($event, null, '2026-10-10 11:59:59'), 'Sign-out is outside the sign-out window');   // the event is still running
-        $this->refused(fn () => $this->attendance($event, null, '2026-10-10 13:00:01'), 'Sign-out is outside the sign-out window');   // call time already closed
+        $this->refused(fn () => $this->attendance($event, null, '2026-10-10 08:59:59'), 'Sign-out is outside the sign-out window');   // before the event
+        $this->refused(fn () => $this->attendance($event, null, '2026-10-11 00:00:00'), 'Sign-out is outside the sign-out window');   // the next day
 
-        $this->attendance($event, '2026-10-10 08:30:00', '2026-10-10 12:00:00');   // the moment the event ends
-        $this->attendance($event, null, '2026-10-10 12:30:00');
-        $this->attendance($event, null, '2026-10-10 13:00:00');                    // the moment the call time closes
+        $this->attendance($event, '2026-10-10 09:10:00', '2026-10-10 09:30:00');   // leaving early is fine
+        $this->attendance($event, null, '2026-10-10 12:30:00');                    // after the end time, same day
+        $this->attendance($event, null, '2026-10-10 23:59:59');
         $this->assertSame(3, DB::table('attendances')->count());
     }
 
-    public function test_sign_out_has_no_upper_limit_without_a_call_time_end_and_no_limit_at_all_without_an_event_end(): void
+    public function test_a_multi_day_event_signs_in_on_its_first_day_only_and_signs_out_until_its_last_day(): void
     {
-        $openEnded = $this->event(['call_time_end' => null]);
-        $this->attendance($openEnded, null, '2026-10-10 12:00:00');
-        $this->attendance($openEnded, null, '2026-10-31 23:00:00');
-        $this->refused(fn () => $this->attendance($openEnded, null, '2026-10-10 11:00:00'), 'Sign-out is outside the sign-out window');
+        $event = $this->event(['event_end' => '2026-10-12 17:00:00', 'call_time_end' => '2026-10-12 18:00:00']);
 
+        $this->refused(fn () => $this->attendance($event, '2026-10-11 09:00:00', null), 'Sign-in is outside the sign-in window');
+        $this->attendance($event, '2026-10-10 09:15:00', null);
+        $this->attendance($event, null, '2026-10-12 23:59:59');
+        $this->refused(fn () => $this->attendance($event, null, '2026-10-13 00:00:00'), 'Sign-out is outside the sign-out window');
+    }
+
+    public function test_an_event_without_an_end_signs_out_through_its_start_day(): void
+    {
         $noEnd = $this->event(['event_end' => null, 'call_time_end' => null]);
-        $this->attendance($noEnd, null, '2026-10-10 06:00:00');   // no event end, so no sign-out window to judge
+
+        $this->attendance($noEnd, null, '2026-10-10 15:00:00');
+        $this->refused(fn () => $this->attendance($noEnd, null, '2026-10-11 00:00:00'), 'Sign-out is outside the sign-out window');
     }
 
     public function test_changing_a_sign_out_time_is_judged(): void
     {
         $event = $this->event();
-        $a = $this->attendance($event, '2026-10-10 08:30:00', null);   // a sign-out time is written once, from empty
+        $a = $this->attendance($event, '2026-10-10 09:30:00', null);   // a sign-out time is written once, from empty
 
-        $this->refused(fn () => DB::table('attendances')->where('id', $a)->update(['time_out' => '2026-10-10 11:00:00', 'status' => 'Complete']), 'Sign-out is outside the sign-out window');
+        $this->refused(fn () => DB::table('attendances')->where('id', $a)->update(['time_out' => '2026-10-09 18:00:00', 'status' => 'Complete']), 'Sign-out is outside the sign-out window');
         DB::table('attendances')->where('id', $a)->update(['time_out' => '2026-10-10 12:45:00', 'status' => 'Complete']);
     }
 

@@ -72,7 +72,7 @@ class AttendanceLedgerTest extends TestCase
     {
         return DB::table('events')->insertGetId([
             'name' => 'Assembly', 'description' => 'x', 'location' => 'Hall',
-            'call_time_start' => '2026-10-10 08:00:00', 'event_start' => '2026-10-10 09:00:00',
+            'call_time_start' => '2026-10-10 07:00:00', 'event_start' => '2026-10-10 08:00:00',
             'event_end' => '2026-10-10 12:00:00', 'call_time_end' => '2026-10-10 13:00:00',
         ]);
     }
@@ -397,7 +397,7 @@ class AttendanceLedgerTest extends TestCase
         Carbon::setTestNow(Carbon::parse('2026-11-14 06:00:00', 'Asia/Manila'));
         $event = Event::create([
             'name' => 'Assembly', 'description' => 'Test', 'location' => 'Hall',
-            'call_time_start' => '2026-11-14 07:00:00', 'event_start' => '2026-11-14 09:00:00',
+            'call_time_start' => '2026-11-14 06:30:00', 'event_start' => '2026-11-14 07:00:00',
             'event_end' => '2026-11-14 11:00:00', 'call_time_end' => '2026-11-14 12:00:00',
         ]);
 

@@ -93,7 +93,7 @@ class VenueConflictTest extends TestCase
     {
         $e = $this->existing();
         $staff = $this->staff();
-        $this->actingAs($staff)->deleteJson("/events/{$e->id}")->assertOk();
+        $this->actingAs($staff)->deleteJson("/events/{$e->id}", ['reason' => 'Test reason'])->assertOk();
 
         $this->actingAs($staff)->postJson('/events', $this->payload('Covered Court', 6, 7, 8))->assertCreated();
     }

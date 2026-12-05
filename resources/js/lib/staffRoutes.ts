@@ -4,7 +4,7 @@
 // sidebar and views use; `path` is what shows in the address bar. To add a
 // page, add one line here (and its nav entry in the Sidebar).
 export const STAFF_ROUTES = [
-  { key: "dashboard", path: "dashboard" },
+  { key: "dashboard", path: "overview" },
   { key: "scan", path: "scan" },
   { key: "residents", path: "residents" },
   { key: "households", path: "households" },
@@ -22,7 +22,7 @@ export const STAFF_ROUTES = [
   { key: "feedbackrules", path: "time-rules" },
   { key: "myaccount", path: "my-account" },
   { key: "staffaccounts", path: "staff-accounts" },
-  { key: "memberDashboard", path: "member-dashboard" },
+  { key: "memberDashboard", path: "member-overview" },
   { key: "memberQr", path: "member-qr" },
   { key: "memberAttendance", path: "member-attendance" },
   { key: "memberEvents", path: "member-events" },
@@ -34,7 +34,7 @@ export const STAFF_BASE = "/admin";
 /** Friendly URL segment for a page key, e.g. "notify" -> "notifications". */
 export function staffPathFor(key: string): string {
   const hit = STAFF_ROUTES.find((r) => r.key === key);
-  return hit ? hit.path : "dashboard";
+  return hit ? hit.path : "overview";
 }
 
 /** Page key for a pathname like "/admin/notifications". Also resolves the
@@ -44,6 +44,8 @@ export function staffKeyFromPath(pathname: string): string {
   const last = pathname.split("/").filter(Boolean).pop() || "";
   // "feedback-rules" was this page's old address (before it was renamed Time Rules): keep old bookmarks working.
   if (last === "feedback-rules") return "feedbackrules";
+  // "member-dashboard" was this page's old address (before it was renamed Overview): keep old bookmarks working.
+  if (last === "member-dashboard") return "memberDashboard";
   const hit = STAFF_ROUTES.find((r) => r.path === last || r.key === last);
   return hit ? hit.key : "dashboard";
 }

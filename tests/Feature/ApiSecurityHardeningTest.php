@@ -42,7 +42,7 @@ class ApiSecurityHardeningTest extends TestCase
         // the only signed-in routes a resident may use with nothing but their own session (their own data, or lists everyone needs)
         $own = ['/age-brackets', '/api/memberships', '/barangay-officials', '/civil-statuses', '/current-statuses', '/feedback/absence/mine', '/feedback/mine',
             '/feedback/pending', '/me', '/name-suffixes', '/notifications', '/notifications/replies', '/notifications/this-week', '/notifications/unread-count',
-            '/settings/feedback-rules', '/logout', '/session/keepalive', '/notifications/read-all', '/notifications/replies-read', '/events-data'];
+            '/settings/feedback-rules', '/puroks', '/logout', '/session/keepalive', '/notifications/read-all', '/notifications/replies-read', '/events-data'];
         // resident actions that are validated first and judged on whose record it is inside the controller
         $residentForms = ['/feedback', '/feedback/' . $other->id];   // PUT /feedback/{event} always writes the signed-in person's own rating
 

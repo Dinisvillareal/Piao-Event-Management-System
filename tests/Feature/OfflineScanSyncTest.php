@@ -29,7 +29,8 @@ class OfflineScanSyncTest extends TestCase
     {
         parent::setUp();
         Cache::flush();
-        // The event: call time 7:00, starts 9:00, ends 11:00, sign-out open until 12:00 (all on 14 Nov 2026).
+        // The event: call time 7:00, starts 9:00, ends 11:00 (all on 14 Nov 2026). Sign-in and sign-out open when it starts
+        // (9:00) and stay open until the end of that day, so a scan taken any time on the 14th after 9:00 counts.
         Carbon::setTestNow(Carbon::parse('2026-11-14 06:00:00', 'Asia/Manila'));
         $this->event = Event::create([
             'name' => 'Assembly', 'description' => 'Test', 'location' => 'Hall',
@@ -48,6 +49,12 @@ class OfflineScanSyncTest extends TestCase
     private function syncAt(string $time): void
     {
         Carbon::setTestNow(Carbon::parse("2026-11-14 {$time}", 'Asia/Manila'));
+    }
+
+    /** Same as syncAt, on another day. */
+    private function syncOn(string $date, string $time): void
+    {
+        Carbon::setTestNow(Carbon::parse("{$date} {$time}", 'Asia/Manila'));
     }
 
     private function scanIn(?string $scannedAt = null, $user = null)
@@ -87,71 +94,71 @@ class OfflineScanSyncTest extends TestCase
 
     public function test_a_scan_taken_inside_the_window_is_accepted_even_when_it_arrives_after_the_window_closed(): void
     {
-        $this->syncAt('09:30');
+        $this->syncOn('2026-11-15', '00:30');   // the day is over by the time the phone has signal
 
-        $this->scanIn('2026-11-14T08:55:00+08:00')->assertSuccessful()->assertJsonPath('message', 'Time-in successful!');
+        $this->scanIn('2026-11-14T22:50:00+08:00')->assertSuccessful()->assertJsonPath('message', 'Time-in successful!');
     }
 
     public function test_the_time_recorded_is_the_time_of_the_scan_not_the_time_of_the_sync(): void
     {
-        $this->syncAt('09:30');
+        $this->syncOn('2026-11-15', '00:30');
 
-        $this->scanIn('2026-11-14T08:55:00+08:00')->assertSuccessful();
+        $this->scanIn('2026-11-14T22:50:00+08:00')->assertSuccessful();
 
-        $this->assertSame('2026-11-14 08:55:00', $this->stored('time_in'));
+        $this->assertSame('2026-11-14 22:50:00', $this->stored('time_in'));
         $this->assertSame('Incomplete', $this->row()->status);
     }
 
     public function test_the_same_late_arrival_without_a_scan_time_is_still_refused(): void
     {
-        $this->syncAt('09:30');
+        $this->syncOn('2026-11-15', '00:30');
 
-        $this->scanIn()->assertStatus(403)->assertJsonPath('message', 'Sign-in window has closed. It closed at 9:00 AM.');
+        $this->scanIn()->assertStatus(403)->assertJsonPath('message', 'This event has already ended.');
         $this->assertNull($this->stored('time_in'));
     }
 
     public function test_a_scan_taken_after_the_window_closed_is_refused_even_if_it_arrives_much_later(): void
     {
-        $this->syncAt('09:30');
+        $this->syncOn('2026-11-15', '09:30');
 
-        $this->scanIn('2026-11-14T09:10:00+08:00')->assertStatus(403)->assertJsonPath('message', 'Sign-in window has closed. It closed at 9:00 AM.');
+        $this->scanIn('2026-11-15T00:10:00+08:00')->assertStatus(403)->assertJsonPath('message', 'This event has already ended.');
         $this->assertNull($this->stored('time_in'));
     }
 
     public function test_a_scan_taken_before_the_window_opened_is_refused(): void
     {
-        $this->syncAt('08:00');
+        $this->syncAt('10:00');
 
-        $this->scanIn('2026-11-14T06:30:00+08:00')->assertStatus(403)->assertJsonPath('message', 'Sign-in is not open yet. It opens at 7:00 AM.');
+        $this->scanIn('2026-11-14T08:30:00+08:00')->assertStatus(403)->assertJsonPath('message', 'Sign-in is not open yet. It opens at 9:00 AM.');
     }
 
     public function test_a_time_out_taken_inside_the_sign_out_window_is_accepted_when_synced_after_it_closed(): void
     {
         $this->syncAt('11:30');
-        $this->scanIn('2026-11-14T08:50:00+08:00')->assertSuccessful();
-        $this->syncAt('12:40');
+        $this->scanIn('2026-11-14T09:50:00+08:00')->assertSuccessful();
+        $this->syncOn('2026-11-15', '00:40');
 
-        $this->scanOut('2026-11-14T11:45:00+08:00')->assertSuccessful()->assertJsonPath('message', 'Time-out successful!');
+        $this->scanOut('2026-11-14T23:45:00+08:00')->assertSuccessful()->assertJsonPath('message', 'Time-out successful!');
 
-        $this->assertSame('2026-11-14 11:45:00', $this->stored('time_out'));
+        $this->assertSame('2026-11-14 23:45:00', $this->stored('time_out'));
         $this->assertSame('Complete', $this->row()->status);
     }
 
     public function test_a_time_out_taken_after_the_sign_out_window_is_refused(): void
     {
-        $this->syncAt('12:40');
+        $this->syncOn('2026-11-15', '00:40');
 
-        $this->scanOut('2026-11-14T12:20:00+08:00')->assertStatus(403)->assertJsonPath('message', 'Sign-out window has closed. It closed at 12:00 PM.');
+        $this->scanOut('2026-11-15T00:20:00+08:00')->assertStatus(403)->assertJsonPath('message', 'This event has already ended.');
     }
 
     public function test_a_scan_time_in_another_timezone_is_read_correctly(): void
     {
         $this->syncAt('09:30');
 
-        // 00:55 UTC is 08:55 in Manila.
-        $this->scanIn('2026-11-14T00:55:00Z')->assertSuccessful();
+        // 01:15 UTC is 09:15 in Manila.
+        $this->scanIn('2026-11-14T01:15:00Z')->assertSuccessful();
 
-        $this->assertSame('2026-11-14 08:55:00', $this->stored('time_in'));
+        $this->assertSame('2026-11-14 09:15:00', $this->stored('time_in'));
     }
 
     // ---------------------------------------------------------------- the scan time is only believed within limits
@@ -167,11 +174,11 @@ class OfflineScanSyncTest extends TestCase
 
     public function test_a_few_minutes_of_clock_difference_are_tolerated_and_never_recorded_in_the_future(): void
     {
-        $this->syncAt('08:00');
+        $this->syncAt('09:00');
 
-        $this->scanIn('2026-11-14T08:03:00+08:00')->assertSuccessful();
+        $this->scanIn('2026-11-14T09:03:00+08:00')->assertSuccessful();
 
-        $this->assertSame('2026-11-14 08:00:00', $this->stored('time_in'));
+        $this->assertSame('2026-11-14 09:00:00', $this->stored('time_in'));
     }
 
     public function test_a_scan_older_than_72_hours_is_refused(): void
@@ -202,12 +209,13 @@ class OfflineScanSyncTest extends TestCase
 
     public function test_a_replay_of_a_scan_that_already_landed_says_so_with_a_code_the_phone_can_read(): void
     {
-        $this->syncAt('08:00');
+        $this->syncAt('09:30');
         $this->scanIn()->assertSuccessful();
 
-        $this->scanIn('2026-11-14T07:59:00+08:00')->assertStatus(400)
+        $this->scanIn('2026-11-14T09:29:00+08:00')->assertStatus(400)
             ->assertJsonPath('message', 'Member already signed in.')->assertJsonPath('code', 'already_recorded');
-        $this->scanOut()->assertStatus(403); // not yet open; unrelated, just proves sign-out has its own check
+        $this->syncAt('08:30');
+        $this->scanOut()->assertStatus(403); // before the event starts; unrelated, just proves sign-out has its own check
     }
 
     public function test_an_already_signed_out_replay_carries_the_same_code(): void
@@ -222,19 +230,19 @@ class OfflineScanSyncTest extends TestCase
     {
         $this->syncAt('09:30');
 
-        $this->scanIn('2026-11-14T08:55:00+08:00')->assertSuccessful();
+        $this->scanIn('2026-11-14T09:10:00+08:00')->assertSuccessful();
 
         $log = ActivityLog::where('action', 'Time In')->latest('id')->first();
-        $this->assertStringContainsString('(scanned offline at 8:55 AM, synced 9:30 AM)', $log->description);
+        $this->assertStringContainsString('(scanned offline at 9:10 AM, synced 9:30 AM)', $log->description);
         $this->assertSame($this->staff->user_code, $log->user_code);
     }
 
     public function test_a_normal_online_scan_has_no_offline_note_in_the_log(): void
     {
-        $this->syncAt('08:00');
+        $this->syncAt('09:30');
 
         $this->scanIn()->assertSuccessful();
-        $this->scanIn('2026-11-14T07:59:30+08:00'); // refused as a duplicate, never logged twice
+        $this->scanIn('2026-11-14T09:29:30+08:00'); // refused as a duplicate, never logged twice
 
         $descriptions = ActivityLog::where('action', 'Time In')->pluck('description')->all();
         $this->assertCount(1, $descriptions);

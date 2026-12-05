@@ -16,6 +16,8 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
+use App\Support\ChartCanvas;
+use App\Support\ReportChartCards;
 use PhpOffice\PhpWord\PhpWord;
 use PhpOffice\PhpWord\Settings as PhpWordSettings;
 
@@ -614,7 +616,7 @@ class ReportController extends Controller
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 
-        $payload = $this->buildExportPayload($request);
+        $payload = $this->buildExportPayload($request, true);
         $payload['htmlMode'] = true;
         // The Generate Report drawer's live preview asks for the same page with preview=1 -- that is not a printout.
         if (!$request->boolean('preview')) {
@@ -630,7 +632,7 @@ class ReportController extends Controller
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 
-        $payload = $this->buildExportPayload($request);
+        $payload = $this->buildExportPayload($request, true);
         $this->recordGeneration($request, $payload, 'pdf');
 
         $pdf = Pdf::loadView('reports.export', $payload)->setPaper('a4', 'portrait');
@@ -694,7 +696,7 @@ class ReportController extends Controller
         // on so every string is written as safe XML.
         PhpWordSettings::setOutputEscapingEnabled(true);
 
-        $payload = $this->buildExportPayload($request);
+        $payload = $this->buildExportPayload($request, true);
         $this->recordGeneration($request, $payload, 'word');
         $phpWord = $this->buildWordDocument($payload);
 
@@ -713,7 +715,7 @@ class ReportController extends Controller
      * on-screen letterhead, just hardcoded to English since there is no
      * language switcher on this code path.
      */
-    private function buildExportPayload(Request $request): array
+    private function buildExportPayload(Request $request, bool $withCharts = false, bool $withPrevious = false): array
     {
         $type = in_array($request->query('type'), ['attendance', 'membership', 'budget', 'inventory'], true)
             ? $request->query('type')
@@ -751,6 +753,18 @@ class ReportController extends Controller
             default => $this->buildAttendanceData($request),
         };
 
+        // The "over time" chart draws the period just before this one as a dashed line (the downloads did not carry it).
+        if (($withCharts || $withPrevious) && in_array($type, ['attendance', 'budget'], true)) {
+            try {
+                $data['previous'] = $this->previousPeriod(
+                    $request,
+                    fn ($r) => $type === 'budget' ? $this->buildBudgetData($r) : $this->buildAttendanceData($r)
+                );
+            } catch (\Throwable $e) {
+                $data['previous'] = null;
+            }
+        }
+
         $printedOn = now()->format('F j, Y');
 
         return [
@@ -767,6 +781,8 @@ class ReportController extends Controller
                 ? $this->buildReportMessage($type, $titles[$type], $data, $sections, $this->buildScopeText($type, $request), $printedOn)
                 : [],
             'data' => $data,
+            // The dial / donut / bar cards (only the PDF, print and Word pages draw them).
+            'chartRows' => $withCharts ? ReportChartCards::build($type, $data) : [],
         ];
     }
 
@@ -1017,18 +1033,13 @@ class ReportController extends Controller
                     ]);
                 }
 
-                // "Events per Month" (2/3) and "Overall Attendance" (1/3) side by side, like the PDF.
+                // "Events per Month" on its own row, then the dial and donut cards, like the printed page.
                 if ($show('charts')) {
-                    $this->addCardRow($section, [
-                        [66, function ($cell, $inner) use ($data) {
-                            $this->addCardHeading($cell, 'Events per Month', 'What events usually happen, and when — across all years in range.');
-                            $this->addVerticalBarChart($cell, $data['per_month'], 'events', 'month', '4FBEB0', $inner);
-                        }],
-                        [34, function ($cell, $inner) use ($s) {
-                            $this->addCardHeading($cell, 'Overall Attendance');
-                            $this->addProgressSummary($cell, (float) $s['attendance_percentage'], $s['total_attended'] . ' of ' . $s['total_eligible'] . ' eligible residents', '4FBEB0', $inner);
-                        }],
-                    ]);
+                    $this->addCardRow($section, [[100, function ($cell, $inner) use ($data) {
+                        $this->addCardHeading($cell, 'Events per Month', 'What events usually happen, and when — across all years in range.');
+                        $this->addVerticalBarChart($cell, $data['per_month'], 'events', 'month', '4FBEB0', $inner);
+                    }]]);
+                    $this->addChartRows($section, $payload['chartRows'] ?? []);
                 }
 
                 if ($show('age')) {
@@ -1096,6 +1107,7 @@ class ReportController extends Controller
                         [(string) $s['total_memberships'], 'Total Memberships', '456F68'],
                         [(string) $s['total_assignments'], 'Total Enrolled Residents', 'C6953C'],
                     ]);
+                    $this->addChartRows($section, $payload['chartRows'] ?? []);
                 }
 
                 if ($show('memberships')) {
@@ -1128,6 +1140,7 @@ class ReportController extends Controller
                         [(string) $s['events_near_limit'], 'Events Near Limit (90%+)', '8C6A2B'],
                         [(string) $s['total_expense_entries'], 'Expense Entries', '33504B'],
                     ]);
+                    $this->addChartRows($section, $payload['chartRows'] ?? []);
                 }
 
                 if ($show('overBudget')) {
@@ -1203,24 +1216,12 @@ class ReportController extends Controller
                     $this->addStatTiles($section, [
                         [(string) $s['total_items'], 'Total Inventory Items', '456F68'],
                         [(string) $s['total_quantity'], 'Total Quantity', 'C6953C'],
+                        [(string) ($s['lost_units'] ?? 0), 'Lost Units', '9085E9'],
                     ]);
                 }
 
                 if ($show('condition')) {
-                    $this->addCardRow($section, [[100, function ($cell, $inner) use ($data) {
-                        $this->addCardHeading($cell, 'By Condition');
-                        $run = $cell->addTextRun(['spaceAfter' => 0, 'spaceBefore' => 40]);
-                        $any = false;
-                        foreach ($data['by_condition'] as $c) {
-                            $any = true;
-                            [$bg, $fg] = $this->conditionColors($c['condition']);
-                            $run->addText(' ' . $c['condition'] . ': ' . $c['count'] . ' items (' . $c['quantity'] . ' units) ', ['size' => 8.5, 'bold' => true, 'color' => $fg, 'bgColor' => $bg]);
-                            $run->addText('   ', ['size' => 8.5]);
-                        }
-                        if (!$any) {
-                            $this->addEmptyNote($cell, 'No items found.');
-                        }
-                    }]]);
+                    $this->addChartRows($section, $payload['chartRows'] ?? []);
                 }
 
                 if ($show('items')) {
@@ -1272,7 +1273,7 @@ class ReportController extends Controller
             $sig->addCell(700)->addText('', ['size' => 2], ['spaceAfter' => 0]);
         }
         $section->addText(
-            'Generated via Piao Connect — Barangay Information Management System · ' . $payload['printedOn'],
+            'Generated via Piao Connect — Barangay Event Management System · ' . $payload['printedOn'],
             ['size' => 7.5, 'color' => '999999'],
             ['alignment' => 'center', 'spaceBefore' => 160]
         );
@@ -1294,7 +1295,7 @@ class ReportController extends Controller
     }
 
     /** Border + fill for a framed card cell (the PDF's .card / .mini-cell). */
-    private function frameStyle(string $border = 'DDD5CA', string $bg = 'FFFFFF'): array
+    private function frameStyle(string $border = 'D9DEE5', string $bg = 'FFFFFF'): array
     {
         return [
             'bgColor' => $bg,
@@ -1343,7 +1344,7 @@ class ReportController extends Controller
         $title->addCell($W - 6300, ['valign' => 'bottom'])->addText($payload['filterSummary'], $muted, ['alignment' => 'right', 'spaceAfter' => 20]);
 
         // Thin rule + breathing room.
-        $section->addText('', ['size' => 2], ['spaceAfter' => 120, 'borderBottomSize' => 6, 'borderBottomColor' => 'DDD5CA']);
+        $section->addText('', ['size' => 2], ['spaceAfter' => 120, 'borderBottomSize' => 6, 'borderBottomColor' => 'D9DEE5']);
     }
 
     /** "I. MESSAGE" (justified, first-line indented paragraphs) followed by the "II. REPORT DETAILS" heading. */
@@ -1372,9 +1373,9 @@ class ReportController extends Controller
         $phpWord->addFontStyle('ReportFooterRight', ['size' => 8, 'color' => '999999'], ['alignment' => 'right', 'spaceBefore' => 40, 'spaceAfter' => 0]);
         $table = $footer->addTable($this->noBorderTableStyle(['width' => self::WORD_WIDTH, 'unit' => 'dxa', 'layout' => 'fixed']));
         $table->addRow(null, ['cantSplit' => true]);
-        $rule = ['borderTopSize' => 6, 'borderTopColor' => 'DDD5CA'];
+        $rule = ['borderTopSize' => 6, 'borderTopColor' => 'D9DEE5'];
         $font = ['size' => 8, 'color' => '999999'];
-        $table->addCell(7600, $rule)->addText('Barangay Piao · Piao Connect — Barangay Information Management System', $font, ['spaceBefore' => 40, 'spaceAfter' => 0]);
+        $table->addCell(7600, $rule)->addText('Barangay Piao · Piao Connect — Barangay Event Management System', $font, ['spaceBefore' => 40, 'spaceAfter' => 0]);
         $run = $table->addCell(self::WORD_WIDTH - 7600, $rule)->addTextRun('ReportFooterRight');
         $run->addText('Page ', $font);
         $run->addField('PAGE', [], [], null, $font);
@@ -1383,6 +1384,153 @@ class ReportController extends Controller
     }
 
     /** Colored stat tiles in one row -- the PDF's .stat-box strip. */
+    /** The dial / donut / bar cards (see ReportChartCards), one framed row after another. */
+    private function addChartRows($section, array $rows): void
+    {
+        foreach ($rows as $row) {
+            $cards = [];
+            foreach ($row['cards'] as $card) {
+                $cards[] = [(float) ($card['span'] ?? 1), function ($cell, $inner) use ($card) {
+                    $this->fillChartCard($cell, $card, $inner);
+                }];
+            }
+            $this->addCardRow($section, $cards);
+        }
+    }
+
+    private function fillChartCard($cell, array $card, int $inner): void
+    {
+        $this->addCardHeading($cell, $card['title'], $card['desc'] ?? null);
+        if (!empty($card['empty'])) {
+            $this->addEmptyNote($cell, $card['empty']);
+
+            return;
+        }
+
+        $center = ['alignment' => 'center', 'spaceAfter' => 0];
+        $kind = $card['kind'];
+        if ($kind === 'line') {
+            if (!empty($card['art'])) {
+                $wPt = max(200, (int) floor($inner / 20) - 6);
+                $cell->addTextRun(['alignment' => 'center', 'spaceAfter' => 40])->addImage($card['art']->toPng(1.25), ['width' => $wPt, 'height' => (int) round($wPt * 300 / 920)]);
+            }
+            if (!empty($card['note'])) {
+                $cell->addText($card['note'], ['italic' => true, 'size' => 8, 'color' => '8A8F8F'], ['spaceAfter' => 0]);
+            }
+
+            return;
+        }
+        if ($kind === 'rank') {
+            $this->fillRankCard($cell, $card, $inner);
+
+            return;
+        }
+        if ($kind === 'gauge' || $kind === 'donut') {
+            // The number sits inside the ring picture itself.
+            if (!empty($card['art'])) {
+                $cell->addTextRun(['alignment' => 'center', 'spaceAfter' => 0, 'keepNext' => true])->addImage($card['art']->toPng(2), ['width' => 104, 'height' => (int) round(104 * ($card['art']->h / $card['art']->w))]);
+            }
+            if ($kind === 'gauge') {
+                $cell->addText($card['sub'], ['size' => 8, 'color' => '8A8F8F'], ['alignment' => 'center', 'spaceAfter' => 80]);
+                $run = $cell->addTextRun(['alignment' => 'center', 'spaceAfter' => 0]);
+                foreach ($card['stats'] as $i => [$label, $value, $hex]) {
+                    if ($i > 0) {
+                        $run->addText('      ');
+                    }
+                    $run->addText($value . ' ', ['bold' => true, 'size' => 10, 'color' => strtoupper($hex)]);
+                    $run->addText($label, ['size' => 8, 'color' => '8A8F8F']);
+                }
+
+                return;
+            }
+            $cell->addText('', ['size' => 4], ['spaceAfter' => 40]);
+            foreach ($card['legend'] as [$label, $value, $hex, $share]) {
+                $run = $cell->addTextRun(['spaceAfter' => 20, 'tabs' => [new \PhpOffice\PhpWord\Style\Tab('right', $inner)]]);
+                $run->addText('● ', ['size' => 9, 'color' => strtoupper($hex)]);
+                $run->addText(mb_strimwidth((string) $label, 0, 24, '…'), ['size' => 8.5, 'color' => '333333']);
+                $run->addText("\t" . $value . '  ' . $share, ['size' => 8.5, 'bold' => true, 'color' => '1A1A1A']);
+            }
+
+            return;
+        }
+
+        // bars / paired: a label and its number on one line, then a rounded meter under it.
+        $rows = $kind === 'paired' ? $card['paired'] : $card['bars'];
+        $barPt = max(40, (int) floor($inner / 20));
+        foreach ($rows as $b) {
+            $over = $kind === 'paired' && !empty($b[4]);
+            $run = $cell->addTextRun(['spaceAfter' => 0, 'spaceBefore' => 60, 'tabs' => [new \PhpOffice\PhpWord\Style\Tab('right', $inner)]]);
+            if ($kind === 'paired') {
+                $run->addText(mb_strimwidth((string) $b[0], 0, 34, '…'), ['size' => 8.5, 'color' => '333333']);
+                $run->addText("\t" . $b[1], ['size' => 7.5, 'color' => $over ? 'D9654F' : '667777']);
+            } else {
+                $run->addText(mb_strimwidth((string) $b[0], 0, 30, '…'), ['size' => 8.5, 'color' => '333333']);
+                $run->addText("\t" . $b[1], ['size' => 8.5, 'bold' => true, 'color' => '1A1A1A']);
+            }
+            $cell->addTextRun(['spaceAfter' => 20])->addImage($this->pngPill((float) $b[3], $barPt * 3, 18, (string) $b[2]), ['width' => $barPt, 'height' => 6]);
+        }
+    }
+
+    /** Edge borders for one tile that spans several cells (image | text | rank). */
+    private function tileEdge(string $pos): array
+    {
+        $b = 'D9DEE5';
+        $st = [
+            'bgColor' => 'FFFFFF', 'valign' => 'center',
+            'borderTopSize' => 6, 'borderTopColor' => $b,
+            'borderBottomSize' => 6, 'borderBottomColor' => $b,
+        ];
+        if ($pos === 'first') {
+            $st['borderLeftSize'] = 6;
+            $st['borderLeftColor'] = $b;
+        }
+        if ($pos === 'last') {
+            $st['borderRightSize'] = 6;
+            $st['borderRightColor'] = $b;
+        }
+
+        return $st;
+    }
+
+    /** The best / lowest event tiles: a small ring with the rate inside, the name, who came, the date and #n. */
+    private function fillRankCard($cell, array $card, int $inner): void
+    {
+        $gap = 120;
+        $tileW = (int) floor(($inner - $gap) / 2);
+        $imgW = 640;
+        $rankW = 480;
+        $textW = max(900, $tileW - $imgW - $rankW);
+        $tileW = $imgW + $textW + $rankW;
+
+        foreach ($card['lists'] as $list) {
+            $cell->addText(strtoupper((string) $list['label']), ['bold' => true, 'size' => 8, 'color' => '6B7280', 'spacing' => 10], ['spaceBefore' => 80, 'spaceAfter' => 40, 'keepNext' => true]);
+            $table = $cell->addTable($this->noBorderTableStyle([
+                'width' => 2 * $tileW + $gap, 'unit' => 'dxa', 'layout' => 'fixed',
+                'cellMarginTop' => 50, 'cellMarginBottom' => 50, 'cellMarginLeft' => 70, 'cellMarginRight' => 70,
+            ]));
+            foreach (array_chunk($list['items'], 2) as $pair) {
+                $table->addRow(null, ['cantSplit' => true]);
+                foreach ($pair as $j => $it) {
+                    if ($j > 0) {
+                        $table->addCell($gap)->addText('', ['size' => 2], ['spaceAfter' => 0]);
+                    }
+                    $c1 = $table->addCell($imgW, $this->tileEdge('first'));
+                    $c1->addTextRun(['alignment' => 'center', 'spaceAfter' => 0])->addImage($it['art']->toPng(2), ['width' => 38, 'height' => 38]);
+                    $c2 = $table->addCell($textW, $this->tileEdge('mid'));
+                    $c2->addText(mb_strimwidth((string) $it['name'], 0, 30, '…'), ['bold' => true, 'size' => 8.5, 'color' => '1F2937'], ['spaceAfter' => 0]);
+                    $c2->addText((string) $it['sub'], ['size' => 7.5, 'color' => '6B7280'], ['spaceAfter' => 0]);
+                    $c2->addText((string) $it['date'], ['size' => 7, 'color' => '8A8F8F'], ['spaceAfter' => 0]);
+                    $c3 = $table->addCell($rankW, $this->tileEdge('last'));
+                    $c3->addText('#' . $it['rank'], ['bold' => true, 'size' => 7.5, 'color' => '6B7280'], ['alignment' => 'right', 'spaceAfter' => 0]);
+                }
+                if (count($pair) === 1) {
+                    $table->addCell($gap + $tileW)->addText('', ['size' => 2], ['spaceAfter' => 0]);
+                }
+            }
+            $cell->addText('', ['size' => 3], ['spaceAfter' => 20]);
+        }
+    }
+
     private function addStatTiles($section, array $tiles): void
     {
         $gap = 90;
@@ -1397,12 +1545,17 @@ class ReportController extends Controller
             if ($i > 0) {
                 $table->addCell($gap)->addText('', ['size' => 2], ['spaceAfter' => 0]);
             }
-            $cell = $table->addCell($w, ['bgColor' => $color]);
+            $cell = $table->addCell($w, $this->frameStyle('D9DEE5', 'FFFFFF'));
+            $iconName = ReportChartCards::iconName((string) $label);
+            $icon = $iconName !== null ? ReportChartCards::icon($iconName) : null;
+            if ($icon !== null) {
+                $cell->addTextRun(['spaceAfter' => 20])->addImage($icon->toPng(3), ['width' => 14, 'height' => 14]);
+            }
             // Shrink long values (e.g. P106,420.99) so they stay inside the tile.
             $len = mb_strlen((string) $value);
             $size = $len >= 13 ? 11 : ($len >= 11 ? 13 : ($len >= 9 ? 15 : ($len >= 7 ? 17 : 19)));
-            $cell->addText($value, ['bold' => true, 'size' => $size, 'color' => 'FFFFFF'], ['spaceAfter' => 10]);
-            $cell->addText(strtoupper($label), ['bold' => true, 'size' => 7.5, 'color' => 'FFFFFF', 'spacing' => 10], ['spaceAfter' => 0]);
+            $cell->addText($value, ['bold' => true, 'size' => $size, 'color' => '111111'], ['spaceAfter' => 10]);
+            $cell->addText(strtoupper($label), ['bold' => true, 'size' => 7.5, 'color' => '444444', 'spacing' => 10], ['spaceAfter' => 0]);
         }
         $section->addTextBreak(1, ['size' => 5]);
     }
@@ -1541,7 +1694,8 @@ class ReportController extends Controller
             'width' => $cw * 2 + $gap, 'unit' => 'dxa', 'layout' => 'fixed',
             'cellMarginTop' => 100, 'cellMarginBottom' => 100, 'cellMarginLeft' => $margin, 'cellMarginRight' => $margin,
         ]));
-        $rows = $items->chunk(2);
+        // chunk() keeps the original keys, so a later pair would have keys 2,3 (not 0,1) and its cards would come out empty.
+        $rows = $items->chunk(2)->map(fn ($pair) => $pair->values());
         foreach ($rows as $ri => $pair) {
             if ($ri > 0) {
                 $table->addRow(90, ['exactHeight' => true, 'cantSplit' => true]);
@@ -1670,9 +1824,10 @@ class ReportController extends Controller
         $container->addText($caption, ['size' => 8.5, 'color' => '8A8F8F'], $center);
     }
 
+    /** Pictures are drawn by ChartCanvas (pure PHP), so this never depends on GD or any other PHP extension. */
     private function canDrawImages(): bool
     {
-        return function_exists('imagecreatetruecolor') && function_exists('imagepng') && function_exists('imagecopyresampled');
+        return true;
     }
 
     /** @return array{0:int,1:int,2:int} */
@@ -1681,82 +1836,33 @@ class ReportController extends Controller
         return [hexdec(substr($hex, 0, 2)), hexdec(substr($hex, 2, 2)), hexdec(substr($hex, 4, 2))];
     }
 
-    /** Filled rectangle with rounded top corners (supersampled canvas coordinates). */
-    private function gdRoundedTop($im, float $x0, float $y0, float $x1, float $y1, float $r, $col): void
-    {
-        $r = min($r, ($x1 - $x0) / 2, $y1 - $y0);
-        imagefilledrectangle($im, (int) round($x0), (int) round($y0 + $r), (int) round($x1), (int) round($y1), $col);
-        imagefilledrectangle($im, (int) round($x0 + $r), (int) round($y0), (int) round($x1 - $r), (int) round($y0 + $r), $col);
-        imagefilledellipse($im, (int) round($x0 + $r), (int) round($y0 + $r), (int) round($r * 2), (int) round($r * 2), $col);
-        imagefilledellipse($im, (int) round($x1 - $r), (int) round($y0 + $r), (int) round($r * 2), (int) round($r * 2), $col);
-    }
-
     /** Bar-chart PNG (rounded bars on a faint grid) -- returns raw PNG bytes. */
-    private function pngBars(array $values, string $hex, int $wPx, int $hPx): ?string
+    private function pngBars(array $values, string $hex, int $wPx, int $hPx): string
     {
-        $s = 2;
-        $W = $wPx * $s;
-        $H = $hPx * $s;
-        $im = imagecreatetruecolor($W, $H);
-        imagefill($im, 0, 0, imagecolorallocate($im, 255, 255, 255));
-        [$r, $g, $b] = $this->hexRgb($hex);
-        $col = imagecolorallocate($im, $r, $g, $b);
-        $grid = imagecolorallocate($im, 238, 242, 242);
-        $base = $H - 2 * $s;
-        $usable = $H - 8 * $s;
+        $c = new ChartCanvas($wPx, $hPx);
+        $base = $hPx - 2;
+        $usable = $hPx - 8;
         foreach ([0.25, 0.5, 0.75, 1.0] as $f) {
-            $y = (int) ($base - $usable * $f);
-            imageline($im, 0, $y, $W, $y, $grid);
+            $y = $base - $usable * $f;
+            $c->line([[0, $y], [$wPx, $y]], 'EEF2F2', 1);
         }
-        imagefilledrectangle($im, 0, $base, $W, $base + $s, imagecolorallocate($im, 221, 213, 202));
+        $c->line([[0, $base + 1], [$wPx, $base + 1]], 'D9DEE5', 1.5);
         $n = max(1, count($values));
-        $colW = $W / $n;
+        $colW = $wPx / $n;
         $barW = $colW * 0.62;
-        $max = max(1.0, max($values));
-        foreach ($values as $i => $v) {
-            $h = $v > 0 ? max(6 * $s, ($v / $max) * $usable) : 2 * $s;
-            $x0 = $i * $colW + ($colW - $barW) / 2;
-            $this->gdRoundedTop($im, $x0, $base - $h, $x0 + $barW, $base, 5 * $s, $col);
+        $max = max(1.0, (float) max($values ?: [0]));
+        foreach (array_values($values) as $i => $v) {
+            $h = $v > 0 ? max(6.0, ($v / $max) * $usable) : 2.0;
+            $c->roundTopBar($i * $colW + ($colW - $barW) / 2, $base - $h, $barW, $h, 5, $hex);
         }
-        $out = imagecreatetruecolor($wPx, $hPx);
-        imagecopyresampled($out, $im, 0, 0, 0, 0, $wPx, $hPx, $W, $H);
-        ob_start();
-        imagepng($out);
-        $png = ob_get_clean();
 
-        return $png !== false && $png !== '' ? $png : null;
+        return $c->toPng(1);
     }
 
     /** Rounded progress "pill" PNG: grey track with a colored fill to $pct percent. */
-    private function pngPill(float $pct, int $wPx, int $hPx, string $hex): ?string
+    private function pngPill(float $pct, int $wPx, int $hPx, string $hex): string
     {
-        $s = 2;
-        $W = $wPx * $s;
-        $H = $hPx * $s;
-        $im = imagecreatetruecolor($W, $H);
-        imagefill($im, 0, 0, imagecolorallocate($im, 255, 255, 255));
-        $round = function ($w, $color) use ($im, $H) {
-            $r = $H / 2;
-            if ($w < $H) {
-                $w = $H;
-            }
-            imagefilledellipse($im, (int) $r, (int) $r, $H, $H, $color);
-            imagefilledellipse($im, (int) ($w - $r), (int) $r, $H, $H, $color);
-            imagefilledrectangle($im, (int) $r, 0, (int) ($w - $r), $H - 1, $color);
-        };
-        $round($W, imagecolorallocate($im, 238, 242, 242));
-        $pct = max(0.0, min(100.0, $pct));
-        if ($pct > 0) {
-            [$r, $g, $b] = $this->hexRgb($hex);
-            $round($W * $pct / 100, imagecolorallocate($im, $r, $g, $b));
-        }
-        $out = imagecreatetruecolor($wPx, $hPx);
-        imagecopyresampled($out, $im, 0, 0, 0, 0, $wPx, $hPx, $W, $H);
-        ob_start();
-        imagepng($out);
-        $png = ob_get_clean();
-
-        return $png !== false && $png !== '' ? $png : null;
+        return ReportChartCards::pillArt($pct, $wPx, $hPx, $hex)->toPng(1.5);
     }
 
     /**
@@ -1883,7 +1989,7 @@ class ReportController extends Controller
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 
-        $payload = $this->buildExportPayload($request);
+        $payload = $this->buildExportPayload($request, false, true);
         $this->recordGeneration($request, $payload, 'csv');
         $table = $this->buildTabularExport($payload);
 
@@ -1901,45 +2007,127 @@ class ReportController extends Controller
                 'columns' => $table['columns'],
                 'rows' => $table['rows'],
                 'totals' => $table['totals'],
+                'sheets' => $table['sheets'],
             ]);
         }
+
+        // Plain CSV holds one table: the main one, or the first sheet when the main table was switched off.
+        $first = $table['columns'] ? $table : (collect($table['sheets'])->first() ?? $table);
 
         return \App\Support\CsvReport::stream(
             $payload['reportTitle'],
             $payload['filterSummary'],
-            array_column($table['columns'], 'label'),
-            $table['rows']
+            array_column($first['columns'], 'label'),
+            $first['rows']
         );
     }
 
     /**
-     * The one table each report type exports, plus the headline tiles, the
-     * details grid and a totals row. Column formats: text, int, money,
-     * percent, rating. A column with 'sum' => true is added up in the totals row.
+     * What the Excel download holds. The headline tiles and details follow the "summary" option; every other
+     * option adds the sheet (or the table) it stands for, so the workbook carries the same reports and analytics
+     * as the PDF, drawn from the same filtered data. A figure is written once: the details grid never repeats a
+     * tile, a ranking is a column of the event table instead of a second list, and totals appear on the sheet they
+     * belong to. Column formats: text, int, money, percent, rating. A column with 'sum' => true is added up in the
+     * totals row.
      *
-     * @return array{columns: array, rows: array, totals: array, tiles: array, details: array}
+     * @return array{columns: array, rows: array, totals: array, tiles: array, details: array, sheets: array}
      */
     private function buildTabularExport(array $payload): array
     {
         $type = $payload['type'];
         $data = $payload['data'];
         $s = $data['summary'] ?? [];
+        $sections = $payload['sections'] ?? null;
+        $show = fn (string $key) => $sections === null || in_array($key, $sections, true);
         $col = fn (string $label, string $format = 'text', bool $sum = false) => ['label' => $label, 'format' => $format, 'sum' => $sum];
         $detail = fn (string $label, $value) => ['label' => $label, 'value' => (string) $value];
         $scope = $payload['filterSummary'] ?? '';
+        $share = fn ($part, $whole) => $whole > 0 ? round($part / $whole * 100, 1) : 0.0;
+        $totalsFor = function (array $columns, array $rows) {
+            $totals = [];
+            foreach ($columns as $idx => $c) {
+                if ($idx === 0) {
+                    $totals[] = 'TOTAL';
+                } elseif ($c['sum']) {
+                    $totals[] = round(collect($rows)->sum(fn ($r) => is_numeric($r[$idx] ?? null) ? (float) $r[$idx] : 0), 2);
+                } else {
+                    $totals[] = null;
+                }
+            }
+
+            return $totals;
+        };
+        // One extra sheet: name, heading, a one-line note, its table and a totals row.
+        $sheet = fn (string $name, string $title, string $note, array $columns, array $rows, bool $withTotals = true) => [
+            'name' => $name, 'title' => $title, 'note' => $note, 'columns' => $columns, 'rows' => $rows,
+            'totals' => $withTotals && $rows ? $totalsFor($columns, $rows) : [],
+        ];
+        // Over-time sheet: this period next to the one before it (same step, same position), like the line chart.
+        $trendSheet = function (string $name, string $title, string $note, array $trend, ?array $previous, array $metrics) use ($col, $sheet) {
+            $points = array_values($trend['points'] ?? []);
+            if (count($points) < 2) {
+                return null;
+            }
+            $prevPts = array_values($previous['trend']['points'] ?? []);
+            $columns = [$col('Period')];
+            foreach ($metrics as [$label, $key, $format, $sum]) {
+                $columns[] = $col($label, $format, $sum);
+            }
+            if ($prevPts) {
+                $columns[] = $col('Previous period');
+                foreach ($metrics as [$label, $key, $format, $sum]) {
+                    if ($key !== 'rate') {
+                        $columns[] = $col("Previous {$label}", $format, $sum);
+                    }
+                }
+            }
+            $rows = [];
+            foreach ($points as $i => $pt) {
+                $row = [$pt['full'] ?? $pt['label'] ?? ''];
+                foreach ($metrics as [$label, $key]) {
+                    $row[] = $pt[$key] ?? 0;
+                }
+                if ($prevPts) {
+                    $row[] = isset($prevPts[$i]) ? ($prevPts[$i]['full'] ?? $prevPts[$i]['label'] ?? '') : null;
+                    foreach ($metrics as [$label, $key]) {
+                        if ($key !== 'rate') {
+                            $row[] = isset($prevPts[$i]) ? ($prevPts[$i][$key] ?? 0) : null;
+                        }
+                    }
+                }
+                $rows[] = $row;
+            }
+
+            return $sheet($name, $title, $note, $columns, $rows);
+        };
+
+        $columns = [];
         $rows = [];
+        $tiles = [];
+        $details = [];
+        $sheets = [];
+        $showMain = false;
 
         if ($type === 'attendance') {
+            $showMain = $show('events');
             $columns = [
                 $col('Event'), $col('Date'), $col('Start'), $col('End'), $col('Location'), $col('Status'), $col('Memberships'),
                 $col('Registered', 'int', true), $col('Present', 'int', true), $col('Absent', 'int', true), $col('Attendance %', 'percent'),
-                $col('Average rating', 'rating'), $col('Approved budget', 'money', true), $col('Expenses', 'money', true),
+                $col('Ranking'), $col('Average rating', 'rating'), $col('Approved budget', 'money', true), $col('Expenses', 'money', true),
             ];
+            // Ranking: finished events with registered residents, best attendance rate first (ties: bigger turnout).
+            $ranked = collect($data['per_event'])->filter(fn ($e) => ($e['status'] ?? '') === 'Past' && (int) $e['eligible'] > 0)
+                ->sort(fn ($a, $b) => [(float) $b['percentage'], (int) $b['attended']] <=> [(float) $a['percentage'], (int) $a['attended']])
+                ->values();
+            $rankOf = [];
+            foreach ($ranked as $i => $e) {
+                $rankOf[$e['id']] = '#' . ($i + 1) . ' of ' . $ranked->count();
+            }
             foreach ($data['per_event'] as $e) {
                 $rows[] = [
                     $e['name'], $e['date'], $e['start_time'], $e['end_time'], $e['location'], $e['status'],
                     collect($e['memberships'])->implode('; '), $e['eligible'], $e['attended'], $e['absent'], $e['percentage'],
-                    $e['average_rating'], $e['approved_budget'], $e['total_expenses'],
+                    $rankOf[$e['id']] ?? null, $e['average_rating'], $e['approved_budget'], $e['total_expenses'],
                 ];
             }
             $tiles = [
@@ -1950,30 +2138,62 @@ class ReportController extends Controller
             ];
             $details = [
                 $detail('Scope', $scope),
-                $detail('Events', ($s['total_events'] ?? 0) . ' listed'),
-                $detail('Registered', number_format((float) ($s['total_eligible'] ?? 0))),
-                $detail('Present', number_format((float) ($s['total_attended'] ?? 0))),
-                $detail('Attendance Rate', ($s['attendance_percentage'] ?? 0) . '%'),
                 $detail('Average Rating', isset($s['average_feedback_rating']) ? $s['average_feedback_rating'] . ' / 5' : 'No ratings yet'),
+                $detail('Generated', $payload['printedOn']),
             ];
+
+            if ($show('charts')) {
+                $trendSheetData = $trendSheet('Trend', 'Attendance Trend', 'How attendance moves across the period, next to the period before it.',
+                    $data['trend'] ?? [], $data['previous'] ?? null,
+                    [['Events', 'events', 'int', true], ['Registered', 'eligible', 'int', true], ['Present', 'attended', 'int', true], ['Attendance %', 'rate', 'percent', false]]);
+                if ($trendSheetData) {
+                    $sheets[] = $trendSheetData;
+                }
+                $genderTotal = collect($data['gender'] ?? [])->sum('value');
+                if ($genderTotal > 0) {
+                    $sheets[] = $sheet('Gender', 'Attendance by Gender', 'Who showed up, by gender.', [$col('Gender'), $col('Attendees', 'int', true), $col('Share %', 'percent')],
+                        collect($data['gender'])->map(fn ($g) => [$g['label'], (int) $g['value'], $share($g['value'], $genderTotal)])->all());
+                }
+                if (!empty($data['per_month'])) {
+                    $sheets[] = $sheet('Events per Month', 'Events per Month', 'How many events were held in each month of the period.', [$col('Month'), $col('Events', 'int', true)],
+                        collect($data['per_month'])->map(fn ($m) => [\Illuminate\Support\Carbon::createFromFormat('Y-m-d', $m['month'] . '-01')->format('F Y'), (int) $m['events']])->all());
+                }
+            }
+            if ($show('age')) {
+                $ageTotal = collect($data['age_breakdown'] ?? [])->sum('attended');
+                if ($ageTotal > 0) {
+                    $sheets[] = $sheet('Age Groups', 'Attendance by Age Group', 'Attendees grouped by the barangay\'s age brackets.', [$col('Age group'), $col('Age range'), $col('Attended', 'int', true), $col('Share %', 'percent')],
+                        collect($data['age_breakdown'])->map(fn ($a) => [$a['group'], $a['range'], (int) $a['attended'], $share($a['attended'], $ageTotal)])->all());
+                }
+            }
+            if ($sections !== null && in_array('records', $sections, true)) {
+                $people = [];
+                foreach ($data['per_event'] as $e) {
+                    foreach ($e['attendees'] ?? [] as $a) {
+                        $people[] = [$e['name'], $e['date'], $a['name'], $a['age'], $a['age_group'], $a['gender'], $a['contact_number'], $a['attendance'], $a['time_in'], $a['time_out']];
+                    }
+                }
+                if ($people) {
+                    $sheets[] = $sheet('Attendance Records', 'Event Attendance Records', 'Who attended each event, with their sign-in and sign-out.',
+                        [$col('Event'), $col('Event date'), $col('Resident'), $col('Age', 'int'), $col('Age group'), $col('Gender'), $col('Contact'), $col('Attendance'), $col('Time in'), $col('Time out')], $people, false);
+                }
+            }
         } elseif ($type === 'membership') {
+            $showMain = $show('memberships');
             $columns = [
-                $col('Membership'), $col('Members', 'int', true), $col('Age bracket'), $col('Civil status'), $col('Current status'), $col('Gender'),
+                $col('Membership'), $col('Members', 'int', true), $col('Share %', 'percent'), $col('Age bracket'), $col('Civil status'), $col('Current status'), $col('Gender'),
             ];
+            $memberTotal = collect($data['per_membership'])->sum('member_count');
             foreach ($data['per_membership'] as $m) {
-                $rows[] = [$m['name'], $m['member_count'], $m['eligible_age_bracket'], $m['eligible_civil_status'], $m['eligible_current_status'], $m['eligible_gender']];
+                $rows[] = [$m['name'], $m['member_count'], $share($m['member_count'], $memberTotal), $m['eligible_age_bracket'], $m['eligible_civil_status'], $m['eligible_current_status'], $m['eligible_gender']];
             }
             $tiles = [
                 ['label' => 'MEMBERSHIPS', 'value' => (int) ($s['total_memberships'] ?? 0), 'format' => 'int', 'tone' => 'sage'],
                 ['label' => 'ENROLLED RESIDENTS', 'value' => (int) ($s['total_assignments'] ?? 0), 'format' => 'int', 'tone' => 'green'],
             ];
-            $details = [
-                $detail('Scope', $scope),
-                $detail('Memberships', $s['total_memberships'] ?? 0),
-                $detail('Enrolled Residents', $s['total_assignments'] ?? 0),
-                $detail('Generated', $payload['printedOn']),
-            ];
+            $details = [$detail('Scope', $scope), $detail('Generated', $payload['printedOn'])];
         } elseif ($type === 'budget') {
+            $showMain = $show('perEvent');
             $columns = [
                 $col('Event'), $col('Date'), $col('Event status'), $col('Approved budget', 'money', true), $col('Spent', 'money', true),
                 $col('Remaining', 'money', true), $col('Over by', 'money', true), $col('Used %', 'percent'), $col('Budget status'), $col('Expense entries', 'int', true),
@@ -1981,8 +2201,10 @@ class ReportController extends Controller
             foreach ($data['per_event'] as $e) {
                 $rows[] = [$e['name'], $e['date'], $e['event_status'], $e['approved_budget'], $e['total_expenses'], $e['remaining'], $e['over_by'], $e['utilization'], $e['budget_status'], $e['expense_count']];
             }
-            foreach ($data['unbudgeted'] as $e) {
-                $rows[] = [$e['name'], $e['date'], $e['event_status'], null, $e['total_expenses'], null, null, null, 'No budget set', $e['expense_count']];
+            if ($show('noBudget')) {
+                foreach ($data['unbudgeted'] as $e) {
+                    $rows[] = [$e['name'], $e['date'], $e['event_status'], null, $e['total_expenses'], null, null, null, 'No budget set', $e['expense_count']];
+                }
             }
             $remaining = (float) ($s['total_remaining'] ?? 0);
             $tiles = [
@@ -1992,15 +2214,51 @@ class ReportController extends Controller
             ];
             $details = [
                 $detail('Scope', $scope),
-                $detail('Events', ($s['total_events'] ?? 0) . ' with a budget'),
                 $detail('Budget Used', ($s['utilization_percentage'] ?? 0) . '%'),
                 $detail('Over Budget', ($s['events_over_budget'] ?? 0) . ' event(s)'),
                 $detail('Near Limit', ($s['events_near_limit'] ?? 0) . ' event(s)'),
-                $detail('Without Budget', ($s['events_without_budget'] ?? 0) . ' event(s)'),
+                $detail('Without Budget', ($s['events_without_budget'] ?? 0) . ' event(s), ₱' . number_format((float) ($s['unbudgeted_spent'] ?? 0), 2) . ' spent'),
                 $detail('Expense Entries', $s['total_expense_entries'] ?? 0),
-                $detail('Spent Without Budget', '₱' . number_format((float) ($s['unbudgeted_spent'] ?? 0), 2)),
             ];
+
+            if ($show('summary')) {
+                $trendSheetData = $trendSheet('Spending Over Time', 'Spending Over Time', 'Expense entries, on the day each was recorded, next to the period before.',
+                    $data['trend'] ?? [], $data['previous'] ?? null, [['Amount spent', 'amount', 'money', true], ['Entries', 'entries', 'int', true]]);
+                if ($trendSheetData) {
+                    $sheets[] = $trendSheetData;
+                }
+            }
+            // These two only get a sheet of their own when the event table (which already carries them) is switched off.
+            if (!$showMain && $show('overBudget')) {
+                $over = collect($data['over_budget'] ?? [])->map(fn ($e) => [$e['name'], $e['date'], $e['approved_budget'], $e['total_expenses'], $e['over_by']])->all();
+                if ($over) {
+                    $sheets[] = $sheet('Over Budget', 'Over-Budget Events', 'Events that spent more than their approved budget.',
+                        [$col('Event'), $col('Date'), $col('Approved budget', 'money', true), $col('Spent', 'money', true), $col('Over by', 'money', true)], $over);
+                }
+            }
+            if ($show('noBudget') && !$showMain && !empty($data['unbudgeted'])) {
+                $sheets[] = $sheet('No Budget', 'Events Without an Approved Budget', 'Events that recorded spending but have no approved budget.',
+                    [$col('Event'), $col('Date'), $col('Spent', 'money', true), $col('Expense entries', 'int', true)],
+                    collect($data['unbudgeted'])->map(fn ($e) => [$e['name'], $e['date'], $e['total_expenses'], $e['expense_count']])->all());
+            }
+            if ($show('expenses')) {
+                $items = [];
+                foreach (collect($data['per_event'])->concat($data['unbudgeted'] ?? []) as $e) {
+                    foreach ($e['expenses'] ?? [] as $x) {
+                        $items[] = [$e['name'], $e['date'], $x['item'], $x['amount'], $x['notes'], $x['recorded_by'], $x['date']];
+                    }
+                }
+                if ($items) {
+                    $sheets[] = $sheet('Expenses', 'Itemized Expenses per Event', 'Every expense entry, with who recorded it.',
+                        [$col('Event'), $col('Event date'), $col('Item'), $col('Amount', 'money', true), $col('Notes'), $col('Recorded by'), $col('Date recorded')], $items);
+                }
+            }
+            if ($show('topExpenses') && !empty($data['top_expenses'])) {
+                $sheets[] = $sheet('Top Expenses', 'Top Expenses', 'The ten largest single expense entries.', [$col('Rank', 'int'), $col('Event'), $col('Item'), $col('Amount', 'money', true)],
+                    collect($data['top_expenses'])->values()->map(fn ($x, $i) => [$i + 1, $x['event_name'], $x['item'], $x['amount']])->all());
+            }
         } else {
+            $showMain = $show('items');
             $columns = [
                 $col('Item'), $col('Quantity', 'int', true), $col('Main condition'), $col('Condition breakdown'),
                 $col('Storage location'), $col('Lost', 'int', true),
@@ -2017,28 +2275,50 @@ class ReportController extends Controller
                 ['label' => 'TOTAL UNITS', 'value' => (int) ($s['total_quantity'] ?? 0), 'format' => 'int', 'tone' => 'green'],
                 ['label' => 'LOST UNITS', 'value' => (int) ($s['lost_units'] ?? 0), 'format' => 'int', 'tone' => ($s['lost_units'] ?? 0) > 0 ? 'red' : 'sage'],
             ];
-            $details = [
-                $detail('Scope', $scope),
-                $detail('Items', $s['total_items'] ?? 0),
-                $detail('Total Units', $s['total_quantity'] ?? 0),
-                $detail('Lost Units', $s['lost_units'] ?? 0),
-                $detail('Generated', $payload['printedOn']),
-            ];
-        }
+            $details = [$detail('Scope', $scope), $detail('Generated', $payload['printedOn'])];
 
-        // Totals row: "TOTAL" in the first column, sums for the columns marked 'sum'.
-        $totals = [];
-        foreach ($columns as $idx => $c) {
-            if ($idx === 0) {
-                $totals[] = 'TOTAL';
-            } elseif ($c['sum']) {
-                $totals[] = round(collect($rows)->sum(fn ($r) => is_numeric($r[$idx] ?? null) ? (float) $r[$idx] : 0), 2);
-            } else {
-                $totals[] = null;
+            if ($show('condition')) {
+                $by = collect($data['by_condition'] ?? []);
+                $units = (int) $by->sum('quantity');
+                if ($units > 0) {
+                    $usable = (int) $by->filter(fn ($c) => in_array($c['condition'], ['New', 'Good', 'Fair'], true))->sum('quantity');
+                    $sheets[] = $sheet('Condition Mix', 'Condition Mix', 'Units in stock, by condition. Usable stock is New, Good and Fair: ' . $usable . ' of ' . $units . ' units (' . $share($usable, $units) . '%).',
+                        [$col('Condition'), $col('Units', 'int', true), $col('Share %', 'percent')],
+                        $by->map(fn ($c) => [$c['condition'], (int) $c['quantity'], $share($c['quantity'], $units)])->all());
+                }
+                $loc = [];
+                foreach ($data['items'] as $i) {
+                    $key = trim((string) ($i['storage_location'] ?? '')) ?: 'No location';
+                    $loc[$key] = [($loc[$key][0] ?? 0) + 1, ($loc[$key][1] ?? 0) + (int) $i['quantity']];
+                }
+                if ($loc) {
+                    uasort($loc, fn ($a, $b) => $b[1] <=> $a[1]);
+                    $sheets[] = $sheet('Storage Locations', 'Stock by Storage Location', 'Where the units are kept.', [$col('Storage location'), $col('Items', 'int', true), $col('Units', 'int', true)],
+                        collect($loc)->map(fn ($v, $k) => [$k, $v[0], $v[1]])->values()->all());
+                }
             }
         }
 
-        return compact('columns', 'rows', 'totals', 'tiles', 'details');
+        // The main table comes first (when it was picked); the headline tiles and details only with the summary.
+        if ($showMain) {
+            array_unshift($sheets, [
+                'name' => null, 'title' => null, 'note' => null, 'columns' => $columns, 'rows' => $rows,
+                'totals' => $rows ? $totalsFor($columns, $rows) : [], 'primary' => true,
+            ]);
+        }
+        if (!$show('summary')) {
+            $tiles = [];
+            $details = [];
+        }
+
+        return [
+            'columns' => $showMain ? $columns : [],
+            'rows' => $showMain ? $rows : [],
+            'totals' => $showMain && $rows ? $totalsFor($columns, $rows) : [],
+            'tiles' => $tiles,
+            'details' => $details,
+            'sheets' => $sheets,
+        ];
     }
 
     /** Report History -- who generated what, newest first. Query: type, format, search, page, per_page. */
