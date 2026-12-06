@@ -89,7 +89,9 @@ class DashboardStatsTest extends TestCase
 
     public function test_staff_actions_today_is_not_capped_at_one_page_of_the_log(): void
     {
-        $today = now()->startOfDay()->addHours(9)->toDateTimeString();
+        // Seconds into today, not hours: a clock-time like 09:00 is still in the future when the tests run early in the day,
+        // and the database refuses a log time in the future.
+        $today = now()->startOfDay()->addSecond()->toDateTimeString();
         foreach (range(1, 45) as $i) {
             $this->log($i % 2 ? 'PR-901' : 'PR-902', $today);
         }
@@ -103,8 +105,9 @@ class DashboardStatsTest extends TestCase
     public function test_the_last_action_is_the_newest_one_of_today(): void
     {
         $day = now()->startOfDay();
-        $this->log('PR-901', $day->copy()->addHours(8)->toDateTimeString(), 'Create');
-        $this->log('PR-902', $day->copy()->addHours(11)->toDateTimeString(), 'Delete');
+        // Seconds into today (not 08:00 / 11:00), so the test passes at any hour: the log can not hold a future time.
+        $this->log('PR-901', $day->copy()->addSeconds(1)->toDateTimeString(), 'Create');
+        $this->log('PR-902', $day->copy()->addSeconds(2)->toDateTimeString(), 'Delete');
         $this->log('PR-903', $day->copy()->subHours(3)->toDateTimeString(), 'Login');
 
         $last = $this->stats()['last_action'];
