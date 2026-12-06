@@ -1711,12 +1711,12 @@ export default function ReturnsView() {
 
       <ConfirmDialog
         open={confirmDiscardRelease}
-        icon={<span className="text-gold-300"><AlertTriangle size={36} /></span>}
+        icon={<AlertTriangle size={36} />}
         title={t("unsavedChangesTitle")}
         body={t("unsavedChangesMessage")}
         cancelLabel={t("stayButton")}
         confirmLabel={t("discardCloseButton")}
-        confirmClassName="bg-gold-400 hover:bg-gold-300 text-black font-semibold shadow-sm"
+        tone="warning"
         onCancel={() => setConfirmDiscardRelease(false)}
         onConfirm={() => { setConfirmDiscardRelease(false); setLostDraft({}); setLostInfo({}); setSelectedEventId(null); }}
         z={10000}
@@ -1724,12 +1724,12 @@ export default function ReturnsView() {
 
       <ConfirmDialog
         open={confirmDiscardEdit}
-        icon={<span className="text-gold-300"><AlertTriangle size={36} /></span>}
+        icon={<AlertTriangle size={36} />}
         title={t("unsavedChangesTitle")}
         body={t("unsavedChangesMessage")}
         cancelLabel={t("stayButton")}
         confirmLabel={t("discardCloseButton")}
-        confirmClassName="bg-gold-400 hover:bg-gold-300 text-black font-semibold shadow-sm"
+        tone="warning"
         onCancel={() => setConfirmDiscardEdit(false)}
         onConfirm={closeEdit}
         z={10000}

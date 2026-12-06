@@ -313,7 +313,7 @@ export async function exportTableXlsx(options: TableExportOptions): Promise<void
   band(ws, r, 1, half, "Brgy. Secretary", signTitle);
   band(ws, r, rightStart, LAST_COL, "Barangay Captain", signTitle);
   r += 2;
-  band(ws, r, 1, LAST_COL, `Generated via Piao Connect — Barangay Information Management System · ${generatedFull}`, {
+  band(ws, r, 1, LAST_COL, `Generated via Piao Connect — Barangay Event Management System · ${generatedFull}`, {
     font: { name: FONT, size: 10, color: { argb: FAINT } },
     alignment: { horizontal: "center" },
   });

@@ -528,11 +528,11 @@ class InventoryController extends Controller
     }
 
     /**
-     * Voids a loss that was entered by mistake. Staff only, within the Time Rules void window (24 hours by default), and
-     * only with a written reason -- after that, units can come back only through "Found", which needs photos.
+     * Voids a loss that was entered by mistake. Staff only, with no time limit, and only with a written reason
+     * (at least 5 characters). The event must still exist; otherwise units come back only through "Found", which needs photos.
      * The loss entry is never changed or deleted: it is marked voided (who, when, why) and stays in the ledger.
      * The units go back onto the event's loan, exactly as they were lost, so the event is back to owing them.
-     * The database enforces the written reason; the time limit is the Time Rules setting.
+     * The database enforces the written reason.
      */
     public function voidLost(Request $request, $id, $logId)
     {

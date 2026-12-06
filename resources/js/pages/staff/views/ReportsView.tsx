@@ -1254,13 +1254,41 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
           onError={setError}
         />
       ) : loading ? (
-        <div className="space-y-4">
-          <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-28 rounded-[30px]" />
-            ))}
+        // Same two-column shape as the loaded report: KPI strip, two charts, the per-event table card and the
+        // attendee-records card on the left, the side panel on the right.
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(300px,380px)] lg:items-start" aria-busy="true">
+          <div className="min-w-0 space-y-6">
+            <div className="grid gap-4 grid-cols-2 xl:grid-cols-4">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="h-[132px] rounded-[30px]" />
+              ))}
+            </div>
+            <div className="grid gap-6 xl:grid-cols-2">
+              <Skeleton className="h-72 rounded-[32px]" />
+              <Skeleton className="h-72 rounded-[32px]" />
+            </div>
+            <div className="dash-card rounded-[32px] p-5 space-y-3">
+              <Skeleton className="h-6 w-56" />
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="h-12 w-full rounded-xl" />
+              ))}
+            </div>
+            <div className="dash-card rounded-[32px] p-5 sm:p-6 space-y-3">
+              <div className="flex items-start justify-between gap-4">
+                <div className="space-y-2">
+                  <Skeleton className="h-6 w-48" />
+                  <Skeleton className="h-3.5 w-64 max-w-full" />
+                </div>
+                <Skeleton className="h-10 w-56 rounded-full" />
+              </div>
+              {Array.from({ length: 3 }).map((_, i) => (
+                <Skeleton key={i} className="h-14 w-full rounded-2xl" />
+              ))}
+            </div>
           </div>
-          <Skeleton className="h-72 rounded-[30px]" />
+          <div className="hidden lg:block">
+            <Skeleton className="h-[420px] rounded-[32px]" />
+          </div>
         </div>
       ) : isEmpty ? (
         // UC-10 extension 4a: no records exist for the selected type/range

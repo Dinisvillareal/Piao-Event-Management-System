@@ -90,7 +90,7 @@ class Ch4SecurityTest extends TestCase
         $this->actingAs($a)->putJson("/users/{$b->id}", ['first_name' => 'Hacked'])->assertStatus(403);
         $this->actingAs($a)->patchJson("/users/{$b->id}/contact-number", ['contact_number' => '09170000000'])->assertStatus(403);
         $this->actingAs($a)->patchJson("/users/{$b->id}/change-password", ['current_password' => 'x', 'new_password' => 'y', 'new_password_confirmation' => 'y'])->assertStatus(403);
-        $this->actingAs($a)->deleteJson("/users/{$b->id}")->assertStatus(403);
+        $this->actingAs($a)->deleteJson("/users/{$b->id}", ['reason' => 'Test reason'])->assertStatus(403);
         $this->assertSame($b->first_name, $b->fresh()->first_name);
     }
 

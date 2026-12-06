@@ -186,8 +186,6 @@ class ApiMirrorsDatabaseRulesTest extends TestCase
         $s = $this->staff();
         $cases = [
             'event_end'       => ['event_end' => now()->addHours(3)->toDateTimeString()],               // ends before it starts
-            'call_time_start' => ['call_time_start' => now()->addHours(5)->toDateTimeString()],         // opens after the start
-            'call_time_end'   => ['call_time_end' => now()->addHours(5)->toDateTimeString()],           // closes before the event ends
             'name'            => ['name' => '   '],
             'location'        => ['location' => str_repeat('x', 101)],
             'event_start'     => ['event_start' => '2019-12-31 08:00:00', 'event_end' => '2019-12-31 10:00:00'],
@@ -197,8 +195,7 @@ class ApiMirrorsDatabaseRulesTest extends TestCase
             $r = $this->actingAs($s)->postJson('/events', $this->event($override));
             $this->refused($r);
         }
-        // call end not after call start
-        $this->refused($this->actingAs($s)->postJson('/events', $this->event(['call_time_start' => now()->addHours(3)->toDateTimeString(), 'call_time_end' => now()->addHours(3)->toDateTimeString()])));
+        // (the call time is no longer asked for: the form ignores it, and sign-in simply opens when the event starts)
         $this->assertSame(0, Event::count());
 
         // the same rules hold when an existing event is edited

@@ -1,4 +1,4 @@
-import type { Worksheet } from "exceljs";
+import type { Workbook, Worksheet } from "exceljs";
 
 /**
  * Styled `.xlsx` for the Reports & Analytics "CSV / Excel" download. It uses
@@ -11,6 +11,19 @@ import type { Worksheet } from "exceljs";
  */
 
 export type ReportColumnFormat = "text" | "int" | "money" | "percent" | "rating";
+
+export interface ReportColumn { label: string; format: ReportColumnFormat; sum: boolean }
+
+/** One sheet of the workbook. The first one carries the message, details and tiles; every sheet gets the letterhead. */
+export interface ReportSheet {
+  name: string | null;
+  title: string | null;
+  note: string | null;
+  columns: ReportColumn[];
+  rows: (string | number | null)[][];
+  totals: (string | number | null)[];
+  primary?: boolean;
+}
 
 export interface ReportExcelPayload {
   type: string;
@@ -25,6 +38,8 @@ export interface ReportExcelPayload {
   columns: { label: string; format: ReportColumnFormat; sum: boolean }[];
   rows: (string | number | null)[][];
   totals: (string | number | null)[];
+  /** The sheets the server chose from the filters and the picked sections. Missing (older payloads): one sheet from the fields above. */
+  sheets?: ReportSheet[];
 }
 
 const argb = (hex: string) => "FF" + hex.replace("#", "").toUpperCase();
@@ -101,16 +116,43 @@ async function loadSeal(): Promise<ArrayBuffer | null> {
 
 export async function buildReportWorkbookBlob(p: ReportExcelPayload): Promise<Blob> {
   const ExcelJS = (await import("exceljs")).default;
-  // A leading "No." column (13 wide) is the gutter the seal sits in, so the seal lines up with the address block beside it, like the Event Expense Report.
-  const cols = [{ label: "No.", format: "int" as ReportColumnFormat, sum: false }, ...p.columns];
-  const dataRows = p.rows.map((row, i) => [i + 1, ...row]);
-  const totalsRow = [null, ...p.totals];
-  const W = Math.max(cols.length, 6); // layout width in columns
-
   const wb = new ExcelJS.Workbook();
   wb.creator = "Piao Connect";
   wb.created = new Date();
-  const ws = wb.addWorksheet(p.reportTitle.replace(/\s*report\s*$/i, "").slice(0, 31) || "Report", {
+  const seal = await loadSeal();
+  const sealId = seal ? wb.addImage({ buffer: seal, extension: "png" }) : null;
+
+  const baseName = p.reportTitle.replace(/\s*report\s*$/i, "").slice(0, 31) || "Report";
+  const specs: ReportSheet[] = p.sheets
+    ? p.sheets
+    : [{ name: null, title: null, note: null, columns: p.columns, rows: p.rows, totals: p.totals, primary: true }];
+  // Nothing but the summary was picked: one sheet with the letterhead, message, details and tiles.
+  const toDraw: ReportSheet[] = specs.length ? specs : [{ name: null, title: null, note: null, columns: [], rows: [], totals: [], primary: true }];
+
+  const used = new Set<string>();
+  toDraw.forEach((spec, i) => {
+    const wanted = (spec.primary ? baseName : spec.name || spec.title || `Sheet ${i + 1}`).replace(/[\\/?*[\]:]/g, " ").trim().slice(0, 31) || `Sheet ${i + 1}`;
+    let name = wanted;
+    for (let n = 2; used.has(name.toLowerCase()); n++) name = `${wanted.slice(0, 28)} ${n}`;
+    used.add(name.toLowerCase());
+    drawSheet(wb, p, spec, i === 0, name, sealId);
+  });
+
+  const buffer = await wb.xlsx.writeBuffer();
+  return new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+}
+
+function drawSheet(wb: Workbook, p: ReportExcelPayload, spec: ReportSheet, first: boolean, sheetName: string, sealId: number | null): void {
+  // A leading "No." column (13 wide) is the gutter the seal sits in, so the seal lines up with the address block beside it, like the Event Expense Report.
+  const cols: ReportColumn[] = spec.columns.length ? [{ label: "No.", format: "int", sum: false }, ...spec.columns] : [];
+  const dataRows = spec.rows.map((row, i) => [i + 1, ...row]);
+  const totalsRow = [null, ...spec.totals];
+  const W = Math.max(cols.length, 6); // layout width in columns
+  const tiles = first ? p.tiles : [];
+  const detailList = first ? p.details : [];
+  const message = first ? p.message : [];
+
+  const ws = wb.addWorksheet(sheetName, {
     views: [{ showGridLines: false }],
     properties: { defaultRowHeight: 18 },
   });
@@ -149,15 +191,13 @@ export async function buildReportWorkbookBlob(p: ReportExcelPayload): Promise<Bl
   for (let c = 1; c <= W; c++) ws.getCell(7, c).border = { bottom: { style: "thick", color: { argb: TEAL } } };
   ws.getRow(8).height = 8;
 
-  const seal = await loadSeal();
-  if (seal) {
-    const imageId = wb.addImage({ buffer: seal, extension: "png" });
-    ws.addImage(imageId, { tl: { col: 0.07, row: 0.2 }, ext: { width: 84, height: 84 } });
+  if (sealId !== null) {
+    ws.addImage(sealId, { tl: { col: 0.07, row: 0.2 }, ext: { width: 84, height: 84 } });
   }
 
   // ── Title band + scope line
   let r = 9;
-  band(ws, r, 1, W, p.reportTitle.toUpperCase(), {
+  band(ws, r, 1, W, (spec.primary || !spec.title ? p.reportTitle : `${p.reportTitle.replace(/\s*report\s*$/i, "")} — ${spec.title}`).toUpperCase(), {
     font: { name: FONT, size: 16, bold: true, color: { argb: GOLD_TEXT } },
     fill: solid(NAVY),
     alignment: { vertical: "middle", horizontal: "left", indent: 1 },
@@ -172,6 +212,14 @@ export async function buildReportWorkbookBlob(p: ReportExcelPayload): Promise<Bl
   });
   ws.getRow(r).height = 26;
   r++;
+  if (spec.note) {
+    band(ws, r, 1, W, spec.note, {
+      font: { name: FONT, size: 10, italic: true, color: { argb: MUTED } },
+      alignment: { vertical: "middle", horizontal: "left", indent: 1, wrapText: true },
+    });
+    ws.getRow(r).height = Math.max(20, Math.ceil(spec.note.length / (totalWidth * 0.95)) * 15 + 4);
+    r++;
+  }
   ws.getRow(r).height = 10;
   r++;
 
@@ -184,10 +232,10 @@ export async function buildReportWorkbookBlob(p: ReportExcelPayload): Promise<Bl
     });
     r++;
   };
-  const hasMessage = p.message.length > 0;
+  const hasMessage = message.length > 0;
   if (hasMessage) {
     heading("I.   MESSAGE", 22);
-    p.message.forEach((para) => {
+    message.forEach((para) => {
       band(ws, r, 1, W, "      " + para, {
         font: { name: FONT, size: 10.5, color: { argb: INK } },
         alignment: { vertical: "top", horizontal: "justify", indent: 1, wrapText: true },
@@ -196,12 +244,14 @@ export async function buildReportWorkbookBlob(p: ReportExcelPayload): Promise<Bl
       ws.getRow(r).height = lines * 14.5 + 6;
       r++;
     });
-    heading("II.   REPORT DETAILS", 34);
-  } else {
+    if (detailList.length) heading("II.   REPORT DETAILS", 34);
+  } else if (detailList.length) {
     heading("REPORT DETAILS", 14);
   }
-  ws.getRow(r).height = 6;
-  r++;
+  if (detailList.length) {
+    ws.getRow(r).height = 6;
+    r++;
+  }
 
   // ── Details grid: the scope runs full width, the rest are label/value pairs.
   const labelStyle = {
@@ -217,7 +267,7 @@ export async function buildReportWorkbookBlob(p: ReportExcelPayload): Promise<Bl
     border: { top: thin(BORDER), bottom: thin(BORDER), left: thin(BORDER), right: thin(BORDER) },
   };
   const seg = split(W, 4);
-  const details = [...p.details];
+  const details = [...detailList];
   const scope = details.find((d) => d.label === "Scope");
   if (scope) {
     band(ws, r, seg[0][0], seg[0][1], scope.label, labelStyle);
@@ -236,13 +286,15 @@ export async function buildReportWorkbookBlob(p: ReportExcelPayload): Promise<Bl
     ws.getRow(r).height = 22;
     r++;
   }
-  ws.getRow(r).height = 10;
-  r++;
+  if (detailList.length) {
+    ws.getRow(r).height = 10;
+    r++;
+  }
 
-  // ── Stat tiles
-  const tileRanges = split(W, Math.max(1, p.tiles.length));
+  // ── Stat tiles (first sheet only, and only with the summary option)
+  const tileRanges = split(W, Math.max(1, tiles.length));
   const edge = { left: { style: "medium" as const, color: { argb: WHITE } }, right: { style: "medium" as const, color: { argb: WHITE } } };
-  p.tiles.forEach((t, i) => {
+  tiles.forEach((t, i) => {
     const [c1, c2] = tileRanges[i];
     band(ws, r, c1, c2, t.label, {
       font: { name: FONT, size: 8, bold: true, color: { argb: MUTED } },
@@ -251,9 +303,9 @@ export async function buildReportWorkbookBlob(p: ReportExcelPayload): Promise<Bl
       border: edge,
     });
   });
-  ws.getRow(r).height = 20;
-  r++;
-  p.tiles.forEach((t, i) => {
+  if (tiles.length) ws.getRow(r).height = 20;
+  if (tiles.length) r++;
+  tiles.forEach((t, i) => {
     const [c1, c2] = tileRanges[i];
     band(ws, r, c1, c2, t.value, {
       font: { name: FONT, size: 16, bold: true, color: { argb: TONES[t.tone].color } },
@@ -263,10 +315,12 @@ export async function buildReportWorkbookBlob(p: ReportExcelPayload): Promise<Bl
       border: edge,
     });
   });
-  ws.getRow(r).height = 34;
-  r++;
-  ws.getRow(r).height = 12;
-  r++;
+  if (tiles.length) {
+    ws.getRow(r).height = 34;
+    r++;
+    ws.getRow(r).height = 12;
+    r++;
+  }
 
   // ── Table
   const headerRow = r;
@@ -308,7 +362,9 @@ export async function buildReportWorkbookBlob(p: ReportExcelPayload): Promise<Bl
     r++;
   });
 
-  if (!dataRows.length) {
+  if (!cols.length) {
+    // No table on this sheet (only the summary was picked).
+  } else if (!dataRows.length) {
     band(ws, r, 1, W, "No records for this report.", {
       font: { name: FONT, size: 10, italic: true, color: { argb: MUTED } },
       alignment: { horizontal: "center", vertical: "middle" },
@@ -338,26 +394,29 @@ export async function buildReportWorkbookBlob(p: ReportExcelPayload): Promise<Bl
     r++;
   }
 
-  // ── Signature lines: Prepared by -> Barangay Secretary, Noted -> Barangay Captain.
-  r += 2;
-  const sw = Math.max(2, Math.floor(W * 0.4));
-  const signLabel = { font: { name: FONT, size: 10.5, bold: true, color: { argb: INK } }, alignment: { horizontal: "left", vertical: "middle", indent: 1 } };
-  band(ws, r, 1, sw, "Prepared by:", signLabel);
-  band(ws, r, W - sw + 1, W, "Noted:", signLabel);
-  r++;
-  ws.getRow(r).height = 48;
-  const signName = { font: { name: FONT, size: 12, bold: true, color: { argb: "FF000000" } }, alignment: { horizontal: "center", vertical: "bottom" } };
-  band(ws, r, 1, sw, p.officials?.secretary?.name ?? "", signName);
-  band(ws, r, W - sw + 1, W, p.officials?.captain?.name ?? "", signName);
-  r++;
-  const signTitle = { border: { top: thin(MUTED) }, font: { name: FONT, size: 10.5, color: { argb: INK } }, alignment: { horizontal: "center", vertical: "top" } };
-  band(ws, r, 1, sw, "Barangay Secretary", signTitle);
-  band(ws, r, W - sw + 1, W, "Barangay Captain", signTitle);
-  r += 2;
-  band(ws, r, 1, W, `Generated via Piao Connect — Barangay Information Management System · ${p.generatedAt}`, {
-    font: { name: FONT, size: 8, color: { argb: FAINT } },
-    alignment: { horizontal: "center" },
-  });
+  // Signatures and the footer line close the first sheet only; the other sheets are just data, so nothing is repeated.
+  if (first) {
+    // Prepared by -> Barangay Secretary, Noted -> Barangay Captain.
+    r += 2;
+    const sw = Math.max(2, Math.floor(W * 0.4));
+    const signLabel = { font: { name: FONT, size: 10.5, bold: true, color: { argb: INK } }, alignment: { horizontal: "left", vertical: "middle", indent: 1 } };
+    band(ws, r, 1, sw, "Prepared by:", signLabel);
+    band(ws, r, W - sw + 1, W, "Noted:", signLabel);
+    r++;
+    ws.getRow(r).height = 48;
+    const signName = { font: { name: FONT, size: 12, bold: true, color: { argb: "FF000000" } }, alignment: { horizontal: "center", vertical: "bottom" } };
+    band(ws, r, 1, sw, p.officials?.secretary?.name ?? "", signName);
+    band(ws, r, W - sw + 1, W, p.officials?.captain?.name ?? "", signName);
+    r++;
+    const signTitle = { border: { top: thin(MUTED) }, font: { name: FONT, size: 10.5, color: { argb: INK } }, alignment: { horizontal: "center", vertical: "top" } };
+    band(ws, r, 1, sw, "Barangay Secretary", signTitle);
+    band(ws, r, W - sw + 1, W, "Barangay Captain", signTitle);
+    r += 2;
+    band(ws, r, 1, W, `Generated via Piao Connect — Barangay Event Management System · ${p.generatedAt}`, {
+      font: { name: FONT, size: 8, color: { argb: FAINT } },
+      alignment: { horizontal: "center" },
+    });
+  }
   const lastRow = r;
 
   // ── Print setup: A4, one page wide, header row repeats, page numbers.
@@ -371,10 +430,7 @@ export async function buildReportWorkbookBlob(p: ReportExcelPayload): Promise<Bl
     horizontalCentered: true,
     margins: { left: 0.5, right: 0.5, top: 0.6, bottom: 0.7, header: 0.3, footer: 0.3 },
     printArea: `A1:${lastColLetter}${lastRow}`,
-    printTitlesRow: `${headerRow}:${headerRow}`,
+    ...(cols.length ? { printTitlesRow: `${headerRow}:${headerRow}` } : {}),
   };
   ws.headerFooter = { oddFooter: "&L&8Piao Connect · Barangay Piao&R&8Page &P of &N" };
-
-  const buffer = await wb.xlsx.writeBuffer();
-  return new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
 }

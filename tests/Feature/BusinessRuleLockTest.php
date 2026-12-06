@@ -151,12 +151,12 @@ class BusinessRuleLockTest extends TestCase
     {
         // an event with no end has no sign-out window, so only the order rule judges the times
         $event = $this->event(['event_start' => '2026-10-10 09:00:00', 'call_time_start' => '2026-10-10 08:00:00', 'event_end' => null, 'call_time_end' => null]);   // past, so the sign-in times are real
-        $a = DB::table('attendances')->insertGetId(['event_id' => $event, 'user_id' => $this->user(), 'time_in' => '2026-10-10 08:30:00', 'time_out' => null, 'status' => 'Incomplete']);
-        DB::table('attendances')->insert(['event_id' => $event, 'user_id' => $this->user(), 'time_in' => '2026-10-10 08:30:00', 'time_out' => '2026-10-10 11:00:00', 'status' => 'Complete']);
+        $a = DB::table('attendances')->insertGetId(['event_id' => $event, 'user_id' => $this->user(), 'time_in' => '2026-10-10 10:00:00', 'time_out' => null, 'status' => 'Incomplete']);
+        DB::table('attendances')->insert(['event_id' => $event, 'user_id' => $this->user(), 'time_in' => '2026-10-10 10:00:00', 'time_out' => '2026-10-10 11:00:00', 'status' => 'Complete']);
         DB::table('attendances')->insert(['event_id' => $event, 'user_id' => $this->user(), 'time_in' => null, 'time_out' => '2026-10-10 11:00:00', 'status' => 'Incomplete']);
 
-        $this->refused(fn () => DB::table('attendances')->insert(['event_id' => $event, 'user_id' => $this->user(), 'time_in' => '2026-10-10 08:30:00', 'time_out' => '2026-10-10 08:00:00', 'status' => 'Complete']), 'Time out cannot be before time in');
-        $this->refused(fn () => DB::table('attendances')->where('id', $a)->update(['time_out' => '2026-10-10 08:00:00', 'status' => 'Complete']), 'Time out cannot be before time in');
+        $this->refused(fn () => DB::table('attendances')->insert(['event_id' => $event, 'user_id' => $this->user(), 'time_in' => '2026-10-10 10:00:00', 'time_out' => '2026-10-10 09:30:00', 'status' => 'Complete']), 'Time out cannot be before time in');
+        $this->refused(fn () => DB::table('attendances')->where('id', $a)->update(['time_out' => '2026-10-10 09:30:00', 'status' => 'Complete']), 'Time out cannot be before time in');
     }
 
     // ------------------------------------------------------------------ quantities
@@ -231,7 +231,7 @@ class BusinessRuleLockTest extends TestCase
         $event = $this->event(['event_start' => '2026-10-10 09:00:00', 'event_end' => '2026-10-10 12:00:00', 'call_time_start' => '2026-10-10 08:00:00', 'call_time_end' => '2026-10-10 13:00:00']);   // past, so the scan times are real
         $item = $this->item();
 
-        $times = ['missed' => [null, null], 'Incomplete' => ['2026-10-10 08:30:00', null], 'Complete' => ['2026-10-10 08:30:00', '2026-10-10 12:30:00'], 'complete' => ['2026-10-10 08:30:00', '2026-10-10 12:30:00']];
+        $times = ['missed' => [null, null], 'Incomplete' => ['2026-10-10 09:30:00', null], 'Complete' => ['2026-10-10 09:30:00', '2026-10-10 12:30:00'], 'complete' => ['2026-10-10 09:30:00', '2026-10-10 12:30:00']];
         foreach ($times as $status => [$in, $out]) {
             DB::table('attendances')->insert(['event_id' => $event, 'user_id' => $this->user(), 'time_in' => $in, 'time_out' => $out, 'status' => $status]);
         }

@@ -41,11 +41,12 @@
        actually match the page it was generated from. --}}
   .stat-table { width: 100%; border-collapse: separate; border-spacing: 5px; margin-top: 10px; page-break-inside: avoid; }
   .stat-cell { width: 25%; vertical-align: top; padding: 0; }
-  .stat-box { border-radius: 14px; padding: 12px 12px 10px; color: #ffffff; }
+  .stat-box { border-radius: 14px; padding: 9px 12px 8px; color: #111111; background: #ffffff; border: 1px solid #d9dee5; }
   .stat-value { font-size: 20px; font-weight: bold; margin: 3px 0 2px; }
-  .stat-label { font-size: 8px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: bold; }
+  .stat-label { font-size: 8px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: bold; color: #444444; }
+  .chart-sub { font-size: 8px; color: #8a8f8f; margin-top: 1px; }
 
-  .card { border: 1px solid #ddd5ca; border-radius: 16px; padding: 12px 15px 14px; margin-top: 12px; page-break-inside: avoid; }
+  .card { border: 1px solid #d9dee5; border-radius: 16px; padding: 12px 15px 14px; margin-top: 12px; page-break-inside: avoid; }
   {{-- Record-list cards ("Per-Event Breakdown", "Inventory Items", ...) hold
        an open-ended number of entries. dompdf can't close and re-open a
        bordered card across a page break -- the border simply runs off the
@@ -127,6 +128,12 @@
   .msg h4 { color: #000000; font-size: 12px; margin: 10px 0 6px; letter-spacing: 0.5px; }
   .msg p { font-size: 10.5px; line-height: 1.55; text-align: justify; text-indent: 26px; margin: 0 0 7px; color: #1a1a1a; }
   .footer { text-align: center; color: #999; font-size: 8px; margin-top: 10px; }
+  @if(empty($htmlMode))
+  {{-- PDF only: a tighter signature block so a short report keeps its signatures on the same page, like the browser print. --}}
+  .sig-wrap { margin-top: 16px; }
+  .sig-row td.sig-space { height: 40px; }
+  .footer { margin-top: 6px; }
+  @endif
 </style>
 </head>
 <body>
@@ -154,6 +161,11 @@
       }
       // Stat-tile numbers shrink as they get longer so a long peso amount
       // (e.g. P106,420.99) is never cut off inside its tile.
+      $statIcon = function (string $label) {
+        $uri = \App\Support\ReportChartCards::iconUri($label);
+
+        return $uri ? '<div style="margin-bottom:2px; line-height:0;"><img src="' . $uri . '" style="width:15px; height:15px;" alt=""></div>' : '';
+      };
       $statFs = function ($v) {
           $n = mb_strlen((string) $v);
           return $n >= 13 ? 12 : ($n >= 11 ? 14 : ($n >= 9 ? 16 : ($n >= 7 ? 18 : 20)));
@@ -183,7 +195,7 @@
       <td style="vertical-align: bottom;"><h2 class="title" style="margin: 0;">{{ $reportTitle }}</h2></td>
       <td style="vertical-align: bottom; text-align: right; width: 45%;"><p class="muted" style="margin: 0;">{{ $filterSummary }}</p></td>
     </tr></table>
-    <div style="border-top: 1px solid #ddd5ca; margin-top: 6px;"></div>
+    <div style="border-top: 1px solid #d9dee5; margin-top: 6px;"></div>
   </div>
 
   @if(!empty($message))
@@ -239,9 +251,9 @@
     // whole card to the next page.
     $rowCaps = [
         'Per-Event Breakdown' => [0, 7],
-        'Enrollment by Membership' => [2, 7],
-        'Budget per Event' => [4, 8],
-        'Inventory Items' => [3, 9],
+        'Enrollment by Membership' => [0, 7],
+        'Budget per Event' => [0, 8],
+        'Inventory Items' => [0, 9],
     ];
     // Entries are clipped to one line so a long name can't wrap, grow its row
     // and push a page-sized card past the bottom margin.
@@ -266,20 +278,20 @@
     @if($show('summary'))
     <table class="stat-table">
       <tr>
-        <td class="stat-cell"><div class="stat-box" style="background:#456F68;">
-          <div class="stat-value" style="font-size:{{ $statFs($data['summary']['total_events']) }}px; white-space:nowrap;">{{ $data['summary']['total_events'] }}</div>
+        <td class="stat-cell"><div class="stat-box">
+          {!! $statIcon('Events in Range') !!}<div class="stat-value" style="font-size:{{ $statFs($data['summary']['total_events']) }}px; white-space:nowrap;">{{ $data['summary']['total_events'] }}</div>
           <div class="stat-label">Events in Range</div>
         </div></td>
-        <td class="stat-cell"><div class="stat-box" style="background:#C6953C;">
-          <div class="stat-value" style="font-size:{{ $statFs($data['summary']['total_attended']) }}px; white-space:nowrap;">{{ $data['summary']['total_attended'] }}</div>
+        <td class="stat-cell"><div class="stat-box">
+          {!! $statIcon('Attendance Records') !!}<div class="stat-value" style="font-size:{{ $statFs($data['summary']['total_attended']) }}px; white-space:nowrap;">{{ $data['summary']['total_attended'] }}</div>
           <div class="stat-label">Attendance Records</div>
         </div></td>
-        <td class="stat-cell"><div class="stat-box" style="background:#2A423E;">
-          <div class="stat-value">{{ $data['summary']['attendance_percentage'] }}%</div>
+        <td class="stat-cell"><div class="stat-box">
+          {!! $statIcon('Attendance Rate') !!}<div class="stat-value">{{ $data['summary']['attendance_percentage'] }}%</div>
           <div class="stat-label">Attendance Rate</div>
         </div></td>
-        <td class="stat-cell"><div class="stat-box" style="background:#8A3D2C;">
-          <div class="stat-value" style="font-size:{{ $statFs($data['summary']['average_feedback_rating'] ?? '—') }}px; white-space:nowrap;">{{ $data['summary']['average_feedback_rating'] ?? '—' }}</div>
+        <td class="stat-cell"><div class="stat-box">
+          {!! $statIcon('Avg Feedback Rating') !!}<div class="stat-value" style="font-size:{{ $statFs($data['summary']['average_feedback_rating'] ?? '—') }}px; white-space:nowrap;">{{ $data['summary']['average_feedback_rating'] ?? '—' }}</div>
           <div class="stat-label">Avg Feedback Rating</div>
         </div></td>
       </tr>
@@ -293,7 +305,7 @@
     @if($show('charts'))
     @php $monthBars = $barItems($data['per_month'], 'events', 'month'); @endphp
     <table class="row-2col"><tr>
-      <td class="row-2col-cell" style="width:66%;">
+      <td class="row-2col-cell" style="width:100%;">
         <div class="card" style="margin-top:0;">
           <h3>Events per Month</h3>
           <p class="desc">What events usually happen, and when — across all years in range.</p>
@@ -312,17 +324,8 @@
           @endif
         </div>
       </td>
-      <td class="row-2col-cell" style="width:34%;">
-        <div class="card" style="margin-top:0;">
-          <h3>Overall Attendance</h3>
-          <div class="donut-wrap">
-            <div class="donut-value">{{ $data['summary']['attendance_percentage'] }}%</div>
-            <div class="donut-track"><div class="donut-fill" style="width:{{ min(100, max(0, $data['summary']['attendance_percentage'])) }}%;"></div></div>
-            <div class="donut-caption">{{ $data['summary']['total_attended'] }} of {{ $data['summary']['total_eligible'] }} eligible residents</div>
-          </div>
-        </div>
-      </td>
     </tr></table>
+    @include('reports.partials.chart-rows', ['rows' => $chartRows ?? []])
     @endif
 
     @if($show('age'))
@@ -428,16 +431,19 @@
     @if($show('summary'))
     <table class="stat-table">
       <tr>
-        <td class="stat-cell" style="width:50%;"><div class="stat-box" style="background:#456F68;">
-          <div class="stat-value" style="font-size:{{ $statFs($data['summary']['total_memberships']) }}px; white-space:nowrap;">{{ $data['summary']['total_memberships'] }}</div>
+        <td class="stat-cell" style="width:50%;"><div class="stat-box">
+          {!! $statIcon('Total Memberships') !!}<div class="stat-value" style="font-size:{{ $statFs($data['summary']['total_memberships']) }}px; white-space:nowrap;">{{ $data['summary']['total_memberships'] }}</div>
           <div class="stat-label">Total Memberships</div>
         </div></td>
-        <td class="stat-cell" style="width:50%;"><div class="stat-box" style="background:#C6953C;">
-          <div class="stat-value" style="font-size:{{ $statFs($data['summary']['total_assignments']) }}px; white-space:nowrap;">{{ $data['summary']['total_assignments'] }}</div>
+        <td class="stat-cell" style="width:50%;"><div class="stat-box">
+          {!! $statIcon('Total Enrolled Residents') !!}<div class="stat-value" style="font-size:{{ $statFs($data['summary']['total_assignments']) }}px; white-space:nowrap;">{{ $data['summary']['total_assignments'] }}</div>
           <div class="stat-label">Total Enrolled Residents</div>
         </div></td>
       </tr>
     </table>
+    @endif
+    @if($show('summary'))
+    @include('reports.partials.chart-rows', ['rows' => $chartRows ?? []])
     @endif
 
     @if($show('memberships'))
@@ -474,44 +480,47 @@
     @if($show('summary'))
     <table class="stat-table">
       <tr>
-        <td class="stat-cell"><div class="stat-box" style="background:#456F68;">
-          <div class="stat-value" style="font-size:{{ $statFs($peso($data['summary']['total_approved_budget'])) }}px; white-space:nowrap;">{{ $peso($data['summary']['total_approved_budget']) }}</div>
+        <td class="stat-cell"><div class="stat-box">
+          {!! $statIcon('Total Approved Budget') !!}<div class="stat-value" style="font-size:{{ $statFs($peso($data['summary']['total_approved_budget'])) }}px; white-space:nowrap;">{{ $peso($data['summary']['total_approved_budget']) }}</div>
           <div class="stat-label">Total Approved Budget</div>
         </div></td>
-        <td class="stat-cell"><div class="stat-box" style="background:#C6953C;">
-          <div class="stat-value" style="font-size:{{ $statFs($peso($data['summary']['total_expenses'])) }}px; white-space:nowrap;">{{ $peso($data['summary']['total_expenses']) }}</div>
+        <td class="stat-cell"><div class="stat-box">
+          {!! $statIcon('Total Expenses') !!}<div class="stat-value" style="font-size:{{ $statFs($peso($data['summary']['total_expenses'])) }}px; white-space:nowrap;">{{ $peso($data['summary']['total_expenses']) }}</div>
           <div class="stat-label">Total Expenses</div>
         </div></td>
-        <td class="stat-cell"><div class="stat-box" style="background:#2A423E;">
-          <div class="stat-value" style="font-size:{{ $statFs($peso($data['summary']['total_remaining'])) }}px; white-space:nowrap;">{{ $peso($data['summary']['total_remaining']) }}</div>
+        <td class="stat-cell"><div class="stat-box">
+          {!! $statIcon('Remaining Budget') !!}<div class="stat-value" style="font-size:{{ $statFs($peso($data['summary']['total_remaining'])) }}px; white-space:nowrap;">{{ $peso($data['summary']['total_remaining']) }}</div>
           <div class="stat-label">Remaining Budget</div>
         </div></td>
-        <td class="stat-cell"><div class="stat-box" style="background:#8A3D2C;">
-          <div class="stat-value" style="font-size:{{ $statFs($data['summary']['events_over_budget']) }}px; white-space:nowrap;">{{ $data['summary']['events_over_budget'] }}</div>
+        <td class="stat-cell"><div class="stat-box">
+          {!! $statIcon('Events Over Budget') !!}<div class="stat-value" style="font-size:{{ $statFs($data['summary']['events_over_budget']) }}px; white-space:nowrap;">{{ $data['summary']['events_over_budget'] }}</div>
           <div class="stat-label">Events Over Budget</div>
         </div></td>
       </tr>
     </table>
     <table class="stat-table">
       <tr>
-        <td class="stat-cell"><div class="stat-box" style="background:#3F6B66;">
-          <div class="stat-value">{{ $data['summary']['utilization_percentage'] }}%</div>
+        <td class="stat-cell"><div class="stat-box">
+          {!! $statIcon('Budget Used') !!}<div class="stat-value">{{ $data['summary']['utilization_percentage'] }}%</div>
           <div class="stat-label">Budget Used</div>
         </div></td>
-        <td class="stat-cell"><div class="stat-box" style="background:#9A4A38;">
-          <div class="stat-value" style="font-size:{{ $statFs($peso($data['summary']['total_over_amount'])) }}px; white-space:nowrap;">{{ $peso($data['summary']['total_over_amount']) }}</div>
+        <td class="stat-cell"><div class="stat-box">
+          {!! $statIcon('Total Over Budget') !!}<div class="stat-value" style="font-size:{{ $statFs($peso($data['summary']['total_over_amount'])) }}px; white-space:nowrap;">{{ $peso($data['summary']['total_over_amount']) }}</div>
           <div class="stat-label">Total Over Budget</div>
         </div></td>
-        <td class="stat-cell"><div class="stat-box" style="background:#8C6A2B;">
-          <div class="stat-value" style="font-size:{{ $statFs($data['summary']['events_near_limit']) }}px; white-space:nowrap;">{{ $data['summary']['events_near_limit'] }}</div>
+        <td class="stat-cell"><div class="stat-box">
+          {!! $statIcon('Events Near Limit (90%+)') !!}<div class="stat-value" style="font-size:{{ $statFs($data['summary']['events_near_limit']) }}px; white-space:nowrap;">{{ $data['summary']['events_near_limit'] }}</div>
           <div class="stat-label">Events Near Limit (90%+)</div>
         </div></td>
-        <td class="stat-cell"><div class="stat-box" style="background:#33504B;">
-          <div class="stat-value" style="font-size:{{ $statFs($data['summary']['total_expense_entries']) }}px; white-space:nowrap;">{{ $data['summary']['total_expense_entries'] }}</div>
+        <td class="stat-cell"><div class="stat-box">
+          {!! $statIcon('Expense Entries') !!}<div class="stat-value" style="font-size:{{ $statFs($data['summary']['total_expense_entries']) }}px; white-space:nowrap;">{{ $data['summary']['total_expense_entries'] }}</div>
           <div class="stat-label">Expense Entries</div>
         </div></td>
       </tr>
     </table>
+    @endif
+    @if($show('summary'))
+    @include('reports.partials.chart-rows', ['rows' => $chartRows ?? []])
     @endif
 
     @if($show('overBudget'))
@@ -662,28 +671,24 @@
     @if($show('summary'))
     <table class="stat-table">
       <tr>
-        <td class="stat-cell" style="width:50%;"><div class="stat-box" style="background:#456F68;">
-          <div class="stat-value" style="font-size:{{ $statFs($data['summary']['total_items']) }}px; white-space:nowrap;">{{ $data['summary']['total_items'] }}</div>
+        <td class="stat-cell" style="width:33.33%;"><div class="stat-box">
+          {!! $statIcon('Total Inventory Items') !!}<div class="stat-value" style="font-size:{{ $statFs($data['summary']['total_items']) }}px; white-space:nowrap;">{{ $data['summary']['total_items'] }}</div>
           <div class="stat-label">Total Inventory Items</div>
         </div></td>
-        <td class="stat-cell" style="width:50%;"><div class="stat-box" style="background:#C6953C;">
-          <div class="stat-value" style="font-size:{{ $statFs($data['summary']['total_quantity']) }}px; white-space:nowrap;">{{ $data['summary']['total_quantity'] }}</div>
+        <td class="stat-cell" style="width:33.33%;"><div class="stat-box">
+          {!! $statIcon('Total Quantity') !!}<div class="stat-value" style="font-size:{{ $statFs($data['summary']['total_quantity']) }}px; white-space:nowrap;">{{ $data['summary']['total_quantity'] }}</div>
           <div class="stat-label">Total Quantity</div>
+        </div></td>
+        <td class="stat-cell" style="width:33.33%;"><div class="stat-box">
+          {!! $statIcon('Lost Units') !!}<div class="stat-value" style="font-size:{{ $statFs($data['summary']['lost_units'] ?? 0) }}px; white-space:nowrap;">{{ $data['summary']['lost_units'] ?? 0 }}</div>
+          <div class="stat-label">Lost Units</div>
         </div></td>
       </tr>
     </table>
     @endif
 
     @if($show('condition'))
-    <div class="card">
-      <h3>By Condition</h3>
-      @forelse($data['by_condition'] as $c)
-        @php $cc = $chipColor($c['condition']); @endphp
-        <span class="chip" style="background:{{ $cc['bg'] }}; color:{{ $cc['text'] }};">{{ $c['condition'] }}: {{ $c['count'] }} items ({{ $c['quantity'] }} units)</span>
-      @empty
-        <p class="empty">No items found.</p>
-      @endforelse
-    </div>
+    @include('reports.partials.chart-rows', ['rows' => $chartRows ?? []])
     @endif
 
     @if($show('items'))
@@ -742,7 +747,7 @@
         <td><div class="sig-line">Barangay Captain</div></td>
       </tr>
     </table>
-    <p class="footer">Generated via Piao Connect — Barangay Information Management System · {{ $printedOn }}</p>
+    <p class="footer">Generated via Piao Connect — Barangay Event Management System · {{ $printedOn }}</p>
   </div>
 </body>
 </html>

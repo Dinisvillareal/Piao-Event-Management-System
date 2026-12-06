@@ -444,10 +444,10 @@ html:not([data-theme="light"]) [class*="shadow-[0_"][class*="rgba(8,12,20"] {
 }
 /* Light theme too: a card with its own shadow utility class prints flat. */
 @media print { html .dash-card[class*="shadow"], html .dash-tile[class*="shadow"] { box-shadow: none !important; } }
-/* Printed report boxes get a thin black border (flat cards with no shadow need an outline to read as boxes). */
+/* Printed report boxes get a thin light-grey border (flat cards with no shadow need an outline to read as boxes). */
 @media print {
   html .dash-card.dash-card,
-  html:not([data-theme="light"]) .dash-card.dash-card { border: 1px solid #000 !important; }
+  html:not([data-theme="light"]) .dash-card.dash-card { border: 1px solid #d9dee5 !important; }
   /* A long card that runs onto the next page closes its border at the bottom of one page and opens a new one
      (top edge, rounded corners) at the top of the next, instead of one line running through the page break. */
   html .dash-card.dash-card { -webkit-box-decoration-break: clone; box-decoration-break: clone; }

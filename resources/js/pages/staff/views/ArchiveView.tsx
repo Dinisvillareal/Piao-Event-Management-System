@@ -300,17 +300,17 @@ export default function ArchiveView() {
     if (restoreEventDetails?.needsReschedule) {
       const { startDate, startTime, endTime } = rescheduleForm;
       if (!startDate || !startTime || !endTime) {
-        setRescheduleError("Please select the event date, sign-in time, and sign-out time.");
+        setRescheduleError(t("rescheduleNeedAllTimes"));
         return;
       }
       const startDt = new Date(`${startDate}T${startTime}:00`);
       const endDt = new Date(`${startDate}T${endTime}:00`);
       if (Number.isNaN(startDt.getTime()) || startDt.getTime() <= Date.now()) {
-        setRescheduleError("The event date and sign-in time must be in the future.");
+        setRescheduleError(t("rescheduleMustBeFuture"));
         return;
       }
       if (Number.isNaN(endDt.getTime()) || endDt.getTime() <= startDt.getTime()) {
-        setRescheduleError("Sign-out time must be after sign-in time.");
+        setRescheduleError(t("rescheduleOutAfterIn"));
         return;
       }
       setRescheduleError("");

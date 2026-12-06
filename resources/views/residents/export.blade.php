@@ -112,7 +112,7 @@
         <td><div class="sig-line">Barangay Captain</div></td>
       </tr>
     </table>
-    <p class="footer">Generated via Piao Connect — Barangay Information Management System · {{ $printedOn }}</p>
+    <p class="footer">Generated via Piao Connect — Barangay Event Management System · {{ $printedOn }}</p>
   </div>
 </body>
 </html>

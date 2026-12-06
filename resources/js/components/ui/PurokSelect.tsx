@@ -62,15 +62,15 @@ export default function PurokSelect({
   const requestAdd = () => {
     const v = draft.trim();
     if (!v) {
-      setValidationError("Please enter a purok name.");
+      setValidationError(t("purokNameRequired"));
       return;
     }
     if (v.length > MAX_LEN) {
-      setValidationError(`Purok name must be ${MAX_LEN} characters or fewer.`);
+      setValidationError(t("purokNameTooLong").replace("{n}", String(MAX_LEN)));
       return;
     }
     if (options.some((o) => o.value.toLowerCase() === v.toLowerCase())) {
-      setValidationError(`"${v}" is already in the purok list.`);
+      setValidationError(t("purokAlreadyListed").replace("{name}", v));
       return;
     }
     setPendingAdd(v);

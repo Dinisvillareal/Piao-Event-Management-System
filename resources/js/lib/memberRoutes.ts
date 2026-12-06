@@ -3,7 +3,7 @@
 // "/member/<friendly-path>". `key` is the internal page id the sidebar and
 // views use; `path` is what shows in the address bar.
 export const MEMBER_ROUTES = [
-  { key: "dashboard", path: "dashboard" },
+  { key: "dashboard", path: "overview" },
   { key: "qr", path: "qr-code" },
   { key: "attendance", path: "attendance" },
   { key: "events", path: "events" },
@@ -25,5 +25,5 @@ export function memberKeyFromPath(pathname: string): string {
 /** Full URL for a page key, e.g. "notify" -> "/member/notifications". */
 export function memberUrlFor(key: string): string {
   const hit = MEMBER_ROUTES.find((r) => r.key === key);
-  return `${MEMBER_BASE}/${hit ? hit.path : "dashboard"}`;
+  return `${MEMBER_BASE}/${hit ? hit.path : "overview"}`;
 }

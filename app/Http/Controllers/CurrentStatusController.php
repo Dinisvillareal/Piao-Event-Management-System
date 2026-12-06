@@ -94,6 +94,10 @@ class CurrentStatusController extends Controller
 
     public function destroy(Request $request, $id)
     {
+        if (!$this->isStaff()) {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
+
         $reason = ArchiveReason::from($request);
 
         // One change at a time per list: the "already exists" / "still in use"
@@ -138,6 +142,10 @@ class CurrentStatusController extends Controller
 
     public function restore(Request $request, $id)
     {
+        if (!$this->isStaff()) {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
+
         $reason = ArchiveReason::from($request, 'restoring');
 
         // One change at a time per list: the "already exists" / "still in use"

@@ -16,7 +16,7 @@ class DashboardStatsTest extends TestCase
 
     private function stats(?object $as = null): array
     {
-        return $this->actingAs($as ?? $this->staff())->getJson('/dashboard/stats')->assertOk()->json();
+        return $this->actingAs($as ?? $this->staff())->getJson('/overview/stats')->assertOk()->json();
     }
 
     private function event(string $start, ?string $end = null, string $name = 'Event'): Event
@@ -37,12 +37,12 @@ class DashboardStatsTest extends TestCase
 
     public function test_residents_can_not_read_the_staff_dashboard_numbers(): void
     {
-        $this->actingAs($this->makeUser('Resident'))->getJson('/dashboard/stats')->assertForbidden();
+        $this->actingAs($this->makeUser('Resident'))->getJson('/overview/stats')->assertForbidden();
     }
 
     public function test_guests_can_not_read_the_dashboard_numbers(): void
     {
-        $this->getJson('/dashboard/stats')->assertUnauthorized();
+        $this->getJson('/overview/stats')->assertUnauthorized();
     }
 
     public function test_the_residents_card_counts_residents_and_staff_but_not_archived_accounts(): void

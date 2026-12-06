@@ -364,7 +364,7 @@ export default function LoginPage() {
         } else {
           sessionStorage.setItem("portalMode", "member");
         }
-        window.location.href = "/member/dashboard";
+        window.location.href = "/member/overview";
       } else {
         if (response.status === 401 && data.two_factor_required) {
           // Password was right -- now ask for the authenticator code.
@@ -453,7 +453,7 @@ export default function LoginPage() {
       sessionStorage.setItem("portalMode", "member");
     }
     // No second splash here: the app's own splash plays once after this reload.
-    window.location.href = "/member/dashboard";
+    window.location.href = "/member/overview";
   };
 
   const handleLogoutFromPortalSelect = () => {

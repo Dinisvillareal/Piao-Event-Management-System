@@ -7,14 +7,12 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Lost units are now reported with a reason and a written statement, and a loss entered by mistake can be
- * VOIDED by staff within the void window set in Settings -> Time Rules (24 hours by default). The ledger stays add-only:
+ * VOIDED by staff (no time limit, but a written reason is required). The ledger stays add-only:
  *
  *   reason, statement   written once with the entry (a loss needs both; a found / added entry has neither).
  *   void                the entry itself is never changed or deleted. It gets the same undo marker a found
  *                       entry has (undone_at, undone_by) plus undo_reason, all set together, once.
- *                       The database refuses a void with no written reason. The time limit is a setting
- *                       (Time Rules, Head Staff) that the server checks, so it can change without a migration
- *                       (after it passes, only "Found" with photos can bring units back).
+ *                       The database refuses a void with no written reason.
  *
  * Works on MySQL, MariaDB and SQLite (the tests).
  */
@@ -60,7 +58,7 @@ return new class extends Migration
         $this->trigger(self::NAMES[2], 'undo_reason', "OLD.undo_reason IS NOT NULL AND {$changed('undo_reason')}",
             'The reason for a void cannot be changed.', $sqlite);
 
-        // Voiding a loss: a written reason is required (the time limit is enforced by the server from Time Rules).
+        // Voiding a loss: a written reason is required.
         $noReason = "(NEW.undo_reason IS NULL OR LENGTH(TRIM(NEW.undo_reason)) < 5)";
         $this->trigger(self::NAMES[3], 'undone_at, undo_reason',
             "{$changed('undone_at')} AND NEW.undone_at IS NOT NULL AND NEW.action = 'lost' AND {$noReason}",

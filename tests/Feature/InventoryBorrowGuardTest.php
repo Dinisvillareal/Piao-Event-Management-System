@@ -68,7 +68,7 @@ class InventoryBorrowGuardTest extends TestCase
             'condition' => 'Good',
         ]);
 
-        $response = $this->actingAs($staff)->deleteJson("/inventory/{$item->id}");
+        $response = $this->actingAs($staff)->deleteJson("/inventory/{$item->id}", ['reason' => 'Test reason']);
 
         $response->assertStatus(200);
         $this->assertSoftDeleted('inventory_items', ['id' => $item->id]);
@@ -89,7 +89,7 @@ class InventoryBorrowGuardTest extends TestCase
             'quantity'           => 1,
         ]);
 
-        $response = $this->actingAs($staff)->deleteJson("/inventory/{$item->id}");
+        $response = $this->actingAs($staff)->deleteJson("/inventory/{$item->id}", ['reason' => 'Test reason']);
 
         $response->assertStatus(409);
         $this->assertDatabaseHas('inventory_items', ['id' => $item->id, 'deleted_at' => null]);
@@ -113,11 +113,11 @@ class InventoryBorrowGuardTest extends TestCase
             'quantity'          => 5,
         ]);
 
-        $this->actingAs($staff)->deleteJson("/inventory/{$item->id}")->assertStatus(409);
+        $this->actingAs($staff)->deleteJson("/inventory/{$item->id}", ['reason' => 'Test reason'])->assertStatus(409);
 
         $borrow->delete();
 
-        $response = $this->actingAs($staff)->deleteJson("/inventory/{$item->id}");
+        $response = $this->actingAs($staff)->deleteJson("/inventory/{$item->id}", ['reason' => 'Test reason']);
         $response->assertStatus(200);
         $this->assertSoftDeleted('inventory_items', ['id' => $item->id]);
     }
@@ -131,7 +131,7 @@ class InventoryBorrowGuardTest extends TestCase
             'condition' => 'Good',
         ]);
 
-        $response = $this->actingAs($resident)->deleteJson("/inventory/{$item->id}");
+        $response = $this->actingAs($resident)->deleteJson("/inventory/{$item->id}", ['reason' => 'Test reason']);
 
         $response->assertStatus(403);
         $this->assertDatabaseHas('inventory_items', ['id' => $item->id, 'deleted_at' => null]);

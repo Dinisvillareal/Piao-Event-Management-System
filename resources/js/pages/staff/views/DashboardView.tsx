@@ -32,7 +32,7 @@ export default function DashboardView({
   pastEventsCount = 0
 }: DashboardViewProps) {
   const { t, locale, language } = useLanguage();
-  // Headline numbers, all worked out by the server (GET /dashboard/stats) so they
+  // Headline numbers, all worked out by the server (GET /overview/stats) so they
   // match the Residents / Memberships / Events pages and the Activity Log exactly.
   const [stats, setStats] = useState({
     residents: 0,
@@ -172,7 +172,7 @@ export default function DashboardView({
 
   const fetchAllStats = async () => {
     try {
-      const { data } = await api.get('/dashboard/stats');
+      const { data } = await api.get('/overview/stats');
       setStats({
         residents: Number(data.residents) || 0,
         memberships: Number(data.memberships) || 0,
@@ -348,34 +348,105 @@ export default function DashboardView({
   ];
 
   if (loading) {
-    // Skeleton shaped like the real page below -- hero (avatar + two text
-    // lines, two action cards) then the 4-card stat strip -- instead of a
-    // bare spinner, so the page's actual layout is visible immediately and
-    // nothing jumps around once the real numbers arrive.
+    // Skeleton that mirrors the real "bento" page below, block for block: row 1 (greeting + quick-action pill),
+    // row 2 (attention card + clock panel | upcoming events + stat cards + live pill), row 3 (QR poster ticket + budget card).
     return (
-      <div className="dash-canvas -m-3 sm:-m-6 min-h-[calc(100dvh-73px)] px-6 py-8 sm:px-10 sm:py-9">
-        <div className="w-full space-y-10">
-          <div className="relative flex flex-col gap-6 py-2 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex items-center gap-5">
-              <Skeleton className="h-16 w-16 shrink-0 rounded-full" />
-              <div className="space-y-2.5">
-                <Skeleton className="h-7 w-56" />
-                <Skeleton className="h-4 w-72" />
+      <div className="dash-canvas -m-3 sm:-m-6 min-h-[calc(100dvh-73px)]" aria-busy="true">
+        <div className="mx-auto w-full max-w-[1600px] space-y-5 px-4 py-6 sm:px-8 sm:py-8">
+          {/* Row 1 */}
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+            <div className="flex min-w-0 flex-col justify-center gap-2.5 px-2">
+              <Skeleton className="h-4 w-28" />
+              <Skeleton className="h-10 w-64 max-w-full" />
+            </div>
+            <div className="dash-card grid grid-cols-5 gap-2 rounded-[28px] p-3 sm:hidden">
+              {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-12 rounded-2xl" />)}
+            </div>
+            <div className="dash-card hidden items-center gap-2 rounded-[36px] p-3 sm:flex">
+              {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-[76px] flex-1 rounded-2xl" />)}
+              <Skeleton className="ml-2 h-12 w-32 shrink-0 rounded-full" />
+              <Skeleton className="h-12 w-36 shrink-0 rounded-full" />
+            </div>
+          </div>
+
+          {/* Row 2 */}
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
+            <div className="dash-card flex flex-col rounded-[32px] p-3">
+              <div className="flex flex-1 flex-col p-3">
+                <div className="flex items-start justify-between gap-3">
+                  <Skeleton className="h-8 w-44 rounded-full" />
+                  <Skeleton className="h-11 w-11 shrink-0 rounded-2xl" />
+                </div>
+                <Skeleton className="mt-8 h-7 w-4/5" />
+                <Skeleton className="mt-3 h-4 w-3/5" />
+              </div>
+              <Skeleton className="h-[140px] rounded-[26px]" />
+            </div>
+
+            <div className="dash-card rounded-[32px] p-3">
+              <div className="grid grid-cols-1 gap-5 p-3 xl:grid-cols-2">
+                <div className="flex min-w-0 flex-col">
+                  <Skeleton className="h-7 w-52" />
+                  <div className="mt-5 flex flex-col gap-2.5">
+                    {Array.from({ length: 3 }).map((_, i) => (
+                      <Skeleton key={i} className="h-[76px] rounded-2xl" />
+                    ))}
+                  </div>
+                  <div className="mt-5 flex items-center gap-3">
+                    <Skeleton className="h-11 w-36 rounded-full" />
+                    <Skeleton className="h-5 w-20" />
+                  </div>
+                </div>
+                <div className="dash-card flex min-w-0 flex-col gap-3 rounded-[26px] p-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    {Array.from({ length: 4 }).map((_, i) => (
+                      <Skeleton key={i} className="h-[120px] rounded-2xl" />
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <div className="dash-tile mx-3 mb-3 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-3xl px-4 py-3.5 sm:rounded-full sm:px-5 sm:py-3">
+                <Skeleton className="h-6 w-16 rounded-full" />
+                <Skeleton className="h-5 w-32" />
+                <Skeleton className="h-5 w-32" />
+                <Skeleton className="h-5 w-28" />
+                <Skeleton className="h-4 w-48 sm:ml-auto" />
               </div>
             </div>
-            <div className="flex w-full flex-col gap-4 sm:flex-row lg:w-auto">
-              <Skeleton className="h-[76px] flex-1 rounded-2xl lg:w-72" />
-              <Skeleton className="h-[76px] flex-1 rounded-2xl lg:w-72" />
+          </div>
+
+          {/* Row 3 */}
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+            <div className="dash-card flex flex-col overflow-hidden rounded-[32px] sm:flex-row">
+              <div className="flex items-center justify-center p-6 sm:w-64 sm:shrink-0">
+                <Skeleton className="aspect-[1240/1754] w-full max-w-[13rem] rounded-2xl" />
+              </div>
+              <div className="flex min-w-0 flex-1 flex-col justify-center gap-3 p-6 sm:p-8">
+                <div className="flex items-center gap-3">
+                  <Skeleton className="h-11 w-11 shrink-0 rounded-2xl" />
+                  <Skeleton className="h-7 w-48" />
+                </div>
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-4/5" />
+                <Skeleton className="mt-1 h-12 rounded-2xl" />
+                <Skeleton className="mt-2 h-12 w-64 max-w-full rounded-full" />
+              </div>
             </div>
-          </div>
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-28 rounded-2xl" />
-            ))}
-          </div>
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <Skeleton className="h-72 rounded-2xl" />
-            <Skeleton className="h-72 rounded-2xl" />
+            <div className="dash-card flex flex-col rounded-[32px] p-6 sm:p-8">
+              <Skeleton className="h-7 w-56" />
+              <Skeleton className="mt-2 h-4 w-44" />
+              <div className="mt-5 space-y-3.5">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <div key={i} className="space-y-2">
+                    <div className="flex items-center justify-between gap-3">
+                      <Skeleton className="h-4 w-40" />
+                      <Skeleton className="h-4 w-16" />
+                    </div>
+                    <Skeleton className="h-2.5 w-full rounded-full" />
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       </div>

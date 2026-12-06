@@ -528,7 +528,7 @@ class RaceConditionTest extends TestCase
         $person = $this->makeUser('Resident');
         $person->currentStatuses()->sync([$status->id]);
 
-        $this->actingAs($staff)->deleteJson("/current-statuses/{$status->id}")->assertStatus(422);
+        $this->actingAs($staff)->deleteJson("/current-statuses/{$status->id}", ['reason' => 'Test reason'])->assertStatus(422);
         $this->assertNull($status->fresh()->deleted_at);
     }
 
@@ -561,12 +561,12 @@ class RaceConditionTest extends TestCase
             'event_start' => now()->addDay(), 'event_end' => now()->addDays(2),
             'call_time_start' => now()->addHours(5), 'call_time_end' => now()->addDays(2),
         ]);
-        $this->actingAs($staff)->deleteJson("/events/{$e->id}")->assertOk();
+        $this->actingAs($staff)->deleteJson("/events/{$e->id}", ['reason' => 'Test reason'])->assertOk();
 
-        $this->actingAs($staff)->postJson('/api/archive/restore', ['type' => 'event', 'id' => $e->id])->assertOk();
-        $this->actingAs($staff)->postJson('/api/archive/restore', ['type' => 'event', 'id' => $e->id])->assertOk();
+        $this->actingAs($staff)->postJson('/api/archive/restore', ['reason' => 'Test reason', 'type' => 'event', 'id' => $e->id])->assertOk();
+        $this->actingAs($staff)->postJson('/api/archive/restore', ['reason' => 'Test reason', 'type' => 'event', 'id' => $e->id])->assertOk();
 
-        $this->assertSame(1, ActivityLog::where('action', 'Restore')->where('module', 'Events')->count());
+        $this->assertSame(1, ActivityLog::where('action', 'Unarchive')->where('module', 'Archive')->where('description', 'like', "Restored event %")->count());
         $this->assertNull(Event::withTrashed()->find($e->id)->deleted_at);
     }
 

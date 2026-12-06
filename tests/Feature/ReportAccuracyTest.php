@@ -74,7 +74,7 @@ class ReportAccuracyTest extends TestCase
         EventAttendance::create([
             'event_id' => $e->id,
             'user_id' => $u->id,
-            'time_in' => $in ? \Carbon\Carbon::parse($e->event_start)->subMinutes(5) : null,   // sign-in closes when the event starts
+            'time_in' => $in ? \Carbon\Carbon::parse($e->event_start)->addMinutes(5) : null,   // sign-in opens when the event starts
             'time_out' => $out ? \Carbon\Carbon::parse($e->event_end)->addMinutes(5) : null,   // sign-out opens when it ends
             'status' => $in && $out ? 'Complete' : ($in || $out ? 'Incomplete' : 'missed'),
         ]);

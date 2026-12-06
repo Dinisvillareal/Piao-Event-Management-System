@@ -24,7 +24,7 @@ class ContentSecurityPolicyTest extends TestCase
             $csp = (string) $this->headers()->get('Content-Security-Policy');
             $this->assertStringContainsString("default-src 'self'", $csp);
             $this->assertMatchesRegularExpression("/script-src 'self' 'nonce-[A-Za-z0-9+\\/=]+'/", $csp);
-            $this->assertStringNotContainsString('unsafe-eval', $csp);
+            $this->assertDoesNotMatchRegularExpression('/(?<!wasm-)unsafe-eval/', $csp);   // 'wasm-unsafe-eval' (for the QR scanner's WebAssembly) is fine; plain eval is not
             $this->assertDoesNotMatchRegularExpression("/script-src[^;]*unsafe-inline/", $csp);
             $this->assertStringContainsString("object-src 'none'", $csp);
             $this->assertStringContainsString("frame-ancestors 'self'", $csp);

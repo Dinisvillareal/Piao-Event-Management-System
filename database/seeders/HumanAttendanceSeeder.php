@@ -38,7 +38,7 @@ class HumanAttendanceSeeder extends Seeder
         'Barangay Assembly' => ['Rosario'],
     ];
 
-    /** Minutes after the gate opens (sign-in) and after the event ends (sign-out) that people actually tap. */
+    /** Minutes after the event starts (sign-in) and after the event ends (sign-out) that people actually tap. */
     private const ARRIVE = [4, 9, 14, 20, 27, 33, 41, 48];
     private const LEAVE = [0, 4, 7, 11, 16, 22];
 
@@ -57,10 +57,13 @@ class HumanAttendanceSeeder extends Seeder
                 $event->createAttendanceRecords();
             }
 
-            $open = Carbon::parse($event->call_time_start ?? $event->event_start);
+            // The "event day" rule: sign-in opens when the event starts and stays open until the end of that day;
+            // sign-out is open from the event start until the end of its last day.
             $start = Carbon::parse($event->event_start);
+            $open = $start->copy();
+            $signInClose = $start->copy()->endOfDay();
             $end = Carbon::parse($event->event_end ?? $event->event_start);
-            $signOutClose = $event->call_time_end ? Carbon::parse($event->call_time_end) : $end->copy()->addMinutes(30);
+            $signOutClose = $end->copy()->endOfDay();
 
             if ($open->greaterThan($now)) {
                 continue; // the gate has not opened yet: everyone stays "missed"
@@ -78,8 +81,8 @@ class HumanAttendanceSeeder extends Seeder
                 }
 
                 $in = $open->copy()->addMinutes(self::ARRIVE[$n % count(self::ARRIVE)]);
-                if ($in->greaterThan($start)) {
-                    $in = $start->copy();            // sign-in closes when the event starts
+                if ($in->greaterThan($signInClose)) {
+                    $in = $signInClose->copy();      // sign-in closes at the end of the event's first day
                 }
                 if ($in->greaterThan($now)) {
                     $in = $now->copy()->subMinute(); // never in the future

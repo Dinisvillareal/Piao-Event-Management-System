@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * A time that records WHEN SOMETHING HAPPENED cannot be in the future. Created, updated,
@@ -52,6 +53,7 @@ return new class extends Migration
         'memberships'                  => ['deactivated_at', 'deleted_at'],
         'name_suffixes'                => ['created_at', 'updated_at'],
         'notifications'                => ['created_at', 'updated_at', 'updated_at_notification'],
+        'puroks'                       => ['created_at', 'updated_at'],
         'security_alerts'              => ['created_at', 'updated_at'],
         'sms_logs'                     => ['created_at', 'updated_at'],
         'staff_recovery_codes'         => ['created_at', 'updated_at', 'used_at'],
@@ -90,6 +92,9 @@ return new class extends Migration
         $changed = fn (string $c) => $sqlite ? "NEW.{$c} IS NOT OLD.{$c}" : "NOT (NEW.{$c} <=> OLD.{$c})";
 
         foreach (self::RECORDED as $table => $columns) {
+            if (!Schema::hasTable($table)) {
+                continue;   // a table listed here for later (puroks) is locked when its own migration has run
+            }
             $onInsert = implode(' OR ', array_map(fn ($c) => "NEW.{$c} > {$limit}", $columns));
             $onUpdate = implode(' OR ', array_map(fn ($c) => "({$changed($c)} AND NEW.{$c} > {$limit})", $columns));
 

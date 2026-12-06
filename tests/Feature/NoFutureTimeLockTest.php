@@ -103,12 +103,12 @@ class NoFutureTimeLockTest extends TestCase
 
     public function test_a_sign_in_or_sign_out_cannot_be_in_the_future(): void
     {
-        // an event with no call time lets anyone sign in until it starts, so only the clock refuses these
-        $event = $this->event();
+        // the event began earlier today and runs for days, so the sign-in / sign-out windows allow these times and only the clock refuses them
+        $event = $this->event(['event_start' => now()->startOfDay()->toDateTimeString(), 'event_end' => now()->addDays(7)->toDateTimeString()]);
         $user = $this->user();
         $row = fn (array $t) => DB::table('attendances')->insert(['event_id' => $event, 'user_id' => $user, 'status' => 'Incomplete'] + $t);   // one scan, so Incomplete is the true status
 
-        $this->refused(fn () => $row(['time_in' => now()->addDay()->toDateTimeString()]));
+        $this->refused(fn () => $row(['time_in' => now()->addMinutes(10)->toDateTimeString()]));
         $this->refused(fn () => $row(['time_out' => now()->addDays(6)->toDateTimeString()]));
         $this->assertSame(0, DB::table('attendances')->count());
 

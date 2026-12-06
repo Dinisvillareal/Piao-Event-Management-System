@@ -59,7 +59,7 @@ export default function EventBreakdownTable({
 
   return (
     <div>
-      <div className="overflow-x-auto rounded-2xl border border-white/10 print:overflow-hidden print:border-[#ddd5ca]">
+      <div className="overflow-x-auto rounded-2xl border border-white/10 print:overflow-hidden print:border-[#d9dee5]">
         <table className="w-full min-w-[820px] border-collapse text-base print:min-w-0 print:table-fixed print:text-xs">
           <thead className="bg-white/[0.04] print:bg-gray-50">
             <tr>

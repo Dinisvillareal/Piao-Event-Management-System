@@ -122,9 +122,9 @@ class InventoryLedgerTest extends TestCase
     public function test_only_a_found_entry_can_be_undone(): void
     {
         $item = $this->item();
-        foreach (['added', 'adjusted', 'lost'] as $action) {
+        foreach (['added', 'adjusted'] as $action) {   // a found report and a reported loss can be undone; nothing else
             $e = $this->entry($item, $action, 1);
-            $this->refused(fn () => DB::table('inventory_unit_logs')->where('id', $e->id)->update(['undone_at' => now()->toDateTimeString(), 'undone_by' => 'PR-0001']), 'Only a found report can be undone');
+            $this->refused(fn () => DB::table('inventory_unit_logs')->where('id', $e->id)->update(['undone_at' => now()->toDateTimeString(), 'undone_by' => 'PR-0001']), 'Only a found report or a reported loss can be undone');
         }
     }
 
@@ -152,7 +152,7 @@ class InventoryLedgerTest extends TestCase
         $loan = $this->loanRow($event->id, $id, 6);
         DB::table('inventory_items')->where('id', $id)->update(['quantity' => 19, 'good_quantity' => 19]);   // the 6 left the shelf, as a real borrow does
         $reconciled();
-        $this->actingAs($staff)->postJson("/events/{$event->id}/borrowed-items/{$loan}/lost", ['lost_units' => ['Good' => 2]])->assertOk();
+        $this->actingAs($staff)->postJson("/events/{$event->id}/borrowed-items/{$loan}/lost", ['lost_units' => ['Good' => 2], 'reason' => 'not_returned', 'statement' => 'Not returned after the event.'])->assertOk();
         $reconciled();
 
         // one of the lost is found, then that report is corrected, then undone

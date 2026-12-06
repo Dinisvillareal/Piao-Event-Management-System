@@ -22,7 +22,8 @@ class TranslationCoverageTest extends TestCase
 {
     /** Interface texts whose Filipino / Bisaya wording is deliberately the same as English (names, codes, loanwords). */
     private const SAME_AS_ENGLISH_TL = [
-        'dashboard', 'scan', 'timestampColumnLabel', 'moduleColumnLabel', 'contactNumberPlaceholder',
+        'archiveOneItem', 'printFooterAttributionLabel', 'accProfileLabel', 'logMod_Archive', 'logMod_User', 'fltRating',
+        'scan', 'timestampColumnLabel', 'moduleColumnLabel', 'contactNumberPlaceholder',
         'secAccountTitle', 'secTwoStepBadge', 'secHeadStaff', 'secSectionAccount', 'secStock', 'facebookPageTitle',
         'facebookPageIdLabel', 'pageAccessTokenLabel', 'printBarangayLabel', 'printAddressLabel', 'printSystemName',
         'ageSenior', 'itemColumn', 'liveLabel', 'coverPhotoLabel', 'fileLabel', 'archiveActivityOption', 'okLabel',
@@ -38,7 +39,8 @@ class TranslationCoverageTest extends TestCase
     ];
 
     private const SAME_AS_ENGLISH_CEB = [
-        'dashboard', 'scan', 'timestampColumnLabel', 'moduleColumnLabel', 'staffColumnLabel',
+        'printFooterAttributionLabel', 'accProfileLabel', 'logMod_Archive', 'logMod_User', 'fltRating',
+        'scan', 'timestampColumnLabel', 'moduleColumnLabel', 'staffColumnLabel',
         'contactNumberPlaceholder', 'secAccountTitle', 'secTwoStepBadge', 'secHeadStaff', 'secSectionAccount',
         'secStock', 'facebookPageTitle', 'facebookPageIdLabel', 'pageAccessTokenLabel', 'reportForLabel',
         'printBarangayLabel', 'printAddressLabel', 'printSystemName', 'ageSenior', 'itemColumn', 'liveLabel',

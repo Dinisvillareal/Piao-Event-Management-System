@@ -65,7 +65,7 @@ class ErrorTextHidingTest extends TestCase
         $res = $this->actingAs($this->staff())->postJson('/events', $this->eventPayload())->assertStatus(500);
 
         $this->assertNoLeak($res);
-        $this->assertSame('Failed to create event: Something went wrong. Please try again.', $res->json('message'));
+        $this->assertMatchesRegularExpression('/^Failed to create event: Something went wrong\. Please try again\. \(Ref: [A-Z0-9]{6}\)$/', $res->json('message'));
         Log::shouldHaveReceived('error')->withArgs(fn ($msg) => str_contains((string) $msg, 'secret_table'))->once();
     }
 
@@ -102,8 +102,8 @@ class ErrorTextHidingTest extends TestCase
         $resident = $this->makeUser('Resident');
         $event = Event::create([
             'name' => 'Assembly', 'description' => 'Test', 'location' => 'Hall',
-            'event_start' => now()->addHours(3), 'event_end' => now()->addHours(5),
-            'call_time_start' => now()->subHour(), 'call_time_end' => now()->addHours(6),
+            'event_start' => now()->startOfDay(), 'event_end' => now()->endOfDay(),
+            'call_time_start' => now()->startOfDay()->subHour(), 'call_time_end' => now()->endOfDay()->addHour(),
         ]);
         EventAttendance::where('event_id', $event->id)->delete();
         EventAttendance::creating(fn () => throw new \RuntimeException(self::SECRET));
@@ -113,7 +113,7 @@ class ErrorTextHidingTest extends TestCase
         $this->assertSame(500, $res->status(), $res->getContent());
         $this->assertNoLeak($res);
         $this->assertSame('Time-in failed', $res->json('message'));
-        $this->assertSame('Something went wrong. Please try again.', $res->json('error'));
+        $this->assertMatchesRegularExpression('/^Something went wrong\. Please try again\. \(Ref: [A-Z0-9]{6}\)$/', $res->json('error'));
     }
 
     public function test_signing_out_twice_is_refused_and_leaves_no_open_transaction(): void
@@ -148,7 +148,7 @@ class ErrorTextHidingTest extends TestCase
 
         $this->assertNoLeak($res);
         $this->assertSame('Failed to create membership', $res->json('message'));
-        $this->assertSame('Something went wrong. Please try again.', $res->json('error'));
+        $this->assertMatchesRegularExpression('/^Something went wrong\. Please try again\. \(Ref: [A-Z0-9]{6}\)$/', $res->json('error'));
     }
 
     // ---------------------------------------------------------------- archive, even with debug on
@@ -165,10 +165,10 @@ class ErrorTextHidingTest extends TestCase
         $this->archived($x);
         EventExpense::restoring(fn () => throw new \RuntimeException(self::SECRET));
 
-        $res = $this->actingAs($staff)->postJson('/api/archive/restore', ['type' => 'expense', 'id' => $x->id])->assertStatus(500);
+        $res = $this->actingAs($staff)->postJson('/api/archive/restore', ['reason' => 'Test reason', 'type' => 'expense', 'id' => $x->id])->assertStatus(500);
 
         $this->assertNoLeak($res);
-        $this->assertSame('Something went wrong. Please try again.', $res->json('message'));
+        $this->assertMatchesRegularExpression('/^Something went wrong\. Please try again\. \(Ref: [A-Z0-9]{6}\)$/', $res->json('message'));
     }
 
     // ---------------------------------------------------------------- facebook
