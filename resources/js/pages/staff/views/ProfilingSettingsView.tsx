@@ -975,6 +975,7 @@ export default function ProfilingSettingsView() {
         <ArchiveReasonDialog
           open={!!pendingDelete}
           mode="archive"
+          module={pendingDelete?.type === "civilStatus" ? "civil_status" : pendingDelete?.type === "currentStatus" ? "current_status" : "age_bracket"}
           subject={pendingDelete?.label}
           busy={deleting}
           z={10000}

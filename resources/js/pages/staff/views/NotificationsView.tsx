@@ -473,7 +473,8 @@ export default function NotificationsView({ memberships = [], highlightText, ini
                            const parsed = parseMessage(n);
                            const cancelledName = (n as any).type === 'event_deleted' ? ((n.title || '').split(/Event Cancelled:\s*/i)[1] || '').trim() : '';
                            const title = cancelledName || parsed.title;
-                           const actualMessage = cancelledName ? t("notifCancelledMsg") : parsed.actualMessage;
+                           const cancelReason = (/(?:Reason|Dahilan|Rason):\s*(.+?)\.\s*(?:We apologize|Humihingi|Mangayo)/s.exec((n as any).message || "")?.[1] || "").trim();
+                           const actualMessage = cancelledName ? [t("notifCancelledMsg"), cancelReason ? t("notifCancelledReason").replace("{reason}", cancelReason) : ""].filter(Boolean).join(" ") : parsed.actualMessage;
                            const targetText = n.target_name || t("allResidentsOption");
 
 

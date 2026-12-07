@@ -883,6 +883,7 @@ export default function HouseholdsView() {
       <ArchiveReasonDialog
         open={!!deleteRecord}
         mode="archive"
+        module="household"
         subject={deleteRecord?.code}
         busy={saving}
         z={10000}

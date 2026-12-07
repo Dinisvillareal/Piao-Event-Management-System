@@ -12,6 +12,9 @@ use Illuminate\Support\Facades\DB;
  *   Budget     An ended event's approved budget cannot be changed.
  *   Schedule   An ended event's start, end and call times cannot be changed (recorded
  *              sign-ins and sign-outs are judged against them).
+ *              Exception: an ARCHIVED event (deleted_at set) was cancelled before it began, so it
+ *              holds no sign-ins; its schedule may be moved, which is how "Restore & Reschedule"
+ *              brings back a cancelled event whose date has passed in the meantime.
  *   Delete     An ended event cannot be permanently deleted (the cascade would erase its
  *              attendance, expenses and loan history). Archiving stays allowed: it is
  *              reversible and keeps every record. Name, description, location and the
@@ -68,7 +71,7 @@ return new class extends Migration
             $ended('OLD') . ' AND ' . $changed('approved_budget'), $money, $sqlite);
 
         $this->trigger('events_ended_schedule_chk_update', 'events', 'UPDATE', 'event_start, event_end, call_time_start, call_time_end',
-            $ended('OLD') . ' AND (' . implode(' OR ', array_map($changed, ['event_start', 'event_end', 'call_time_start', 'call_time_end'])) . ')',
+            $ended('OLD') . ' AND OLD.deleted_at IS NULL AND (' . implode(' OR ', array_map($changed, ['event_start', 'event_end', 'call_time_start', 'call_time_end'])) . ')',
             'The schedule of an event that has ended cannot be changed.', $sqlite);
 
         $this->trigger('events_ended_chk_delete', 'events', 'DELETE', null,

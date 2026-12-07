@@ -281,4 +281,16 @@ class EndedEventLockTest extends TestCase
         $this->refused(fn () => $this->expense($event), self::MONEY);
         $this->assertSame(1, DB::table('event_expenses')->count());
     }
+
+    public function test_an_archived_events_schedule_can_be_moved_but_a_live_ended_events_cannot(): void
+    {
+        $live = $this->event(true);
+        $this->refused(fn () => DB::table('events')->where('id', $live)->update(['event_start' => now()->addDay()->toDateTimeString(), 'event_end' => now()->addDay()->addHours(2)->toDateTimeString()]), self::SCHEDULE);
+
+        // Cancelled (archived) before it began, its date then passed: bringing it back moves it to a new date.
+        $archived = $this->event(true, ['deleted_at' => now()->subDays(6)->toDateTimeString(), 'deleted_by' => 'PR-777', 'archive_reason' => 'Bad weather']);
+        DB::table('events')->where('id', $archived)->update(['event_start' => now()->addDay()->toDateTimeString(), 'event_end' => now()->addDay()->addHours(2)->toDateTimeString()]);
+
+        $this->assertSame(now()->addDay()->toDateString(), substr((string) DB::table('events')->where('id', $archived)->value('event_start'), 0, 10));
+    }
 }

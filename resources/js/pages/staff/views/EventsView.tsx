@@ -9,7 +9,7 @@ import { createPortal } from "react-dom";
 import FeedbackComment from "../../../components/ui/FeedbackComment";
 import type { ResponseFields } from "../../../components/ui/FeedbackComment";
 import {
-  Filter, X, LogIn, LogOut, ChevronLeft, Archive,
+  Filter, X, LogIn, LogOut, ChevronLeft, Archive, CalendarX,
   Package, Trash2, Star, Plus, Pencil, Calendar, MapPin, Clock, Search, ChevronDown,
   Megaphone, ClipboardList, Users, Wallet, AlertTriangle, ArrowLeft, Save, Download, Printer, CheckCircle2, ChevronRight, Eye, LayoutList, CalendarCheck, CalendarRange, MessageSquareWarning,
 } from "lucide-react";
@@ -1706,11 +1706,11 @@ useEffect(() => {
                   <button
                     onClick={() => setEventToDelete(viewEv.id)}
                     disabled={locked}
-                    title={locked ? (status.label === "Ongoing" ? t("ongoingEventLockedHint") : t("pastEventLockedHint")) : t("deleteTitle")}
-                    aria-label={t("deleteTitle")}
+                    title={locked ? (status.label === "Ongoing" ? t("ongoingEventLockedHint") : t("pastEventLockedHint")) : t("cancelEventTitle")}
+                    aria-label={t("cancelEventTitle")}
                     className="inline-flex items-center justify-center max-sm:h-11 max-sm:w-11 max-sm:p-0 gap-2 rounded-full border border-red-600 bg-red-600 px-5 py-2.5 text-[15px] font-semibold text-white shadow-sm transition hover:border-red-700 hover:bg-red-700 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
                   >
-                    <Archive className="h-4 w-4" /> <span className="max-sm:hidden">{t("deleteTitle")}</span>
+                    <CalendarX className="h-4 w-4" /> <span className="max-sm:hidden">{t("cancelEventTitle")}</span>
                   </button>
                 </div>
           );
@@ -2793,10 +2793,11 @@ useEffect(() => {
                                 <button
                                   onClick={(ev) => { ev.stopPropagation(); setEventToDelete(e.id); }}
                                   disabled={locked}
-                                  title={locked ? (status.label === "Ongoing" ? t("ongoingEventLockedHint") : t("pastEventLockedHint")) : t("deleteTitle")}
+                                  title={locked ? (status.label === "Ongoing" ? t("ongoingEventLockedHint") : t("pastEventLockedHint")) : t("cancelEventTitle")}
+                                  aria-label={t("cancelEventTitle")}
                                   className="flex h-10 w-10 items-center justify-center rounded-xl border border-red-600 bg-red-600 text-white shadow-sm transition hover:border-red-700 hover:bg-red-700 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
                                 >
-                                  <Archive className="h-4 w-4 text-white" />
+                                  <CalendarX className="h-4 w-4 text-white" />
                                 </button>
                               </div>
                             </div>
@@ -3140,6 +3141,7 @@ useEffect(() => {
       <ArchiveReasonDialog
         open={eventToDelete !== null}
         mode="archive"
+        module="event"
         busy={archivingEvent}
         subject={localEvents.find((e: any) => String(e.id) === String(eventToDelete))?.title}
         z={10000}

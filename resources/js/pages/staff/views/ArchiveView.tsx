@@ -10,6 +10,8 @@ import { useLanguage } from "../../../i18n/LanguageContext";
 import StatCardSkeleton, { usePageOpenSkeleton } from "../../../components/ui/StatCardSkeleton";
 import PagerSkeleton from "../../../components/ui/PagerSkeleton";
 import ArchiveReasonDialog from "../../../components/ui/ArchiveReasonDialog";
+import LockableField from "../../../components/ui/LockableField";
+import { ARCHIVE_MODULES, archiveModuleOf } from "../../../lib/archiveModules";
 import DatePicker from "../../../components/ui/DatePicker";
 import TimePicker from "../../../components/ui/TimePicker";
 
@@ -24,6 +26,16 @@ interface TrashedItem {
   reason?: string | null;
   originalData?: any;
 }
+
+// Date / time helpers for the schedule in the restore pop-up (local time, like the pickers).
+const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+const addDaysIso = (iso: string, n: number) => {
+  const [y, m, d] = iso.split("-").map(Number);
+  return isoDay(new Date(y, m - 1, d + n));
+};
+/** Whole calendar days from the day of a to the day of b (0 for a one-day event). */
+const dayDiff = (a: Date, b: Date) => Math.round((new Date(b.getFullYear(), b.getMonth(), b.getDate()).getTime() - new Date(a.getFullYear(), a.getMonth(), a.getDate()).getTime()) / 86400000);
 
 const TYPE_LABEL_KEYS: Record<TrashedItem["type"], string> = {
   event: "events",
@@ -145,8 +157,31 @@ export default function ArchiveView() {
       oldStart: d.event_start ? new Date(d.event_start) : null,
       oldEnd: d.event_end ? new Date(d.event_end) : null,
       location: d.location || "",
+      description: d.description || "",
+      notificationMessage: d.notification_message || "",
     };
   }, [restoreItem]);
+
+  // The venue, the message to members and the description: shown as saved and locked until Edit is pressed.
+  // Only a field that was edited (and really differs) goes to the server.
+  type DetailKey = "location" | "notification_message" | "description";
+  const [detailEdit, setDetailEdit] = useState<Record<DetailKey, boolean>>({ location: false, notification_message: false, description: false });
+  const [detailValue, setDetailValue] = useState<Record<DetailKey, string>>({ location: "", notification_message: "", description: "" });
+  const detailOriginal: Record<DetailKey, string> = {
+    location: restoreEventDetails?.location ?? "",
+    notification_message: restoreEventDetails?.notificationMessage ?? "",
+    description: restoreEventDetails?.description ?? "",
+  };
+  useEffect(() => {
+    setDetailEdit({ location: false, notification_message: false, description: false });
+    setDetailValue({ ...detailOriginal });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restoreItem]);
+  const detailError: Partial<Record<DetailKey, string>> = {
+    ...(detailEdit.location && detailValue.location.trim() === "" ? { location: t("arcDetVenueRequired") } : {}),
+    ...(detailEdit.description && detailValue.description.trim() === "" ? { description: t("arcDetDescriptionRequired") } : {}),
+  };
+  const detailsReady = Object.keys(detailError).length === 0;
 
   // useEffect(() => {
   //   if (restoreItem) {
@@ -155,22 +190,64 @@ export default function ArchiveView() {
   //   }
   // }, [restoreItem]);
 
+  // The schedule: when the old one has passed (or has sign-ins) a new one is required. Otherwise it is shown as saved
+  // and locked until Edit is pressed; only a changed schedule is sent. A multi-day event keeps its number of days.
+  const [scheduleUnlocked, setScheduleUnlocked] = useState(false);
+  const originalSchedule = useMemo(() => {
+    const o = restoreEventDetails?.oldStart;
+    const e = restoreEventDetails?.oldEnd;
+    return {
+      startDate: o ? isoDay(o) : "",
+      startTime: o ? hhmm(o) : "",
+      endTime: e ? hhmm(e) : "",
+      daySpan: o && e ? Math.max(0, dayDiff(o, e)) : 0,
+    };
+  }, [restoreEventDetails]);
+  const scheduleOpen = !!restoreEventDetails && (restoreEventDetails.needsReschedule || scheduleUnlocked);
+  const scheduleChanged = !!restoreEventDetails && (
+    restoreEventDetails.needsReschedule ||
+    rescheduleForm.startDate !== originalSchedule.startDate ||
+    rescheduleForm.startTime !== originalSchedule.startTime ||
+    rescheduleForm.endTime !== originalSchedule.endTime
+  );
+  const resetSchedule = () => {
+    setScheduleUnlocked(false);
+    setRescheduleError("");
+    setRescheduleForm({ startDate: originalSchedule.startDate, startTime: originalSchedule.startTime, endDate: "", endTime: originalSchedule.endTime });
+  };
+
   useEffect(() => {
     if (restoreItem) {
-      setRescheduleForm({ startDate: "", startTime: "", endDate: "", endTime: "" });
+      setScheduleUnlocked(false);
       setRescheduleError("");
+      // Needs a new schedule: start empty. Otherwise show the saved one, locked.
+      setRescheduleForm(restoreEventDetails && !restoreEventDetails.needsReschedule
+        ? { startDate: originalSchedule.startDate, startTime: originalSchedule.startTime, endDate: "", endTime: originalSchedule.endTime }
+        : { startDate: "", startTime: "", endDate: "", endTime: "" });
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restoreItem]);
 
-  const rescheduleReady = useMemo(() => {
-    if (!restoreEventDetails?.needsReschedule) return true;
+  /** Start and end of the typed schedule, or null while a field is missing. End = start day + the event's day span. */
+  const typedSchedule = () => {
     const { startDate, startTime, endTime } = rescheduleForm;
-    if (!startDate || !startTime || !endTime) return false;
-    const start = new Date(`${startDate}T${startTime}:00`);
-    const end = new Date(`${startDate}T${endTime}:00`);
-    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return false;
-    return start.getTime() > Date.now() && end.getTime() > start.getTime();
-  }, [restoreEventDetails, rescheduleForm]);
+    if (!startDate || !startTime || !endTime) return null;
+    const endDate = addDaysIso(startDate, originalSchedule.daySpan);
+    return {
+      startStr: `${startDate} ${startTime}:00`,
+      endStr: `${endDate} ${endTime}:00`,
+      start: new Date(`${startDate}T${startTime}:00`),
+      end: new Date(`${endDate}T${endTime}:00`),
+    };
+  };
+
+  const rescheduleReady = useMemo(() => {
+    if (!scheduleOpen || !scheduleChanged) return true;   // nothing is sent, so nothing to check
+    const v = typedSchedule();
+    if (!v || Number.isNaN(v.start.getTime()) || Number.isNaN(v.end.getTime())) return false;
+    return v.start.getTime() > Date.now() && v.end.getTime() > v.start.getTime();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scheduleOpen, scheduleChanged, rescheduleForm, originalSchedule]);
 
   // Real-time refresh -- other staff can delete or restore records any
   // time, so this polls quietly in the background rather than relying on
@@ -297,28 +374,42 @@ export default function ArchiveView() {
       reason,
     };
 
-    if (restoreEventDetails?.needsReschedule) {
-      const { startDate, startTime, endTime } = rescheduleForm;
-      if (!startDate || !startTime || !endTime) {
+    // The saved start may have passed while this pop-up was open: then a new schedule is needed after all.
+    if (restoreEventDetails && !restoreEventDetails.needsReschedule && restoreEventDetails.oldStart
+        && restoreEventDetails.oldStart.getTime() <= Date.now()) {
+      setScheduleUnlocked(true);
+      setRescheduleForm({ startDate: "", startTime: "", endDate: "", endTime: "" });
+      setRescheduleError(t("arcSchedExpired"));
+      return;
+    }
+
+    if (restoreEventDetails && scheduleOpen && scheduleChanged) {
+      const v = typedSchedule();
+      if (!v) {
         setRescheduleError(t("rescheduleNeedAllTimes"));
         return;
       }
-      const startDt = new Date(`${startDate}T${startTime}:00`);
-      const endDt = new Date(`${startDate}T${endTime}:00`);
-      if (Number.isNaN(startDt.getTime()) || startDt.getTime() <= Date.now()) {
+      if (Number.isNaN(v.start.getTime()) || v.start.getTime() <= Date.now()) {
         setRescheduleError(t("rescheduleMustBeFuture"));
         return;
       }
-      if (Number.isNaN(endDt.getTime()) || endDt.getTime() <= startDt.getTime()) {
+      if (Number.isNaN(v.end.getTime()) || v.end.getTime() <= v.start.getTime()) {
         setRescheduleError(t("rescheduleOutAfterIn"));
         return;
       }
       setRescheduleError("");
-      payload.event_start = `${startDate} ${startTime}:00`;
-      payload.event_end = `${startDate} ${endTime}:00`;
+      payload.event_start = v.startStr;
+      payload.event_end = v.endStr;
       if (restoreEventDetails.hasAttendance) {
         payload.duplicate_as_new = true;
       }
+    }
+
+    // Only the details that were unlocked and really changed are sent.
+    if (restoreEventDetails) {
+      (["location", "notification_message", "description"] as DetailKey[]).forEach((k) => {
+        if (detailEdit[k] && detailValue[k].trim() !== detailOriginal[k].trim()) payload[k] = detailValue[k].trim();
+      });
     }
 
     setRestoringId(restoreItem.id);
@@ -347,10 +438,14 @@ export default function ArchiveView() {
         fetchArchivedItems();
         setSuccessMessage(
           result.duplicated
-            ? "Event duplicated as a new upcoming event with a clean attendance list."
-            : restoreEventDetails?.needsReschedule
-            ? "Event restored and rescheduled. Members have been notified."
-            : t("itemRestoredSuccess")
+            ? t("arcEventDuplicated")
+            : restoreItem.type === 'event' || restoreItem.type === 'notification'
+            ? `${t(payload.event_start ? "arcEventRescheduled" : "arcEventRestored")} ${t("arcEventItemsNote")}`
+            : (() => {
+                // "The resident was restored successfully!" -- worded for the module, not a generic "item".
+                const m = archiveModuleOf(restoreItem.type);
+                return m ? t("arcRestoredTpl").replace("{noun}", t(ARCHIVE_MODULES[m].noun)) : t("itemRestoredSuccess");
+              })()
         );
         setShowSuccessModal(true);
       } else {
@@ -787,59 +882,82 @@ export default function ArchiveView() {
       <ArchiveReasonDialog
         open={!!restoreItem}
         mode="restore"
+        module={restoreItem ? archiveModuleOf(restoreItem.type) : undefined}
         subject={restoreItem?.name}
         busy={restoringId !== null}
         z={9000}
         onCancel={() => setRestoreItem(null)}
         onConfirm={handleRestoreConfirm}
-        extraReady={rescheduleReady}
-        extra={restoreEventDetails?.needsReschedule ? (
-          <div className="space-y-4 rounded-2xl border border-[#4FBEB0]/30 bg-white/[0.04] p-4">
+        size={restoreEventDetails ? "xl" : "lg"}
+        extraReady={rescheduleReady && detailsReady}
+        extraDirty={!!restoreEventDetails && (
+          (restoreEventDetails.needsReschedule ? Boolean(rescheduleForm.startDate || rescheduleForm.startTime || rescheduleForm.endTime) : scheduleUnlocked && scheduleChanged)
+          || (Object.keys(detailEdit) as DetailKey[]).some((k) => detailEdit[k])
+        )}
+        extra={restoreEventDetails ? (<div className="grid items-start gap-4 lg:grid-cols-2">
+          <div className={`space-y-4 rounded-2xl border p-4 ${restoreEventDetails.needsReschedule ? "border-[#4FBEB0]/30 bg-white/[0.04]" : "border-white/10 bg-white/[0.03]"}`}>
+            {restoreEventDetails.needsReschedule ? (
             <div className="flex items-start gap-2.5 text-sm text-white/85">
               <AlertTriangle size={18} className="mt-0.5 shrink-0 text-gold-300" />
               <div>
                 <p className="font-semibold text-white">
-                  {restoreEventDetails.hasAttendance
-                    ? "Duplicate as New Event (Attendance History Preserved)"
-                    : "Restore & Reschedule Required"}
+                  {restoreEventDetails.hasAttendance ? t("arcSchedDupTitle") : t("arcSchedNewTitle")}
                 </p>
                 <p className="mt-0.5 text-xs text-white/65">
                   {restoreEventDetails.hasAttendance
-                    ? `This event already has ${restoreEventDetails.attendanceCount} recorded attendance scan(s). To protect historical records, it will be copied as a new event with a clean attendance list.`
-                    : "This event's original schedule has already passed. Set a new future date and time before restoring so sign-in does not open on an expired schedule."}
+                    ? t("arcSchedDupBody").replace("{1}", String(restoreEventDetails.attendanceCount))
+                    : t("arcSchedNewBody")}
                 </p>
-                {restoreEventDetails.oldStart && (
-                  <p className="mt-1 text-xs text-white/45">
-                    Previous schedule: {restoreEventDetails.oldStart.toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}
-                    {restoreEventDetails.oldEnd ? ` – ${restoreEventDetails.oldEnd.toLocaleTimeString([], { timeStyle: "short" })}` : ""}
-                  </p>
-                )}
               </div>
             </div>
+            ) : (
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold uppercase tracking-wide text-white/60">{t("arcSchedTitle")}</p>
+                <p className="mt-0.5 text-xs text-white/50">{scheduleUnlocked ? t("arcSchedHintEdit") : t("arcSchedHint")}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => (scheduleUnlocked ? resetSchedule() : setScheduleUnlocked(true))}
+                className="shrink-0 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-white/80 transition hover:bg-white/10"
+              >
+                {scheduleUnlocked ? t("arcDetReset") : t("arcDetEdit")}
+              </button>
+            </div>
+            )}
 
+            {restoreEventDetails.needsReschedule && restoreEventDetails.oldStart && (
+              <p className="text-xs text-white/45">
+                {t("arcSchedPrevious")}: {restoreEventDetails.oldStart.toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}
+                {restoreEventDetails.oldEnd ? ` – ${restoreEventDetails.oldEnd.toLocaleTimeString([], { timeStyle: "short" })}` : ""}
+              </p>
+            )}
+
+            {scheduleOpen ? (
             <div className="space-y-4">
               <div>
                 <label className="block text-base font-semibold text-white mb-1.5">{t("dateRequired")}</label>
                 <DatePicker
                   value={rescheduleForm.startDate}
-                  min={new Date().toISOString().slice(0, 10)}
+                  min={isoDay(new Date())}
                   className="px-5 py-3.5"
                   required
                   dark
                   onChange={(iso) => {
                     setRescheduleError("");
-                    setRescheduleForm((p) => ({
-                      ...p,
-                      startDate: iso,
-                      endDate: iso,
-                    }));
+                    setRescheduleForm((p) => ({ ...p, startDate: iso, endDate: iso }));
                   }}
                 />
+                {originalSchedule.daySpan > 0 && rescheduleForm.startDate && (
+                  <p className="mt-1 text-xs text-white/50">
+                    {t("arcSchedSpan").replace("{1}", String(originalSchedule.daySpan + 1)).replace("{2}", addDaysIso(rescheduleForm.startDate, originalSchedule.daySpan))}
+                  </p>
+                )}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-base font-semibold text-white mb-1.5">Sign-In Time *</label>
+                  <label className="block text-base font-semibold text-white mb-1.5 whitespace-nowrap">{t("arcSchedSignIn")} *</label>
                   <TimePicker
                     required
                     value={rescheduleForm.startTime}
@@ -852,7 +970,7 @@ export default function ArchiveView() {
                   />
                 </div>
                 <div>
-                  <label className="block text-base font-semibold text-white mb-1.5">Sign-Out Time *</label>
+                  <label className="block text-base font-semibold text-white mb-1.5 whitespace-nowrap">{t("arcSchedSignOut")} *</label>
                   <TimePicker
                     required
                     value={rescheduleForm.endTime}
@@ -866,11 +984,63 @@ export default function ArchiveView() {
                 </div>
               </div>
             </div>
+            ) : (
+            <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {([
+                [t("arcSchedDate"), restoreEventDetails.oldStart ? restoreEventDetails.oldStart.toLocaleDateString([], { dateStyle: "medium" }) : "—"],
+                [t("arcSchedSignIn"), restoreEventDetails.oldStart ? restoreEventDetails.oldStart.toLocaleTimeString([], { timeStyle: "short" }) : "—"],
+                [t("arcSchedSignOut"), restoreEventDetails.oldEnd ? restoreEventDetails.oldEnd.toLocaleTimeString([], { timeStyle: "short" }) : "—"],
+              ] as const).map(([label, val]) => (
+                <div key={label} className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5">
+                  <dt className="text-xs font-semibold text-white/50 whitespace-nowrap">{label}</dt>
+                  <dd className="mt-0.5 text-sm font-semibold text-white/85">{val}</dd>
+                </div>
+              ))}
+            </dl>
+            )}
+            {!scheduleOpen && <p className="text-xs text-white/45">{t("arcDetLocked")}</p>}
             {rescheduleError && (
               <p className="text-xs font-semibold text-gold-300">{rescheduleError}</p>
             )}
           </div>
-        ) : undefined}
+
+          <div className={`grid gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4`}>
+            <div className="md:col-span-2">
+              <p className="text-sm font-semibold uppercase tracking-wide text-white/60">{t("arcDetTitle")}</p>
+              <p className="mt-0.5 text-xs text-white/50">{t("arcDetHint")}</p>
+            </div>
+            {([
+              { k: "location", id: "restore-venue", label: t("arcDetVenue"), max: 100, required: true, multiline: false },
+              { k: "notification_message", id: "restore-message", label: t("arcDetMessage"), max: 500, optional: true, multiline: true },
+              { k: "description", id: "restore-description", label: t("arcDetDescription"), max: 2000, required: true, multiline: true },
+            ] as const).map((f) => (
+              <LockableField
+                key={f.k}
+                id={f.id}
+                label={f.label}
+                value={detailValue[f.k]}
+                original={detailOriginal[f.k]}
+                unlocked={detailEdit[f.k]}
+                multiline={f.multiline}
+                rows={f.k === "description" ? 3 : 2}
+                className={f.k === "description" ? "md:col-span-2" : ""}
+                maxLength={f.max}
+                required={"required" in f && f.required}
+                optional={"optional" in f && f.optional}
+                optionalLabel={t("arcDetOptional")}
+                placeholder={f.k === "notification_message" ? t("arcDetMessagePlaceholder") : undefined}
+                emptyText={f.k === "notification_message" ? t("arcDetNoMessage") : undefined}
+                error={detailError[f.k]}
+                editLabel={t("arcDetEdit")}
+                resetLabel={t("arcDetReset")}
+                lockedLabel={t("arcDetLocked")}
+                onUnlock={() => setDetailEdit((p) => ({ ...p, [f.k]: true }))}
+                onChange={(v) => setDetailValue((p) => ({ ...p, [f.k]: v }))}
+                onReset={() => { setDetailValue((p) => ({ ...p, [f.k]: detailOriginal[f.k] })); setDetailEdit((p) => ({ ...p, [f.k]: false })); }}
+              />
+            ))}
+          </div>
+        </div>) : undefined}
       />
 
       <StatusModal open={showSuccessModal} type="success" title={t("successTitle")} message={successMessage || t("itemRestoredSuccess")} okLabel={t("okLabel")} onClose={() => setShowSuccessModal(false)} />

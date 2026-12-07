@@ -3478,6 +3478,7 @@ const handleDeleteResident = async (reason: string) => {
       <ArchiveReasonDialog
         open={!!deleteRecord}
         mode="archive"
+        module="resident"
         busy={archivingResident}
         subject={(() => { const r = residentsData.find((x) => x.id === deleteRecord); return r ? [r.firstName, r.lastName].filter(Boolean).join(" ") : ""; })()}
         z={10000}

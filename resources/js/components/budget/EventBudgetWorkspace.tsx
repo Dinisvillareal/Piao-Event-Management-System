@@ -1227,6 +1227,7 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
       <ArchiveReasonDialog
         open={!!deleteExpense}
         mode="archive"
+        module="expense"
         subject={deleteExpense ? `${deleteExpense.item} (${money(deleteExpense.amount)})` : ""}
         busy={deletingExpense}
         z={10000}
