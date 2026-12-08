@@ -1439,6 +1439,59 @@ class EventController extends Controller
     }
 
     /**
+     * Change only the borrowed equipment of an event. Open until 11:59:59 PM of the event's last day,
+     * so staff can fix the list while the event is running (equipment added, or brought back early);
+     * the rest of the event stays locked once it starts. After that, items are given back through Returns.
+     */
+    public function updateBorrowedItems(Request $request, $id)
+    {
+        if (!$this->isStaff()) {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
+
+        $request->validate([
+            'borrowed_items'                     => 'nullable|array',
+            'borrowed_items.*.inventory_item_id' => 'required_with:borrowed_items|integer|exists:inventory_items,id',
+            'borrowed_items.*.quantity'          => 'required_with:borrowed_items|integer|min:1|max:1000000',
+            'borrowed_items.*.conditions'        => 'nullable|array',
+            'borrowed_items.*.conditions.*'      => 'integer|min:0|max:1000000',
+        ]);
+
+        $event = Event::withoutTrashed()->findOrFail($id);
+
+        if ($event->hasEnded()) {
+            return response()->json([
+                'message' => "\"{$event->name}\" has already ended, so its borrowed equipment can no longer be changed. Give the items back from the Returns page.",
+            ], 409);
+        }
+
+        // Items already given back or reported lost are a record of what really happened: do not rebuild the list over them.
+        $touched = EventInventoryRelease::where('event_id', $event->id)->exists()
+            || \App\Models\InventoryUnitLog::where('action', 'lost')->where('event_id', $event->id)->exists();
+        if ($touched) {
+            return response()->json([
+                'message' => 'Some items of this event were already given back or reported lost, so the list can no longer be changed here. Use the Returns page.',
+            ], 409);
+        }
+
+        try {
+            DB::transaction(function () use ($event, $request) {
+                $this->releaseBorrowedItems($event, logRelease: false);
+                $this->applyBorrowedItems($event, $request->borrowed_items ?? []);
+            });
+        } catch (\Exception $e) {
+            return response()->json(['message' => $this->safeError($e)], $e instanceof \App\Exceptions\UserFacingException ? 422 : 500);
+        }
+
+        $this->createLog('Update', 'Inventory', "Changed the borrowed equipment of event: {$event->name}");
+
+        return response()->json([
+            'message' => 'Borrowed equipment updated.',
+            'event'   => $event->fresh()->load('borrowedItems.inventoryItem'),
+        ]);
+    }
+
+    /**
      * Events that have already ended but still have borrowed items nobody
      * released. Pairs with the item-level "Overdue Return" flag on the
      * Inventory grid (see InventoryController::index) -- that one lets
@@ -1457,9 +1510,16 @@ class EventController extends Controller
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 
-        $nowSql = now()->toDateTimeString();
         $endExpr = 'COALESCE(events.event_end, events.event_start)';
-        $base = Event::withoutTrashed()->whereHas('borrowedItems')->whereRaw("{$endExpr} < ?", [$nowSql]);
+        // Overdue only once the event's last day is over (after 11:59:59 PM), the same moment the event counts as ended.
+        // The Returns page also asks for events that are still running (include_ongoing), so items that come back early
+        // can be returned there; the Dashboard card keeps asking for overdue ones only.
+        $base = Event::withoutTrashed()->whereHas('borrowedItems');
+        if ($request->boolean('include_ongoing')) {
+            $base->where('events.event_start', '<=', now()->toDateTimeString());
+        } else {
+            $base->whereRaw("{$endExpr} < ?", [now()->startOfDay()->toDateTimeString()]);
+        }
 
         $present = function ($events) {
             return $events->map(function ($event) {
@@ -1471,6 +1531,7 @@ class EventController extends Controller
                     'id' => $event->id,
                     'name' => $event->name,
                     'ended_at' => $event->event_end ?? $event->event_start,
+                    'ongoing' => !$event->hasEnded(),
                     'items' => $event->borrowedItems->map(fn ($b) => [
                         'id' => $b->id,
                         'name' => $b->inventoryItem->name ?? 'Unknown item',
@@ -1492,7 +1553,7 @@ class EventController extends Controller
         $oldestDays = 0;
         foreach ($all as $ev) {
             $ended = $ev->event_end ?? $ev->event_start;
-            if ($ended) {
+            if ($ended && $ev->hasEnded()) {
                 $oldestDays = max($oldestDays, (int) floor($ended->diffInDays(now(), false)));
             }
         }

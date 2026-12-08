@@ -13,7 +13,7 @@ export type QueuedAttendance = {
   localId: string;
   endpoint: "/attendance/time-in" | "/attendance/time-out";
   method: "POST" | "PUT";
-  payload: { event_id: string | number; user_id: string | number };
+  payload: { event_id: string | number; user_id: string | number; method?: "qr" | "manual" };
   residentName: string;
   queuedAt: string;
 };

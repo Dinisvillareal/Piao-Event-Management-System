@@ -87,8 +87,8 @@ class InventoryController extends Controller
                 $query->where(function ($q) {
                     $q->where('poor_quantity', '>', 0)
                       ->orWhere('lost_quantity', '>', 0)
-                      // Out on loan to an event that has already ended.
-                      ->orWhereHas('borrows.event', fn ($e) => $e->whereRaw('COALESCE(event_end, event_start) < ?', [now()]));
+                      // Out on loan to an event whose last day is over (after 11:59:59 PM).
+                      ->orWhereHas('borrows.event', fn ($e) => $e->whereRaw('COALESCE(event_end, event_start) < ?', [now()->startOfDay()]));
                 });
                 break;
         }
@@ -188,7 +188,7 @@ class InventoryController extends Controller
             $overdue = $item->borrows
                 ->filter(fn ($b) => $b->event)
                 ->map(fn ($b) => $b->event)
-                ->filter(fn ($event) => ($event->event_end ?? $event->event_start) < now())
+                ->filter(fn ($event) => ($event->event_end ?? $event->event_start)->copy()->endOfDay() < now())
                 ->sortBy(fn ($event) => $event->event_end ?? $event->event_start)
                 ->first();
 

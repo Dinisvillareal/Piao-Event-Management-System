@@ -399,7 +399,7 @@ export default function BudgetView({ allEvents = [] }: { allEvents?: EventOption
                 </div>
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                   {sec.items.map(({ e, status }) => {
-                    const locked = status !== "Upcoming";
+                    const locked = status === "Past";
                     const { approved, spent, pct } = figuresOf(e as any);
                     const state = budgetStateOf(approved, spent);
                     const over = state === "over";

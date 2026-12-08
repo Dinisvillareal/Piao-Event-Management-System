@@ -334,6 +334,10 @@ return [
     '{1} downloaded as PDF — {2}' => 'Na-download ang {1} bilang PDF — {2}',
     '{1} downloaded as Word — {2}' => 'Na-download ang {1} bilang Word — {2}',
     '{1} downloaded as CSV — {2}' => 'Na-download ang {1} bilang CSV — {2}',
+    'Attendance Report' => 'Ulat ng Attendance',
+    'Membership Report' => 'Ulat ng Membership',
+    'Budget Report' => 'Ulat ng Badyet',
+    'Inventory Report' => 'Ulat ng Imbentaryo',
     'Attendance Summary Report' => 'Buod na Ulat ng Attendance',
     'Membership Summary Report' => 'Buod na Ulat ng Membership',
     'Budget Summary Report' => 'Buod na Ulat ng Badyet',
@@ -394,4 +398,7 @@ return [
     'This event has already ended.' => 'Tapos na ang kaganapang ito.',
     'Write a short statement of what happened (at least 10 characters).' => 'Sumulat ng maikling salaysay ng nangyari (hindi bababa sa 10 character).',
     'Write why this loss is being voided (at least 5 characters).' => 'Isulat kung bakit pinapawalang-bisa ang pagkawalang ito (hindi bababa sa 5 character).',
+    '"{1}" has already ended, so its borrowed equipment can no longer be changed. Give the items back from the Returns page.' => 'Tapos na ang "{1}", kaya hindi na mababago ang hiniram nitong kagamitan. Ibalik ang mga gamit sa pamamagitan ng Returns page.',
+    'Borrowed equipment updated.' => 'Na-update ang hiniram na kagamitan.',
+    'Some items of this event were already given back or reported lost, so the list can no longer be changed here. Use the Returns page.' => 'Ang ilang gamit ng kaganapang ito ay naibalik na o naiulat na nawala, kaya hindi na mababago ang listahan dito. Gamitin ang Returns page.',
 ];

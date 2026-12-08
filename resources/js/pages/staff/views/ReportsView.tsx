@@ -20,7 +20,7 @@ import ReportHistoryPanel, { type HistoryItem } from "./reports/ReportHistoryPan
 import LiveStatus from "./reports/LiveStatus";
 import KpiDelta from "./reports/KpiDelta";
 import EventBreakdownTable from "./reports/EventBreakdownTable";
-import { AttendanceCharts, BudgetCharts, MembershipCharts, InventoryCharts } from "./reports/ReportCharts";
+import { AttendanceCharts, BudgetCharts, FollowUpCards, MembershipCharts, InventoryCharts } from "./reports/ReportCharts";
 import AnimatedNumber from "../../../components/ui/AnimatedNumber";
 
 interface Membership {
@@ -121,6 +121,7 @@ const SECTION_DEFS: Record<ReportType, SectionDef[]> = {
     { key: "summary", labelKey: "rptSecSummary", descKey: "rptSecSummaryAtt" },
     { key: "charts", labelKey: "rptSecCharts", descKey: "rptSecChartsDesc" },
     { key: "age", labelKey: "rptSecAge", descKey: "rptSecAgeDesc" },
+    { key: "followup", labelKey: "rptSecFollowup", descKey: "rptSecFollowupDesc" },
     { key: "events", labelKey: "rptSecEvents", descKey: "rptSecEventsDesc" },
     { key: "records", labelKey: "rptSecRecords", descKey: "rptSecRecordsDesc" },
     { key: "message", labelKey: "rptSecMessage", descKey: "rptSecMessageDesc", group: "other" },
@@ -697,7 +698,10 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
   const printMessage = useMemo(() => {
     const scope =
       reportType === "attendance"
-        ? dateRangeScope(dateFrom, dateTo)
+        ? (() => {
+            const m = memberships.find((x) => String(x.id) === membershipId);
+            return dateRangeScope(dateFrom, dateTo) + (m ? `, for the "${m.name}" membership only` : "") + (ageGroup ? `, for the age group ${ageGroup} only` : "");
+          })()
         : reportType === "budget"
         ? eventId
           ? `the event "${(() => { const ev = events.find((x) => String(x.id) === eventId); return ev?.title || ev?.name || ""; })()}"`
@@ -706,9 +710,9 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
         ? (() => { const m = memberships.find((x) => String(x.id) === membershipId); return m ? `the "${m.name}" membership` : "all memberships"; })()
         : conditionFilter
         ? conditionFilter === "Lost"
-          ? "inventory items with lost units"
-          : `inventory items in ${conditionFilter} condition`
-        : "all inventory items";
+          ? "items with lost units"
+          : `items in ${conditionFilter} condition`
+        : "all items";
     return buildReportMessage({
       type: reportType,
       title: translate(REPORT_PRINT_TITLE_KEYS[reportType], "en"),
@@ -719,7 +723,7 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
       recordEventCount: effectiveRecordIds.length,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reportType, data, selectedSections, dateFrom, dateTo, eventId, membershipId, conditionFilter, events, memberships, recordEventIds]);
+  }, [reportType, data, selectedSections, dateFrom, dateTo, eventId, membershipId, ageGroup, conditionFilter, events, memberships, recordEventIds]);
 
   // The native "Page X of Y" footer (app.css's @page rule) is plain CSS,
   // outside React's render tree -- it can't call t() directly. Instead it
@@ -1256,7 +1260,7 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
       ) : loading ? (
         // Same two-column shape as the loaded report: KPI strip, two charts, the per-event table card and the
         // attendee-records card on the left, the side panel on the right.
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(300px,380px)] lg:items-start" aria-busy="true">
+        <div aria-busy="true">
           <div className="min-w-0 space-y-6">
             <div className="grid gap-4 grid-cols-2 xl:grid-cols-4">
               {Array.from({ length: 4 }).map((_, i) => (
@@ -1286,9 +1290,6 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
               ))}
             </div>
           </div>
-          <div className="hidden lg:block">
-            <Skeleton className="h-[420px] rounded-[32px]" />
-          </div>
         </div>
       ) : isEmpty ? (
         // UC-10 extension 4a: no records exist for the selected type/range
@@ -1307,36 +1308,36 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
         </div>
       ) : reportType === "attendance" ? (
         <>
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(300px,380px)] lg:items-start print:block print:space-y-3">
           <div className="min-w-0 space-y-6 print:space-y-3">
           <div className={`report-stagger grid gap-4 grid-cols-2 xl:grid-cols-4 print:grid-cols-4 print:gap-3 ${ph("summary")}`}>
             <div className="print:break-inside-avoid rounded-[30px] print:rounded-2xl print:p-3.5 dash-card !shadow-[0_14px_34px_rgba(15,23,42,0.18)] print:!shadow-none p-5 text-white">
-              <CalendarDays className="h-5 w-5 text-[#2E8E82]" />
-              <h2 className={`mt-2 font-black whitespace-nowrap ${statSize(summary.total_events)}`}><AnimatedNumber value={summary.total_events} delay={0} /></h2>
-              <p className="mt-1 text-xs font-semibold uppercase tracking-wide">{t("eventsInRange")}</p>
-              <KpiDelta t={tUI} cur={summary.total_events} prev={prevSummary?.total_events} mode="percent" tip={prevTip(prevSummary?.total_events ?? 0)} />
-            </div>
-            <div className="print:break-inside-avoid rounded-[30px] print:rounded-2xl print:p-3.5 dash-card !shadow-[0_14px_34px_rgba(15,23,42,0.18)] print:!shadow-none p-5 text-white">
               <Users className="h-5 w-5 text-[#2E8E82]" />
-              <h2 className={`mt-2 font-black whitespace-nowrap ${statSize(summary.total_attended)}`}><AnimatedNumber value={summary.total_attended} delay={70} /></h2>
-              <p className="mt-1 text-xs font-semibold uppercase tracking-wide">{t("attendanceRecordsLabel")}</p>
-              <KpiDelta t={tUI} cur={summary.total_attended} prev={prevSummary?.total_attended} mode="percent" tip={prevTip(prevSummary?.total_attended ?? 0)} />
+              <h2 className={`mt-2 font-black whitespace-nowrap ${statSize(summary.registered_residents)}`}><AnimatedNumber value={summary.registered_residents} delay={0} /></h2>
+              <p className="mt-1 text-xs font-semibold uppercase tracking-wide">{t("rpKpiRegistered")}</p>
             </div>
             <div className="print:break-inside-avoid rounded-[30px] print:rounded-2xl print:p-3.5 dash-card !shadow-[0_14px_34px_rgba(15,23,42,0.18)] print:!shadow-none p-5 text-white">
               <TrendingUp className="h-5 w-5 text-[#2E8E82]" />
-              <h2 className="mt-2 text-3xl font-black"><AnimatedNumber value={summary.attendance_percentage} delay={140} decimals={1} />%</h2>
+              <h2 className="mt-2 text-3xl font-black print:text-2xl"><AnimatedNumber value={summary.attendance_percentage} delay={70} decimals={1} />%</h2>
               <p className="mt-1 text-xs font-semibold uppercase tracking-wide">{t("attendanceRateLabel")}</p>
               <KpiDelta t={tUI} cur={summary.attendance_percentage} prev={prevSummary?.attendance_percentage} mode="points" tip={prevTip(`${prevSummary?.attendance_percentage ?? 0}%`)} />
             </div>
             <div className="print:break-inside-avoid rounded-[30px] print:rounded-2xl print:p-3.5 dash-card !shadow-[0_14px_34px_rgba(15,23,42,0.18)] print:!shadow-none p-5 text-white">
-              <Star className="h-5 w-5 text-[#2E8E82]" />
-              <h2 className={`mt-2 font-black whitespace-nowrap ${statSize(summary.average_feedback_rating ?? "—")}`}><AnimatedNumber value={summary.average_feedback_rating} delay={210} decimals={1} /></h2>
-              <p className="mt-1 text-xs font-semibold uppercase tracking-wide">{t("avgFeedbackRating")}</p>
-              <KpiDelta t={tUI} cur={summary.average_feedback_rating} prev={prevSummary?.average_feedback_rating} mode="count" decimals={1} tip={prevTip(prevSummary?.average_feedback_rating ?? "—")} />
+              <CalendarDays className="h-5 w-5 text-[#2E8E82]" />
+              <h2 className={`mt-2 font-black whitespace-nowrap ${statSize(summary.total_events)}`}><AnimatedNumber value={summary.total_events} delay={140} /></h2>
+              <p className="mt-1 text-xs font-semibold uppercase tracking-wide">{t("rpKpiEventsHeld")}</p>
+              <KpiDelta t={tUI} cur={summary.total_events} prev={prevSummary?.total_events} mode="percent" tip={prevTip(prevSummary?.total_events ?? 0)} />
+            </div>
+            <div className="print:break-inside-avoid rounded-[30px] print:rounded-2xl print:p-3.5 dash-card !shadow-[0_14px_34px_rgba(15,23,42,0.18)] print:!shadow-none p-5 text-white">
+              <CalendarCheck className="h-5 w-5 text-[#2E8E82]" />
+              <h2 className={`mt-2 font-black whitespace-nowrap ${statSize(summary.active_people)}`}><AnimatedNumber value={summary.active_people ?? 0} delay={210} /></h2>
+              <p className="mt-1 text-xs font-semibold uppercase tracking-wide">{t("rpKpiActive")}</p>
+              <p className="mt-1 text-[11px] text-white/50 print:text-gray-500">{t("rpKpiActiveOf").replace("{n}", String((summary.active_people ?? 0) + (summary.inactive_people ?? 0)))}</p>
             </div>
           </div>
 
-          <AttendanceCharts part="main" t={t} data={data} previous={previous} chartsClass={ph("charts")} ageClass={ph("age")} ageGroup={ageGroup} onAgeSelect={setAgeGroup} onOpenEvent={openEvent} />
+          <AttendanceCharts t={t} data={data} previous={previous} chartsClass={ph("charts")} ageClass={ph("age")} ageGroup={ageGroup} onAgeSelect={setAgeGroup} />
+
+          <FollowUpCards t={t} data={data} className={ph("followup")} />
 
           <div className={`dash-card rounded-[32px] p-5 print:border-[#ddd5ca] print:bg-white ${ph("events")}`}>
             <h3 className="text-lg font-bold text-white mb-4 print:break-after-avoid print:text-[#005f63]">{t("perEventBreakdown")}</h3>
@@ -1345,7 +1346,6 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
               t={t}
               onOpen={(id) => openEvent(id, "attendance")}
               statusPill={(st) => EVENT_STATUS_PILL[st] ?? EVENT_STATUS_PILL.Past}
-              peso={peso}
             />
           </div>
 
@@ -1452,10 +1452,6 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
             </div>
           )}
           </div>
-          <aside className="min-w-0 space-y-6 print:space-y-3">
-            <AttendanceCharts part="side" t={t} data={data} previous={previous} chartsClass={ph("charts")} ageClass={ph("age")} ageGroup={ageGroup} onAgeSelect={setAgeGroup} onOpenEvent={openEvent} />
-          </aside>
-          </div>
         </>
       ) : reportType === "membership" ? (
         <>
@@ -1482,6 +1478,9 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
                   <p className="font-bold text-white text-sm truncate print:text-[#005f63]">{m.name}</p>
                   <p className="mt-1 text-2xl font-black text-white print:text-gray-800">{m.member_count}</p>
                   <p className="text-[11px] text-white/40 print:text-gray-500">{t("membersLabel")}</p>
+                  {m.attendance_rate !== null && m.attendance_rate !== undefined && (
+                    <p className="mt-1 text-[11px] text-white/55 print:text-gray-600">{t("rpMemTurnout").replace("{rate}", String(m.attendance_rate)).replace("{n}", String(m.events_held ?? 0))}</p>
+                  )}
                   {(m.eligible_age_bracket || m.eligible_civil_status || m.eligible_gender) && (
                     <p className="mt-2 text-[11px] text-[#7DD8CB] bg-[#4FBEB0]/15 border border-[#4FBEB0]/30 rounded-full px-2.5 py-1 inline-block print:text-teal-700 print:bg-teal-50 print:border-teal-200">
                       {t("requiresLabelShort")} {[m.eligible_age_bracket, m.eligible_civil_status, m.eligible_gender].filter(Boolean).join(" • ")}
@@ -1515,41 +1514,17 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
               <KpiDelta t={tUI} cur={budgetSummary.total_remaining} prev={prevSummary?.total_remaining} mode="percent" tip={prevTip(peso(prevSummary?.total_remaining))} />
               </div>
               <div className="print:break-inside-avoid rounded-[30px] print:rounded-2xl print:p-3.5 dash-card !shadow-[0_14px_34px_rgba(15,23,42,0.18)] print:!shadow-none p-5 text-white">
-                <Star className="h-5 w-5 text-[#2E8E82]" />
-                <h2 className={`mt-2 font-black whitespace-nowrap ${statSize(budgetSummary.events_over_budget)}`}><AnimatedNumber value={budgetSummary.events_over_budget} delay={210} /></h2>
-                <p className="mt-1 text-xs font-semibold uppercase tracking-wide">{t("eventsOverBudgetLabel")}</p>
-              <KpiDelta t={tUI} cur={budgetSummary.events_over_budget} prev={prevSummary?.events_over_budget} mode="count" good="down" tip={prevTip(prevSummary?.events_over_budget ?? 0)} />
-              </div>
-            </div>
-
-            <div className="report-stagger grid gap-4 grid-cols-2 lg:grid-cols-4 print:grid-cols-4 print:gap-3">
-              <div className="print:break-inside-avoid dash-tile rounded-2xl p-4 print:border-[#ddd5ca] print:bg-white">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-white/45 print:text-gray-500">{t("rptBudgetUsed")}</p>
-                <p className="mt-1 text-2xl font-black text-white print:text-[#005f63]"><AnimatedNumber value={budgetSummary.utilization_percentage ?? 0} decimals={1} delay={280} />%</p>
-                <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10 print:bg-gray-200">
-                  <div className={`report-grow h-full ${(budgetSummary.utilization_percentage ?? 0) > 100 ? "bg-red-400" : "bg-[#4FBEB0]"}`} style={{ width: `${Math.min(100, budgetSummary.utilization_percentage ?? 0)}%` }} />
-                </div>
-              </div>
-              <div className="print:break-inside-avoid dash-tile rounded-2xl p-4 print:border-[#ddd5ca] print:bg-white">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-white/45 print:text-gray-500">{t("rptTotalOver")}</p>
-                <p className={`mt-1 font-black whitespace-nowrap ${statSize(peso(budgetSummary.total_over_amount))} ${(budgetSummary.total_over_amount ?? 0) > 0 ? "text-red-400 print:text-red-600" : "text-white print:text-[#005f63]"}`}><AnimatedNumber value={budgetSummary.total_over_amount ?? 0} format={peso} decimals={2} delay={320} /></p>
-              </div>
-              <div className="print:break-inside-avoid dash-tile rounded-2xl p-4 print:border-[#ddd5ca] print:bg-white">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-white/45 print:text-gray-500">{t("rptNearLimit")}</p>
-                <p className={`mt-1 text-2xl font-black ${(budgetSummary.events_near_limit ?? 0) > 0 ? "text-amber-300 print:text-amber-700" : "text-white print:text-[#005f63]"}`}><AnimatedNumber value={budgetSummary.events_near_limit ?? 0} delay={360} /></p>
-              </div>
-              <div className="print:break-inside-avoid dash-tile rounded-2xl p-4 print:border-[#ddd5ca] print:bg-white">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-white/45 print:text-gray-500">{t("rptExpenseEntries")}</p>
-                <p className="mt-1 text-2xl font-black text-white print:text-[#005f63]"><AnimatedNumber value={budgetSummary.total_expense_entries ?? 0} delay={400} /></p>
-                {(budgetSummary.events_without_budget ?? 0) > 0 && (
-                  <p className="mt-1 text-[11px] text-white/40 print:text-gray-500">{budgetSummary.events_without_budget} · {t("rptSecNoBudget").toLowerCase()}</p>
-                )}
+                <Users className="h-5 w-5 text-[#2E8E82]" />
+                <h2 className={`mt-2 font-black whitespace-nowrap ${statSize(budgetSummary.cost_per_attendee == null ? "—" : peso(budgetSummary.cost_per_attendee))}`}>
+                  {budgetSummary.cost_per_attendee == null ? "—" : <AnimatedNumber value={budgetSummary.cost_per_attendee} format={peso} decimals={2} delay={210} />}
+                </h2>
+                <p className="mt-1 text-xs font-semibold uppercase tracking-wide">{t("rpKpiCostPerPerson")}</p>
               </div>
             </div>
           </div>
 
           <div className={ph("summary")}>
-            <BudgetCharts t={t} data={data} previous={previous} money={peso} onOpenEvent={openEvent} />
+            <BudgetCharts t={t} data={data} previous={previous} money={peso} />
           </div>
 
           <div className={`rounded-[30px] border p-5 ${overBudgetList.length > 0 ? "border-red-500/25 bg-red-500/[0.06] print:border-red-200 print:bg-white" : "border-white/10 bg-white/[0.03] print:border-[#ddd5ca] print:bg-white"} ${ph("overBudget")}`}>
@@ -1608,6 +1583,7 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
                     <p className="text-[13px] text-white/40 mt-1 print:text-gray-500">{ev.date} · {t(`rptStatus${ev.event_status}`)}</p>
                     <p className="text-xs text-white/50 mt-3 print:text-gray-600">{t("budgetColon")} {peso(ev.approved_budget)}</p>
                     <p className="text-xs text-white/50 mt-0.5 print:text-gray-600">{t("spentColon")} {peso(ev.total_expenses)} · {ev.expense_count} {ev.expense_count === 1 ? t("rptEntryWord") : t("rptEntriesWord")}</p>
+                    {ev.cost_per_attendee != null && <p className="text-xs text-white/50 mt-0.5 print:text-gray-600">{t("rpCostPerPersonShort")}: {peso(ev.cost_per_attendee)}</p>}
                     <div className="mt-3 flex items-center gap-3">
                       <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-white/10 print:bg-gray-200">
                         <div className={`h-full ${ev.is_over_budget ? "bg-red-400" : ev.budget_status === "Near limit" ? "bg-amber-400" : "bg-[#4FBEB0]"}`} style={{ width: `${Math.min(100, ev.utilization)}%` }} />
@@ -1747,7 +1723,7 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
         </>
       ) : (
         <>
-          <div className={`report-stagger grid gap-4 grid-cols-2 lg:grid-cols-3 print:grid-cols-3 print:gap-3 ${ph("summary")}`}>
+          <div className={`report-stagger grid gap-4 grid-cols-2 lg:grid-cols-4 print:grid-cols-4 print:gap-3 ${ph("summary")}`}>
             <div className="print:break-inside-avoid rounded-[30px] print:rounded-2xl print:p-3.5 dash-card !shadow-[0_14px_34px_rgba(15,23,42,0.18)] print:!shadow-none p-5 text-white">
               <Package className="h-5 w-5 text-[#2E8E82]" />
               <h2 className={`mt-2 font-black whitespace-nowrap ${statSize(inventorySummary.total_items)}`}><AnimatedNumber value={inventorySummary.total_items} delay={0} /></h2>
@@ -1759,8 +1735,14 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
               <p className="mt-1 text-xs font-semibold uppercase tracking-wide">{t("totalQuantityLabel")}</p>
             </div>
             <div className="print:break-inside-avoid rounded-[30px] print:rounded-2xl print:p-3.5 dash-card !shadow-[0_14px_34px_rgba(15,23,42,0.18)] print:!shadow-none p-5 text-white">
+              <CheckCircle2 className="h-5 w-5 text-[#2E8E82]" />
+              <h2 className={`mt-2 font-black whitespace-nowrap ${statSize(inventorySummary.usable_units ?? 0)}`}><AnimatedNumber value={inventorySummary.usable_units ?? 0} delay={140} /></h2>
+              <p className="mt-1 text-xs font-semibold uppercase tracking-wide">{t("rpKpiUsable")}</p>
+              <p className="mt-1 text-[11px] text-white/50 print:text-gray-500">{t("rpUsableNote").replace("{p}", String(inventorySummary.usable_percentage ?? 0))}</p>
+            </div>
+            <div className="print:break-inside-avoid rounded-[30px] print:rounded-2xl print:p-3.5 dash-card !shadow-[0_14px_34px_rgba(15,23,42,0.18)] print:!shadow-none p-5 text-white">
               <AlertTriangle className="h-5 w-5 text-[#2E8E82]" />
-              <h2 className={`mt-2 font-black whitespace-nowrap ${statSize(inventorySummary.lost_units ?? 0)}`}><AnimatedNumber value={inventorySummary.lost_units ?? 0} delay={140} /></h2>
+              <h2 className={`mt-2 font-black whitespace-nowrap ${statSize(inventorySummary.lost_units ?? 0)}`}><AnimatedNumber value={inventorySummary.lost_units ?? 0} delay={210} /></h2>
               <p className="mt-1 text-xs font-semibold uppercase tracking-wide">{t("lostUnitsLabel")}</p>
             </div>
           </div>

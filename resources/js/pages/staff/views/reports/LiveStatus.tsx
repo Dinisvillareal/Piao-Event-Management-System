@@ -35,8 +35,7 @@ export default function LiveStatus({
         {!failed && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />}
         <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${failed ? "bg-amber-400" : "bg-emerald-400"}`} />
       </span>
-      <span className="text-[13px] font-semibold text-white/80">{t("rpLive")}</span>
-      {label && <span className="hidden text-[13px] text-white/45 sm:inline">· {label}</span>}
+      <span className="text-[13px] font-semibold text-white/80">{label || t("rpLive")}</span>
       <button
         type="button"
         onClick={onRefresh}

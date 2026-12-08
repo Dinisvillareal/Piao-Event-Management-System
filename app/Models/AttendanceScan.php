@@ -17,7 +17,7 @@ class AttendanceScan extends Model
     /** The ledger records when an entry was added and nothing else ever changes. */
     public const UPDATED_AT = null;
 
-    protected $fillable = ['event_id', 'user_id', 'kind', 'scanned_at', 'source', 'recorded_by', 'note'];
+    protected $fillable = ['event_id', 'user_id', 'kind', 'scanned_at', 'source', 'method', 'recorded_by', 'note'];
 
     /** The chain fingerprints are for verification only; they never leave the server in a response. */
     protected $hidden = ['prev_hash', 'row_hash'];

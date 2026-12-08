@@ -342,6 +342,8 @@ export function EventsView({
   const [eventToDelete, setEventToDelete] = useState<number | string | null>(null);
   const [deleteErrorMessage, setDeleteErrorMessage] = useState<string | null>(null);
   const [editingEvent, setEditingEvent] = useState<MyEvent | null>(null);
+  // A running event only lets staff change its borrowed equipment (until 11:59 PM of its last day); every other field stays locked.
+  const [equipmentOnly, setEquipmentOnly] = useState(false);
   const [originalEventForm, setOriginalEventForm] = useState<string>("");
   // Whether the Add/Edit Event modal is open (renamed in spirit from the old
   // "formOpen" toggle for the persistent side panel this replaced).
@@ -1006,6 +1008,7 @@ export function EventsView({
   const handleSaveEvent = (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
+    if (equipmentOnly) { setShowSaveConfirm(true); return; }
 
     if (!newEvent.date) {
       setErrorMessage(t("eventDateRequiredError"));
@@ -1209,11 +1212,21 @@ useEffect(() => {
     }
 
     try {
-      const response = await api.request({
-        url: editingEvent ? `/events/${editingEvent.id}` : "/events",
-        method: editingEvent ? "PUT" : "POST",
-        data: payload,
-      });
+      let response: any;
+      if (equipmentOnly && editingEvent) {
+        // A running event: only the budget and the borrowed equipment can change, each through its own route.
+        const before = originalEventForm ? JSON.parse(originalEventForm) : null;
+        if (!before || before.approvedBudget !== newEvent.approvedBudget) {
+          await api.put(`/events/${editingEvent.id}/budget`, { approved_budget: newEvent.approvedBudget !== "" ? newEvent.approvedBudget : null });
+        }
+        if (!before || JSON.stringify(before.borrowedItems) !== JSON.stringify(newEvent.borrowedItems)) {
+          response = await api.put(`/events/${editingEvent.id}/borrowed-items`, { borrowed_items: payload.borrowed_items });
+        } else {
+          response = await api.get(`/events/${editingEvent.id}`);
+        }
+      } else {
+        response = await api.request({ url: editingEvent ? `/events/${editingEvent.id}` : "/events", method: editingEvent ? "PUT" : "POST", data: payload });
+      }
       const result = response.data;
       await refreshEventsFromAPI();
 
@@ -1228,6 +1241,7 @@ useEffect(() => {
 
       const wasEditing = !!editingEvent;
       setEditingEvent(null);
+      setEquipmentOnly(false);
       setFormOpen(false);
       setNewEvent(blankEventForm);
       setTimeFieldErrors({});
@@ -1242,7 +1256,7 @@ useEffect(() => {
         setViewEv(formatDbEvent(savedEvent));
       }
 
-      setSuccessMessage(wasEditing ? t("eventUpdatedSuccess") : t("eventCreatedSuccess"));
+      setSuccessMessage(wasEditing ? (equipmentOnly ? t("equipmentUpdatedSuccess") : t("eventUpdatedSuccess")) : t("eventCreatedSuccess"));
       setShowSuccessModal(true);
 
     } catch (error: any) {
@@ -1272,7 +1286,8 @@ useEffect(() => {
   const startEditEvent = (event: MyEvent) => {
     if (isSubmitting) return;
     const status = getEventStatus(event);
-    if (isEventLocked(status.label)) return;
+    if (status.label === "Past") return;
+    setEquipmentOnly(status.label === "Ongoing");
     let eventDate = "";
     let eventTime = "";
 
@@ -1342,6 +1357,7 @@ useEffect(() => {
     if (isSubmitting) return;
     setFormOpen(false);
     setEditingEvent(null);
+    setEquipmentOnly(false);
     setNewEvent(blankEventForm);
     setTimeFieldErrors({});
   };
@@ -1696,8 +1712,8 @@ useEffect(() => {
                 <div className="flex shrink-0 items-center gap-2">
                   <button
                     onClick={() => startEditEvent(viewEv)}
-                    disabled={isSubmitting || locked}
-                    title={locked ? (status.label === "Ongoing" ? t("ongoingEventLockedHint") : t("pastEventLockedHint")) : t("editTitle")}
+                    disabled={isSubmitting || status.label === "Past"}
+                    title={status.label === "Past" ? t("pastEventLockedHint") : status.label === "Ongoing" ? t("editEquipmentHint") : t("editTitle")}
                     aria-label={t("editTitle")}
                     className="btn-live-navy inline-flex items-center justify-center max-sm:h-11 max-sm:w-11 max-sm:p-0 gap-2 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] px-5 py-2.5 text-[15px] font-semibold text-white shadow-sm transition hover:border-[#274A77] active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
                   >
@@ -2784,8 +2800,8 @@ useEffect(() => {
                               <div className="flex items-center gap-2">
                                 <button
                                   onClick={(ev) => { ev.stopPropagation(); startEditEvent(e); }}
-                                  disabled={isSubmitting || locked}
-                                  title={locked ? (status.label === "Ongoing" ? t("ongoingEventLockedHint") : t("pastEventLockedHint")) : t("editTitle")}
+                                  disabled={isSubmitting || status.label === "Past"}
+                                  title={status.label === "Past" ? t("pastEventLockedHint") : status.label === "Ongoing" ? t("editEquipmentHint") : t("editTitle")}
                                   className="btn-live-navy flex h-10 w-10 items-center justify-center rounded-xl border border-[#1E3A5F] bg-[#1E3A5F] text-white shadow-sm transition hover:border-[#274A77] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
                                 >
                                   <Pencil className="h-4 w-4 text-white" />
@@ -2853,14 +2869,14 @@ useEffect(() => {
             </button>
 
             <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-white text-center tracking-tight">
-              {editingEvent ? t("editEventTitle") : t("createNewEvent")}
+              {equipmentOnly ? t("editEquipmentTitle") : editingEvent ? t("editEventTitle") : t("createNewEvent")}
             </h1>
             <p className="mt-3 text-base text-white/60 text-center max-w-md mx-auto">
-              {editingEvent ? t("editEventModalSubtitle") : t("newEventModalSubtitle")}
+              {equipmentOnly ? t("editEquipmentSubtitle") : editingEvent ? t("editEventModalSubtitle") : t("newEventModalSubtitle")}
             </p>
 
             <form onSubmit={handleSaveEvent} noValidate className="mt-10 flex flex-1 flex-col space-y-10">
-              <section>
+              <section inert={equipmentOnly} className={equipmentOnly ? "opacity-50" : undefined}>
                 <h2 className="text-base font-bold uppercase tracking-wider text-white pb-3 border-b-2 border-white/40 mb-6">
                   {t("eventDetailsLabel")}
                 </h2>
@@ -2962,6 +2978,7 @@ useEffect(() => {
                   {t("notificationBudgetLabel")}
                 </h2>
                 <div className="space-y-4">
+                  <div inert={equipmentOnly} className={`space-y-4 ${equipmentOnly ? "opacity-50" : ""}`}>
                   <div>
                     <label className="block text-base font-semibold text-white mb-1.5">{t("descriptionLabel")}</label>
                     <textarea value={newEvent.description} placeholder={t("descriptionPlaceholderEvent")} onChange={(e) => setNewEvent({ ...newEvent, description: e.target.value })} className="w-full rounded-3xl border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40 focus:border-[#4FBEB0]/70 resize-none" rows={3} />
@@ -2984,7 +3001,9 @@ useEffect(() => {
                     </div>
                   </div>
 
-                  {/* UC-8: Record Event Budget and Expenses */}
+                  </div>
+
+                  {/* UC-8: Record Event Budget and Expenses (still editable while the event is running) */}
                   <div>
                     <label className="block text-base font-semibold text-white mb-1.5">{t("approvedBudgetOptional")}</label>
                     <NumberStepper
@@ -3102,10 +3121,10 @@ useEffect(() => {
               <div className="sticky bottom-0 z-10 -mx-6 border-t border-white/10 bg-[#0A0E1A] px-6 py-4 sm:-mx-12 sm:px-12">
                 <button
                   type="submit"
-                  disabled={isSubmitting || isEventFormUnchanged || !!venueConflict}
-                  title={venueConflict ? t("venueBookedTitle") : isEventFormUnchanged ? t("noChangesToSaveHint") : undefined}
+                  disabled={isSubmitting || isEventFormUnchanged || (!!venueConflict && !equipmentOnly)}
+                  title={venueConflict && !equipmentOnly ? t("venueBookedTitle") : isEventFormUnchanged ? t("noChangesToSaveHint") : undefined}
                   className={`group w-full inline-flex items-center justify-center gap-3 rounded-full border pl-6 pr-2 py-2 text-base font-semibold uppercase tracking-wide shadow-sm transition-all duration-500 ease-out ${
-                    !isSubmitting && !isEventFormUnchanged && !venueConflict
+                    !isSubmitting && !isEventFormUnchanged && (!venueConflict || equipmentOnly)
                       ? "form-glass-btn text-white"
                       : "border-white/10 bg-white/[0.02] text-white/30 cursor-not-allowed"
                   }`}

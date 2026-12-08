@@ -67,6 +67,8 @@ interface OverdueEvent {
   id: number;
   name: string;
   ended_at: string;
+  // True while the event is still running (its last day is not over): items coming back early.
+  ongoing?: boolean;
   items: OverdueEventItem[];
 }
 
@@ -255,6 +257,7 @@ export default function ReturnsView() {
       const response = await api.get("/events/overdue-borrows", {
         params: {
           paged: 1,
+          include_ongoing: 1,
           search: q.search.trim() || undefined,
           ended_date: q.endedDate || undefined,
           page: q.page,
@@ -1054,7 +1057,7 @@ export default function ReturnsView() {
                 </thead>
                 <tbody>
                   {paginatedEvents.map((ev) => {
-                    const days = daysOverdue(ev.ended_at);
+                    const days = ev.ongoing ? 0 : daysOverdue(ev.ended_at);
                     return (
                       <tr
                         key={ev.id}
@@ -1077,9 +1080,15 @@ export default function ReturnsView() {
                         </td>
                         <td className="py-4 px-5 text-white/60 whitespace-nowrap">{formatEndedAt(ev.ended_at)}</td>
                         <td className="py-4 px-5">
-                          <span className="inline-flex items-center rounded-full bg-[#8A3D2C]/25 text-[#E2A088] border border-[#8A3D2C]/40 px-3 py-1 text-[13px] font-bold">
-                            {t("daysOverdueBadge").replace("{n}", String(days))}
-                          </span>
+                          {ev.ongoing ? (
+                            <span className="inline-flex items-center rounded-full bg-gold-400/15 text-gold-300 border border-gold-400/30 px-3 py-1 text-[13px] font-bold">
+                              {t("returnsOngoingBadge")}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center rounded-full bg-[#8A3D2C]/25 text-[#E2A088] border border-[#8A3D2C]/40 px-3 py-1 text-[13px] font-bold">
+                              {t("daysOverdueBadge").replace("{n}", String(days))}
+                            </span>
+                          )}
                         </td>
                         <td className="py-4 px-5 text-white/50">
                           <ul className="space-y-0.5">
@@ -1301,7 +1310,9 @@ export default function ReturnsView() {
           wide
           z="z-[9999]"
           title={tc(modalEvent.name, language as any)}
-          subtitle={<span className="text-[#E2A088]">{t("endedOnLabel")} {formatEndedAt(modalEvent.ended_at)}</span>}
+          subtitle={modalEvent.ongoing
+            ? <span className="text-gold-300">{t("returnsOngoingNote")}</span>
+            : <span className="text-[#E2A088]">{t("endedOnLabel")} {formatEndedAt(modalEvent.ended_at)}</span>}
           onClose={requestCloseRelease}
           footer={
             <div className="space-y-2">

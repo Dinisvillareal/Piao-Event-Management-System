@@ -7,7 +7,7 @@
       <td class="row-2col-cell" style="width:{{ round(100 / $cols * ($card['span'] ?? 1), 2) }}%;">
         <div class="card" style="margin-top:0;">
           <h3>{{ $card['title'] }}</h3>
-          <p class="desc">{{ $card['desc'] }}</p>
+          @if(!empty($card['desc']))<p class="desc">{{ $card['desc'] }}</p>@endif
           @if(!empty($card['empty']))
             <p class="empty">{{ $card['empty'] }}</p>
           @elseif($card['kind'] === 'gauge')

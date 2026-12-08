@@ -27,7 +27,7 @@ class AttendanceLedger
     public const VOID_NOTE = 'Removed: no longer eligible for the event';
 
     /** Writes one entry. $at is the time the scan really happened (null for a void). */
-    public static function record(string $kind, int $eventId, int $userId, ?Carbon $at, string $source = 'scan', ?string $note = null, ?string $by = null): AttendanceScan
+    public static function record(string $kind, int $eventId, int $userId, ?Carbon $at, string $source = 'scan', ?string $note = null, ?string $by = null, ?string $method = null): AttendanceScan
     {
         return AttendanceScan::create([
             'event_id' => $eventId,
@@ -35,6 +35,7 @@ class AttendanceLedger
             'kind' => $kind,
             'scanned_at' => $at?->copy()->timezone(config('app.timezone'))->toDateTimeString(),
             'source' => $source,
+            'method' => in_array($method, ['qr', 'manual'], true) ? $method : null,
             'recorded_by' => $by ?? auth()->user()?->user_code ?? 'SYSTEM',
             'note' => $note,
         ]);

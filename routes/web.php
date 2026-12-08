@@ -226,6 +226,8 @@ Route::middleware(['auth', SessionGuard::class, SecurityHeaders::class, 'throttl
     Route::delete('/events/{id}', [EventController::class, 'destroy']);  // Now soft deletes
     Route::get('/events/{id}', [EventController::class, 'show']);
     Route::get('/events/{id}/inventory', [EventController::class, 'eventInventory']);
+    // Borrowed equipment only: open until 11:59:59 PM of the event's last day (the event itself is locked once it starts).
+    Route::put('/events/{id}/borrowed-items', [EventController::class, 'updateBorrowedItems']);
 
     // 🆕 SOFT DELETE ROUTES (ADDED)
     Route::post('/events/{id}/restore', [EventController::class, 'restore']);        // Restore soft-deleted event

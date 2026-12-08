@@ -258,6 +258,10 @@ class ReportController extends Controller
             fn (array $b) => $b + ['rate' => $b['eligible'] > 0 ? round($b['attended'] / $b['eligible'] * 100, 1) : 0]
         );
 
+        $insights = $this->buildAttendanceInsights($events, $attendances, $perEvent);
+        // The rate only counts events that have started: an event still to come cannot have been missed.
+        $percentage = $insights['held_eligible'] > 0 ? round($insights['held_attended'] / $insights['held_eligible'] * 100, 1) : 0;
+
         return [
             'filters' => [
                 'date_from' => $dateFrom,
@@ -271,12 +275,218 @@ class ReportController extends Controller
                 'total_attended' => $attendedCount,
                 'attendance_percentage' => $percentage,
                 'average_feedback_rating' => $avgRating !== null ? round((float) $avgRating, 1) : null,
+                'registered_residents' => User::where('role', 'Resident')->count(),
+                'active_people' => $insights['active'],
+                'inactive_people' => $insights['inactive'],
             ],
+            'insights' => $insights,
             'per_event' => $perEvent,
             'per_month' => $perMonth,
             'age_breakdown' => $ageBreakdown,
             'gender' => $gender,
             'trend' => $trend,
+        ];
+    }
+
+    /**
+     * The extra figures of the Attendance report. Only events that have already started are counted
+     * (an event that has not happened yet cannot be "missed"), and every number follows the same filters
+     * as the rest of the report. Nothing here writes to the database.
+     *
+     * @param  \Illuminate\Support\Collection  $events      the events in the report
+     * @param  \Illuminate\Support\Collection  $attendances  one row per expected resident and event
+     * @param  \Illuminate\Support\Collection  $perEvent     the per-event rows (for each event's status)
+     */
+    private function buildAttendanceInsights($events, $attendances, $perEvent): array
+    {
+        $statusOf = $perEvent->pluck('status', 'id');
+        $did = fn ($a) => (bool) ($a->time_in || $a->time_out);
+        $rate = fn ($attended, $eligible) => $eligible > 0 ? round($attended / $eligible * 100, 1) : 0.0;
+        $held = $attendances->filter(fn ($a) => ($statusOf[$a->event_id] ?? 'Upcoming') !== 'Upcoming')->values();
+        $past = $attendances->filter(fn ($a) => ($statusOf[$a->event_id] ?? '') === 'Past')->values();
+
+        $heldEligible = $held->count();
+        $heldAttended = $held->filter($did)->count();
+
+        // Active = attended at least one of these events; inactive = expected at some but attended none.
+        $byPerson = $held->groupBy('user_id');
+        $active = $byPerson->filter(fn ($rows) => $rows->contains($did))->count();
+
+        // Where people live (their purok) and which group they belong to.
+        $userIds = $held->pluck('user_id')->unique()->values()->all();
+        $statusLabels = [];
+        if ($userIds) {
+            foreach (array_chunk($userIds, 500) as $chunk) {
+                foreach (\Illuminate\Support\Facades\DB::table('current_status_user')
+                    ->join('current_statuses', 'current_statuses.id', '=', 'current_status_user.current_status_id')
+                    ->whereIn('current_status_user.user_id', $chunk)
+                    ->get(['current_status_user.user_id', 'current_statuses.label']) as $r) {
+                    $statusLabels[$r->user_id][] = (string) $r->label;
+                }
+            }
+        }
+        $purokOf = function ($user) {
+            $address = trim((string) ($user->address ?? ''));
+
+            return preg_match('/^purok\b/i', $address) ? ucwords(strtolower($address)) : 'No purok';
+        };
+        $sectorsOf = function ($user) use ($statusLabels) {
+            $out = [];
+            $age = $user?->age;
+            if ($age !== null && $age >= 60) {
+                $out[] = 'Senior Citizens';
+            }
+            if ($age !== null && $age >= 15 && $age <= 30) {
+                $out[] = 'Youth (15–30)';
+            }
+            foreach ($statusLabels[$user?->id] ?? [] as $label) {
+                if (stripos($label, 'PWD') !== false || stripos($label, 'disab') !== false) {
+                    $out[] = 'Persons with Disability';
+                } elseif (stripos($label, 'solo parent') !== false) {
+                    $out[] = 'Solo Parents';
+                } elseif (stripos($label, '4ps') !== false) {
+                    $out[] = '4Ps Beneficiaries';
+                }
+            }
+
+            return array_values(array_unique($out));
+        };
+        $group = function (callable $keysFor) use ($held, $did, $rate) {
+            $acc = [];
+            foreach ($held as $a) {
+                foreach ($keysFor($a->user) as $key) {
+                    $acc[$key]['eligible'] = ($acc[$key]['eligible'] ?? 0) + 1;
+                    $acc[$key]['attended'] = ($acc[$key]['attended'] ?? 0) + ($did($a) ? 1 : 0);
+                }
+            }
+            $rows = [];
+            foreach ($acc as $label => $v) {
+                $rows[] = ['label' => (string) $label, 'eligible' => $v['eligible'], 'attended' => $v['attended'], 'rate' => $rate($v['attended'], $v['eligible'])];
+            }
+            usort($rows, fn ($a, $b) => [$b['rate'], $b['eligible']] <=> [$a['rate'], $a['eligible']]);
+
+            return $rows;
+        };
+        $byPurok = $group(fn ($u) => [$purokOf($u)]);
+        $bySector = $group($sectorsOf);
+
+        // Check-ins: how each resident's FIRST sign-in at an event was recorded, and at what time of day.
+        $valid = [];
+        foreach ($attendances as $a) {
+            $valid[$a->event_id . '-' . $a->user_id] = true;
+        }
+        $first = [];
+        $scanRows = \App\Models\AttendanceScan::whereIn('event_id', $events->pluck('id'))->orderBy('id')->get(['event_id', 'user_id', 'kind', 'scanned_at', 'method']);
+        foreach ($scanRows as $s) {
+            $k = $s->event_id . '-' . $s->user_id;
+            if ($s->kind === 'void') {
+                unset($first[$k]);
+            } elseif ($s->kind === 'in' && !isset($first[$k]) && isset($valid[$k])) {
+                $first[$k] = $s;
+            }
+        }
+        $method = ['qr' => 0, 'manual' => 0, 'unrecorded' => 0];
+        $manualBy = [];
+        $buckets = [];
+        foreach ($first as $s) {
+            $m = $s->method === 'qr' || $s->method === 'manual' ? $s->method : 'unrecorded';
+            $method[$m]++;
+            if ($m === 'manual') {
+                $manualBy[$s->user_id] = ($manualBy[$s->user_id] ?? 0) + 1;
+            }
+            $at = Carbon::parse($s->scanned_at);
+            $buckets[(int) $at->hour * 60 + (int) (floor($at->minute / 15) * 15)] = ($buckets[(int) $at->hour * 60 + (int) (floor($at->minute / 15) * 15)] ?? 0) + 1;
+        }
+        $arrivals = ['step' => 15, 'points' => []];
+        if ($buckets) {
+            ksort($buckets);
+            $lo = array_key_first($buckets);
+            $hi = array_key_last($buckets);
+            $step = (($hi - $lo) / 15 + 1) > 32 ? 60 : 15;
+            $arrivals['step'] = $step;
+            $merged = [];
+            foreach ($buckets as $minute => $n) {
+                $b = (int) (floor($minute / $step) * $step);
+                $merged[$b] = ($merged[$b] ?? 0) + $n;
+            }
+            for ($b = (int) (floor($lo / $step) * $step); $b <= $hi; $b += $step) {
+                $arrivals['points'][] = ['label' => Carbon::today()->addMinutes($b)->format('g:i A'), 'count' => $merged[$b] ?? 0];
+            }
+        }
+
+        // People worth a visit: expected at 2 or more finished events and attended none of them.
+        $people = User::whereIn('id', array_unique(array_merge($past->pluck('user_id')->all(), array_keys($manualBy))))->get(['id', 'user_code', 'first_name', 'last_name', 'middle_name', 'address', 'contact_number'])->keyBy('id');
+        $nameOf = function ($u) {
+            return $u ? trim(($u->last_name ?? '') . ', ' . ($u->first_name ?? '')) : '—';
+        };
+        $absentees = [];
+        foreach ($past->groupBy('user_id') as $uid => $rows) {
+            if ($rows->count() >= 2 && !$rows->contains($did)) {
+                $u = $people->get($uid);
+                $absentees[] = ['name' => $nameOf($u), 'user_code' => $u->user_code ?? null, 'purok' => $purokOf($u), 'contact_number' => $u->contact_number ?? null, 'missed' => $rows->count()];
+            }
+        }
+        usort($absentees, fn ($a, $b) => [$b['missed'], $a['name']] <=> [$a['missed'], $b['name']]);
+        $manualUsers = [];
+        foreach ($manualBy as $uid => $n) {
+            if ($n >= 2) {
+                $u = $people->get($uid);
+                $manualUsers[] = ['name' => $nameOf($u), 'user_code' => $u->user_code ?? null, 'purok' => $purokOf($u), 'count' => $n];
+            }
+        }
+        usort($manualUsers, fn ($a, $b) => [$b['count'], $a['name']] <=> [$a['count'], $b['name']]);
+
+        // Expected turnout of the coming events: their registered residents x how past events with the same groups went.
+        $forecast = [];
+        foreach ($perEvent->where('status', 'Upcoming')->take(5) as $row) {
+            $ev = $events->firstWhere('id', $row['id']);
+            $history = $this->historicalTurnout((array) ($ev->membership_ids ?? []));
+            $forecast[] = [
+                'id' => $row['id'], 'name' => $row['name'], 'date' => $row['date'], 'registered' => $row['eligible'],
+                'expected' => $history['events'] > 0 ? (int) round($row['eligible'] * $history['rate'] / 100) : null,
+                'rate' => $history['events'] > 0 ? $history['rate'] : null,
+                'based_on' => $history['events'],
+            ];
+        }
+
+        return [
+            'held_eligible' => $heldEligible,
+            'held_attended' => $heldAttended,
+            'people' => $byPerson->count(),
+            'active' => $active,
+            'inactive' => $byPerson->count() - $active,
+            'check_in' => $method,
+            'arrivals' => $arrivals,
+            'by_purok' => $byPurok,
+            'by_sector' => $bySector,
+            'absentees' => ['total' => count($absentees), 'rows' => array_slice($absentees, 0, 10)],
+            'manual_users' => ['total' => count($manualUsers), 'rows' => array_slice($manualUsers, 0, 10)],
+            'forecast' => $forecast,
+        ];
+    }
+
+    /** How past events for the same groups of residents turned out: [events, eligible, attended, rate]. */
+    private function historicalTurnout(array $membershipIds): array
+    {
+        $q = EventAttendance::query()
+            ->join('events', 'events.id', '=', 'attendances.event_id')
+            ->whereNull('events.deleted_at')
+            ->where('events.event_end', '<', now());
+        if ($membershipIds) {
+            $q->where(function ($w) use ($membershipIds) {
+                foreach ($membershipIds as $id) {
+                    $w->orWhereJsonContains('events.membership_ids', (int) $id);
+                }
+            });
+        }
+        $eligible = (clone $q)->count();
+        $attended = (clone $q)->where(fn ($w) => $w->whereNotNull('attendances.time_in')->orWhereNotNull('attendances.time_out'))->count();
+
+        return [
+            'events' => (int) (clone $q)->distinct()->count('events.id'),
+            'eligible' => $eligible,
+            'attended' => $attended,
+            'rate' => $eligible > 0 ? round($attended / $eligible * 100, 1) : 0.0,
         ];
     }
 
@@ -341,6 +551,8 @@ class ReportController extends Controller
         $memberships = $query->orderBy('name')->get();
 
         $perMembership = $memberships->map(function ($m) {
+            $turnout = $this->historicalTurnout([$m->id]);
+
             return [
                 'id' => $m->id,
                 'name' => $m->name,
@@ -349,6 +561,9 @@ class ReportController extends Controller
                 'eligible_civil_status' => $m->eligibleCivilStatus?->label,
                 'eligible_current_status' => $m->eligibleCurrentStatus?->label,
                 'eligible_gender' => $m->eligible_gender,
+                // How past events held for this membership turned out (null when none has happened yet).
+                'events_held' => $turnout['events'],
+                'attendance_rate' => $turnout['events'] > 0 ? $turnout['rate'] : null,
             ];
         })->values();
 
@@ -427,7 +642,12 @@ class ReportController extends Controller
             })->values()->all();
         };
 
-        $perEvent = $events->map(function ($event) use ($expensesFor) {
+        // How many residents attended each event, so the report can show what an event cost per person.
+        $attendedBy = EventAttendance::whereIn('event_id', $eventIds)
+            ->where(fn ($q) => $q->whereNotNull('time_in')->orWhereNotNull('time_out'))
+            ->selectRaw('event_id, COUNT(*) as c')->groupBy('event_id')->pluck('c', 'event_id');
+
+        $perEvent = $events->map(function ($event) use ($expensesFor, $attendedBy) {
             $approved = (float) $event->approved_budget;
             $spent = (float) $event->total_expenses;
             $utilization = $approved > 0 ? round(($spent / $approved) * 100, 1) : ($spent > 0 ? 100.0 : 0.0);
@@ -447,22 +667,27 @@ class ReportController extends Controller
                 'budget_status' => $spent > $approved ? 'Over budget' : ($utilization >= 90 ? 'Near limit' : 'Within budget'),
                 'expense_count' => count($expenses),
                 'expenses' => $expenses,
+                'attended' => (int) ($attendedBy[$event->id] ?? 0),
+                'cost_per_attendee' => ($attendedBy[$event->id] ?? 0) > 0 ? round($spent / $attendedBy[$event->id], 2) : null,
             ];
         })->values();
 
         $overBudget = $perEvent->where('is_over_budget', true)->sortByDesc('over_by')->values();
 
-        $unbudgeted = $unbudgetedEvents->map(function ($event) use ($expensesFor) {
+        $unbudgeted = $unbudgetedEvents->map(function ($event) use ($expensesFor, $attendedBy) {
             $expenses = $expensesFor($event);
+            $spent = round((float) $event->total_expenses, 2);
 
             return [
                 'id' => $event->id,
                 'name' => $event->name,
                 'date' => optional($event->event_start)->format('Y-m-d'),
                 'event_status' => $this->eventStatusLabel($event),
-                'total_expenses' => round((float) $event->total_expenses, 2),
+                'total_expenses' => $spent,
                 'expense_count' => count($expenses),
                 'expenses' => $expenses,
+                'attended' => (int) ($attendedBy[$event->id] ?? 0),
+                'cost_per_attendee' => ($attendedBy[$event->id] ?? 0) > 0 ? round($spent / $attendedBy[$event->id], 2) : null,
             ];
         })->values();
 
@@ -507,6 +732,11 @@ class ReportController extends Controller
                 'total_expense_entries' => $perEvent->sum('expense_count') + $unbudgeted->sum('expense_count'),
                 'events_without_budget' => $unbudgeted->count(),
                 'unbudgeted_spent' => round($unbudgeted->sum('total_expenses'), 2),
+                // Money spent on all these events (with or without a budget) divided by the residents who attended them.
+                'total_attended' => (int) $attendedBy->sum(),
+                'cost_per_attendee' => $attendedBy->sum() > 0
+                    ? round(($perEvent->sum('total_expenses') + $unbudgeted->sum('total_expenses')) / $attendedBy->sum(), 2)
+                    : null,
             ],
             'status_counts' => [
                 'within' => $perEvent->where('budget_status', 'Within budget')->count(),
@@ -572,14 +802,26 @@ class ReportController extends Controller
             ->filter(fn ($row) => $row['count'] > 0)
             ->values();
 
+        $usable = (int) $byCondition->filter(fn ($c) => in_array($c['condition'], ['New', 'Good', 'Fair'], true))->sum('quantity');
+        $inStock = (int) $byCondition->sum('quantity');
+        $byLocation = [];
+        foreach ($items as $i) {
+            $key = trim((string) ($i->storage_location ?? '')) ?: 'No location';
+            $byLocation[$key] = ['label' => $key, 'items' => ($byLocation[$key]['items'] ?? 0) + 1, 'units' => ($byLocation[$key]['units'] ?? 0) + (int) $i->quantity];
+        }
+        usort($byLocation, fn ($a, $b) => $b['units'] <=> $a['units']);
+
         return [
             'summary' => [
                 'total_items' => $items->count(),
                 'total_quantity' => $items->sum('quantity'),
+                'usable_units' => $usable,
+                'usable_percentage' => $inStock > 0 ? round($usable / $inStock * 100, 1) : 0,
                 // Units written off, so the Inventory report can flag losses at a glance.
                 'lost_units' => (int) $items->sum('lost_quantity'),
             ],
             'by_condition' => $byCondition,
+            'by_location' => array_values($byLocation),
             'items' => $items->map(fn ($i) => [
                 'id' => $i->id,
                 'name' => $i->name,
@@ -722,15 +964,15 @@ class ReportController extends Controller
             : 'attendance';
 
         $titles = [
-            'attendance' => 'Attendance Summary Report',
-            'membership' => 'Membership Summary Report',
-            'budget' => 'Budget Summary Report',
-            'inventory' => 'Inventory Summary Report',
+            'attendance' => 'Attendance Report',
+            'membership' => 'Membership Report',
+            'budget' => 'Budget Report',
+            'inventory' => 'Inventory Report',
         ];
 
         // Which sections to include (print/export options). null = everything (except the long attendee lists, which are opt-in).
         $allowed = [
-            'attendance' => ['summary', 'charts', 'age', 'events', 'records', 'message'],
+            'attendance' => ['summary', 'charts', 'age', 'followup', 'events', 'records', 'message'],
             'membership' => ['summary', 'memberships', 'message'],
             'budget' => ['summary', 'overBudget', 'perEvent', 'expenses', 'topExpenses', 'noBudget', 'message'],
             'inventory' => ['summary', 'condition', 'items', 'message'],
@@ -821,11 +1063,11 @@ class ReportController extends Controller
             if ($request->filled('membership_id')) {
                 $m = Membership::find((int) $request->membership_id);
                 if ($m) {
-                    $text .= ", limited to the \"{$m->name}\" membership";
+                    $text .= ", for the \"{$m->name}\" membership only";
                 }
             }
             if ($request->filled('age_group')) {
-                $text .= ', limited to the age group ' . trim((string) $request->age_group);
+                $text .= ', for the age group ' . trim((string) $request->age_group) . ' only';
             }
 
             return $text;
@@ -844,19 +1086,18 @@ class ReportController extends Controller
         }
         if ($request->filled('condition')) {
             return match ($request->condition) {
-                'Lost' => 'inventory items with lost units',
-                default => "inventory items in {$request->condition} condition",
+                'Lost' => 'items with lost units',
+                default => "items in {$request->condition} condition",
             };
         }
 
-        return 'all inventory items';
+        return 'all items';
     }
 
     /**
-     * The "Message" that opens the printed / PDF / Word report: what the
-     * report is, the headline figures, and -- only -- the parts that are
-     * actually included in this printout. Mirrors resources/js/lib/reportMessage.ts
-     * (used by the browser print layout), so keep the two in step.
+     * The "Message" that opens the printed / PDF / Word / Excel report: what the report is, the main numbers, and
+     * what it contains. Short sentences in everyday words. Mirrors resources/js/lib/reportMessage.ts (used by the
+     * browser print layout), so keep the two in step.
      *
      * @return string[] paragraphs
      */
@@ -865,88 +1106,80 @@ class ReportController extends Controller
         $peso = fn ($n) => '₱' . number_format((float) $n, 2);
         $count = fn ($n, $one, $many) => number_format((float) $n) . ' ' . ((float) $n === 1.0 ? $one : $many);
         $s = $data['summary'] ?? [];
+        $in = $data['insights'] ?? [];
 
         $topic = [
-            'attendance' => "the attendance of residents in the events and activities of the barangay",
-            'membership' => "the enrollment of residents in the membership programs of the barangay",
-            'budget' => "the approved budgets and the recorded expenses of the barangay's events",
-            'inventory' => "the barangay's inventory of equipment and supplies and the condition of each item",
+            'attendance' => 'who joined the barangay events and activities',
+            'membership' => 'how many residents are enrolled in each membership',
+            'budget' => 'the money approved and spent for the barangay events',
+            'inventory' => 'the barangay equipment and supplies, and what condition they are in',
         ][$type];
 
         // Same defaults as the export: everything, except the (opt-in) attendee lists.
-        $all = [
-            'attendance' => ['summary', 'charts', 'age', 'events'],
-            'membership' => ['summary', 'memberships'],
-            'budget' => ['summary', 'overBudget', 'perEvent', 'expenses', 'topExpenses', 'noBudget'],
-            'inventory' => ['summary', 'condition', 'items'],
-        ][$type];
         $order = [
-            'attendance' => ['summary', 'charts', 'age', 'events', 'records'],
+            'attendance' => ['summary', 'charts', 'age', 'followup', 'events', 'records'],
             'membership' => ['summary', 'memberships'],
             'budget' => ['summary', 'overBudget', 'perEvent', 'expenses', 'topExpenses', 'noBudget'],
             'inventory' => ['summary', 'condition', 'items'],
         ][$type];
-        $included = array_values(array_filter($order, fn ($k) => $sections === null ? in_array($k, $all, true) : in_array($k, $sections, true)));
+        $included = array_values(array_filter($order, fn ($k) => $sections === null ? $k !== 'records' : in_array($k, $sections, true)));
 
-        $paragraphs = [
-            "This {$title} is prepared by the Barangay Piao office through the Piao Connect system to present {$topic}. It covers {$scope}.",
-        ];
+        $paragraphs = ["This is the {$title} of Barangay Piao. It shows {$topic}. It covers {$scope}."];
 
         if (in_array('summary', $included, true)) {
             $paragraphs[] = match ($type) {
                 'attendance' => str_starts_with($scope, 'the event "')
-                    // Single-event report: say it plainly instead of "1 event was held in this period".
-                    ? 'For this event, ' . $count($s['total_attended'] ?? 0, 'resident has', 'residents have') . ' attended out of '
-                        . $count($s['total_eligible'] ?? 0, 'eligible resident', 'eligible residents') . ', an attendance rate of ' . ($s['attendance_percentage'] ?? 0) . '%.'
-                        . (isset($s['average_feedback_rating']) && $s['average_feedback_rating'] !== null ? ' Residents rated the event ' . $s['average_feedback_rating'] . ' out of 5 on average.' : '')
-                    : $count($s['total_events'] ?? 0, 'event was', 'events were') . ' held in this period, with ' . $count($s['total_attended'] ?? 0, 'recorded attendance', 'recorded attendances')
-                        . ' out of ' . $count($s['total_eligible'] ?? 0, 'eligible resident', 'eligible residents') . ', an overall attendance rate of ' . ($s['attendance_percentage'] ?? 0) . '%.'
-                        . (isset($s['average_feedback_rating']) && $s['average_feedback_rating'] !== null ? ' Residents rated the events ' . $s['average_feedback_rating'] . ' out of 5 on average.' : ''),
-                'membership' => 'The barangay maintains ' . $count($s['total_memberships'] ?? 0, 'membership program', 'membership programs') . ' with a total of ' . $count($s['total_assignments'] ?? 0, 'enrolled resident', 'enrolled residents') . '.',
-                'budget' => 'The approved budget of the covered events totals ' . $peso($s['total_approved_budget'] ?? 0) . ', against recorded expenses of ' . $peso($s['total_expenses'] ?? 0)
-                    . ' (' . ($s['utilization_percentage'] ?? 0) . '% used), leaving ' . $peso($s['total_remaining'] ?? 0) . ' unspent. '
+                    ? $count($in['held_attended'] ?? 0, 'resident', 'residents') . ' attended out of ' . number_format($in['held_eligible'] ?? 0) . ' registered (' . ($s['attendance_percentage'] ?? 0) . '%).'
+                        . (isset($s['average_feedback_rating']) ? ' Residents rated the event ' . $s['average_feedback_rating'] . ' out of 5.' : '')
+                    : $count($s['total_events'] ?? 0, 'event was', 'events were') . ' held. Residents attended ' . number_format($in['held_attended'] ?? 0) . ' times out of '
+                        . number_format($in['held_eligible'] ?? 0) . ' registered places (' . ($s['attendance_percentage'] ?? 0) . '%).'
+                        . (isset($s['average_feedback_rating']) ? ' Residents rated the events ' . $s['average_feedback_rating'] . ' out of 5.' : ''),
+                'membership' => 'There are ' . $count($s['total_memberships'] ?? 0, 'membership', 'memberships') . ' with ' . $count($s['total_assignments'] ?? 0, 'enrolled resident', 'enrolled residents') . '.',
+                'budget' => 'The approved budget is ' . $peso($s['total_approved_budget'] ?? 0) . '. ' . $peso($s['total_expenses'] ?? 0) . ' was spent (' . ($s['utilization_percentage'] ?? 0) . '%), and '
+                    . $peso($s['total_remaining'] ?? 0) . ' is left. '
                     . (($s['events_over_budget'] ?? 0) > 0
-                        ? $count($s['events_over_budget'], 'event went', 'events went') . ' over budget by a combined ' . $peso($s['total_over_amount'] ?? 0) . '.'
-                        : 'No event went over its approved budget.'),
-                default => 'The inventory holds ' . $count($s['total_items'] ?? 0, 'item', 'items') . ' with a total of ' . $count($s['total_quantity'] ?? 0, 'unit', 'units') . ' in stock.',
+                        ? $count($s['events_over_budget'], 'event went', 'events went') . ' over budget by ' . $peso($s['total_over_amount'] ?? 0) . ' in all.'
+                        : 'No event went over budget.'),
+                default => 'There are ' . $count($s['total_items'] ?? 0, 'item', 'items') . ', with ' . $count($s['total_quantity'] ?? 0, 'unit', 'units') . ' in all. ' . ($s['usable_percentage'] ?? 0) . '% of the units are in usable condition.',
             };
         }
 
         $recordEvents = collect($data['per_event'] ?? [])->filter(fn ($e) => is_array($e) && array_key_exists('attendees', $e))->count();
         $phrases = [
             'attendance' => [
-                'summary' => 'a summary of the key attendance figures',
-                'charts' => 'the number of events per month and the overall attendance rate',
-                'age' => 'attendance by age group',
-                'events' => 'a per-event breakdown of attendance',
-                'records' => 'the attendance list of every resident for ' . ($recordEvents === 1 ? 'the event' : "each of the {$recordEvents} events") . ', showing who was present or absent and the time in and time out',
+                'summary' => 'the main numbers',
+                'charts' => 'attendance over time, how residents checked in, and when they arrived',
+                'age' => 'who attended, by age, gender, purok and group',
+                'followup' => 'residents to visit and the expected turnout of coming events',
+                'events' => 'attendance for each event',
+                'records' => 'the list of residents for ' . ($recordEvents === 1 ? 'the event' : "each of the {$recordEvents} events") . ', showing who was present or absent',
             ],
             'membership' => [
-                'summary' => 'the total number of memberships and enrolled residents',
-                'memberships' => 'the number of enrolled residents and the eligibility requirements of each membership',
+                'summary' => 'the main numbers',
+                'memberships' => 'the members of each membership, its turnout, and who can join',
             ],
             'budget' => [
-                'summary' => 'the budget summary totals',
-                'overBudget' => 'the list of events that went over budget',
-                'perEvent' => 'the approved budget, spending and remaining balance of every event',
-                'expenses' => 'the itemized expenses recorded for each event',
-                'topExpenses' => 'the largest expenses',
-                'noBudget' => 'the events that have no approved budget',
+                'summary' => 'the main numbers and the cost per person who attended',
+                'overBudget' => 'events that went over budget',
+                'perEvent' => 'the approved budget, money spent and money left for each event',
+                'expenses' => 'every expense for each event',
+                'topExpenses' => 'the biggest expenses',
+                'noBudget' => 'events with no approved budget',
             ],
             'inventory' => [
-                'summary' => 'the total number of items and units',
-                'condition' => 'a breakdown of the items by condition',
-                'items' => 'the complete list of inventory items with their condition and quantity',
+                'summary' => 'the main numbers',
+                'condition' => 'the items by condition and where they are kept',
+                'items' => 'the full list of items with their condition and quantity',
             ],
         ][$type];
         $parts = array_map(fn ($k) => $phrases[$k], $included);
         if ($parts) {
             $last = array_pop($parts);
             $list = !$parts ? $last : (count($parts) === 1 ? $parts[0] . ' and ' . $last : implode(', ', $parts) . ', and ' . $last);
-            $paragraphs[] = 'This report contains ' . $list . '.';
+            $paragraphs[] = 'It includes ' . $list . '.';
         }
 
-        $paragraphs[] = "All figures are taken directly from the records encoded in Piao Connect as of {$printedOn} and are respectfully submitted for the information and guidance of the Barangay Council.";
+        $paragraphs[] = "All numbers come from the records in Piao Connect as of {$printedOn}.";
 
         return $paragraphs;
     }
@@ -1024,40 +1257,70 @@ class ReportController extends Controller
         switch ($payload['type']) {
             case 'attendance':
                 $s = $data['summary'];
+                $in = $data['insights'] ?? [];
                 if ($show('summary')) {
                     $this->addStatTiles($section, [
-                        [(string) $s['total_events'], 'Events in Range', '456F68'],
-                        [(string) $s['total_attended'], 'Attendance Records', 'C6953C'],
+                        [(string) ($s['registered_residents'] ?? 0), 'Registered Residents', '456F68'],
+                        [(string) $s['total_events'], 'Events Held', 'C6953C'],
                         [$s['attendance_percentage'] . '%', 'Attendance Rate', '2A423E'],
-                        [$s['average_feedback_rating'] !== null ? (string) $s['average_feedback_rating'] : '—', 'Avg Feedback Rating', '8A3D2C'],
+                        [($s['active_people'] ?? 0) . ' of ' . (($s['active_people'] ?? 0) + ($s['inactive_people'] ?? 0)), 'Residents Who Attended', '8A3D2C'],
                     ]);
                 }
 
-                // "Events per Month" on its own row, then the dial and donut cards, like the printed page.
                 if ($show('charts')) {
-                    $this->addCardRow($section, [[100, function ($cell, $inner) use ($data) {
-                        $this->addCardHeading($cell, 'Events per Month', 'What events usually happen, and when — across all years in range.');
-                        $this->addVerticalBarChart($cell, $data['per_month'], 'events', 'month', '4FBEB0', $inner);
-                    }]]);
-                    $this->addChartRows($section, $payload['chartRows'] ?? []);
+                    $this->addChartRows($section, $this->chartRowsOf($payload, 'charts'));
                 }
 
                 if ($show('age')) {
                     $this->addCardRow($section, [[100, function ($cell, $inner) use ($data) {
-                        $this->addCardHeading($cell, 'Attendance by Age Group', 'Adviser recommendation: resident profiling filtered by age.');
+                        $this->addCardHeading($cell, 'Attendance by Age Group');
                         $this->addVerticalBarChart($cell, $data['age_breakdown'], 'attended', 'label', 'E8B84A', $inner);
                     }]]);
+                    $this->addChartRows($section, $this->chartRowsOf($payload, 'who'));
+                }
+
+                if ($show('followup')) {
+                    $this->addSectionHeading($section, 'Residents to Visit', 'Registered for 2 or more finished events and attended none.');
+                    if (empty($in['absentees']['rows'])) {
+                        $this->addEmptyNote($section, 'No one to follow up for this period.', '0F766E');
+                    } else {
+                        $rows = [];
+                        foreach ($in['absentees']['rows'] as $r) {
+                            $rows[] = [['t' => $r['name'], 'bold' => true], $r['user_code'] ?? '—', $r['purok'], $r['contact_number'] ?: '—', (string) $r['missed']];
+                        }
+                        $this->addDataTable($section, ['Name', 'ID', 'Purok', 'Contact', 'Missed'], [250, 80, 100, 120, 50], $rows, [], [4]);
+                        if ($in['absentees']['total'] > count($in['absentees']['rows'])) {
+                            $section->addText('Showing the first ' . count($in['absentees']['rows']) . ' of ' . $in['absentees']['total'] . '.', ['size' => 8, 'color' => '8A8F8F']);
+                        }
+                    }
+                    $this->addSectionHeading($section, 'Residents Often Typed In by Staff', 'Checked in by hand 2 or more times. They may need a new or digital QR ID.');
+                    if (empty($in['manual_users']['rows'])) {
+                        $this->addEmptyNote($section, 'No one checked in by hand more than once.', '0F766E');
+                    } else {
+                        $rows = [];
+                        foreach ($in['manual_users']['rows'] as $r) {
+                            $rows[] = [['t' => $r['name'], 'bold' => true], $r['user_code'] ?? '—', $r['purok'], (string) $r['count']];
+                        }
+                        $this->addDataTable($section, ['Name', 'ID', 'Purok', 'Times'], [300, 90, 130, 80], $rows, [], [3]);
+                    }
+                    $this->addSectionHeading($section, 'Expected Turnout of Coming Events', 'Registered residents x the turnout of past events for the same groups.');
+                    if (empty($in['forecast'])) {
+                        $this->addEmptyNote($section, 'No coming events in this period.');
+                    } else {
+                        $rows = [];
+                        foreach ($in['forecast'] as $r) {
+                            $rows[] = [['t' => $r['name'], 'bold' => true], $r['date'] ?? '—', (string) $r['registered'], $r['expected'] === null ? 'Not enough past events' : (string) $r['expected']];
+                        }
+                        $this->addDataTable($section, ['Event', 'Date', 'Registered', 'Expected'], [300, 90, 90, 120], $rows, [], [2, 3]);
+                    }
                 }
 
                 if ($show('events')) {
-                    $this->addPagedCardGrid($section, 'Per-Event Breakdown', null, $data['per_event'], function ($c, $ev, $in) {
+                    $this->addPagedCardGrid($section, 'Attendance per Event', null, $data['per_event'], function ($c, $ev, $in) {
                         $c->addText($ev['name'], ['bold' => true, 'size' => 9.5, 'color' => '005F63'], ['spaceAfter' => 0]);
                         $c->addText($ev['date'] ?? '—', ['size' => 7.5, 'color' => '999999'], ['spaceAfter' => 30]);
                         $this->addMiniProgressBar($c, (float) $ev['percentage'], '4FBEB0', $in);
-                        $c->addText($ev['attended'] . ' / ' . $ev['eligible'] . ' attended', ['size' => 8.5, 'color' => '667777'], ['spaceAfter' => 0]);
-                        if ($ev['approved_budget'] !== null) {
-                            $c->addText('Budget: ₱' . number_format($ev['approved_budget'], 2) . ' · Spent: ₱' . number_format($ev['total_expenses'], 2), ['size' => 8.5, 'color' => '667777'], ['spaceAfter' => 0]);
-                        }
+                        $c->addText($ev['attended'] . ' of ' . $ev['eligible'] . ' attended (' . $ev['percentage'] . '%)', ['size' => 8.5, 'color' => '667777'], ['spaceAfter' => 0]);
                     }, null, [1, 7]);
                 }
 
@@ -1065,10 +1328,10 @@ class ReportController extends Controller
                     if (is_array($sections) && count(array_diff($sections, ['records'])) > 0) {
                         $section->addPageBreak();
                     }
-                    $this->addSectionHeading($section, 'Event Attendance Records', 'Every event in the period with the residents who were eligible to attend and whether each one signed in.');
+                    $this->addSectionHeading($section, 'Who Attended Each Event', 'Every registered resident and whether they signed in.');
                     $events = collect($data['per_event'])->filter(fn ($e) => array_key_exists('attendees', $e))->values();
                     if ($events->isEmpty()) {
-                        $this->addEmptyNote($section, 'No events to list for this period.');
+                        $this->addEmptyNote($section, 'No events in this period.');
                     }
                     foreach ($events as $ev) {
                         $meta = array_filter([
@@ -1078,13 +1341,13 @@ class ReportController extends Controller
                             $ev['status'] ?? null,
                         ]);
                         $this->addRecordHead($section, $ev['name'], implode('  ·  ', $meta), [
-                            ['Eligible: ', null], [(string) $ev['eligible'], ['bold' => true]], ['     Present: ', null],
+                            ['Registered: ', null], [(string) $ev['eligible'], ['bold' => true]], ['     Present: ', null],
                             [(string) $ev['attended'], ['bold' => true, 'color' => '047857']], ['     Absent: ', null],
-                            [(string) $ev['absent'], ['bold' => true, 'color' => 'DC2626']], ['     Attendance rate: ', null],
+                            [(string) $ev['absent'], ['bold' => true, 'color' => 'DC2626']], ['     Rate: ', null],
                             [$ev['percentage'] . '%', ['bold' => true]],
                         ]);
                         if (count($ev['attendees']) === 0) {
-                            $this->addEmptyNote($section, 'No attendees to list for this event.');
+                            $this->addEmptyNote($section, 'No residents to list for this event.');
                             continue;
                         }
                         $rows = [];
@@ -1094,7 +1357,7 @@ class ReportController extends Controller
                                 $a['attendance'], $a['time_in'] ?? '—', $a['time_out'] ?? '—',
                             ];
                         }
-                        $this->addDataTable($section, ['#', 'Name', 'ID', 'Age', 'Gender', 'Status', 'Time In', 'Time Out'], [24, 230, 62, 30, 46, 54, 54, 54], $rows, ['size' => 8.5]);
+                        $this->addDataTable($section, ['#', 'Name', 'ID', 'Age', 'Gender', 'Status', 'Time in', 'Time out'], [24, 230, 62, 30, 46, 54, 54, 54], $rows, ['size' => 8.5]);
                         $section->addTextBreak(1, ['size' => 6]);
                     }
                 }
@@ -1104,20 +1367,23 @@ class ReportController extends Controller
                 $s = $data['summary'];
                 if ($show('summary')) {
                     $this->addStatTiles($section, [
-                        [(string) $s['total_memberships'], 'Total Memberships', '456F68'],
-                        [(string) $s['total_assignments'], 'Total Enrolled Residents', 'C6953C'],
+                        [(string) $s['total_memberships'], 'Memberships', '456F68'],
+                        [(string) $s['total_assignments'], 'Enrolled Residents', 'C6953C'],
                     ]);
-                    $this->addChartRows($section, $payload['chartRows'] ?? []);
+                    $this->addChartRows($section, $this->chartRowsOf($payload, 'charts'));
                 }
 
                 if ($show('memberships')) {
-                    $this->addPagedCardGrid($section, 'Enrollment by Membership', null, $data['per_membership'], function ($c, $m, $in) {
+                    $this->addPagedCardGrid($section, 'Members per Membership', null, $data['per_membership'], function ($c, $m, $in) {
                         $reqs = implode(' • ', array_filter([$m['eligible_age_bracket'] ?? null, $m['eligible_civil_status'] ?? null, $m['eligible_gender'] ?? null]));
                         $c->addText($m['name'], ['bold' => true, 'size' => 9.5, 'color' => '005F63'], ['spaceAfter' => 0]);
                         $c->addText((string) $m['member_count'], ['bold' => true, 'size' => 18, 'color' => '333333'], ['spaceAfter' => 0]);
                         $c->addText('members', ['size' => 7.5, 'color' => '999999'], ['spaceAfter' => 40]);
+                        if (($m['attendance_rate'] ?? null) !== null) {
+                            $c->addText('Turnout at its events: ' . $m['attendance_rate'] . '% (' . $m['events_held'] . ' ' . ($m['events_held'] === 1 ? 'event' : 'events') . ')', ['size' => 8.5, 'color' => '667777'], ['spaceAfter' => 20]);
+                        }
                         if ($reqs !== '') {
-                            $c->addText(' Requires: ' . $reqs . ' ', ['size' => 8, 'bold' => true, 'color' => '0F766E', 'bgColor' => 'E6F5F3'], ['spaceAfter' => 0]);
+                            $c->addText(' Open to: ' . $reqs . ' ', ['size' => 8, 'bold' => true, 'color' => '0F766E', 'bgColor' => 'E6F5F3'], ['spaceAfter' => 0]);
                         }
                     }, null, [4, 7]);
                 }
@@ -1129,40 +1395,34 @@ class ReportController extends Controller
 
                 if ($show('summary')) {
                     $this->addStatTiles($section, [
-                        [$peso($s['total_approved_budget']), 'Total Approved Budget', '456F68'],
-                        [$peso($s['total_expenses']), 'Total Expenses', 'C6953C'],
-                        [$peso($s['total_remaining']), 'Remaining Budget', '2A423E'],
-                        [(string) $s['events_over_budget'], 'Events Over Budget', '8A3D2C'],
+                        [$peso($s['total_approved_budget']), 'Approved Budget', '456F68'],
+                        [$peso($s['total_expenses']), 'Money Spent', 'C6953C'],
+                        [$peso($s['total_remaining']), 'Money Left', '2A423E'],
+                        [$s['cost_per_attendee'] !== null ? $peso($s['cost_per_attendee']) : '—', 'Cost per Attendee', '8A3D2C'],
                     ]);
-                    $this->addStatTiles($section, [
-                        [$s['utilization_percentage'] . '%', 'Budget Used', '3F6B66'],
-                        [$peso($s['total_over_amount']), 'Total Over Budget', '9A4A38'],
-                        [(string) $s['events_near_limit'], 'Events Near Limit (90%+)', '8C6A2B'],
-                        [(string) $s['total_expense_entries'], 'Expense Entries', '33504B'],
-                    ]);
-                    $this->addChartRows($section, $payload['chartRows'] ?? []);
+                    $this->addChartRows($section, $this->chartRowsOf($payload, 'charts'));
                 }
 
                 if ($show('overBudget')) {
-                    $this->addSectionHeading($section, 'Over-Budget Events', 'Events whose recorded expenses are higher than the approved budget, largest overspend first.');
+                    $this->addSectionHeading($section, 'Events Over Budget', 'Spent more than the approved budget, biggest first.');
                     if (empty($data['over_budget'])) {
-                        $this->addEmptyNote($section, 'No events are over budget for this period.', '0F766E');
+                        $this->addEmptyNote($section, 'No event went over budget.', '0F766E');
                     } else {
                         $rows = [];
                         foreach ($data['over_budget'] as $ev) {
                             $rows[] = [$ev['name'], $ev['date'] ?? '—', $peso($ev['approved_budget']), $peso($ev['total_expenses']), ['t' => $peso($ev['over_by']), 'color' => 'DC2626', 'bold' => true], $ev['utilization'] . '%'];
                         }
-                        $this->addDataTable($section, ['Event', 'Date', 'Approved', 'Spent', 'Over By', 'Used'], [250, 80, 100, 100, 100, 55], $rows, [], [2, 3, 4, 5]);
+                        $this->addDataTable($section, ['Event', 'Date', 'Approved', 'Spent', 'Over by', 'Used'], [250, 80, 100, 100, 100, 55], $rows, [], [2, 3, 4, 5]);
                     }
                 }
 
                 if ($show('perEvent')) {
-                    $this->addPagedCardGrid($section, 'Budget per Event', 'Approved budget, spending and how much of the budget has been used, for every event.', $data['per_event'], function ($c, $ev, $in) use ($peso) {
+                    $this->addPagedCardGrid($section, 'Budget per Event', null, $data['per_event'], function ($c, $ev, $in) use ($peso) {
                         $c->addText($ev['name'], ['bold' => true, 'size' => 9.5, 'color' => '005F63'], ['spaceAfter' => 0]);
                         $c->addText(($ev['date'] ?? '—') . ' · ' . $ev['event_status'] . ' · ' . $ev['budget_status'], ['size' => 7.5, 'color' => '999999'], ['spaceAfter' => 30]);
-                        $c->addText('Budget: ' . $peso($ev['approved_budget']) . ' · Spent: ' . $peso($ev['total_expenses']), ['size' => 8.5, 'color' => '667777'], ['spaceAfter' => 0]);
-                        $c->addText($ev['utilization'] . '% used · ' . $ev['expense_count'] . ' ' . ($ev['expense_count'] === 1 ? 'entry' : 'entries'), ['size' => 8.5, 'color' => '667777'], ['spaceAfter' => 0]);
-                        $c->addText(($ev['is_over_budget'] ? 'Over budget by ' : 'Remaining ') . $peso(abs($ev['remaining'])), ['bold' => true, 'size' => 8.5, 'color' => $ev['is_over_budget'] ? 'DC2626' : '0F766E'], ['spaceAfter' => 0]);
+                        $c->addText('Approved ' . $peso($ev['approved_budget']) . ' · Spent ' . $peso($ev['total_expenses']), ['size' => 8.5, 'color' => '667777'], ['spaceAfter' => 0]);
+                        $c->addText($ev['utilization'] . '% used' . ($ev['cost_per_attendee'] !== null ? ' · ' . $peso($ev['cost_per_attendee']) . ' per attendee' : ''), ['size' => 8.5, 'color' => '667777'], ['spaceAfter' => 0]);
+                        $c->addText(($ev['is_over_budget'] ? 'Over budget by ' : 'Money left ') . $peso(abs($ev['remaining'])), ['bold' => true, 'size' => 8.5, 'color' => $ev['is_over_budget'] ? 'DC2626' : '0F766E'], ['spaceAfter' => 0]);
                     }, fn ($ev) => $ev['is_over_budget'] ? ['FEF2F2', 'FECACA'] : null, [3, 7]);
                 }
 
@@ -1172,27 +1432,27 @@ class ReportController extends Controller
                         if (is_array($sections) && count(array_diff($sections, ['expenses'])) > 0) {
                             $section->addPageBreak();
                         }
-                        $this->addSectionHeading($section, 'Itemized Expenses per Event', 'Every expense entry recorded against each event.');
+                        $this->addSectionHeading($section, 'Expenses per Event', 'Every expense recorded for each event.');
                         foreach ($withItems as $ev) {
                             $hasBudget = array_key_exists('approved_budget', $ev);
                             $over = !empty($ev['is_over_budget']);
                             $stats = $hasBudget
-                                ? [['Budget: ', null], [$peso($ev['approved_budget']), ['bold' => true]], ['     Spent: ', null], [$peso($ev['total_expenses']), ['bold' => true]], ['     ', null],
-                                    $over ? ['Over by ' . $peso($ev['over_by']), ['bold' => true, 'color' => 'DC2626']] : ['Remaining: ' . $peso($ev['remaining']), ['bold' => true, 'color' => '0F766E']]]
+                                ? [['Approved: ', null], [$peso($ev['approved_budget']), ['bold' => true]], ['     Spent: ', null], [$peso($ev['total_expenses']), ['bold' => true]], ['     ', null],
+                                    $over ? ['Over by ' . $peso($ev['over_by']), ['bold' => true, 'color' => 'DC2626']] : ['Money left: ' . $peso($ev['remaining']), ['bold' => true, 'color' => '0F766E']]]
                                 : [['No approved budget', ['bold' => true]], ['     Spent: ', null], [$peso($ev['total_expenses']), ['bold' => true]]];
                             $this->addRecordHead($section, $ev['name'], ($ev['date'] ?? '—') . '  ·  ' . $ev['event_status'], $stats, $over);
                             $rows = [];
                             foreach ($ev['expenses'] as $i => $x) {
                                 $rows[] = [(string) ($i + 1), $x['item'], $peso($x['amount']), $x['notes'] ?: '—', $x['recorded_by'] ?: '—', $x['date'] ?? '—'];
                             }
-                            $this->addDataTable($section, ['#', 'Item', 'Amount', 'Notes', 'Recorded By', 'Date'], [22, 190, 80, 190, 100, 80], $rows, ['size' => 8.5], [2], ['', 'Total', $peso($ev['total_expenses']), '', '', '']);
+                            $this->addDataTable($section, ['#', 'Item', 'Amount', 'Notes', 'Recorded by', 'Date'], [22, 190, 80, 190, 100, 80], $rows, ['size' => 8.5], [2], ['', 'Total', $peso($ev['total_expenses']), '', '', '']);
                             $section->addTextBreak(1, ['size' => 6]);
                         }
                     }
                 }
 
                 if ($show('topExpenses') && !empty($data['top_expenses'])) {
-                    $this->addSectionHeading($section, 'Top Expenses');
+                    $this->addSectionHeading($section, 'Biggest Expenses');
                     $rows = [];
                     foreach ($data['top_expenses'] as $ex) {
                         $rows[] = [$ex['item'], $ex['event_name'] ?? '—', $peso($ex['amount'])];
@@ -1201,12 +1461,12 @@ class ReportController extends Controller
                 }
 
                 if ($show('noBudget') && !empty($data['unbudgeted'])) {
-                    $this->addSectionHeading($section, 'Events Without an Approved Budget', 'Events in this period that have no approved budget set, so they are not counted in the totals above.');
+                    $this->addSectionHeading($section, 'Events With No Approved Budget', 'Not counted in the totals above.');
                     $rows = [];
                     foreach ($data['unbudgeted'] as $ev) {
                         $rows[] = [$ev['name'], $ev['date'] ?? '—', $ev['event_status'], (string) $ev['expense_count'], $peso($ev['total_expenses'])];
                     }
-                    $this->addDataTable($section, ['Event', 'Date', 'Status', 'Entries', 'Spent'], [300, 85, 70, 50, 100], $rows, [], [3, 4]);
+                    $this->addDataTable($section, ['Event', 'Date', 'Status', 'Expenses', 'Spent'], [300, 85, 70, 50, 100], $rows, [], [3, 4]);
                 }
                 break;
 
@@ -1214,18 +1474,19 @@ class ReportController extends Controller
                 $s = $data['summary'];
                 if ($show('summary')) {
                     $this->addStatTiles($section, [
-                        [(string) $s['total_items'], 'Total Inventory Items', '456F68'],
-                        [(string) $s['total_quantity'], 'Total Quantity', 'C6953C'],
+                        [(string) $s['total_items'], 'Items', '456F68'],
+                        [(string) $s['total_quantity'], 'Total Units', 'C6953C'],
+                        [($s['usable_percentage'] ?? 0) . '%', 'Usable', '2A423E'],
                         [(string) ($s['lost_units'] ?? 0), 'Lost Units', '9085E9'],
                     ]);
                 }
 
                 if ($show('condition')) {
-                    $this->addChartRows($section, $payload['chartRows'] ?? []);
+                    $this->addChartRows($section, $this->chartRowsOf($payload, 'charts'));
                 }
 
                 if ($show('items')) {
-                    $this->addPagedCardGrid($section, 'Inventory Items', null, $data['items'], function ($c, $item, $in) {
+                    $this->addPagedCardGrid($section, 'Items', null, $data['items'], function ($c, $item, $in) {
                         $c->addText($item['name'], ['bold' => true, 'size' => 9.5, 'color' => '005F63'], ['spaceAfter' => 0]);
                         $c->addText($item['storage_location'] ?? '—', ['size' => 7.5, 'color' => '999999'], ['spaceAfter' => 40]);
                         $run = $c->addTextRun(['spaceAfter' => 0, 'tabs' => [new \PhpOffice\PhpWord\Style\Tab('right', $in)]]);
@@ -1385,6 +1646,12 @@ class ReportController extends Controller
 
     /** Colored stat tiles in one row -- the PDF's .stat-box strip. */
     /** The dial / donut / bar cards (see ReportChartCards), one framed row after another. */
+    /** The chart rows of one part of the report ('charts' = the trend and check-in pictures, 'who' = who attended). */
+    private function chartRowsOf(array $payload, string $group): array
+    {
+        return array_values(array_filter($payload['chartRows'] ?? [], fn ($row) => ($row['group'] ?? 'charts') === $group));
+    }
+
     private function addChartRows($section, array $rows): void
     {
         foreach ($rows as $row) {
@@ -1400,7 +1667,7 @@ class ReportController extends Controller
 
     private function fillChartCard($cell, array $card, int $inner): void
     {
-        $this->addCardHeading($cell, $card['title'], $card['desc'] ?? null);
+        $this->addCardHeading($cell, $card['title'], ($card['desc'] ?? '') !== '' ? $card['desc'] : null);
         if (!empty($card['empty'])) {
             $this->addEmptyNote($cell, $card['empty']);
 
@@ -2041,7 +2308,6 @@ class ReportController extends Controller
         $show = fn (string $key) => $sections === null || in_array($key, $sections, true);
         $col = fn (string $label, string $format = 'text', bool $sum = false) => ['label' => $label, 'format' => $format, 'sum' => $sum];
         $detail = fn (string $label, $value) => ['label' => $label, 'value' => (string) $value];
-        $scope = $payload['filterSummary'] ?? '';
         $share = fn ($part, $whole) => $whole > 0 ? round($part / $whole * 100, 1) : 0.0;
         $totalsFor = function (array $columns, array $rows) {
             $totals = [];
@@ -2109,61 +2375,82 @@ class ReportController extends Controller
         $showMain = false;
 
         if ($type === 'attendance') {
+            $in = $data['insights'] ?? [];
             $showMain = $show('events');
             $columns = [
                 $col('Event'), $col('Date'), $col('Start'), $col('End'), $col('Location'), $col('Status'), $col('Memberships'),
                 $col('Registered', 'int', true), $col('Present', 'int', true), $col('Absent', 'int', true), $col('Attendance %', 'percent'),
-                $col('Ranking'), $col('Average rating', 'rating'), $col('Approved budget', 'money', true), $col('Expenses', 'money', true),
+                $col('Average rating', 'rating'),
             ];
-            // Ranking: finished events with registered residents, best attendance rate first (ties: bigger turnout).
-            $ranked = collect($data['per_event'])->filter(fn ($e) => ($e['status'] ?? '') === 'Past' && (int) $e['eligible'] > 0)
-                ->sort(fn ($a, $b) => [(float) $b['percentage'], (int) $b['attended']] <=> [(float) $a['percentage'], (int) $a['attended']])
-                ->values();
-            $rankOf = [];
-            foreach ($ranked as $i => $e) {
-                $rankOf[$e['id']] = '#' . ($i + 1) . ' of ' . $ranked->count();
-            }
             foreach ($data['per_event'] as $e) {
                 $rows[] = [
                     $e['name'], $e['date'], $e['start_time'], $e['end_time'], $e['location'], $e['status'],
-                    collect($e['memberships'])->implode('; '), $e['eligible'], $e['attended'], $e['absent'], $e['percentage'],
-                    $rankOf[$e['id']] ?? null, $e['average_rating'], $e['approved_budget'], $e['total_expenses'],
+                    collect($e['memberships'])->implode('; '), $e['eligible'], $e['attended'], $e['absent'], $e['percentage'], $e['average_rating'],
                 ];
             }
             $tiles = [
-                ['label' => 'EVENTS', 'value' => (int) ($s['total_events'] ?? 0), 'format' => 'int', 'tone' => 'sage'],
-                ['label' => 'REGISTERED', 'value' => (int) ($s['total_eligible'] ?? 0), 'format' => 'int', 'tone' => 'gold'],
-                ['label' => 'PRESENT', 'value' => (int) ($s['total_attended'] ?? 0), 'format' => 'int', 'tone' => 'green'],
+                ['label' => 'REGISTERED RESIDENTS', 'value' => (int) ($s['registered_residents'] ?? 0), 'format' => 'int', 'tone' => 'sage'],
+                ['label' => 'EVENTS HELD', 'value' => (int) ($s['total_events'] ?? 0), 'format' => 'int', 'tone' => 'gold'],
                 ['label' => 'ATTENDANCE RATE', 'value' => (float) ($s['attendance_percentage'] ?? 0), 'format' => 'percent', 'tone' => 'green'],
+                ['label' => 'RESIDENTS WHO ATTENDED', 'value' => (int) ($s['active_people'] ?? 0), 'format' => 'int', 'tone' => 'green'],
             ];
             $details = [
-                $detail('Scope', $scope),
+                $detail('Residents Who Attended None', (int) ($s['inactive_people'] ?? 0)),
                 $detail('Average Rating', isset($s['average_feedback_rating']) ? $s['average_feedback_rating'] . ' / 5' : 'No ratings yet'),
-                $detail('Generated', $payload['printedOn']),
             ];
 
             if ($show('charts')) {
-                $trendSheetData = $trendSheet('Trend', 'Attendance Trend', 'How attendance moves across the period, next to the period before it.',
+                $trendSheetData = $trendSheet('Over Time', 'Attendance Over Time', 'This period next to the one before it.',
                     $data['trend'] ?? [], $data['previous'] ?? null,
                     [['Events', 'events', 'int', true], ['Registered', 'eligible', 'int', true], ['Present', 'attended', 'int', true], ['Attendance %', 'rate', 'percent', false]]);
                 if ($trendSheetData) {
                     $sheets[] = $trendSheetData;
                 }
-                $genderTotal = collect($data['gender'] ?? [])->sum('value');
-                if ($genderTotal > 0) {
-                    $sheets[] = $sheet('Gender', 'Attendance by Gender', 'Who showed up, by gender.', [$col('Gender'), $col('Attendees', 'int', true), $col('Share %', 'percent')],
-                        collect($data['gender'])->map(fn ($g) => [$g['label'], (int) $g['value'], $share($g['value'], $genderTotal)])->all());
+                $methods = $in['check_in'] ?? ['qr' => 0, 'manual' => 0, 'unrecorded' => 0];
+                $methodTotal = array_sum($methods);
+                if ($methodTotal > 0) {
+                    $sheets[] = $sheet('Check-ins', 'How Residents Checked In', 'First sign-in of each resident at each event. "Not recorded" are check-ins made before this was kept.', [$col('How'), $col('Check-ins', 'int', true), $col('Share %', 'percent')], [
+                        ['QR code', (int) $methods['qr'], $share($methods['qr'], $methodTotal)],
+                        ['Typed in by staff', (int) $methods['manual'], $share($methods['manual'], $methodTotal)],
+                        ['Not recorded', (int) $methods['unrecorded'], $share($methods['unrecorded'], $methodTotal)],
+                    ]);
                 }
-                if (!empty($data['per_month'])) {
-                    $sheets[] = $sheet('Events per Month', 'Events per Month', 'How many events were held in each month of the period.', [$col('Month'), $col('Events', 'int', true)],
-                        collect($data['per_month'])->map(fn ($m) => [\Illuminate\Support\Carbon::createFromFormat('Y-m-d', $m['month'] . '-01')->format('F Y'), (int) $m['events']])->all());
+                if (!empty($in['arrivals']['points'])) {
+                    $sheets[] = $sheet('Arrival Times', 'When Residents Arrived', 'Check-ins in each ' . ($in['arrivals']['step'] ?? 15) . ' minutes.', [$col('Time'), $col('Check-ins', 'int', true)],
+                        collect($in['arrivals']['points'])->map(fn ($p) => [$p['label'], (int) $p['count']])->all());
                 }
             }
             if ($show('age')) {
                 $ageTotal = collect($data['age_breakdown'] ?? [])->sum('attended');
                 if ($ageTotal > 0) {
-                    $sheets[] = $sheet('Age Groups', 'Attendance by Age Group', 'Attendees grouped by the barangay\'s age brackets.', [$col('Age group'), $col('Age range'), $col('Attended', 'int', true), $col('Share %', 'percent')],
+                    $sheets[] = $sheet('Age Groups', 'Attendance by Age Group', 'People who attended, by age group.', [$col('Age group'), $col('Age range'), $col('Attended', 'int', true), $col('Share %', 'percent')],
                         collect($data['age_breakdown'])->map(fn ($a) => [$a['group'], $a['range'], (int) $a['attended'], $share($a['attended'], $ageTotal)])->all());
+                }
+                $genderTotal = collect($data['gender'] ?? [])->sum('value');
+                if ($genderTotal > 0) {
+                    $sheets[] = $sheet('Gender', 'Attendance by Gender', 'People who attended, by gender.', [$col('Gender'), $col('Attended', 'int', true), $col('Share %', 'percent')],
+                        collect($data['gender'])->map(fn ($g) => [$g['label'], (int) $g['value'], $share($g['value'], $genderTotal)])->all());
+                }
+                $turnout = fn (array $list) => collect($list)->map(fn ($r) => [$r['label'], $r['eligible'], $r['attended'], $r['rate']])->all();
+                if (!empty($in['by_purok'])) {
+                    $sheets[] = $sheet('Purok', 'Turnout by Purok', 'Best turnout first.', [$col('Purok'), $col('Registered', 'int', true), $col('Attended', 'int', true), $col('Turnout %', 'percent')], $turnout($in['by_purok']), false);
+                }
+                if (!empty($in['by_sector'])) {
+                    $sheets[] = $sheet('Groups', 'Turnout by Group', 'A resident can be in more than one group.', [$col('Group'), $col('Registered', 'int', true), $col('Attended', 'int', true), $col('Turnout %', 'percent')], $turnout($in['by_sector']), false);
+                }
+            }
+            if ($show('followup')) {
+                if (!empty($in['absentees']['rows'])) {
+                    $sheets[] = $sheet('Residents to Visit', 'Residents to Visit', 'Registered for 2 or more finished events and attended none.', [$col('Name'), $col('ID'), $col('Purok'), $col('Contact'), $col('Events missed', 'int', true)],
+                        collect($in['absentees']['rows'])->map(fn ($r) => [$r['name'], $r['user_code'], $r['purok'], $r['contact_number'], $r['missed']])->all(), false);
+                }
+                if (!empty($in['manual_users']['rows'])) {
+                    $sheets[] = $sheet('Typed In by Staff', 'Residents Often Typed In by Staff', 'Checked in by hand 2 or more times. They may need a new or digital QR ID.', [$col('Name'), $col('ID'), $col('Purok'), $col('Times', 'int', true)],
+                        collect($in['manual_users']['rows'])->map(fn ($r) => [$r['name'], $r['user_code'], $r['purok'], $r['count']])->all(), false);
+                }
+                if (!empty($in['forecast'])) {
+                    $sheets[] = $sheet('Expected Turnout', 'Expected Turnout of Coming Events', 'Registered residents x the turnout of past events for the same groups.', [$col('Event'), $col('Date'), $col('Registered', 'int'), $col('Expected', 'int'), $col('Past events used', 'int')],
+                        collect($in['forecast'])->map(fn ($r) => [$r['name'], $r['date'], $r['registered'], $r['expected'], $r['based_on']])->all(), false);
                 }
             }
             if ($sections !== null && in_array('records', $sections, true)) {
@@ -2174,56 +2461,57 @@ class ReportController extends Controller
                     }
                 }
                 if ($people) {
-                    $sheets[] = $sheet('Attendance Records', 'Event Attendance Records', 'Who attended each event, with their sign-in and sign-out.',
+                    $sheets[] = $sheet('Who Attended', 'Who Attended Each Event', 'Every registered resident, with sign-in and sign-out times.',
                         [$col('Event'), $col('Event date'), $col('Resident'), $col('Age', 'int'), $col('Age group'), $col('Gender'), $col('Contact'), $col('Attendance'), $col('Time in'), $col('Time out')], $people, false);
                 }
             }
         } elseif ($type === 'membership') {
             $showMain = $show('memberships');
             $columns = [
-                $col('Membership'), $col('Members', 'int', true), $col('Share %', 'percent'), $col('Age bracket'), $col('Civil status'), $col('Current status'), $col('Gender'),
+                $col('Membership'), $col('Members', 'int', true), $col('Share %', 'percent'), $col('Events held', 'int'), $col('Turnout %', 'percent'),
+                $col('Age group'), $col('Civil status'), $col('Current status'), $col('Gender'),
             ];
             $memberTotal = collect($data['per_membership'])->sum('member_count');
             foreach ($data['per_membership'] as $m) {
-                $rows[] = [$m['name'], $m['member_count'], $share($m['member_count'], $memberTotal), $m['eligible_age_bracket'], $m['eligible_civil_status'], $m['eligible_current_status'], $m['eligible_gender']];
+                $rows[] = [$m['name'], $m['member_count'], $share($m['member_count'], $memberTotal), $m['events_held'], $m['attendance_rate'], $m['eligible_age_bracket'], $m['eligible_civil_status'], $m['eligible_current_status'], $m['eligible_gender']];
             }
             $tiles = [
                 ['label' => 'MEMBERSHIPS', 'value' => (int) ($s['total_memberships'] ?? 0), 'format' => 'int', 'tone' => 'sage'],
                 ['label' => 'ENROLLED RESIDENTS', 'value' => (int) ($s['total_assignments'] ?? 0), 'format' => 'int', 'tone' => 'green'],
             ];
-            $details = [$detail('Scope', $scope), $detail('Generated', $payload['printedOn'])];
+            $details = [];
         } elseif ($type === 'budget') {
             $showMain = $show('perEvent');
             $columns = [
                 $col('Event'), $col('Date'), $col('Event status'), $col('Approved budget', 'money', true), $col('Spent', 'money', true),
-                $col('Remaining', 'money', true), $col('Over by', 'money', true), $col('Used %', 'percent'), $col('Budget status'), $col('Expense entries', 'int', true),
+                $col('Money left', 'money', true), $col('Over by', 'money', true), $col('Used %', 'percent'), $col('Budget status'), $col('Expenses', 'int', true),
+                $col('Attended', 'int', true), $col('Cost per attendee', 'money'),
             ];
             foreach ($data['per_event'] as $e) {
-                $rows[] = [$e['name'], $e['date'], $e['event_status'], $e['approved_budget'], $e['total_expenses'], $e['remaining'], $e['over_by'], $e['utilization'], $e['budget_status'], $e['expense_count']];
+                $rows[] = [$e['name'], $e['date'], $e['event_status'], $e['approved_budget'], $e['total_expenses'], $e['remaining'], $e['over_by'], $e['utilization'], $e['budget_status'], $e['expense_count'], $e['attended'], $e['cost_per_attendee']];
             }
             if ($show('noBudget')) {
                 foreach ($data['unbudgeted'] as $e) {
-                    $rows[] = [$e['name'], $e['date'], $e['event_status'], null, $e['total_expenses'], null, null, null, 'No budget set', $e['expense_count']];
+                    $rows[] = [$e['name'], $e['date'], $e['event_status'], null, $e['total_expenses'], null, null, null, 'No budget set', $e['expense_count'], $e['attended'], $e['cost_per_attendee']];
                 }
             }
             $remaining = (float) ($s['total_remaining'] ?? 0);
             $tiles = [
                 ['label' => 'APPROVED BUDGET', 'value' => (float) ($s['total_approved_budget'] ?? 0), 'format' => 'money', 'tone' => 'sage'],
-                ['label' => 'TOTAL SPENT', 'value' => (float) ($s['total_expenses'] ?? 0), 'format' => 'money', 'tone' => 'gold'],
-                ['label' => 'REMAINING', 'value' => $remaining, 'format' => 'money', 'tone' => $remaining < 0 ? 'red' : 'green'],
+                ['label' => 'MONEY SPENT', 'value' => (float) ($s['total_expenses'] ?? 0), 'format' => 'money', 'tone' => 'gold'],
+                ['label' => 'MONEY LEFT', 'value' => $remaining, 'format' => 'money', 'tone' => $remaining < 0 ? 'red' : 'green'],
+                ['label' => 'COST PER ATTENDEE', 'value' => (float) ($s['cost_per_attendee'] ?? 0), 'format' => 'money', 'tone' => 'sage'],
             ];
             $details = [
-                $detail('Scope', $scope),
                 $detail('Budget Used', ($s['utilization_percentage'] ?? 0) . '%'),
-                $detail('Over Budget', ($s['events_over_budget'] ?? 0) . ' event(s)'),
-                $detail('Near Limit', ($s['events_near_limit'] ?? 0) . ' event(s)'),
-                $detail('Without Budget', ($s['events_without_budget'] ?? 0) . ' event(s), ₱' . number_format((float) ($s['unbudgeted_spent'] ?? 0), 2) . ' spent'),
-                $detail('Expense Entries', $s['total_expense_entries'] ?? 0),
+                $detail('Events Over Budget', ($s['events_over_budget'] ?? 0) . ' (₱' . number_format((float) ($s['total_over_amount'] ?? 0), 2) . ' over in all)'),
+                $detail('Events Close to Limit', $s['events_near_limit'] ?? 0),
+                $detail('Events With No Budget', ($s['events_without_budget'] ?? 0) . ' (₱' . number_format((float) ($s['unbudgeted_spent'] ?? 0), 2) . ' spent)'),
             ];
 
             if ($show('summary')) {
-                $trendSheetData = $trendSheet('Spending Over Time', 'Spending Over Time', 'Expense entries, on the day each was recorded, next to the period before.',
-                    $data['trend'] ?? [], $data['previous'] ?? null, [['Amount spent', 'amount', 'money', true], ['Entries', 'entries', 'int', true]]);
+                $trendSheetData = $trendSheet('Spending Over Time', 'Spending Over Time', 'Money spent on each day, next to the period before.',
+                    $data['trend'] ?? [], $data['previous'] ?? null, [['Amount spent', 'amount', 'money', true], ['Expenses', 'entries', 'int', true]]);
                 if ($trendSheetData) {
                     $sheets[] = $trendSheetData;
                 }
@@ -2232,13 +2520,13 @@ class ReportController extends Controller
             if (!$showMain && $show('overBudget')) {
                 $over = collect($data['over_budget'] ?? [])->map(fn ($e) => [$e['name'], $e['date'], $e['approved_budget'], $e['total_expenses'], $e['over_by']])->all();
                 if ($over) {
-                    $sheets[] = $sheet('Over Budget', 'Over-Budget Events', 'Events that spent more than their approved budget.',
+                    $sheets[] = $sheet('Over Budget', 'Events Over Budget', 'Spent more than the approved budget.',
                         [$col('Event'), $col('Date'), $col('Approved budget', 'money', true), $col('Spent', 'money', true), $col('Over by', 'money', true)], $over);
                 }
             }
             if ($show('noBudget') && !$showMain && !empty($data['unbudgeted'])) {
-                $sheets[] = $sheet('No Budget', 'Events Without an Approved Budget', 'Events that recorded spending but have no approved budget.',
-                    [$col('Event'), $col('Date'), $col('Spent', 'money', true), $col('Expense entries', 'int', true)],
+                $sheets[] = $sheet('No Budget', 'Events With No Approved Budget', 'Spent money but have no approved budget.',
+                    [$col('Event'), $col('Date'), $col('Spent', 'money', true), $col('Expenses', 'int', true)],
                     collect($data['unbudgeted'])->map(fn ($e) => [$e['name'], $e['date'], $e['total_expenses'], $e['expense_count']])->all());
             }
             if ($show('expenses')) {
@@ -2249,18 +2537,18 @@ class ReportController extends Controller
                     }
                 }
                 if ($items) {
-                    $sheets[] = $sheet('Expenses', 'Itemized Expenses per Event', 'Every expense entry, with who recorded it.',
+                    $sheets[] = $sheet('Expenses', 'Expenses per Event', 'Every expense, with who recorded it.',
                         [$col('Event'), $col('Event date'), $col('Item'), $col('Amount', 'money', true), $col('Notes'), $col('Recorded by'), $col('Date recorded')], $items);
                 }
             }
             if ($show('topExpenses') && !empty($data['top_expenses'])) {
-                $sheets[] = $sheet('Top Expenses', 'Top Expenses', 'The ten largest single expense entries.', [$col('Rank', 'int'), $col('Event'), $col('Item'), $col('Amount', 'money', true)],
+                $sheets[] = $sheet('Biggest Expenses', 'Biggest Expenses', 'The ten largest expenses.', [$col('Rank', 'int'), $col('Event'), $col('Item'), $col('Amount', 'money', true)],
                     collect($data['top_expenses'])->values()->map(fn ($x, $i) => [$i + 1, $x['event_name'], $x['item'], $x['amount']])->all());
             }
         } else {
             $showMain = $show('items');
             $columns = [
-                $col('Item'), $col('Quantity', 'int', true), $col('Main condition'), $col('Condition breakdown'),
+                $col('Item'), $col('Quantity', 'int', true), $col('Main condition'), $col('Units by condition'),
                 $col('Storage location'), $col('Lost', 'int', true),
             ];
             foreach ($data['items'] as $i) {
@@ -2273,16 +2561,17 @@ class ReportController extends Controller
             $tiles = [
                 ['label' => 'ITEMS', 'value' => (int) ($s['total_items'] ?? 0), 'format' => 'int', 'tone' => 'sage'],
                 ['label' => 'TOTAL UNITS', 'value' => (int) ($s['total_quantity'] ?? 0), 'format' => 'int', 'tone' => 'green'],
+                ['label' => 'USABLE', 'value' => (float) ($s['usable_percentage'] ?? 0), 'format' => 'percent', 'tone' => 'green'],
                 ['label' => 'LOST UNITS', 'value' => (int) ($s['lost_units'] ?? 0), 'format' => 'int', 'tone' => ($s['lost_units'] ?? 0) > 0 ? 'red' : 'sage'],
             ];
-            $details = [$detail('Scope', $scope), $detail('Generated', $payload['printedOn'])];
+            $details = [];
 
             if ($show('condition')) {
                 $by = collect($data['by_condition'] ?? []);
                 $units = (int) $by->sum('quantity');
                 if ($units > 0) {
                     $usable = (int) $by->filter(fn ($c) => in_array($c['condition'], ['New', 'Good', 'Fair'], true))->sum('quantity');
-                    $sheets[] = $sheet('Condition Mix', 'Condition Mix', 'Units in stock, by condition. Usable stock is New, Good and Fair: ' . $usable . ' of ' . $units . ' units (' . $share($usable, $units) . '%).',
+                    $sheets[] = $sheet('Condition', 'Items by Condition', 'Units in stock, by condition. Usable means New, Good or Fair: ' . $usable . ' of ' . $units . ' units (' . $share($usable, $units) . '%).',
                         [$col('Condition'), $col('Units', 'int', true), $col('Share %', 'percent')],
                         $by->map(fn ($c) => [$c['condition'], (int) $c['quantity'], $share($c['quantity'], $units)])->all());
                 }
@@ -2293,7 +2582,7 @@ class ReportController extends Controller
                 }
                 if ($loc) {
                     uasort($loc, fn ($a, $b) => $b[1] <=> $a[1]);
-                    $sheets[] = $sheet('Storage Locations', 'Stock by Storage Location', 'Where the units are kept.', [$col('Storage location'), $col('Items', 'int', true), $col('Units', 'int', true)],
+                    $sheets[] = $sheet('Where Kept', 'Where the Items Are Kept', 'Units in each storage place.', [$col('Storage location'), $col('Items', 'int', true), $col('Units', 'int', true)],
                         collect($loc)->map(fn ($v, $k) => [$k, $v[0], $v[1]])->values()->all());
                 }
             }
@@ -2378,10 +2667,10 @@ class ReportController extends Controller
         $request->validate(['type' => 'required|in:attendance,membership,budget,inventory']);
 
         $titles = [
-            'attendance' => 'Attendance Summary Report',
-            'membership' => 'Membership Summary Report',
-            'budget' => 'Budget Summary Report',
-            'inventory' => 'Inventory Summary Report',
+            'attendance' => 'Attendance Report',
+            'membership' => 'Membership Report',
+            'budget' => 'Budget Report',
+            'inventory' => 'Inventory Report',
         ];
         $type = $request->input('type');
         $sections = $request->filled('sections')
