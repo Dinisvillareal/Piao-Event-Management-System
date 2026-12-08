@@ -6,6 +6,10 @@ import { announceOverlayOpen } from "../../lib/overlayBus";
 
 type StatusType = "success" | "warning" | "error";
 
+// How long a result pop-up stays before it closes by itself (no OK button). A failure stays a little longer so its
+// reason can be read. A warning is a question for the person, so it keeps its button.
+const AUTO_CLOSE_MS: Partial<Record<StatusType, number>> = { success: 1000, error: 2500 };
+
 const TYPE_STYLES: Record<
   StatusType,
   { Icon: React.ComponentType<{ size?: number; className?: string }>; accent: string; button: string }
@@ -41,16 +45,17 @@ interface StatusModalProps {
 export default function StatusModal({ open, type, title, message, okLabel, onClose, z = 50, icon, secondaryLabel, onSecondary }: StatusModalProps) {
   const { t } = useLanguage();
   useEffect(() => { if (open) announceOverlayOpen(); }, [open]);
-  // A plain success notice has nothing to decide: no OK button, it closes itself after 1 second.
-  // (A success that offers a second action, like "View in ...", keeps its buttons.)
-  const autoClose = type === "success" && !(secondaryLabel && onSecondary);
+  // A plain success or failure notice has nothing to decide: no OK button, it closes itself after a moment.
+  // (A notice that offers a second action, like "View in ...", keeps its buttons.)
+  const autoCloseMs = AUTO_CLOSE_MS[type];
+  const autoClose = autoCloseMs !== undefined && !(secondaryLabel && onSecondary);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   useEffect(() => {
     if (!open || !autoClose) return;
-    const timer = window.setTimeout(() => onCloseRef.current(), 1000);
+    const timer = window.setTimeout(() => onCloseRef.current(), autoCloseMs);
     return () => window.clearTimeout(timer);
-  }, [open, autoClose]);
+  }, [open, autoClose, autoCloseMs]);
   if (!open) return null;
   const { Icon, accent, button } = TYPE_STYLES[type];
   return (

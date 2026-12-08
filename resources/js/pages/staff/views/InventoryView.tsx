@@ -918,6 +918,7 @@ export default function InventoryView() {
       <ArchiveReasonDialog
         open={deleteId !== null}
         mode="archive"
+        module="inventory_item"
         busy={archivingItem}
         subject={items.find((i: any) => i.id === deleteId)?.name}
         z={10000}

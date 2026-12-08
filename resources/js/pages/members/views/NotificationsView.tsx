@@ -59,6 +59,9 @@ export default function NotificationsView({ highlightText, forceSkeleton = false
    const [eventFilter, setEventFilter] = useState("all"); // All / one specific event
    const [selectedNotification, setSelectedNotification] = useState<Notification | null>(null);
    const [showCancelledModal, setShowCancelledModal] = useState(false);
+   // The written reason staff gave when they cancelled the event (the server puts it in the notification text).
+   const [cancelledReason, setCancelledReason] = useState("");
+   const reasonOf = (n: { message?: string }): string => (/(?:Reason|Dahilan|Rason):\s*(.+?)\.\s*(?:We apologize|Humihingi|Mangayo)/s.exec(n.message || "")?.[1] || "").trim();
    const [currentPage, setCurrentPage] = useState(1);
    // Brief skeleton flash on every page switch, same as Activity Logs --
    // this list paginates client-side so there's nothing to actually wait
@@ -210,6 +213,7 @@ export default function NotificationsView({ highlightText, forceSkeleton = false
        }
 
        if (notification.type === 'event_deleted' || !notification.event || notification.event?.deleted_at) {
+           setCancelledReason(reasonOf(notification));
            setShowCancelledModal(true);
            return;
        }
@@ -498,7 +502,7 @@ export default function NotificationsView({ highlightText, forceSkeleton = false
                            const cancelledName = n.type === 'event_deleted' ? ((n.title || '').split(/Event Cancelled:\s*/i)[1] || '').trim() : '';
                            const staffName = parsed.staffName || (isDeleted ? t("barangayStaffFallback") : '');
                            const title = cancelledName || parsed.title;
-                           const actualMessage = cancelledName ? t("notifCancelledMsg") : parsed.actualMessage;
+                           const actualMessage = cancelledName ? [t("notifCancelledMsg"), reasonOf(n) ? t("notifCancelledReason").replace("{reason}", reasonOf(n)) : ""].filter(Boolean).join(" ") : parsed.actualMessage;
 
                            return (
                                <div
@@ -658,7 +662,7 @@ export default function NotificationsView({ highlightText, forceSkeleton = false
                open={showCancelledModal}
                type="warning"
                title={t("eventCancelledTitle")}
-               message={t("eventCancelledAlert")}
+               message={cancelledReason ? t("eventCancelledAlertReason").replace("{reason}", cancelledReason) : t("eventCancelledAlert")}
                okLabel={t("okLabel")}
                onClose={() => setShowCancelledModal(false)}
            />

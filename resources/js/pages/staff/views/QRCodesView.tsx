@@ -1373,6 +1373,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
       <ArchiveReasonDialog
         open={showDeleteConfirm && !!membershipToDelete}
         mode="archive"
+        module="membership"
         busy={archivingMembership}
         subject={membershipToDelete?.name}
         z={10000}

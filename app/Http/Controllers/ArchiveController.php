@@ -283,7 +283,7 @@ class ArchiveController extends Controller
         if (!empty($eventIds)) {
             try {
                 $evs = DB::table('events')->whereIn('id', $eventIds)
-                    ->select('id', 'description', 'location', 'event_start', 'event_end', 'membership_ids')->get();
+                    ->select('id', 'description', 'location', 'notification_message', 'event_start', 'event_end', 'membership_ids')->get();
 
                     //LAST WORKING IMPLEMENTATION DEC 2, 2026
                     //$scannedCounts = DB::table('event_attendances')
@@ -311,6 +311,7 @@ class ArchiveController extends Controller
                     $eventDetails[(int) $e->id] = [
                         'description' => $e->description,
                         'location' => $e->location,
+                        'notification_message' => $e->notification_message,
                         'event_start' => $e->event_start ? date('c', strtotime($e->event_start)) : null,
                         'event_end' => $e->event_end ? date('c', strtotime($e->event_end)) : null,
                         'coverage' => collect($decode($e->membership_ids))->map(fn ($i) => $memberNames[$i] ?? null)->filter()->values()->all(),
@@ -527,6 +528,24 @@ class ArchiveController extends Controller
                         ->exists();
                     $duplicateAsNew = $request->boolean('duplicate_as_new');
 
+                    // Optional: the venue, the notification message and the description can be corrected on the way back.
+                    // A field that is not sent stays as it was; the message may be sent empty to clear it.
+                    $detailRules = \Illuminate\Support\Facades\Validator::make($request->all(), [
+                        'location'             => 'sometimes|required|string|max:100',
+                        'description'          => 'sometimes|required|string|max:2000',
+                        'notification_message' => 'sometimes|nullable|string|max:500',
+                    ]);
+                    if ($detailRules->fails()) {
+                        return response()->json(['message' => $detailRules->errors()->first(), 'errors' => $detailRules->errors()], 422);
+                    }
+                    $newLocation    = $request->has('location') ? trim((string) $request->input('location')) : $item->location;
+                    $newDescription = $request->has('description') ? trim((string) $request->input('description')) : $item->description;
+                    $newMessage     = $request->has('notification_message')
+                        ? (trim((string) $request->input('notification_message')) ?: null)
+                        : $item->notification_message;
+                    $venueChanged   = $newLocation !== $item->location;
+                    $detailsChanged = $venueChanged || $newDescription !== $item->description || $newMessage !== $item->notification_message;
+
                     // Events with existing attendance scans must be duplicated into a new event
                     // so historical attendance records are never mixed with a future date.
                     if ($hasAttendance && !$duplicateAsNew) {
@@ -563,10 +582,19 @@ class ArchiveController extends Controller
                             ], 422);
                         }
 
-                        $conflict = Event::venueConflict($item->location, null, $newStart, $newEnd, $duplicateAsNew ? null : $item->id);
+                        $conflict = Event::venueConflict($newLocation, null, $newStart, $newEnd, $duplicateAsNew ? null : $item->id);
                         if ($conflict) {
                             return response()->json([
-                                'message' => "\"{$item->location}\" is already booked for \"{$conflict->name}\" during that time. Please choose a different time.",
+                                'message' => "\"{$newLocation}\" is already booked for \"{$conflict->name}\" during that time. Please choose a different time.",
+                            ], 422);
+                        }
+                    }
+
+                    if (!$needsNewSchedule && $venueChanged && $item->event_start) {
+                        $conflict = Event::venueConflict($newLocation, null, $item->event_start, $item->event_end ?? $item->event_start, $item->id);
+                        if ($conflict) {
+                            return response()->json([
+                                'message' => "\"{$newLocation}\" is already booked for \"{$conflict->name}\" during that time. Please choose a different venue.",
                             ], 422);
                         }
                     }
@@ -580,14 +608,14 @@ class ArchiveController extends Controller
                         if ($duplicateAsNew) {
                             $newEvent = Event::create([
                                 'name'                 => $item->name,
-                                'description'          => $item->description,
-                                'location'             => $item->location,
+                                'description'          => $newDescription,
+                                'location'             => $newLocation,
                                 'event_start'          => $newStart,
                                 'event_end'            => $newEnd,
                                 'call_time_start'      => null,
                                 'call_time_end'        => null,
                                 'membership_ids'       => $item->membership_ids ?? [],
-                                'notification_message' => $item->notification_message,
+                                'notification_message' => $newMessage,
                                 'approved_budget'      => $item->approved_budget,
                             ]);
 
@@ -625,7 +653,9 @@ class ArchiveController extends Controller
                             try {
                                 app(\App\Services\SmsService::class)->broadcastToAllHouseholdHeads(
                                     $newEvent->id,
-                                    "NEW EVENT: {$newEvent->name} scheduled on {$newSchedText} at {$newEvent->location}. Check the app for details."
+                                    "NEW EVENT: {$newEvent->name} scheduled on {$newSchedText} at {$newEvent->location}."
+                                    . ($newEvent->notification_message ? ' ' . \Illuminate\Support\Str::limit($newEvent->notification_message, 120) : '')
+                                    . ' Check the app for details.'
                                 );
                             } catch (\Throwable $e) {
                                 \Illuminate\Support\Facades\Log::warning('SMS duplicate event broadcast failed: ' . $e->getMessage(), ['event' => $newEvent->name]);
@@ -646,9 +676,13 @@ class ArchiveController extends Controller
                             ]);
                         }
 
-                        // Standard or Rescheduled Unarchive (keeps same event, budget, borrowed items, feedback & targeting)
+                        // Standard or Rescheduled Unarchive (keeps same event, budget, feedback & targeting). Its borrowed items went back to stock
+                        // when the event was cancelled and are NOT taken again here; staff add them again if the event still needs them.
                         $item->deleted_by = null;
                         $item->archive_reason = null;
+                        $item->location = $newLocation;
+                        $item->description = $newDescription;
+                        $item->notification_message = $newMessage;
                         if ($newStart && $newEnd) {
                             $item->event_start = $newStart;
                             $item->event_end = $newEnd;
@@ -670,8 +704,9 @@ class ArchiveController extends Controller
                             ? 'Event Postponed & Rescheduled: ' . $item->name
                             : 'Event Restored: ' . $item->name;
                         $restoredMessage = $wasRescheduled
-                            ? "{$staffName} • {$item->name} — Postponed to {$newSchedText}. Reason: {$reason}"
-                            : "{$staffName} • {$item->name} — " . ($item->notification_message ?? 'This event has been restored and is active again.');
+                            ? "{$staffName} • {$item->name} — Postponed to {$newSchedText} at {$item->location}. Reason: {$reason}" . ($item->notification_message ? ". {$item->notification_message}" : '')
+                            : "{$staffName} • {$item->name} — " . ($item->notification_message ?? 'This event has been restored and is active again.')
+                                . ($venueChanged ? " Venue: {$item->location}." : '');
 
                         $affectedNotifications = Notification::where('event_id', $item->id)
                             ->where('type', 'event_deleted')
@@ -740,12 +775,15 @@ class ArchiveController extends Controller
                         if ($wasRescheduled) {
                             [$fbOk, $fbMessage] = app(\App\Services\FacebookService::class)->postEvent(
                                 '📅 Event Rescheduled: ' . $item->name,
-                                "New Schedule: {$newSchedText}\nLocation: {$item->location}\nReason: {$reason}\n\nPlease check the app for the updated schedule."
+                                "New Schedule: {$newSchedText}\nLocation: {$item->location}\nReason: {$reason}"
+                                    . ($item->notification_message ? "\n\n{$item->notification_message}" : '')
+                                    . "\n\nPlease check the app for the updated schedule."
                             );
                         } else {
                             [$fbOk, $fbMessage] = app(\App\Services\FacebookService::class)->postEvent(
                                 '✅ Event Re-opened: ' . $item->name,
                                 "This event has been re-opened and is active again.\nSchedule: {$newSchedText}\nLocation: {$item->location}\nReason: {$reason}"
+                                    . ($item->notification_message ? "\n\n{$item->notification_message}" : '')
                             );
                         }
                         if (!$fbOk) {
@@ -753,9 +791,11 @@ class ArchiveController extends Controller
                         }
 
                         try {
+                            // The venue is always in the text; the notification message is added when the event has one.
+                            $smsNote = $item->notification_message ? ' ' . \Illuminate\Support\Str::limit($item->notification_message, 120) : '';
                             $smsBody = $wasRescheduled
-                                ? "RESCHEDULED: {$item->name} moved to {$newSchedText} at {$item->location}. Reason: {$reason}."
-                                : "RE-OPENED: {$item->name} ({$newSchedText} at {$item->location}) is active again. Reason: {$reason}.";
+                                ? "RESCHEDULED: {$item->name} moved to {$newSchedText} at {$item->location}. Reason: {$reason}.{$smsNote}"
+                                : "RE-OPENED: {$item->name} ({$newSchedText} at {$item->location}) is active again. Reason: {$reason}.{$smsNote}";
                             app(\App\Services\SmsService::class)->broadcastToAllHouseholdHeads($item->id, $smsBody);
                         } catch (\Throwable $e) {
                             \Illuminate\Support\Facades\Log::warning('SMS reopen broadcast failed: ' . $e->getMessage(), ['event' => $item->name]);
@@ -766,6 +806,9 @@ class ArchiveController extends Controller
                         $logDetail = $wasRescheduled
                             ? "Restored and rescheduled event '{$itemName}' from ({$oldStartStr} - {$oldEndStr}) to ({$newSchedText}) — Reason: {$reason}"
                             : "Restored event '{$itemName}' from the archive — Reason: {$reason}";
+                        if ($detailsChanged) {
+                            $logDetail .= ' (details changed while restoring' . ($venueChanged ? ": venue is now '{$item->location}'" : '') . ')';
+                        }
 
                         $this->createLog('Unarchive', 'Archive', $logDetail);
 

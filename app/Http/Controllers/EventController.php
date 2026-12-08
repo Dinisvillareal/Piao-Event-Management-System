@@ -931,8 +931,13 @@ class EventController extends Controller
                 || $originalLocation != $event->location;
             $messageChanged = $originalMessage != $request->notification_message;
 
+            // What moved, in words the member can read at a glance ("Moved from ... to ..."), so a postponed event
+            // does not look like an event that was merely edited.
+            $changeNote = $this->changeNote($originalEventStart, $event->event_start, $originalLocation, $event->location);
+            $wasMoved = $originalEventStart != optional($event->event_start)->toDateTimeString();
+
             if ($messageChanged || $scheduleOrVenueChanged) {
-                $this->sendEventNotifications($event, true);
+                $this->sendEventNotifications($event, true, $changeNote, $wasMoved);
                 $notificationUpdated = true;
             }
 
@@ -947,13 +952,14 @@ class EventController extends Controller
             // is a correction/reminder, not a duplicate announcement.
             if ($event->posted_to_facebook && ($scheduleOrVenueChanged || $messageChanged)) {
                 $facebookBody = trim(
+                    ($changeNote !== '' ? $changeNote . "\n\n" : '') .
                     ($event->description ?: '') .
                     ($event->notification_message ? "\n\n" . $event->notification_message : '') .
                     "\n\n" . $this->eventScheduleLine($event, 'facebook')
                 );
 
                 [$fbOk, $fbMessage] = app(FacebookService::class)->postEvent(
-                    'Event Updated: ' . $event->name,
+                    ($wasMoved ? 'Event Rescheduled: ' : 'Event Updated: ') . $event->name,
                     $facebookBody
                 );
                 if (!$fbOk) {
@@ -1035,7 +1041,7 @@ class EventController extends Controller
                 ->update([
                     'type' => 'event_deleted',
                     'title' => 'Event Cancelled: ' . $eventName,
-                    'message' => 'Staff: ' . $user->last_name . ' • ' . $eventName . ' - Event cancelled. We apologize for the inconvenience.',
+                    'message' => 'Staff: ' . $user->last_name . ' • ' . $eventName . ' - Event cancelled. Reason: ' . $reason . '. We apologize for the inconvenience.',
                     'is_updated' => true,
                     'read' => false,
                     'updated_at_notification' => now(),
@@ -1196,7 +1202,26 @@ class EventController extends Controller
         }
     }
 
-    protected function sendEventNotifications(Event $event, $isUpdate = false)
+    /**
+     * "Moved from Nov 20, 2026 8:00 AM to Nov 27, 2026 8:00 AM." and/or "Venue changed from X to Y." -- empty when
+     * neither the start nor the venue changed.
+     */
+    private function changeNote(?string $oldStart, $newStart, ?string $oldLocation, ?string $newLocation): string
+    {
+        $parts = [];
+        $new = $newStart ? \Illuminate\Support\Carbon::parse($newStart) : null;
+        if ($oldStart && $new && $oldStart != $new->toDateTimeString()) {
+            $parts[] = 'Moved from ' . \Illuminate\Support\Carbon::parse($oldStart)->format('M j, Y g:i A')
+                . ' to ' . $new->format('M j, Y g:i A') . '.';
+        }
+        if ((string) $oldLocation !== (string) $newLocation && $newLocation) {
+            $parts[] = 'Venue changed' . ($oldLocation ? " from {$oldLocation}" : '') . " to {$newLocation}.";
+        }
+
+        return implode(' ', $parts);
+    }
+
+    protected function sendEventNotifications(Event $event, $isUpdate = false, string $changeNote = '', bool $wasMoved = false)
     {
         $membershipIds = $event->membership_ids ?? [];
 
@@ -1214,7 +1239,7 @@ class EventController extends Controller
             ->with('household:id,contact_number')
             ->get(['id', 'first_name', 'last_name', 'contact_number', 'household_id', 'household_code', 'is_household_head', 'household_contact_number']);
 
-        $smsPrefix = $isUpdate ? 'UPDATED: ' : '';
+        $smsPrefix = $isUpdate ? ($wasMoved ? 'RESCHEDULED: ' : 'UPDATED: ') : '';
 
         // Message + compact schedule line. SMS is length-sensitive (one
         // segment ~160 chars), so the schedule uses short forms
@@ -1222,7 +1247,7 @@ class EventController extends Controller
         // notification_message is kept short.
         $smsMessage = $smsPrefix . trim(
             $event->name
-            . ' - ' . ($event->notification_message ?? 'New event announced by Barangay Piao.')
+            . ' - ' . ($changeNote !== '' ? $changeNote . ' ' : '') . ($event->notification_message ?? 'New event announced by Barangay Piao.')
             . ' - ' . $this->eventScheduleLine($event, 'sms')
         );
 
@@ -1239,10 +1264,11 @@ class EventController extends Controller
         $staffName = 'Staff: ' . $staff->last_name;
 
         $title = $isUpdate
-            ? 'Event Updated: ' . $event->name
+            ? ($wasMoved ? 'Event Rescheduled: ' : 'Event Updated: ') . $event->name
             : 'New Event: ' . $event->name;
 
         $messageWithStaff = $staffName . ' - ' . $event->name . ' - ' .
+            ($changeNote !== '' ? $changeNote . ' ' : '') .
             ($event->notification_message ?? 'New event announced');
 
         foreach ($userIds as $userId) {

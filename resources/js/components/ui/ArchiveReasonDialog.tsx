@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { AlertTriangle, RotateCcw } from "lucide-react";
+import { AlertTriangle, CalendarX, RotateCcw } from "lucide-react";
 import ConfirmDialog from "./ConfirmDialog";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { translate } from "../../i18n/translations";
+import { ARCHIVE_MODULES, type ArchiveModule } from "../../lib/archiveModules";
 
 const MIN = 5;
 const MAX = 255;
@@ -14,6 +15,11 @@ interface Props {
   open: boolean;
   /** "archive" asks why a record is being put away; "restore" asks why it is coming back. */
   mode: "archive" | "restore";
+  /** Which module the record belongs to: it decides the reason list and the noun in the title. Archiving an event
+   *  is worded as cancelling it (own icon and buttons). Without it, the general reasons are used. */
+  module?: ArchiveModule;
+  /** Pop-up width: "xl" lays the extra content out in columns. */
+  size?: "lg" | "xl";
   /** The record's name, shown in the sentence ("You are archiving X"). */
   subject?: string;
   busy?: boolean;
@@ -24,6 +30,8 @@ interface Props {
   extra?: React.ReactNode;
   /** Optional extra readiness check (e.g. required reschedule date/time fields). */
   extraReady?: boolean;
+  /** True when the extra content has changes of its own (typed date, edited details): Cancel then asks before discarding. */
+  extraDirty?: boolean;
   z?: number;
 }
 
@@ -32,16 +40,25 @@ interface Props {
 - and write one) and the confirm button stays off until the reason is good enough. The server checks
 - it again and writes it to the Activity Log.
  */
-export default function ArchiveReasonDialog({ open, mode, subject = "", busy = false, onCancel, onConfirm, extra, extraReady = true, z = 10000 }: Props) {
+export default function ArchiveReasonDialog({ open, mode, module, size = "lg", subject = "", busy = false, onCancel, onConfirm, extra, extraReady = true, extraDirty = false, z = 10000 }: Props) {
   const { t } = useLanguage();
-  const keys = mode === "archive" ? ARCHIVE_REASONS : RESTORE_REASONS;
+  const cancelling = mode === "archive" && module === "event";
+  const wording = module ? ARCHIVE_MODULES[module] : undefined;
+  const keys = wording ? wording[mode] : mode === "archive" ? ARCHIVE_REASONS : RESTORE_REASONS;
+  // "Archive this resident?" / "Restore this household?" -- the noun comes from the module.
+  const modTitle = wording ? t(mode === "archive" ? "arcTitleTpl" : "arcRestoreTitleTpl").replace("{noun}", t(wording.noun)) : "";
+  const titleText = cancelling ? t("arcCancelTitle") : modTitle || t(mode === "archive" ? "arcTitle" : "arcRestoreTitle");
   const [pick, setPick] = useState<string>("");
   const [note, setNote] = useState("");
+  const [askDiscard, setAskDiscard] = useState(false);
 
   useEffect(() => {
     if (open) { setPick(""); setNote(""); }
+    setAskDiscard(false);
   }, [open, mode]);
 
+  // Anything the person already chose or typed is lost on Cancel, so Cancel asks first.
+  const hasInput = !!pick || note.trim() !== "" || extraDirty;
   const isOther = pick === "arcWhyOther";
   const noteOk = note.trim().length >= MIN;
   const ready = !!pick && (!isOther || noteOk) && extraReady;
@@ -50,11 +67,11 @@ export default function ArchiveReasonDialog({ open, mode, subject = "", busy = f
   // whatever language the screen is in. Only the buttons the person clicks are translated.
   const presetEn = pick ? translate(pick, "en") : "";
   const reason = !pick ? "" : isOther ? note.trim() : (note.trim() ? `${presetEn}: ${note.trim()}` : presetEn);
-  const subjectText = subject ? `“${subject}”` : t(mode === "archive" ? "arcTitle" : "arcRestoreTitle");
+  const subjectText = subject ? `“${subject}”` : titleText;
 
   const body = (
     <div className="space-y-4 text-left">
-      <p className="text-center">{t(mode === "archive" ? "arcBody" : "arcRestoreBody").replace("{name}", subjectText)}</p>
+      <p className="text-center">{t(cancelling ? "arcCancelBody" : mode === "archive" ? "arcBody" : "arcRestoreBody").replace("{name}", subjectText)}</p>
       {extra}
       <div>
         <p className="mb-2 text-sm font-semibold uppercase tracking-wide text-white/60">{t("arcReasonLabel")}</p>
@@ -93,19 +110,33 @@ export default function ArchiveReasonDialog({ open, mode, subject = "", busy = f
   );
 
   return (
+    <>
     <ConfirmDialog
       open={open}
       z={z}
-      size="lg"
-      icon={mode === "archive" ? <AlertTriangle size={36} /> : <RotateCcw size={34} />}
-      title={t(mode === "archive" ? "arcTitle" : "arcRestoreTitle")}
+      size={size}
+      icon={cancelling ? <CalendarX size={36} /> : mode === "archive" ? <AlertTriangle size={36} /> : <RotateCcw size={34} />}
+      title={titleText}
       body={body}
-      cancelLabel={t("cancelLabel")}
-      confirmLabel={busy ? t("arcWorking") : t(mode === "archive" ? "arcYesArchive" : "arcYesRestore")}
+      cancelLabel={t(cancelling ? "arcKeepEvent" : "cancelLabel")}
+      confirmLabel={busy ? t("arcWorking") : t(cancelling ? "arcYesCancel" : mode === "archive" ? "arcYesArchive" : "arcYesRestore")}
       tone={mode === "archive" ? "warning" : "brand"}
       confirmDisabled={!ready || busy}
-      onCancel={() => { if (!busy) onCancel(); }}
+      onCancel={() => { if (busy) return; if (hasInput) setAskDiscard(true); else onCancel(); }}
       onConfirm={() => { if (ready && !busy) onConfirm(reason); }}
     />
+    <ConfirmDialog
+      open={open && askDiscard}
+      z={z + 10}
+      icon={<AlertTriangle size={36} />}
+      title={t("secDiscardTitle")}
+      body={t("secDiscardTypedBody")}
+      cancelLabel={t("secKeepEditing")}
+      confirmLabel={t("secDiscardYes")}
+      tone="warning"
+      onCancel={() => setAskDiscard(false)}
+      onConfirm={() => { setAskDiscard(false); onCancel(); }}
+    />
+    </>
   );
 }
