@@ -189,7 +189,7 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
 
 
   const selectedEventStatus = selectedEvent ? getEventStatus(selectedEvent) : null;
-  const isExpenseLocked = selectedEventStatus?.label === "Past" || selectedEventStatus?.label === "Ongoing";
+  const isExpenseLocked = selectedEventStatus?.label === "Past";
 
   // Which event the right-hand tab was last auto-picked for, so it is chosen
   // once per event (records if any, else the Add form) and never flips while

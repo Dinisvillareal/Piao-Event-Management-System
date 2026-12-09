@@ -28,25 +28,6 @@ class ReportChartCards
 
     // ── Pictures ─────────────────────────────────────────────────────────────────────────────────────────────────
 
-    /** The dial: a 240-degree arc with the number (and a short caption) inside. */
-    private static function gaugeArt(float $pct, string $hex, string $inLabel): ChartCanvas
-    {
-        $pct = min(100.0, max(0.0, $pct));
-        $c = new ChartCanvas(200, 154);
-        $c->ring(100, 100, 96, 64, -120, 120, self::TRACK);
-        if ($pct > 0) {
-            $c->ring(100, 100, 96, 64, -120, -120 + 240 * $pct / 100, $hex);
-        }
-        $main = self::pctText($pct);
-        $size = ChartCanvas::fit($main, 32, 104, true);
-        $c->text(100, $inLabel !== '' ? 90 : 98, $size, $main, $hex, 'middle', true);
-        if ($inLabel !== '') {
-            $c->text(100, 90 + $size / 2 + 18, 10.5, ucfirst($inLabel), self::INK);
-        }
-
-        return $c;
-    }
-
     /** A donut with the total (and a caption) inside. $segments = [[value, hex], ...]. */
     private static function donutArt(array $segments, string $centerValue, string $centerLabel): ChartCanvas
     {
@@ -68,29 +49,17 @@ class ReportChartCards
         return $c;
     }
 
-    /** One small ring for a ranked event, with its rate inside. */
-    private static function rankArt(float $pct, string $hex): ChartCanvas
-    {
-        $c = new ChartCanvas(96, 96);
-        $c->ring(48, 48, 46, 38, 0, 360, self::TRACK);
-        $c->ring(48, 48, 46, 38, 0, 360 * min(100.0, max(0.0, $pct)) / 100, $hex);
-        $main = self::pctText($pct);
-        $c->text(48, 48, ChartCanvas::fit($main, 14, 58, true), $main, '1F2937', 'middle', true);
-
-        return $c;
-    }
-
     /** Which little icon a stat tile gets (the same ones the on-screen tiles use), by its label. */
     public static function iconName(string $label): ?string
     {
         return match (strtolower(trim($label))) {
-            'events in range', 'remaining budget' => 'calendar',
-            'attendance records', 'total enrolled residents' => 'users',
-            'attendance rate', 'total expenses', 'total quantity' => 'trend',
-            'avg feedback rating', 'events over budget' => 'star',
-            'total memberships' => 'award',
-            'total approved budget' => 'wallet',
-            'total inventory items' => 'package',
+            'events held' => 'calendar',
+            'registered residents', 'enrolled residents', 'residents who attended' => 'users',
+            'attendance rate', 'money spent', 'total units', 'usable' => 'trend',
+            'cost per attendee', 'events over budget' => 'star',
+            'memberships' => 'award',
+            'approved budget', 'money left' => 'wallet',
+            'items' => 'package',
             'lost units' => 'alert',
             default => null,
         };
@@ -314,14 +283,6 @@ class ReportChartCards
         return '₱' . number_format((float) $n, 2);
     }
 
-    private static function gauge(string $title, string $desc, float $pct, string $hex, string $sub, array $left, array $right, string $inLabel = ''): array
-    {
-        return [
-            'kind' => 'gauge', 'title' => $title, 'desc' => $desc, 'span' => 1,
-            'art' => self::gaugeArt($pct, $hex, $inLabel), 'sub' => $sub, 'stats' => [$left, $right],
-        ];
-    }
-
     /** @param array<int, array{0: string, 1: float|int, 2: string}> $segments [label, value, hex] */
     private static function donut(string $title, string $desc, array $segments, string $centerLabel, ?string $valueText = null): array
     {
@@ -342,7 +303,7 @@ class ReportChartCards
         ];
     }
 
-    /** @param array<int, array{0: string, 1: float|int}> $rows [label, value] */
+    /** @param array<int, array{0: string, 1: float|int, 2?: string}> $rows [label, value, text shown at the end of the bar] */
     private static function bars(string $title, string $desc, array $rows, string $hex): array
     {
         if ($rows === []) {
@@ -350,8 +311,9 @@ class ReportChartCards
         }
         $max = max(1.0, (float) max(array_map(fn ($r) => (float) $r[1], $rows)));
         $out = [];
-        foreach ($rows as [$label, $value]) {
-            $out[] = [$label, rtrim(rtrim(number_format((float) $value, 2), '0'), '.'), $hex, (float) $value / $max * 100];
+        foreach ($rows as $r) {
+            [$label, $value] = $r;
+            $out[] = [$label, $r[2] ?? rtrim(rtrim(number_format((float) $value, 2), '0'), '.'), $hex, (float) $value / $max * 100];
         }
 
         return ['kind' => 'bars', 'title' => $title, 'desc' => $desc, 'span' => 1, 'bars' => $out];
@@ -390,131 +352,99 @@ class ReportChartCards
         return $card;
     }
 
-    /** Best and lowest finished events, by attendance rate (six each), as on the printed page. */
-    private static function rankCard(array $perEvent): ?array
-    {
-        $finished = array_values(array_filter($perEvent, fn ($e) => is_array($e) && ($e['status'] ?? '') === 'Past' && (int) ($e['eligible'] ?? 0) > 0));
-        if ($finished === []) {
-            return null;
-        }
-        $best = $finished;
-        usort($best, fn ($a, $b) => [(float) $b['percentage'], (int) $b['attended']] <=> [(float) $a['percentage'], (int) $a['attended']]);
-        $worst = $finished;
-        usort($worst, fn ($a, $b) => [(float) $a['percentage'], (int) $b['eligible']] <=> [(float) $b['percentage'], (int) $a['eligible']]);
-
-        $tiles = function (array $list, string $hex) {
-            $out = [];
-            foreach (array_slice($list, 0, 6) as $i => $e) {
-                $pct = max(0.0, min(100.0, (float) ($e['percentage'] ?? 0)));
-                $out[] = [
-                    'art' => self::rankArt($pct, $hex),
-                    'pct' => self::pctText($pct),
-                    'name' => (string) ($e['name'] ?? ''),
-                    'sub' => ((int) $e['attended']) . ' / ' . ((int) $e['eligible']) . ' attendees',
-                    'date' => (string) ($e['date'] ?? ''),
-                    'rank' => $i + 1,
-                ];
-            }
-
-            return $out;
-        };
-
-        return [
-            'kind' => 'rank', 'title' => 'Event Attendance Ranking', 'desc' => 'Finished events, by attendance rate.', 'span' => 1,
-            'lists' => [
-                ['label' => 'Highest', 'hex' => self::COLORS[0], 'items' => $tiles($best, self::COLORS[0])],
-                ['label' => 'Lowest', 'hex' => self::COLORS[3], 'items' => $tiles($worst, self::COLORS[3])],
-            ],
-        ];
-    }
-
     private static function inventory(array $data): array
     {
         $by = collect($data['by_condition'] ?? []);
-        $usable = (int) $by->filter(fn ($c) => in_array($c['condition'], ['New', 'Good', 'Fair'], true))->sum('quantity');
-        $all = (int) $by->sum('quantity');
-        $pct = $all > 0 ? round($usable / $all * 100, 1) : 0.0;
-        $gaugeHex = $pct >= 80 ? self::COLORS[0] : ($pct >= 50 ? self::COLORS[1] : self::COLORS[3]);
-
-        $loc = [];
-        foreach (collect($data['items'] ?? []) as $item) {
-            $key = trim((string) ($item['storage_location'] ?? '')) ?: 'No location';
-            $loc[$key] = ($loc[$key] ?? 0) + (int) $item['quantity'];
-        }
-        arsort($loc);
-        $rows = [];
-        foreach (array_slice($loc, 0, 7, true) as $label => $value) {
-            $rows[] = [(string) $label, $value];
-        }
-        $rest = array_sum(array_slice($loc, 7, null, true));
-        if ($rest > 0) {
-            $rows[] = ['Others', $rest];
-        }
-
         $segments = [];
         foreach ($by as $c) {
             $segments[] = [$c['condition'], (int) $c['quantity'], self::CONDITION[$c['condition']] ?? self::PREVIOUS];
         }
+        $rows = [];
+        foreach (array_slice($data['by_location'] ?? [], 0, 7) as $loc) {
+            $rows[] = [(string) $loc['label'], (int) $loc['units'], $loc['units'] . ' units · ' . $loc['items'] . ($loc['items'] === 1 ? ' item' : ' items')];
+        }
 
-        return [['cols' => 3, 'cards' => [
-            self::gauge('Usable Stock', 'Units in New, Good or Fair condition.', $pct, $gaugeHex, 'units',
-                ['Usable units', $usable, self::COLORS[0]], ['Needs attention', max(0, $all - $usable), self::COLORS[3]], 'usable'),
-            self::donut('Condition Mix', 'Units in stock, by condition.', $segments, 'units'),
-            self::bars('Stock by Storage Location', 'Where the units are kept.', $rows, self::DEEP[0]),
+        return [['cols' => 2, 'cards' => [
+            self::donut('Items by Condition', '', $segments, 'units'),
+            self::bars('Where the Items Are Kept', '', $rows, self::DEEP[0]),
         ]]];
     }
 
     private static function attendance(array $data): array
     {
-        $s = $data['summary'] ?? [];
-        $present = (int) ($s['total_attended'] ?? 0);
-        $eligible = (int) ($s['total_eligible'] ?? 0);
+        $in = $data['insights'] ?? [];
+        $rows = [];
+        $rows[] = ['cols' => 1, 'group' => 'charts', 'cards' => [self::trendCard('Attendance Over Time', '',
+            $data['trend'] ?? null, $data['previous'] ?? null, 'attended', false, true, 'Attendees')]];
+
+        // How people checked in, and when they came.
+        $method = $in['check_in'] ?? ['qr' => 0, 'manual' => 0, 'unrecorded' => 0];
+        $arrive = [];
+        foreach (self::hourly($in['arrivals']['points'] ?? [], (int) ($in['arrivals']['step'] ?? 15)) as $p) {
+            $arrive[] = [$p['label'], $p['count'], (string) $p['count']];
+        }
+        $rows[] = ['cols' => 2, 'group' => 'charts', 'cards' => [
+            self::donut('How Residents Checked In', '', [
+                ['QR code', (int) $method['qr'], self::COLORS[0]],
+                ['Typed in by staff', (int) $method['manual'], self::COLORS[1]],
+                ['Not recorded', (int) $method['unrecorded'], self::PREVIOUS],
+            ], 'check-ins'),
+            self::bars('When Residents Arrived', '', $arrive, self::DEEP[0]),
+        ]];
+
+        // Who came.
         $segments = [];
         foreach (collect($data['gender'] ?? [])->values() as $i => $g) {
             $segments[] = [(string) $g['label'], (int) $g['value'], self::DEEP[$i % count(self::DEEP)]];
         }
-
-        $rows = [];
-        $rows[] = ['cols' => 1, 'cards' => [self::trendCard('Attendance Trend', 'How attendance moves across the period, next to the period before it.',
-            $data['trend'] ?? null, $data['previous'] ?? null, 'attended', false, true, 'Attendees')]];
-        $perEvent = $data['per_event'] ?? [];
-        $rank = self::rankCard($perEvent instanceof \Illuminate\Support\Collection ? $perEvent->all() : (array) $perEvent);
-        if ($rank !== null) {
-            $rows[] = ['cols' => 1, 'cards' => [$rank]];
-        }
-
-        $rows[] = ['cols' => 2, 'cards' => [
-            self::gauge('Overall Attendance', 'Residents who attended, out of everyone eligible.', (float) ($s['attendance_percentage'] ?? 0), self::COLORS[0],
-                "{$present} of {$eligible} eligible residents",
-                ['Present', $present, self::COLORS[0]], ['Absent', max(0, $eligible - $present), self::PREVIOUS], 'attended'),
-            self::donut('Attendance by Gender', 'Who showed up, by gender.', $segments, 'Attendees'),
+        $share = fn (array $list) => array_map(fn ($r) => [$r['label'], $r['rate'], $r['rate'] . '% (' . $r['attended'] . ' of ' . $r['eligible'] . ')'], array_slice($list, 0, 8));
+        $rows[] = ['cols' => 3, 'group' => 'who', 'cards' => [
+            self::donut('Attendance by Gender', '', $segments, 'attendees'),
+            self::bars('Turnout by Purok', '', $share($in['by_purok'] ?? []), self::DEEP[0]),
+            self::bars('Turnout by Group', '', $share($in['by_sector'] ?? []), self::COLORS[1]),
         ]];
 
         return $rows;
     }
 
+    /** Arrival times as at most 14 bars: the 15-minute steps are joined into hours when there are more. */
+    private static function hourly(array $points, int $step): array
+    {
+        $points = array_values(array_filter($points, fn ($p) => (int) ($p['count'] ?? 0) > 0));
+        if (count($points) <= 14) {
+            return $points;
+        }
+        $hours = [];
+        foreach ($points as $p) {
+            $label = \Carbon\Carbon::parse($p['label'])->format('g A');
+            $hours[$label] = ($hours[$label] ?? 0) + (int) $p['count'];
+        }
+
+        return array_map(fn ($label, $count) => ['label' => $label, 'count' => $count], array_keys($hours), array_values($hours));
+    }
+
     private static function budget(array $data): array
     {
-        $s = $data['summary'] ?? [];
-        $used = (float) ($s['utilization_percentage'] ?? 0);
-        $hex = $used > 100 ? self::COLORS[3] : ($used >= 85 ? self::COLORS[1] : self::COLORS[0]);
         $counts = $data['status_counts'] ?? ['within' => 0, 'near' => 0, 'over' => 0];
 
-        $out = [['cols' => 1, 'cards' => [self::trendCard('Spending Over Time', 'Expense entries, on the day each was recorded.',
-            $data['trend'] ?? null, $data['previous'] ?? null, 'amount', true, false, 'Amount spent')]]];
-        $out[] = ['cols' => 2, 'cards' => [
-            self::gauge('Budget Used', 'Spent out of the approved budget.', $used, $hex, 'of budget used',
-                ['Spent', self::peso($s['total_expenses'] ?? 0), $hex], ['Remaining', self::peso($s['total_remaining'] ?? 0), self::PREVIOUS], 'used'),
-            self::donut('Budget Status', 'How many events are within, near or over their budget.', [
-                ['Within budget', (int) ($counts['within'] ?? 0), self::COLORS[0]],
-                ['Near limit', (int) ($counts['near'] ?? 0), self::COLORS[1]],
-                ['Over budget', (int) ($counts['over'] ?? 0), self::COLORS[3]],
-            ], 'events'),
-        ]];
-        // "Approved vs Spent" is left out on purpose: the Budget per Event cards below already show each event's approved budget,
-        // what it spent and the share used, so drawing the same numbers again as bars would only double them.
+        // What each event cost per resident who attended, the most expensive first.
+        $cost = collect($data['per_event'] ?? [])->concat($data['unbudgeted'] ?? [])
+            ->filter(fn ($e) => ($e['cost_per_attendee'] ?? null) !== null)
+            ->sortByDesc('cost_per_attendee')->take(8)
+            ->map(fn ($e) => [(string) $e['name'], (float) $e['cost_per_attendee'], self::peso($e['cost_per_attendee']) . ' (' . $e['attended'] . ' attended)'])
+            ->values()->all();
 
-        return $out;
+        return [
+            ['cols' => 1, 'cards' => [self::trendCard('Spending Over Time', '', $data['trend'] ?? null, $data['previous'] ?? null, 'amount', true, false, 'Amount spent')]],
+            ['cols' => 2, 'cards' => [
+                self::donut('Budget Status', '', [
+                    ['Within budget', (int) ($counts['within'] ?? 0), self::COLORS[0]],
+                    ['Close to limit', (int) ($counts['near'] ?? 0), self::COLORS[1]],
+                    ['Over budget', (int) ($counts['over'] ?? 0), self::COLORS[3]],
+                ], 'events'),
+                self::bars('Cost per Person Who Attended', '', $cost, self::COLORS[1]),
+            ]],
+        ];
     }
 
     private static function membership(array $data): array
@@ -532,20 +462,6 @@ class ReportChartCards
             $segments[] = ['Others', $rest, self::NEUTRAL];
         }
 
-        $grouped = [];
-        foreach ($list as $m) {
-            $key = trim((string) ($m['eligible_age_bracket'] ?? '')) ?: 'Open to all';
-            $grouped[$key] = ($grouped[$key] ?? 0) + (int) $m['member_count'];
-        }
-        arsort($grouped);
-        $rows = [];
-        foreach ($grouped as $label => $value) {
-            $rows[] = [(string) $label, $value];
-        }
-
-        return [['cols' => 2, 'cards' => [
-            self::donut('Enrollment Share', "Each membership's share of all enrolled residents.", $segments, 'members'),
-            self::bars('Who the Programs Serve', 'Enrollments grouped by who each membership is open to.', $rows, self::DEEP[0]),
-        ]]];
+        return [['cols' => 2, 'cards' => [self::donut('Who Is Enrolled', '', $segments, 'members')]]];
     }
 }

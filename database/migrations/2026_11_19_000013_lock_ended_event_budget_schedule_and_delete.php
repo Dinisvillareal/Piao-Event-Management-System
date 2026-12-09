@@ -20,8 +20,9 @@ use Illuminate\Support\Facades\DB;
  *              reversible and keeps every record. Name, description, location and the
  *              other text fields stay editable.
  *
- * "Ended" is the same rule as Event::hasEnded(): the end time, else the call-time end, else
- * the end of the start day, is already past. Every rule judges a row only when it is added,
+ * "Ended" is the same rule as Event::hasEnded(): the event's last day (its end date, else its
+ * start date) is over, i.e. it is already past 11:59:59 PM of that day. While the event is
+ * running, up to the end of its last day, money can still be recorded and corrected. Every rule judges a row only when it is added,
  * changed or deleted, so records saved earlier never block an unrelated edit and this
  * migration cannot fail on stored data (no pre-flight scan is needed).
  *
@@ -50,8 +51,8 @@ return new class extends Migration
         // "now" in the database's own clock; SQLite has only UTC, so shift it to the app's zone.
         $now = $sqlite ? "datetime('now', '" . sprintf('%+d', now()->getOffset()) . " seconds')" : 'NOW()';
         $endOf = fn (string $r) => $sqlite
-            ? "COALESCE({$r}.event_end, {$r}.call_time_end, date({$r}.event_start) || ' 23:59:59')"
-            : "COALESCE({$r}.event_end, {$r}.call_time_end, TIMESTAMP(DATE({$r}.event_start), '23:59:59'))";
+            ? "date(COALESCE({$r}.event_end, {$r}.event_start)) || ' 23:59:59'"
+            : "TIMESTAMP(DATE(COALESCE({$r}.event_end, {$r}.event_start)), '23:59:59')";
 
         // the event this row belongs to has ended (NULL, i.e. no such event, counts as "not ended")
         $parentEnded = fn (string $ref) => "(SELECT {$endOf('e')} < {$now} FROM events e WHERE e.id = {$ref})";

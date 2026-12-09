@@ -237,11 +237,17 @@ class EndedEventLockTest extends TestCase
         $this->assertSame(1, DB::table('event_expenses')->where('event_id', $today)->count());
     }
 
-    public function test_an_event_that_ended_an_hour_ago_is_already_locked(): void
+    public function test_money_stays_open_until_the_end_of_the_last_day_and_locks_after_it(): void
     {
-        $event = $this->event(false, ['event_start' => now()->subHours(3)->toDateTimeString(), 'event_end' => now()->subHour()->toDateTimeString()]);
+        // Ended earlier today: the last day is not over, so an expense can still be recorded.
+        $today = $this->event(false, ['event_start' => now()->startOfDay()->toDateTimeString(), 'event_end' => now()->startOfDay()->addSecond()->toDateTimeString()]);
+        $this->expense($today);
+        DB::table('events')->where('id', $today)->update(['approved_budget' => 3000]);
+        $this->assertEquals(3000, DB::table('events')->where('id', $today)->value('approved_budget'));
 
-        $this->refused(fn () => $this->expense($event), self::MONEY);
+        // Ended yesterday: the last day is over, so it is locked.
+        $yesterday = $this->event(false, ['event_start' => now()->subDay()->setTime(8, 0)->toDateTimeString(), 'event_end' => now()->subDay()->setTime(10, 0)->toDateTimeString()]);
+        $this->refused(fn () => $this->expense($yesterday), self::MONEY);
     }
 
     public function test_an_event_that_is_still_running_is_not_locked(): void

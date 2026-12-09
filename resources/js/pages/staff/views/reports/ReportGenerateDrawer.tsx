@@ -35,6 +35,7 @@ const STATUS_STYLE: Record<string, string> = {
   Upcoming: "bg-sky-500/15 text-sky-300",
   Ongoing: "bg-emerald-500/15 text-emerald-300",
   Past: "bg-white/10 text-white/50",
+  Cancelled: "bg-red-500/15 text-red-300",
 };
 
 const PAGE_W = 794;

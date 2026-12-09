@@ -21,7 +21,8 @@ class EventInventoryItem extends Model
 
     public function event()
     {
-        return $this->belongsTo(Event::class);
+        // withTrashed -- a cancelled (archived) event can still hold items that have not come back yet.
+        return $this->belongsTo(Event::class)->withTrashed();
     }
 
     public function inventoryItem()

@@ -166,6 +166,18 @@
 
         return $uri ? '<div style="margin-bottom:2px; line-height:0;"><img src="' . $uri . '" style="width:15px; height:15px;" alt=""></div>' : '';
       };
+      // One row of stat tiles: [[label, value], ...]
+      $tiles = function (array $items) use ($statIcon, &$statFs) {
+        $w = round(100 / max(1, count($items)), 2);
+        $html = '<table class="stat-table"><tr>';
+        foreach ($items as [$label, $value]) {
+          $html .= '<td class="stat-cell" style="width:' . $w . '%;"><div class="stat-box">' . $statIcon($label)
+            . '<div class="stat-value" style="font-size:' . $statFs($value) . 'px; white-space:nowrap;">' . e($value) . '</div>'
+            . '<div class="stat-label">' . e($label) . '</div></div></td>';
+        }
+
+        return new \Illuminate\Support\HtmlString($html . '</tr></table>');
+      };
       $statFs = function ($v) {
           $n = mb_strlen((string) $v);
           return $n >= 13 ? 12 : ($n >= 11 ? 14 : ($n >= 9 ? 16 : ($n >= 7 ? 18 : 20)));
@@ -250,10 +262,10 @@
     // space above the bottom margin, while one row too many would push the
     // whole card to the next page.
     $rowCaps = [
-        'Per-Event Breakdown' => [0, 7],
-        'Enrollment by Membership' => [0, 7],
+        'Attendance per Event' => [0, 7],
+        'Members per Membership' => [0, 7],
         'Budget per Event' => [0, 8],
-        'Inventory Items' => [0, 9],
+        'Items' => [0, 9],
     ];
     // Entries are clipped to one line so a long name can't wrap, grow its row
     // and push a page-sized card past the bottom margin.
@@ -276,65 +288,24 @@
 
   @if($type === 'attendance')
     @if($show('summary'))
-    <table class="stat-table">
-      <tr>
-        <td class="stat-cell"><div class="stat-box">
-          {!! $statIcon('Events in Range') !!}<div class="stat-value" style="font-size:{{ $statFs($data['summary']['total_events']) }}px; white-space:nowrap;">{{ $data['summary']['total_events'] }}</div>
-          <div class="stat-label">Events in Range</div>
-        </div></td>
-        <td class="stat-cell"><div class="stat-box">
-          {!! $statIcon('Attendance Records') !!}<div class="stat-value" style="font-size:{{ $statFs($data['summary']['total_attended']) }}px; white-space:nowrap;">{{ $data['summary']['total_attended'] }}</div>
-          <div class="stat-label">Attendance Records</div>
-        </div></td>
-        <td class="stat-cell"><div class="stat-box">
-          {!! $statIcon('Attendance Rate') !!}<div class="stat-value">{{ $data['summary']['attendance_percentage'] }}%</div>
-          <div class="stat-label">Attendance Rate</div>
-        </div></td>
-        <td class="stat-cell"><div class="stat-box">
-          {!! $statIcon('Avg Feedback Rating') !!}<div class="stat-value" style="font-size:{{ $statFs($data['summary']['average_feedback_rating'] ?? '—') }}px; white-space:nowrap;">{{ $data['summary']['average_feedback_rating'] ?? '—' }}</div>
-          <div class="stat-label">Avg Feedback Rating</div>
-        </div></td>
-      </tr>
-    </table>
+    {{ $tiles([
+      ['Registered Residents', number_format($data['summary']['registered_residents'] ?? 0)],
+      ['Events Held', $data['summary']['total_events']],
+      ['Attendance Rate', $data['summary']['attendance_percentage'] . '%'],
+      ['Residents Who Attended', ($data['summary']['active_people'] ?? 0) . ' of ' . (($data['summary']['active_people'] ?? 0) + ($data['summary']['inactive_people'] ?? 0))],
+    ]) }}
     @endif
 
-    {{-- Same lg:grid-cols-3 (2 cols + 1 col) row as the on-screen page --
-         "Events per Month" and "Overall Attendance" sit side by side, not
-         stacked, so this copies that arrangement instead of just matching
-         each card on its own. --}}
     @if($show('charts'))
-    @php $monthBars = $barItems($data['per_month'], 'events', 'month'); @endphp
-    <table class="row-2col"><tr>
-      <td class="row-2col-cell" style="width:100%;">
-        <div class="card" style="margin-top:0;">
-          <h3>Events per Month</h3>
-          <p class="desc">What events usually happen, and when — across all years in range.</p>
-          @if($monthBars->isEmpty())
-            <p class="empty">No data for the selected filters.</p>
-          @else
-            <table class="bar-table"><tr>
-              @foreach($monthBars as $b)
-                <td class="bar-cell" style="width:{{ 100 / max(1, $monthBars->count()) }}%;">
-                  <div class="bar-value">{{ $b['value'] }}</div>
-                  <div class="bar-track"><div class="bar-fill" style="height:{{ $b['heightPx'] }}px; background:#4FBEB0;"></div></div>
-                  <div class="bar-label">{{ $b['label'] }}</div>
-                </td>
-              @endforeach
-            </tr></table>
-          @endif
-        </div>
-      </td>
-    </tr></table>
-    @include('reports.partials.chart-rows', ['rows' => $chartRows ?? []])
+    @include('reports.partials.chart-rows', ['rows' => collect($chartRows ?? [])->filter(fn ($r) => ($r['group'] ?? 'charts') === 'charts')->values()->all()])
     @endif
 
     @if($show('age'))
     @php $ageBars = $barItems($data['age_breakdown'], 'attended', 'label'); @endphp
     <div class="card">
       <h3>Attendance by Age Group</h3>
-      <p class="desc">Attendees grouped by the barangay's age brackets (Profiling Settings).</p>
       @if($ageBars->isEmpty() || $ageBars->sum('value') == 0)
-        <p class="empty">No attendance has been recorded yet for the selected filters.</p>
+        <p class="empty">No attendance recorded yet.</p>
       @else
         <table class="bar-table"><tr>
           @foreach($ageBars as $b)
@@ -347,13 +318,69 @@
         </tr></table>
       @endif
     </div>
+    @include('reports.partials.chart-rows', ['rows' => collect($chartRows ?? [])->filter(fn ($r) => ($r['group'] ?? '') === 'who')->values()->all()])
+    @endif
+
+    @if($show('followup'))
+    @php $in = $data['insights'] ?? []; @endphp
+    <div class="card card-list">
+      <h3>Residents to Visit</h3>
+      <p class="desc">Registered for 2 or more finished events and attended none.</p>
+      @if(empty($in['absentees']['rows']))
+        <p class="empty" style="color:#0F766E;">No one to follow up for this period.</p>
+      @else
+        <table class="plain">
+          <thead><tr><th>Name</th><th style="width:62px;">ID</th><th style="width:70px;">Purok</th><th style="width:84px;">Contact</th><th style="width:40px; text-align:right;">Missed</th></tr></thead>
+          <tbody>
+          @foreach($in['absentees']['rows'] as $r)
+            <tr><td style="font-weight:bold;">{{ $r['name'] }}</td><td>{{ $r['user_code'] ?? '—' }}</td><td>{{ $r['purok'] }}</td><td>{{ $r['contact_number'] ?: '—' }}</td><td style="text-align:right;">{{ $r['missed'] }}</td></tr>
+          @endforeach
+          </tbody>
+        </table>
+        @if($in['absentees']['total'] > count($in['absentees']['rows']))
+          <p class="desc" style="margin-top:4px;">Showing the first {{ count($in['absentees']['rows']) }} of {{ $in['absentees']['total'] }}.</p>
+        @endif
+      @endif
+    </div>
+    <div class="card card-list">
+      <h3>Residents Often Typed In by Staff</h3>
+      <p class="desc">Checked in by hand 2 or more times. They may need a new or digital QR ID.</p>
+      @if(empty($in['manual_users']['rows']))
+        <p class="empty" style="color:#0F766E;">No one checked in by hand more than once.</p>
+      @else
+        <table class="plain">
+          <thead><tr><th>Name</th><th style="width:62px;">ID</th><th style="width:70px;">Purok</th><th style="width:40px; text-align:right;">Times</th></tr></thead>
+          <tbody>
+          @foreach($in['manual_users']['rows'] as $r)
+            <tr><td style="font-weight:bold;">{{ $r['name'] }}</td><td>{{ $r['user_code'] ?? '—' }}</td><td>{{ $r['purok'] }}</td><td style="text-align:right;">{{ $r['count'] }}</td></tr>
+          @endforeach
+          </tbody>
+        </table>
+      @endif
+    </div>
+    <div class="card card-list">
+      <h3>Expected Turnout of Coming Events</h3>
+      <p class="desc">Registered residents x the turnout of past events for the same groups.</p>
+      @if(empty($in['forecast']))
+        <p class="empty">No coming events in this period.</p>
+      @else
+        <table class="plain">
+          <thead><tr><th>Event</th><th style="width:62px;">Date</th><th style="width:60px; text-align:right;">Registered</th><th style="width:90px; text-align:right;">Expected</th></tr></thead>
+          <tbody>
+          @foreach($in['forecast'] as $r)
+            <tr><td style="font-weight:bold;">{{ $r['name'] }}</td><td>{{ $r['date'] ?? '—' }}</td><td style="text-align:right;">{{ $r['registered'] }}</td><td style="text-align:right;">{{ $r['expected'] === null ? 'Not enough past events' : $r['expected'] }}</td></tr>
+          @endforeach
+          </tbody>
+        </table>
+      @endif
+    </div>
     @endif
 
     @if($show('events'))
-    @php $groups = $pageRows($data['per_event'], $rowCaps['Per-Event Breakdown'][0], $rowCaps['Per-Event Breakdown'][1]); @endphp
+    @php $groups = $pageRows($data['per_event'], $rowCaps['Attendance per Event'][0], $rowCaps['Attendance per Event'][1]); @endphp
     @forelse($groups as $gi => $rowGroup)
     <div class="card card-list">
-      <h3>Per-Event Breakdown @if($gi > 0) <span class="cont">(continued)</span>@endif</h3>
+      <h3>Attendance per Event @if($gi > 0) <span class="cont">(continued)</span>@endif</h3>
       @foreach($rowGroup as $pair)
         <table class="mini-grid"><tr>
           @foreach($pair as $ev)
@@ -364,10 +391,7 @@
                 <td><div class="progress-track"><div class="progress-fill" style="width:{{ min(100, max(0, $ev['percentage'])) }}%;"></div></div></td>
                 <td class="progress-pct">{{ $ev['percentage'] }}%</td>
               </tr></table>
-              <div class="mini-line">{{ $ev['attended'] }} / {{ $ev['eligible'] }} attended</div>
-              @if($ev['approved_budget'] !== null)
-                <div class="mini-line">Budget: ₱{{ number_format($ev['approved_budget'], 2) }} · Spent: ₱{{ number_format($ev['total_expenses'], 2) }}</div>
-              @endif
+              <div class="mini-line">{{ $ev['attended'] }} of {{ $ev['eligible'] }} attended</div>
             </td>
           @endforeach
           @if($pair->count() < 2)<td class="mini-cell" style="visibility:hidden;"></td>@endif
@@ -375,7 +399,7 @@
       @endforeach
     </div>
     @empty
-    <div class="card card-list"><h3>Per-Event Breakdown</h3><p class="empty">No records for this period.</p></div>
+    <div class="card card-list"><h3>Attendance per Event</h3><p class="empty">No records for this period.</p></div>
     @endforelse
     @endif
 
@@ -385,8 +409,8 @@
         $recOthers = is_array($sections) && count(array_diff($sections, ['records'])) > 0;
       @endphp
       <div class="rec-title {{ $recOthers ? 'rec-newpage' : '' }}">
-        <h3>Event Attendance Records</h3>
-        <p class="desc">Every event in the period with the residents who were eligible to attend and whether each one signed in.</p>
+        <h3>Who Attended Each Event</h3>
+        <p class="desc">Every registered resident and whether they signed in.</p>
       </div>
       @forelse($recEvents as $ev)
         <div class="rec-head">
@@ -397,14 +421,14 @@
             &middot; {{ $ev['status'] }}
           </div>
           <div class="rec-stats">
-            Eligible: <b>{{ $ev['eligible'] }}</b> &nbsp; Present: <b style="color:#047857;">{{ $ev['attended'] }}</b> &nbsp; Absent: <b style="color:#DC2626;">{{ $ev['absent'] }}</b> &nbsp; Attendance rate: <b>{{ $ev['percentage'] }}%</b>
+            Registered: <b>{{ $ev['eligible'] }}</b> &nbsp; Present: <b style="color:#047857;">{{ $ev['attended'] }}</b> &nbsp; Absent: <b style="color:#DC2626;">{{ $ev['absent'] }}</b> &nbsp; Rate: <b>{{ $ev['percentage'] }}%</b>
           </div>
         </div>
         @if(count($ev['attendees']) === 0)
-          <p class="empty" style="margin: 6px 0 14px;">No attendees to list for this event.</p>
+          <p class="empty" style="margin: 6px 0 14px;">No residents to list for this event.</p>
         @else
           <table class="plain rec-table">
-            <thead><tr><th style="width:24px;">#</th><th>Name</th><th style="width:62px;">ID</th><th style="width:28px;">Age</th><th style="width:44px;">Gender</th><th style="width:52px;">Status</th><th style="width:52px;">Time In</th><th style="width:52px;">Time Out</th></tr></thead>
+            <thead><tr><th style="width:24px;">#</th><th>Name</th><th style="width:62px;">ID</th><th style="width:28px;">Age</th><th style="width:44px;">Gender</th><th style="width:52px;">Status</th><th style="width:52px;">Time in</th><th style="width:52px;">Time out</th></tr></thead>
             <tbody>
             @foreach($ev['attendees'] as $i => $a)
               <tr>
@@ -423,34 +447,26 @@
           <div style="height:12px;"></div>
         @endif
       @empty
-        <p class="empty">No events to list for this period.</p>
+        <p class="empty">No events in this period.</p>
       @endforelse
     @endif
 
   @elseif($type === 'membership')
     @if($show('summary'))
-    <table class="stat-table">
-      <tr>
-        <td class="stat-cell" style="width:50%;"><div class="stat-box">
-          {!! $statIcon('Total Memberships') !!}<div class="stat-value" style="font-size:{{ $statFs($data['summary']['total_memberships']) }}px; white-space:nowrap;">{{ $data['summary']['total_memberships'] }}</div>
-          <div class="stat-label">Total Memberships</div>
-        </div></td>
-        <td class="stat-cell" style="width:50%;"><div class="stat-box">
-          {!! $statIcon('Total Enrolled Residents') !!}<div class="stat-value" style="font-size:{{ $statFs($data['summary']['total_assignments']) }}px; white-space:nowrap;">{{ $data['summary']['total_assignments'] }}</div>
-          <div class="stat-label">Total Enrolled Residents</div>
-        </div></td>
-      </tr>
-    </table>
+    {{ $tiles([
+      ['Memberships', $data['summary']['total_memberships']],
+      ['Enrolled Residents', $data['summary']['total_assignments']],
+    ]) }}
     @endif
     @if($show('summary'))
     @include('reports.partials.chart-rows', ['rows' => $chartRows ?? []])
     @endif
 
     @if($show('memberships'))
-    @php $groups = $pageRows($data['per_membership'], $rowCaps['Enrollment by Membership'][0], $rowCaps['Enrollment by Membership'][1]); @endphp
+    @php $groups = $pageRows($data['per_membership'], $rowCaps['Members per Membership'][0], $rowCaps['Members per Membership'][1]); @endphp
     @forelse($groups as $gi => $rowGroup)
     <div class="card card-list">
-      <h3>Enrollment by Membership @if($gi > 0) <span class="cont">(continued)</span>@endif</h3>
+      <h3>Members per Membership @if($gi > 0) <span class="cont">(continued)</span>@endif</h3>
       @foreach($rowGroup as $pair)
         <table class="mini-grid"><tr>
           @foreach($pair as $m)
@@ -461,8 +477,11 @@
               <div class="mini-title">{{ $cut($m['name'], 38) }}</div>
               <div class="mini-big">{{ $m['member_count'] }}</div>
               <div class="mini-sub">members</div>
+              @if(($m['attendance_rate'] ?? null) !== null)
+                <div class="mini-line">Turnout at its events: {{ $m['attendance_rate'] }}% ({{ $m['events_held'] }} {{ $m['events_held'] === 1 ? 'event' : 'events' }})</div>
+              @endif
               @if($reqs !== '')
-                <div class="chip" style="background:#E6F5F3; color:#0F766E; margin-top:6px;">Requires: {{ $reqs }}</div>
+                <div class="chip" style="background:#E6F5F3; color:#0F766E; margin-top:6px;">Open to: {{ $reqs }}</div>
               @endif
             </td>
           @endforeach
@@ -471,53 +490,19 @@
       @endforeach
     </div>
     @empty
-    <div class="card card-list"><h3>Enrollment by Membership</h3><p class="empty">No memberships found.</p></div>
+    <div class="card card-list"><h3>Members per Membership</h3><p class="empty">No memberships found.</p></div>
     @endforelse
     @endif
 
   @elseif($type === 'budget')
     @php $peso = fn ($n) => '₱' . number_format((float) $n, 2); @endphp
     @if($show('summary'))
-    <table class="stat-table">
-      <tr>
-        <td class="stat-cell"><div class="stat-box">
-          {!! $statIcon('Total Approved Budget') !!}<div class="stat-value" style="font-size:{{ $statFs($peso($data['summary']['total_approved_budget'])) }}px; white-space:nowrap;">{{ $peso($data['summary']['total_approved_budget']) }}</div>
-          <div class="stat-label">Total Approved Budget</div>
-        </div></td>
-        <td class="stat-cell"><div class="stat-box">
-          {!! $statIcon('Total Expenses') !!}<div class="stat-value" style="font-size:{{ $statFs($peso($data['summary']['total_expenses'])) }}px; white-space:nowrap;">{{ $peso($data['summary']['total_expenses']) }}</div>
-          <div class="stat-label">Total Expenses</div>
-        </div></td>
-        <td class="stat-cell"><div class="stat-box">
-          {!! $statIcon('Remaining Budget') !!}<div class="stat-value" style="font-size:{{ $statFs($peso($data['summary']['total_remaining'])) }}px; white-space:nowrap;">{{ $peso($data['summary']['total_remaining']) }}</div>
-          <div class="stat-label">Remaining Budget</div>
-        </div></td>
-        <td class="stat-cell"><div class="stat-box">
-          {!! $statIcon('Events Over Budget') !!}<div class="stat-value" style="font-size:{{ $statFs($data['summary']['events_over_budget']) }}px; white-space:nowrap;">{{ $data['summary']['events_over_budget'] }}</div>
-          <div class="stat-label">Events Over Budget</div>
-        </div></td>
-      </tr>
-    </table>
-    <table class="stat-table">
-      <tr>
-        <td class="stat-cell"><div class="stat-box">
-          {!! $statIcon('Budget Used') !!}<div class="stat-value">{{ $data['summary']['utilization_percentage'] }}%</div>
-          <div class="stat-label">Budget Used</div>
-        </div></td>
-        <td class="stat-cell"><div class="stat-box">
-          {!! $statIcon('Total Over Budget') !!}<div class="stat-value" style="font-size:{{ $statFs($peso($data['summary']['total_over_amount'])) }}px; white-space:nowrap;">{{ $peso($data['summary']['total_over_amount']) }}</div>
-          <div class="stat-label">Total Over Budget</div>
-        </div></td>
-        <td class="stat-cell"><div class="stat-box">
-          {!! $statIcon('Events Near Limit (90%+)') !!}<div class="stat-value" style="font-size:{{ $statFs($data['summary']['events_near_limit']) }}px; white-space:nowrap;">{{ $data['summary']['events_near_limit'] }}</div>
-          <div class="stat-label">Events Near Limit (90%+)</div>
-        </div></td>
-        <td class="stat-cell"><div class="stat-box">
-          {!! $statIcon('Expense Entries') !!}<div class="stat-value" style="font-size:{{ $statFs($data['summary']['total_expense_entries']) }}px; white-space:nowrap;">{{ $data['summary']['total_expense_entries'] }}</div>
-          <div class="stat-label">Expense Entries</div>
-        </div></td>
-      </tr>
-    </table>
+    {{ $tiles([
+      ['Approved Budget', $peso($data['summary']['total_approved_budget'])],
+      ['Money Spent', $peso($data['summary']['total_expenses'])],
+      ['Money Left', $peso($data['summary']['total_remaining'])],
+      ['Cost per Attendee', ($data['summary']['cost_per_attendee'] ?? null) !== null ? $peso($data['summary']['cost_per_attendee']) : '—'],
+    ]) }}
     @endif
     @if($show('summary'))
     @include('reports.partials.chart-rows', ['rows' => $chartRows ?? []])
@@ -525,13 +510,13 @@
 
     @if($show('overBudget'))
     <div class="card">
-      <h3>Over-Budget Events</h3>
-      <p class="desc">Events whose recorded expenses are higher than the approved budget, largest overspend first.</p>
+      <h3>Events Over Budget</h3>
+      <p class="desc">Spent more than the approved budget, biggest first.</p>
       @if(empty($data['over_budget']) || count($data['over_budget']) === 0)
-        <p class="empty" style="color:#0F766E;">No events are over budget for this period.</p>
+        <p class="empty" style="color:#0F766E;">No event went over budget.</p>
       @else
         <table class="plain">
-          <thead><tr><th>Event</th><th style="width:62px;">Date</th><th style="width:72px; text-align:right;">Approved</th><th style="width:72px; text-align:right;">Spent</th><th style="width:72px; text-align:right;">Over By</th><th style="width:38px; text-align:right;">Used</th></tr></thead>
+          <thead><tr><th>Event</th><th style="width:62px;">Date</th><th style="width:72px; text-align:right;">Approved</th><th style="width:72px; text-align:right;">Spent</th><th style="width:72px; text-align:right;">Over by</th><th style="width:38px; text-align:right;">Used</th></tr></thead>
           <tbody>
           @foreach($data['over_budget'] as $ev)
             <tr>
@@ -560,10 +545,10 @@
             <td class="mini-cell {{ $ev['is_over_budget'] ? 'over-budget' : '' }}">
               <div class="mini-title">{{ $cut($ev['name'], 38) }}</div>
               <div class="mini-sub">{{ $ev['date'] ?? '—' }} &middot; {{ $ev['event_status'] }} &middot; {{ $ev['budget_status'] }}</div>
-              <div class="mini-line">Budget: {{ $peso($ev['approved_budget']) }} &middot; Spent: {{ $peso($ev['total_expenses']) }}</div>
-              <div class="mini-line">{{ $ev['utilization'] }}% used &middot; {{ $ev['expense_count'] }} {{ $ev['expense_count'] === 1 ? 'entry' : 'entries' }}</div>
+              <div class="mini-line">Approved {{ $peso($ev['approved_budget']) }} &middot; Spent {{ $peso($ev['total_expenses']) }}</div>
+              <div class="mini-line">{{ $ev['utilization'] }}% used {!! ($ev['cost_per_attendee'] ?? null) !== null ? '&middot; ' . e($peso($ev['cost_per_attendee'])) . ' per attendee' : '' !!}</div>
               <div class="mini-line" style="font-weight:bold; color:{{ $ev['is_over_budget'] ? '#DC2626' : '#0F766E' }};">
-                {{ $ev['is_over_budget'] ? 'Over budget by' : 'Remaining' }} {{ $peso(abs($ev['remaining'])) }}
+                {{ $ev['is_over_budget'] ? 'Over budget by' : 'Money left' }} {{ $peso(abs($ev['remaining'])) }}
               </div>
             </td>
           @endforeach
@@ -583,8 +568,8 @@
       @endphp
       @if($withItems->isNotEmpty())
         <div class="rec-title {{ $expOthers ? 'rec-newpage' : '' }}">
-          <h3>Itemized Expenses per Event</h3>
-          <p class="desc">Every expense entry recorded against each event.</p>
+          <h3>Expenses per Event</h3>
+          <p class="desc">Every expense recorded for each event.</p>
         </div>
         @foreach($withItems as $ev)
           <div class="rec-head" @if(!empty($ev['is_over_budget'])) style="background:#FEF2F2; border-color:#FECACA;" @endif>
@@ -592,15 +577,15 @@
             <div class="rec-meta">{{ $ev['date'] ?? '—' }} &middot; {{ $ev['event_status'] }}</div>
             <div class="rec-stats">
               @if(array_key_exists('approved_budget', $ev))
-                Budget: <b>{{ $peso($ev['approved_budget']) }}</b> &nbsp; Spent: <b>{{ $peso($ev['total_expenses']) }}</b> &nbsp;
-                @if($ev['is_over_budget']) <b style="color:#DC2626;">Over by {{ $peso($ev['over_by']) }}</b> @else Remaining: <b style="color:#0F766E;">{{ $peso($ev['remaining']) }}</b> @endif
+                Approved: <b>{{ $peso($ev['approved_budget']) }}</b> &nbsp; Spent: <b>{{ $peso($ev['total_expenses']) }}</b> &nbsp;
+                @if($ev['is_over_budget']) <b style="color:#DC2626;">Over by {{ $peso($ev['over_by']) }}</b> @else Money left: <b style="color:#0F766E;">{{ $peso($ev['remaining']) }}</b> @endif
               @else
                 <b>No approved budget</b> &nbsp; Spent: <b>{{ $peso($ev['total_expenses']) }}</b>
               @endif
             </div>
           </div>
           <table class="plain rec-table">
-            <thead><tr><th style="width:22px;">#</th><th>Item</th><th style="width:70px; text-align:right;">Amount</th><th>Notes</th><th style="width:80px;">Recorded By</th><th style="width:56px;">Date</th></tr></thead>
+            <thead><tr><th style="width:22px;">#</th><th>Item</th><th style="width:70px; text-align:right;">Amount</th><th>Notes</th><th style="width:80px;">Recorded by</th><th style="width:56px;">Date</th></tr></thead>
             <tbody>
             @foreach($ev['expenses'] as $i => $x)
               <tr>
@@ -627,7 +612,7 @@
     @if($show('topExpenses'))
     @if(!empty($data['top_expenses']) && count($data['top_expenses']))
       <div class="card">
-        <h3>Top Expenses</h3>
+        <h3>Biggest Expenses</h3>
         <table class="plain">
           <thead><tr><th>Item</th><th>Event</th><th style="text-align:right;">Amount</th></tr></thead>
           <tbody>
@@ -647,10 +632,10 @@
     @if($show('noBudget'))
     @if(!empty($data['unbudgeted']) && count($data['unbudgeted']))
       <div class="card">
-        <h3>Events Without an Approved Budget</h3>
-        <p class="desc">Events in this period that have no approved budget set, so they are not counted in the totals above.</p>
+        <h3>Events With No Approved Budget</h3>
+        <p class="desc">Not counted in the totals above.</p>
         <table class="plain">
-          <thead><tr><th>Event</th><th style="width:62px;">Date</th><th style="width:56px;">Status</th><th style="width:42px; text-align:right;">Entries</th><th style="width:76px; text-align:right;">Spent</th></tr></thead>
+          <thead><tr><th>Event</th><th style="width:62px;">Date</th><th style="width:56px;">Status</th><th style="width:42px; text-align:right;">Expenses</th><th style="width:76px; text-align:right;">Spent</th></tr></thead>
           <tbody>
           @foreach($data['unbudgeted'] as $ev)
             <tr>
@@ -669,22 +654,12 @@
 
   @else
     @if($show('summary'))
-    <table class="stat-table">
-      <tr>
-        <td class="stat-cell" style="width:33.33%;"><div class="stat-box">
-          {!! $statIcon('Total Inventory Items') !!}<div class="stat-value" style="font-size:{{ $statFs($data['summary']['total_items']) }}px; white-space:nowrap;">{{ $data['summary']['total_items'] }}</div>
-          <div class="stat-label">Total Inventory Items</div>
-        </div></td>
-        <td class="stat-cell" style="width:33.33%;"><div class="stat-box">
-          {!! $statIcon('Total Quantity') !!}<div class="stat-value" style="font-size:{{ $statFs($data['summary']['total_quantity']) }}px; white-space:nowrap;">{{ $data['summary']['total_quantity'] }}</div>
-          <div class="stat-label">Total Quantity</div>
-        </div></td>
-        <td class="stat-cell" style="width:33.33%;"><div class="stat-box">
-          {!! $statIcon('Lost Units') !!}<div class="stat-value" style="font-size:{{ $statFs($data['summary']['lost_units'] ?? 0) }}px; white-space:nowrap;">{{ $data['summary']['lost_units'] ?? 0 }}</div>
-          <div class="stat-label">Lost Units</div>
-        </div></td>
-      </tr>
-    </table>
+    {{ $tiles([
+      ['Items', $data['summary']['total_items']],
+      ['Total Units', $data['summary']['total_quantity']],
+      ['Usable', ($data['summary']['usable_percentage'] ?? 0) . '%'],
+      ['Lost Units', $data['summary']['lost_units'] ?? 0],
+    ]) }}
     @endif
 
     @if($show('condition'))
@@ -692,10 +667,10 @@
     @endif
 
     @if($show('items'))
-    @php $groups = $pageRows($data['items'], $rowCaps['Inventory Items'][0], $rowCaps['Inventory Items'][1]); @endphp
+    @php $groups = $pageRows($data['items'], $rowCaps['Items'][0], $rowCaps['Items'][1]); @endphp
     @forelse($groups as $gi => $rowGroup)
     <div class="card card-list">
-      <h3>Inventory Items @if($gi > 0) <span class="cont">(continued)</span>@endif</h3>
+      <h3>Items @if($gi > 0) <span class="cont">(continued)</span>@endif</h3>
       @foreach($rowGroup as $pair)
         <table class="mini-grid"><tr>
           @foreach($pair as $item)
@@ -724,7 +699,7 @@
       @endforeach
     </div>
     @empty
-    <div class="card card-list"><h3>Inventory Items</h3><p class="empty">No items found.</p></div>
+    <div class="card card-list"><h3>Items</h3><p class="empty">No items found.</p></div>
     @endforelse
     @endif
 

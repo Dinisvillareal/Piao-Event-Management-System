@@ -677,7 +677,8 @@ class ArchiveController extends Controller
                         }
 
                         // Standard or Rescheduled Unarchive (keeps same event, budget, feedback & targeting). Its borrowed items went back to stock
-                        // when the event was cancelled and are NOT taken again here; staff add them again if the event still needs them.
+                        // when the event was cancelled (an event that had already started keeps them on loan until they are returned in Returns)
+                        // and are NOT taken again here; staff add them again if the event still needs them.
                         $item->deleted_by = null;
                         $item->archive_reason = null;
                         $item->location = $newLocation;

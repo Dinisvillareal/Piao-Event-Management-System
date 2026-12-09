@@ -822,7 +822,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
 
     const endpoint = scanMode === "in" ? "/attendance/time-in" : "/attendance/time-out";
     const method = scanMode === "in" ? "POST" : "PUT";
-    const payload = { event_id: eventId, user_id: target.residentId };
+    const payload = { event_id: eventId, user_id: target.residentId, method: (checkInMethod === "manual" ? "manual" : "qr") as "qr" | "manual" };
 
     const d = new Date();
     const now = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;

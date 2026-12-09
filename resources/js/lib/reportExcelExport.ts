@@ -253,7 +253,7 @@ function drawSheet(wb: Workbook, p: ReportExcelPayload, spec: ReportSheet, first
     r++;
   }
 
-  // ── Details grid: the scope runs full width, the rest are label/value pairs.
+  // ── Details grid: label/value pairs, two per row.
   const labelStyle = {
     font: { name: FONT, size: 10, bold: true, color: { argb: SAGE_DARK } },
     fill: solid(SAGE_TINT),
@@ -267,15 +267,7 @@ function drawSheet(wb: Workbook, p: ReportExcelPayload, spec: ReportSheet, first
     border: { top: thin(BORDER), bottom: thin(BORDER), left: thin(BORDER), right: thin(BORDER) },
   };
   const seg = split(W, 4);
-  const details = [...detailList];
-  const scope = details.find((d) => d.label === "Scope");
-  if (scope) {
-    band(ws, r, seg[0][0], seg[0][1], scope.label, labelStyle);
-    band(ws, r, seg[1][0], W, scope.value, valueStyle);
-    ws.getRow(r).height = Math.max(22, Math.ceil(scope.value.length / (totalWidth * 0.6)) * 16 + 6);
-    r++;
-  }
-  const rest = details.filter((d) => d !== scope);
+  const rest = [...detailList];
   if (rest.length % 2) rest.push({ label: "", value: "" });
   for (let i = 0; i < rest.length; i += 2) {
     const [a, b] = [rest[i], rest[i + 1]];

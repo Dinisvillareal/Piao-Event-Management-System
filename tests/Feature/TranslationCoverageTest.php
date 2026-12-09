@@ -36,6 +36,7 @@ class TranslationCoverageTest extends TestCase
         'rcAddress', 'rcSystem', 'rcDocRole', 'memFeedbackTab', 'fbShortMinutes', 'cmtStaff', 'loginLogoAlt',
         'loginBarangayWord', 'dashLogoAlt', 'rpLive', 'rpPresetCustom', 'rpPtsSuffix', 'rpFormatHeading', 'rpFmtPdf',
         'rpFmtWord', 'rpFmtCsv', 'rpPreview', 'rpHistFormat', 'activityFieldItem', 'actCol_ip',
+        'rpCheckInQr', 'rpGrpSenior', 'rpGrpSolo',
     ];
 
     private const SAME_AS_ENGLISH_CEB = [
@@ -55,7 +56,7 @@ class TranslationCoverageTest extends TestCase
         'rcDocRole', 'memFeedbackTab', 'fbShortMinutes', 'cmtStaff', 'loginLogout', 'loginLogoAlt',
         'loginBarangayWord', 'dashLogoAlt', 'dashStaffAdminRole', 'rpLive', 'rpPresetCustom', 'rpPtsSuffix',
         'rpFormatHeading', 'rpFmtPdf', 'rpFmtWord', 'rpFmtCsv', 'rpPreview', 'rpHistType', 'rpHistFormat',
-        'rpAudGender', 'activityFieldItem', 'actCol_ip',
+        'activityFieldItem', 'actCol_ip', 'rpCheckInQr', 'rpGrpSenior', 'rpGrpSolo',
     ];
 
     /** Documents that are English by design (printed/exported reports) may format dates without the app language. */

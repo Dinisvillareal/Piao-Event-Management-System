@@ -82,6 +82,7 @@ class EventAttendanceController extends Controller
             'event_id' => 'required|exists:events,id',
             'user_id' => 'required|exists:users,id',
             'scanned_at' => 'nullable|date',
+            'method' => 'nullable|in:qr,manual',
         ]);
 
         [$scannedAt, $badTime] = $this->scanMoment($request);
@@ -172,7 +173,7 @@ class EventAttendanceController extends Controller
                 $attendance->time_in = $scannedAt;
                 $attendance->status = 'Incomplete';
                 $attendance->save();
-                AttendanceLedger::record('in', $event->id, $user->id, $scannedAt, $note === '' ? 'scan' : 'offline');
+                AttendanceLedger::record('in', $event->id, $user->id, $scannedAt, $note === '' ? 'scan' : 'offline', null, null, $request->input('method'));
 
                 // ✅ Log with Name, Event Title, and 'QR' module
                 $this->createLog(
@@ -191,7 +192,7 @@ class EventAttendanceController extends Controller
                 'time_in' => $scannedAt,
                 'status' => 'Incomplete'
             ]);
-            AttendanceLedger::record('in', $event->id, $user->id, $scannedAt, $note === '' ? 'scan' : 'offline');
+            AttendanceLedger::record('in', $event->id, $user->id, $scannedAt, $note === '' ? 'scan' : 'offline', null, null, $request->input('method'));
 
             // ✅ Log with Name, Event Title, and 'QR' module
             $this->createLog(
@@ -237,6 +238,7 @@ class EventAttendanceController extends Controller
             'event_id' => 'required|exists:events,id',
             'user_id' => 'required|exists:users,id',
             'scanned_at' => 'nullable|date',
+            'method' => 'nullable|in:qr,manual',
         ]);
 
         [$scannedAt, $badTime] = $this->scanMoment($request);
@@ -329,7 +331,7 @@ class EventAttendanceController extends Controller
                     'time_out' => $scannedAt,
                     'status' => 'Incomplete'
                 ]);
-                AttendanceLedger::record('out', $event->id, $user->id, $scannedAt, $note === '' ? 'scan' : 'offline');
+                AttendanceLedger::record('out', $event->id, $user->id, $scannedAt, $note === '' ? 'scan' : 'offline', null, null, $request->input('method'));
 
                 // ✅ Log with Name, Event Title, and 'QR' module
                 $this->createLog(
@@ -350,7 +352,7 @@ class EventAttendanceController extends Controller
             $attendance->time_out = $scannedAt;
             $attendance->status = ($attendance->time_in && $attendance->time_out) ? 'Complete' : 'Incomplete';
             $attendance->save();
-            AttendanceLedger::record('out', $event->id, $user->id, $scannedAt, $note === '' ? 'scan' : 'offline');
+            AttendanceLedger::record('out', $event->id, $user->id, $scannedAt, $note === '' ? 'scan' : 'offline', null, null, $request->input('method'));
 
             // ✅ Log with Name, Event Title, and 'QR' module
             $this->createLog(

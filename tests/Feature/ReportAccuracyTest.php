@@ -378,7 +378,7 @@ class ReportAccuracyTest extends TestCase
 
         $this->assertStringContainsString('Age group: Youth', $html);
         $this->assertStringContainsString('Membership: Seniors Club', $html);
-        $this->assertStringContainsString('Attendees grouped by the barangay', $html);
+        $this->assertStringContainsString('Attendance by Age Group', $html);
     }
 
     public function test_csv_has_exact_figures_and_blocks_spreadsheet_formulas(): void
