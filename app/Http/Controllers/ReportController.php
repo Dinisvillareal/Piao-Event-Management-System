@@ -62,7 +62,7 @@ class ReportController extends Controller
         $membershipId = $request->filled('membership_id') ? (int) $request->membership_id : null;
         $ageGroup = $request->filled('age_group') ? trim((string) $request->age_group) : null;
 
-        $eventsQuery = Event::withoutTrashed();
+        $eventsQuery = $this->reportableEvents();
         if ($dateFrom) $eventsQuery->whereDate('event_start', '>=', $dateFrom);
         if ($dateTo) $eventsQuery->whereDate('event_start', '<=', $dateTo);
         if ($membershipId) $eventsQuery->whereJsonContains('membership_ids', $membershipId);
@@ -84,12 +84,19 @@ class ReportController extends Controller
         }
         $attendances = $attendanceQuery->get();
 
+        // A cancelled event only counts the people who really signed in; those who never came are not "absent" from
+        // something that was called off.
+        $cancelledIds = $events->filter(fn ($e) => $e->trashed())->pluck('id');
+        if ($cancelledIds->isNotEmpty()) {
+            $attendances = $attendances->reject(fn ($a) => $cancelledIds->contains($a->event_id) && !($a->time_in || $a->time_out))->values();
+        }
+
         // Events that have not ended yet: anyone newly eligible (for example a resident
         // registered after the event was posted) has no attendance row yet. They are
         // counted here as expected attendees, in memory only, so the eligible count
         // matches the real list without writing anything.
         foreach ($events as $ev) {
-            if ($ev->event_end && strtotime((string) $ev->event_end) <= time()) {
+            if ($ev->trashed() || ($ev->event_end && strtotime((string) $ev->event_end) <= time())) {
                 continue;
             }
             $missingIds = $ev->missingAttendanceUserIds();
@@ -302,7 +309,7 @@ class ReportController extends Controller
         $statusOf = $perEvent->pluck('status', 'id');
         $did = fn ($a) => (bool) ($a->time_in || $a->time_out);
         $rate = fn ($attended, $eligible) => $eligible > 0 ? round($attended / $eligible * 100, 1) : 0.0;
-        $held = $attendances->filter(fn ($a) => ($statusOf[$a->event_id] ?? 'Upcoming') !== 'Upcoming')->values();
+        $held = $attendances->filter(fn ($a) => !in_array($statusOf[$a->event_id] ?? 'Upcoming', ['Upcoming', 'Cancelled'], true))->values();
         $past = $attendances->filter(fn ($a) => ($statusOf[$a->event_id] ?? '') === 'Past')->values();
 
         $heldEligible = $held->count();
@@ -491,8 +498,29 @@ class ReportController extends Controller
     }
 
     /** Upcoming / Ongoing / Past -- same rule the Events page and Budget page use. */
+    /**
+     * The events a report covers: every live event, plus a CANCELLED event that had already started and still holds real
+     * records (someone signed in, or money was spent). Hiding it would make that attendance and spending vanish from
+     * the reports. A cancelled event that never started and has no records stays out, as before.
+     */
+    private function reportableEvents()
+    {
+        return Event::withTrashed()->where(function ($q) {
+            $q->whereNull('events.deleted_at')->orWhere(function ($c) {
+                $c->where('events.event_start', '<=', now())->where(function ($a) {
+                    $a->whereExists(function ($x) {
+                        $x->select(\DB::raw(1))->from('attendance_scans')->whereColumn('attendance_scans.event_id', 'events.id');
+                    })->orWhereExists(function ($x) {
+                        $x->select(\DB::raw(1))->from('event_expenses')->whereColumn('event_expenses.event_id', 'events.id')->whereNull('event_expenses.deleted_at');
+                    });
+                });
+            });
+        });
+    }
+
     private function eventStatusLabel(Event $event): string
     {
+        if ($event->trashed()) return 'Cancelled';
         $now = now();
         $start = $event->event_start;
         if (!$start) {
@@ -606,7 +634,7 @@ class ReportController extends Controller
         $dateTo = $request->filled('date_to') ? $request->date_to : null;
         $eventId = $request->filled('event_id') ? (int) $request->event_id : null;
 
-        $eventsQuery = Event::withoutTrashed();
+        $eventsQuery = $this->reportableEvents();
         if ($eventId) {
             $eventsQuery->where('id', $eventId);
         } else {
@@ -1049,12 +1077,12 @@ class ReportController extends Controller
         };
 
         if ($type === 'budget' && $request->filled('event_id')) {
-            $event = Event::find((int) $request->event_id);
+            $event = Event::withTrashed()->find((int) $request->event_id);
 
             return $event ? "the event \"{$event->name}\"" : $range();
         }
         if ($type === 'attendance' && $request->filled('event_id')) {
-            $event = Event::find((int) $request->event_id);
+            $event = Event::withTrashed()->find((int) $request->event_id);
 
             return $event ? "the event \"{$event->name}\"" : $range();
         }
@@ -1187,7 +1215,7 @@ class ReportController extends Controller
     private function buildFilterSummaryLine(string $type, Request $request): string
     {
         if (($type === 'budget' || $type === 'attendance') && $request->filled('event_id')) {
-            $event = Event::find((int) $request->event_id);
+            $event = Event::withTrashed()->find((int) $request->event_id);
             return $event ? "Event: {$event->name}" : 'Period: All Dates';
         }
 

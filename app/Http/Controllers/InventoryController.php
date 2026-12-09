@@ -88,7 +88,7 @@ class InventoryController extends Controller
                     $q->where('poor_quantity', '>', 0)
                       ->orWhere('lost_quantity', '>', 0)
                       // Out on loan to an event whose last day is over (after 11:59:59 PM).
-                      ->orWhereHas('borrows.event', fn ($e) => $e->whereRaw('COALESCE(event_end, event_start) < ?', [now()->startOfDay()]));
+                      ->orWhereHas('borrows.event', fn ($e) => $e->withTrashed()->whereRaw('COALESCE(deleted_at, event_end, event_start) < ?', [now()->startOfDay()]));
                 });
                 break;
         }
@@ -166,7 +166,7 @@ class InventoryController extends Controller
         // has already ended -- staff have no other way to notice an item
         // is stuck on loan to a past event nobody archived yet.
         $query->withSum('borrows as borrowed_quantity', 'quantity')
-            ->with(['borrows.event:id,name,event_start,event_end']);
+            ->with(['borrows.event:id,name,event_start,event_end,deleted_at']);
 
         $paginator = null;
         if ($paged) {
@@ -188,14 +188,16 @@ class InventoryController extends Controller
             $overdue = $item->borrows
                 ->filter(fn ($b) => $b->event)
                 ->map(fn ($b) => $b->event)
-                ->filter(fn ($event) => ($event->event_end ?? $event->event_start)->copy()->endOfDay() < now())
-                ->sortBy(fn ($event) => $event->event_end ?? $event->event_start)
+                // A cancelled event is due at the end of the day it was cancelled; any other at the end of its last day.
+                ->filter(fn ($event) => ($event->deleted_at ?? $event->event_end ?? $event->event_start)->copy()->endOfDay() < now())
+                ->sortBy(fn ($event) => $event->deleted_at ?? $event->event_end ?? $event->event_start)
                 ->first();
 
             $item->overdue_borrow_event = $overdue ? [
                 'id' => $overdue->id,
                 'name' => $overdue->name,
-                'ended_at' => $overdue->event_end ?? $overdue->event_start,
+                'ended_at' => $overdue->deleted_at ?? $overdue->event_end ?? $overdue->event_start,
+                'cancelled' => $overdue->trashed(),
             ] : null;
 
             unset($item->borrows);
@@ -563,7 +565,7 @@ class InventoryController extends Controller
                 return $fail('This loss has already been voided.');
             }
 
-            $event = \App\Models\Event::withoutTrashed()->find($log->event_id);
+            $event = \App\Models\Event::withTrashed()->find($log->event_id);
             if (!$event) {
                 return $fail('That event no longer exists, so this loss can\'t be voided. Record the units with Found if they turned up.');
             }

@@ -101,7 +101,7 @@ const BORROW_CONDITIONS = [
 
 interface EventsViewProps {
   allEvents: MyEvent[];
-  onDeleteEvent: (id: number | string, reason: string) => Promise<void>;
+  onDeleteEvent: (id: number | string, reason: string) => Promise<number | void>;
   onCreateEvent?: (event: MyEvent) => void;
   highlightText: (text: string, query: string) => React.ReactNode;
   residents?: any[];
@@ -901,7 +901,6 @@ export function EventsView({
     return open && new Date() >= open ? "CheckIn" : label;
   };
 
-  const isEventLocked = (label: "Upcoming" | "Ongoing" | "Past") => label === "Past" || label === "Ongoing";
 
   const getFilterStatus = (event: MyEvent, filter: string): boolean => {
     const status = getEventStatus(event);
@@ -1368,7 +1367,7 @@ useEffect(() => {
     const id = eventToDelete;
     setArchivingEvent(true);
     try {
-      await onDeleteEvent(id, reason);
+      const stillOut = Number(await onDeleteEvent(id, reason)) || 0;
       // Gone from every list right away (the cards, the totals, the calendar), then the page is reloaded
       // from the server so the numbers and the page count are exact.
       setLocalEvents(prev => prev.filter(e => String(e.id) !== String(id)));
@@ -1379,7 +1378,7 @@ useEffect(() => {
       // If the deleted event was the one open in the detail view, go back
       // to the grid instead of leaving a dead event on screen.
       if (viewEv && String(viewEv.id) === String(id)) setViewEv(null);
-      setSuccessMessage(t("eventDeletedSuccess"));
+      setSuccessMessage(stillOut > 0 ? `${t("eventDeletedSuccess")} ${t("cancelItemsStillOutNote").replace("{n}", String(stillOut))}` : t("eventDeletedSuccess"));
       setShowSuccessModal(true);
     } catch (error: any) {
       setEventToDelete(null);
@@ -1695,7 +1694,6 @@ useEffect(() => {
       {viewEv ? (
         (() => {
           const status = getEventStatus(viewEv);
-          const locked = isEventLocked(status.label);
           const coverageNames = getMembershipNames(viewEv);
           const coverageDisplay = coverageNames.length === 0 ? t("allResidentsCoverageLabel") : coverageNames.join(", ");
           const signedInCount = getFullAttendanceList(viewEv.id, getMembersForEvent(viewEv)).filter((a: any) => a.timeIn || a.timeOut).length;
@@ -1721,8 +1719,8 @@ useEffect(() => {
                   </button>
                   <button
                     onClick={() => setEventToDelete(viewEv.id)}
-                    disabled={locked}
-                    title={locked ? (status.label === "Ongoing" ? t("ongoingEventLockedHint") : t("pastEventLockedHint")) : t("cancelEventTitle")}
+                    disabled={status.label === "Past"}
+                    title={status.label === "Past" ? t("pastEventLockedHint") : status.label === "Ongoing" ? t("cancelRunningEventHint") : t("cancelEventTitle")}
                     aria-label={t("cancelEventTitle")}
                     className="inline-flex items-center justify-center max-sm:h-11 max-sm:w-11 max-sm:p-0 gap-2 rounded-full border border-red-600 bg-red-600 px-5 py-2.5 text-[15px] font-semibold text-white shadow-sm transition hover:border-red-700 hover:bg-red-700 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
                   >
@@ -2745,7 +2743,6 @@ useEffect(() => {
                     <div className="space-y-3">
                       {items.map((e) => {
                         const status = getEventStatus(e);
-                        const locked = isEventLocked(status.label);
                         const eligibleMembers = getMembersForEvent(e);
                         const attendanceList = getFullAttendanceList(e.id, eligibleMembers);
                         const signedIn = attendanceList.filter((a: any) => a.timeIn || a.timeOut).length;
@@ -2808,8 +2805,8 @@ useEffect(() => {
                                 </button>
                                 <button
                                   onClick={(ev) => { ev.stopPropagation(); setEventToDelete(e.id); }}
-                                  disabled={locked}
-                                  title={locked ? (status.label === "Ongoing" ? t("ongoingEventLockedHint") : t("pastEventLockedHint")) : t("cancelEventTitle")}
+                                  disabled={status.label === "Past"}
+                                  title={status.label === "Past" ? t("pastEventLockedHint") : status.label === "Ongoing" ? t("cancelRunningEventHint") : t("cancelEventTitle")}
                                   aria-label={t("cancelEventTitle")}
                                   className="flex h-10 w-10 items-center justify-center rounded-xl border border-red-600 bg-red-600 text-white shadow-sm transition hover:border-red-700 hover:bg-red-700 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
                                 >

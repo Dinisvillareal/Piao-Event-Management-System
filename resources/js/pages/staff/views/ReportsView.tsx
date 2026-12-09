@@ -159,6 +159,7 @@ const EVENT_STATUS_PILL: Record<string, string> = {
   Upcoming: "bg-sky-500/15 text-sky-300 print:bg-sky-50 print:text-sky-700",
   Ongoing: "bg-emerald-500/15 text-emerald-300 print:bg-emerald-50 print:text-emerald-700",
   Past: "bg-white/10 text-white/50 print:bg-gray-100 print:text-gray-500",
+  Cancelled: "bg-red-500/15 text-red-300 print:bg-red-50 print:text-red-700",
 };
 
 const BUDGET_STATUS_PILL: Record<string, { cls: string; key: string }> = {

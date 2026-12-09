@@ -35,7 +35,6 @@ return [
     'Call Time (sign-in opens) can\'t be set to a time in the past.' => 'Ang Call Time (pagbubukas ng sign-in) ay hindi puwedeng itakda sa oras na nakalipas na.',
     'Event updated successfully' => 'Matagumpay na na-update ang kaganapan',
     'Failed to update event: {1}' => 'Nabigong i-update ang kaganapan: {1}',
-    '"{1}" is currently ongoing and can\'t be archived until it ends.' => 'Kasalukuyang ginaganap ang "{1}" at hindi ito maaaring i-archive hanggang matapos.',
     '"{1}" has already ended and can\'t be archived.' => 'Tapos na ang "{1}" at hindi na maaaring i-archive.',
     'Event archived successfully' => 'Matagumpay na na-archive ang kaganapan',
     'Failed to archive event: {1}' => 'Nabigong i-archive ang kaganapan: {1}',

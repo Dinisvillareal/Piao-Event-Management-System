@@ -1003,18 +1003,21 @@ class EventController extends Controller
         $event = Event::withoutTrashed()->findOrFail($id);
         $eventName = $event->name;
 
-        // Ongoing/Past events are locked -- same rule as update() above.
-        if ($this->isEventOngoing($event)) {
-            return response()->json([
-                'message' => "\"{$eventName}\" is currently ongoing and can't be archived until it ends.",
-            ], 409);
-        }
-
-        if ($event->event_end && now()->gt($event->event_end)) {
+        // An event can be cancelled until its last day is over (11:59:59 PM), including while it is running: an event that
+        // stops halfway keeps everything already recorded (sign-ins, expenses, receipts) and is simply marked as cancelled.
+        if ($event->hasEnded()) {
             return response()->json([
                 'message' => "\"{$eventName}\" has already ended and can't be archived.",
             ], 409);
         }
+
+        // Cancelling is urgent (members need the notice at once) while giving equipment back is slow and physical, so the
+        // two are not tied together. An event that has not started never had the items in hand: its loan is simply cancelled
+        // and the stock is released below. An event that has started has its items really out, so they stay on loan and
+        // stay in the Returns page, marked as cancelled, until staff bring them back with the usual photo.
+        $itemsStillOut = ($event->event_start && now()->gte($event->event_start))
+            ? (int) $event->borrowedItems()->count()
+            : 0;
 
         DB::beginTransaction();
 
@@ -1023,9 +1026,11 @@ class EventController extends Controller
             $event->deleted_by = $user->user_code;
             $event->save();
 
-            // ✅ Return any borrowed inventory items -- an archived event no
-            // longer needs them out on loan.
-            $this->releaseBorrowedItems($event);
+            // ✅ Release the loan of an event that never started (the items never left storage). A started event keeps
+            // its loan until the items really come back, through Returns.
+            if ($itemsStillOut === 0) {
+                $this->releaseBorrowedItems($event);
+            }
 
             // ✅ Step 1: Soft delete the event (sets deleted_at timestamp)
             $event->delete();
@@ -1089,11 +1094,11 @@ class EventController extends Controller
             }
 
             // ✅ Step 3: Log the archive action
-            $this->createLog('Archive', 'Archive', "Archived event '{$eventName}' — Reason: {$reason}");
+            $this->createLog('Archive', 'Archive', "Archived event '{$eventName}' — Reason: {$reason}" . ($itemsStillOut ? " — {$itemsStillOut} borrowed item(s) still out, to be returned from Returns" : ''));
 
             DB::commit();
 
-            return response()->json(['message' => 'Event archived successfully']);
+            return response()->json(['message' => 'Event archived successfully', 'items_still_out' => $itemsStillOut]);
 
         } catch (\Exception $e) {
             DB::rollBack();
@@ -1514,11 +1519,15 @@ class EventController extends Controller
         // Overdue only once the event's last day is over (after 11:59:59 PM), the same moment the event counts as ended.
         // The Returns page also asks for events that are still running (include_ongoing), so items that come back early
         // can be returned there; the Dashboard card keeps asking for overdue ones only.
-        $base = Event::withoutTrashed()->whereHas('borrowedItems');
+        // A cancelled event that still holds items is due at the end of the day it was cancelled.
+        $dueExpr = "COALESCE(events.deleted_at, {$endExpr})";
+        $base = Event::withTrashed()->whereHas('borrowedItems');
         if ($request->boolean('include_ongoing')) {
-            $base->where('events.event_start', '<=', now()->toDateTimeString());
+            $base->where(function ($q) {
+                $q->whereNotNull('events.deleted_at')->orWhere('events.event_start', '<=', now()->toDateTimeString());
+            });
         } else {
-            $base->whereRaw("{$endExpr} < ?", [now()->startOfDay()->toDateTimeString()]);
+            $base->whereRaw("{$dueExpr} < ?", [now()->startOfDay()->toDateTimeString()]);
         }
 
         $present = function ($events) {
@@ -1530,8 +1539,9 @@ class EventController extends Controller
                 return [
                     'id' => $event->id,
                     'name' => $event->name,
-                    'ended_at' => $event->event_end ?? $event->event_start,
-                    'ongoing' => !$event->hasEnded(),
+                    'ended_at' => $event->deleted_at ?? $event->event_end ?? $event->event_start,
+                    'cancelled' => $event->trashed(),
+                    'ongoing' => !$event->trashed() && !$event->hasEnded(),
                     'items' => $event->borrowedItems->map(fn ($b) => [
                         'id' => $b->id,
                         'name' => $b->inventoryItem->name ?? 'Unknown item',
@@ -1549,11 +1559,11 @@ class EventController extends Controller
         }
 
         // KPI strip: the whole overdue queue, whatever the filters say.
-        $all = (clone $base)->with('borrowedItems:id,event_id,inventory_item_id,quantity')->get(['events.id', 'events.event_start', 'events.event_end']);
+        $all = (clone $base)->with('borrowedItems:id,event_id,inventory_item_id,quantity')->get(['events.id', 'events.event_start', 'events.event_end', 'events.deleted_at']);
         $oldestDays = 0;
         foreach ($all as $ev) {
-            $ended = $ev->event_end ?? $ev->event_start;
-            if ($ended && $ev->hasEnded()) {
+            $ended = $ev->deleted_at ?? $ev->event_end ?? $ev->event_start;
+            if ($ended && ($ev->trashed() ? $ev->deleted_at->lt(now()->startOfDay()) : $ev->hasEnded())) {
                 $oldestDays = max($oldestDays, (int) floor($ended->diffInDays(now(), false)));
             }
         }
@@ -1566,7 +1576,7 @@ class EventController extends Controller
 
         $filtered = clone $base;
         if ($request->filled('ended_date')) {
-            $filtered->whereRaw("DATE({$endExpr}) = ?", [(string) $request->input('ended_date')]);
+            $filtered->whereRaw("DATE({$dueExpr}) = ?", [(string) $request->input('ended_date')]);
         }
         foreach (Paged::tokens($request->input('search')) as $word) {
             $like = Paged::like($word);
@@ -1605,7 +1615,7 @@ class EventController extends Controller
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 
-        $event = Event::withoutTrashed()->findOrFail($id);
+        $event = Event::withTrashed()->findOrFail($id);
 
         $labels = array_keys(InventoryItem::CONDITION_COLUMNS);
         $zero = array_fill_keys($labels, 0);
@@ -1705,7 +1715,7 @@ class EventController extends Controller
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 
-        $event = Event::withoutTrashed()->findOrFail($id);
+        $event = Event::withTrashed()->findOrFail($id);
 
         if ($event->borrowedItems()->count() === 0) {
             return response()->json(['message' => 'This event has no borrowed items to return.'], 422);
@@ -1731,7 +1741,7 @@ class EventController extends Controller
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 
-        $event = Event::withoutTrashed()->findOrFail($eventId);
+        $event = Event::withTrashed()->findOrFail($eventId);
         $borrow = $event->borrowedItems()->where('id', $borrowId)->firstOrFail();
 
         // Staff can give back fewer than the full quantity -- e.g. 1 of
@@ -1864,7 +1874,7 @@ class EventController extends Controller
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 
-        $event = Event::withoutTrashed()->findOrFail($eventId);
+        $event = Event::withTrashed()->findOrFail($eventId);
         $borrow = $event->borrowedItems()->where('id', $borrowId)->firstOrFail();
 
         $request->validate([
@@ -2077,7 +2087,7 @@ class EventController extends Controller
         // already carries its own evidence, so an undo stores none.
 
         $release = EventInventoryRelease::whereNull('undone_at')->findOrFail($releaseId);
-        $event = Event::withoutTrashed()->find($release->event_id);
+        $event = Event::withTrashed()->find($release->event_id);
 
         if (!$event) {
             return response()->json(['message' => 'That event no longer exists, so this release can\'t be undone.'], 422);
@@ -2164,7 +2174,7 @@ class EventController extends Controller
         }
 
         $release = EventInventoryRelease::whereNull('undone_at')->findOrFail($releaseId);
-        $event = Event::withoutTrashed()->find($release->event_id);
+        $event = Event::withTrashed()->find($release->event_id);
 
         if (!$event) {
             return response()->json(['message' => 'That event no longer exists, so this return can\'t be edited.'], 422);
