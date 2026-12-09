@@ -797,7 +797,7 @@ export default function ResidentsView({ isHeadStaff = false }: { isHeadStaff?: b
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json();
       })
-      .then((data: AttendanceRecord[]) => setAttendanceHistory(Array.isArray(data) ? data : []))
+      .then((data: AttendanceRecord[]) => setAttendanceHistory(Array.isArray(data) ? data.filter((r) => !r.isEventDeleted) : []))
       .catch((e) => {
         console.error("attendance history load:", e);
         setAttendanceHistory([]);
@@ -1822,7 +1822,7 @@ const handleDeleteResident = async (reason: string) => {
                   {isEdit ? t("actNoteEdit") : t("actNoteAdd")}
                 </p>
               )}
-              {locked && !archived && isEdit && (
+              {locked && !archived && isEdit && editingResident?.role === "Resident" && (
                 <button
                   type="button"
                   onClick={() => setSlipConfirmFor(editingResident!.real_id)}
@@ -2440,7 +2440,7 @@ const handleDeleteResident = async (reason: string) => {
                         </span>
                       </button>
                     )}
-                    {r.deleted_at === null && !r.hasAccount && (
+                    {r.deleted_at === null && !r.hasAccount && r.role === "Resident" && (
                       <button
                         onClick={() => setAddAccountFor(r.id)}
                         aria-label={t("resAddAccount")}

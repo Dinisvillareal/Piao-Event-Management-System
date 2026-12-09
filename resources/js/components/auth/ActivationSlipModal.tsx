@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { X, Printer, KeyRound, ShieldCheck } from "lucide-react";
+import { useRef, useState } from "react";
+import { X, Printer, KeyRound, ShieldCheck, EyeOff, CheckCircle2 } from "lucide-react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import Portal from "../ui/Portal";
 
-// The one-time activation slip. The code is shown here once and printed;
-// the server keeps only a hash, so it can never be shown again.
+// The one-time activation slip. The code is NEVER drawn on screen: it goes
+// straight to the printer from a hidden frame, so nobody standing behind the
+// screen (or a staff member who skips the printing) can read it, and every step
+// is written to the activity log. The server keeps only a hash of the code.
 export type ActivationSlip = {
   user_code: string;
   name: string;
@@ -18,8 +20,7 @@ const esc = (v: string) =>
   v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 // The slip is a small formal document (letterhead, details table, steps,
-// signature lines). The same HTML is shown in the pop-up and sent to the
-// printer, so what staff see is exactly what prints.
+// signature lines). It is only ever rendered into the hidden print frame.
 function buildSlipHtml(
   slip: ActivationSlip,
   t: (k: string) => string,
@@ -95,10 +96,28 @@ ol{margin:0;padding-left:22px;font-size:12.5px;line-height:1.65}
 </div></body></html>`;
 }
 
+const csrf = () => document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? "";
+
+// Audit trail: tells the server what happened to the slip (see UserController::activationSlipOutcome).
+const logOutcome = (userCode: string, outcome: "print_opened" | "confirmed" | "discarded") => {
+  try {
+    void fetch("/users/activation-slip/outcome", {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/json", "X-CSRF-TOKEN": csrf() },
+      body: JSON.stringify({ user_code: userCode, outcome }),
+      keepalive: true,
+    }).catch(() => {});
+  } catch {
+    /* the slip still works; the server also logged the issue itself */
+  }
+};
+
 export default function ActivationSlipModal({ slip, onClose, forStaff = false }: { slip: ActivationSlip; onClose: () => void; forStaff?: boolean }) {
   const { t, locale } = useLanguage();
-  const frameRef = useRef<HTMLIFrameElement>(null);
-  const [height, setHeight] = useState(520);
+  const frameRef = useRef<HTMLIFrameElement | null>(null);
+  const [printed, setPrinted] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
 
   const fmt = (d: Date, withTime: boolean) => {
     try {
@@ -107,32 +126,90 @@ export default function ActivationSlipModal({ slip, onClose, forStaff = false }:
       return d.toISOString();
     }
   };
-  const html = useMemo(
-    () => buildSlipHtml(slip, t, fmt(new Date(slip.expires_at), true), fmt(new Date(), false), window.location.origin, forStaff),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [slip, locale, forStaff]
-  );
 
-  const fit = () => {
-    const doc = frameRef.current?.contentDocument;
-    if (doc?.body) setHeight(doc.documentElement.scrollHeight + 4);
+  const cleanup = () => {
+    frameRef.current?.remove();
+    frameRef.current = null;
   };
-  useEffect(() => {
-    window.addEventListener("resize", fit);
-    return () => window.removeEventListener("resize", fit);
-  }, []);
 
+  // The slip is built only now, inside an off-screen frame that is removed again
+  // after the print dialog closes. It is never part of the visible page.
   const print = () => {
-    const w = frameRef.current?.contentWindow;
-    if (!w) return;
-    w.focus();
-    w.print();
+    if (busy) return;
+    setBusy(true);
+    cleanup();
+    const frame = document.createElement("iframe");
+    frame.setAttribute("aria-hidden", "true");
+    frame.tabIndex = -1;
+    frame.style.cssText = "position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0;opacity:0;pointer-events:none";
+    frame.srcdoc = buildSlipHtml(slip, t, fmt(new Date(slip.expires_at), true), fmt(new Date(), false), window.location.origin, forStaff);
+    frame.onload = () => {
+      const w = frame.contentWindow;
+      if (!w) {
+        cleanup();
+        setBusy(false);
+        return;
+      }
+      logOutcome(slip.user_code, "print_opened");
+      w.focus();
+      // print() returns when the dialog closes (or at once in some browsers),
+      // so the hidden frame is removed right after and the screen stays usable.
+      try {
+        w.print();
+      } finally {
+        setPrinted(true);
+        setBusy(false);
+        // Drop the hidden frame a moment later (never leave it hanging, even if the
+        // browser never reports that printing ended, e.g. when no printer is set up).
+        window.setTimeout(cleanup, 1000);
+      }
+    };
+    frameRef.current = frame;
+    document.body.appendChild(frame);
+  };
+
+  // Confirming a print shows a "printed successfully" window and writes the
+  // hand-over to the activity log; closing without printing is logged as discarded.
+  const finish = () => {
+    if (done) {
+      cleanup();
+      onClose();
+      return;
+    }
+    if (printed) {
+      logOutcome(slip.user_code, "confirmed");
+      cleanup();
+      setDone(true);
+      return;
+    }
+    logOutcome(slip.user_code, "discarded");
+    cleanup();
+    onClose();
   };
 
   return (
     <Portal>
       <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/80 px-3 backdrop-blur-sm sm:px-4">
-        <div className="flex max-h-[94vh] w-full max-w-3xl flex-col rounded-[24px] border border-white/10 bg-[#0A0E1A] p-4 shadow-2xl sm:rounded-[30px] sm:p-7">
+        {done ? (
+          <div role="dialog" aria-modal="true" className="w-full max-w-md rounded-[24px] border border-white/10 bg-[#0A0E1A] p-7 text-center shadow-2xl sm:rounded-[30px]">
+            <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#4FBEB0]/15 text-[#7DD8CB]">
+              <CheckCircle2 className="h-9 w-9" />
+            </span>
+            <h2 className="mt-4 font-display text-2xl font-extrabold tracking-tight text-white">{t("actSlipSuccessTitle")}</h2>
+            <p className="mt-1 text-sm font-semibold text-white">{slip.name}</p>
+            <p className="font-mono text-sm text-white/60">{slip.user_code}</p>
+            <p className="mt-3 text-sm text-white/70">{t("actSlipSuccessBody")}</p>
+            <button
+              type="button"
+              onClick={finish}
+              autoFocus
+              className="mt-6 w-full rounded-full bg-[#4FBEB0] px-6 py-3 text-base font-bold text-[#0A0E1A] transition hover:bg-[#6ACBBE]"
+            >
+              {t("okLabel")}
+            </button>
+          </div>
+        ) : (
+        <div className="flex max-h-[94vh] w-full max-w-lg flex-col rounded-[24px] border border-white/10 bg-[#0A0E1A] p-5 shadow-2xl sm:rounded-[30px] sm:p-7">
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-center gap-3">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#4FBEB0]/15 text-[#7DD8CB]">
@@ -143,20 +220,18 @@ export default function ActivationSlipModal({ slip, onClose, forStaff = false }:
                 <p className="text-xs text-white/60 sm:text-sm">{t(forStaff ? "actSlipSubStaff" : "actSlipSub")}</p>
               </div>
             </div>
-            <button onClick={onClose} aria-label={t("closeLabel")} className="shrink-0 text-white/50 hover:text-white">
+            <button onClick={finish} aria-label={t("closeLabel")} className="shrink-0 text-white/50 hover:text-white">
               <X size={24} />
             </button>
           </div>
 
-          <div className="mt-4 min-h-0 flex-1 overflow-y-auto rounded-xl bg-white shadow-inner">
-            <iframe
-              ref={frameRef}
-              title={t("actDocTitle")}
-              srcDoc={html}
-              onLoad={fit}
-              style={{ height }}
-              className="block w-full border-0 bg-white"
-            />
+          <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+            <p className="text-sm font-semibold text-white">{slip.name}</p>
+            <p className="mt-0.5 font-mono text-sm text-white/60">{slip.user_code}</p>
+            <div className="mt-3 flex gap-3 text-white/70">
+              <EyeOff className="mt-0.5 h-5 w-5 shrink-0 text-[#7DD8CB]" />
+              <p className="text-xs sm:text-sm">{t("actSlipHidden")}</p>
+            </div>
           </div>
 
           <div className="mt-3 flex gap-3 rounded-2xl border border-amber-400/25 bg-amber-400/10 p-3">
@@ -164,23 +239,32 @@ export default function ActivationSlipModal({ slip, onClose, forStaff = false }:
             <p className="text-xs text-amber-200 sm:text-sm">{t("actSlipOnce")}</p>
           </div>
 
-          <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+          {printed && (
+            <p className="mt-3 flex items-center gap-2 text-xs text-[#7DD8CB] sm:text-sm">
+              <CheckCircle2 className="h-4 w-4 shrink-0" /> {t("actSlipSent")}
+            </p>
+          )}
+
+          <div className="mt-5 flex flex-col gap-3 sm:flex-row">
             <button
               type="button"
               onClick={print}
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-white/20 bg-white/10 px-6 py-3 text-base font-semibold text-white transition hover:bg-white/15"
+              disabled={busy}
+              className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-white/20 bg-white/10 px-6 py-3 text-base font-semibold text-white transition hover:bg-white/15 disabled:opacity-60"
             >
-              <Printer className="h-5 w-5" /> {t("actSlipPrint")}
+              <Printer className="h-5 w-5" /> {printed ? t("actSlipPrintAgain") : t("actSlipPrint")}
             </button>
             <button
               type="button"
-              onClick={onClose}
-              className="flex-1 rounded-full bg-[#4FBEB0] px-6 py-3 text-base font-bold text-[#0A0E1A] transition hover:bg-[#6ACBBE]"
+              onClick={finish}
+              disabled={!printed}
+              className="flex-1 rounded-full bg-[#4FBEB0] px-6 py-3 text-base font-bold text-[#0A0E1A] transition hover:bg-[#6ACBBE] disabled:cursor-not-allowed disabled:opacity-40"
             >
               {t("actSlipDone")}
             </button>
           </div>
         </div>
+        )}
       </div>
     </Portal>
   );

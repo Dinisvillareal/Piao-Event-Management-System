@@ -451,7 +451,7 @@ export default function AttendanceView({ attendanceRecords, highlightText, allEv
         setCurrentPage(Math.max(1, body.meta.last_page));
         return;
       }
-      setPageRecords((body.data ?? []).map((item: any) => ({
+      setPageRecords((body.data ?? []).filter((item: any) => !item.isEventDeleted).map((item: any) => ({
         id: item.id,
         eventId: item.eventId,
         eventTitle: item.eventTitle || (item.isEventDeleted ? t("eventRemovedLabel") : '—'),

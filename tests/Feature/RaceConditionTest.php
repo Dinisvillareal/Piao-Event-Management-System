@@ -213,21 +213,21 @@ class RaceConditionTest extends TestCase
         $u = $this->makeUser('Resident');
         $key = 'login:' . strtolower($u->user_code) . '|127.0.0.1';
 
-        // 4 wrong tries are already on the counter: the 5th (right password) is still allowed,
+        // 2 wrong tries are already on the counter: the 3rd (right password) is still allowed,
         // and clears the counter.
-        for ($i = 0; $i < 4; $i++) {
-            RateLimiter::hit($key, 60);
+        for ($i = 0; $i < 2; $i++) {
+            RateLimiter::hit($key, 300);
         }
         $this->postJson('/login', ['username' => $u->user_code, 'password' => self::PASSWORD])->assertOk();
         $this->assertSame(0, RateLimiter::attempts($key));
 
-        // 5 wrong tries on the counter: even the right password is refused, and stays counted.
+        // 3 wrong tries on the counter: even the right password is refused, and stays counted.
         auth()->logout();
-        for ($i = 0; $i < 5; $i++) {
-            RateLimiter::hit($key, 60);
+        for ($i = 0; $i < 3; $i++) {
+            RateLimiter::hit($key, 300);
         }
         $this->postJson('/login', ['username' => $u->user_code, 'password' => self::PASSWORD])->assertStatus(429);
-        $this->assertGreaterThanOrEqual(5, RateLimiter::attempts($key));
+        $this->assertGreaterThanOrEqual(3, RateLimiter::attempts($key));
     }
 
     public function test_the_same_login_code_cannot_be_used_twice_even_when_a_parallel_request_claimed_it_first(): void

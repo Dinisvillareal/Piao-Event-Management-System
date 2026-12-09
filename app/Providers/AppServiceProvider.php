@@ -65,6 +65,15 @@ class AppServiceProvider extends ServiceProvider
 
                 return implode($sep, array_filter($parts, fn ($p) => $p !== null));
             }, -1, \PDO::SQLITE_DETERMINISTIC);
+            // UNIX_TIMESTAMP(datetime): seconds since 1970 (used to sort the attendance lists).
+            $pdo->sqliteCreateFunction('UNIX_TIMESTAMP', function ($value = null) {
+                if ($value === null) {
+                    return null;
+                }
+                $t = strtotime((string) $value);
+
+                return $t === false ? null : $t;
+            }, 1, \PDO::SQLITE_DETERMINISTIC);
         });
     }
 }

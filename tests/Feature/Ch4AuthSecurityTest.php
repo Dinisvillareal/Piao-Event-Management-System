@@ -28,10 +28,10 @@ class Ch4AuthSecurityTest extends TestCase
         $this->assertAuthenticatedAs($u);
     }
 
-    public function test_tc02_wrong_password_is_rate_limited_after_five_tries(): void
+    public function test_tc02_wrong_password_is_rate_limited_after_three_tries(): void
     {
         $u = $this->makeUser('Resident');
-        for ($i = 0; $i < 5; $i++) {
+        for ($i = 0; $i < 3; $i++) {
             $this->postJson('/login', ['username' => $u->user_code, 'password' => 'wrong'])->assertStatus(401);
         }
         // the correct password is now refused too, because the account is rate limited

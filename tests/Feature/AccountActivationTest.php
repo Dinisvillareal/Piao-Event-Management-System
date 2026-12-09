@@ -166,19 +166,19 @@ class AccountActivationTest extends TestCase
         $this->assertSame($wrong, $none);
         $this->assertSame(1, (int) $user->fresh()->activation_failed_attempts);
 
-        for ($i = 0; $i < 4; $i++) {
+        for ($i = 0; $i < 2; $i++) {
             $this->postJson('/activate-account/check', ['user_code' => $user->user_code, 'activation_code' => 'AAAA-BBBB-CCCC']);
         }
-        // five wrong tries through the check step cancel the real code too
+        // three wrong tries through the check step cancel the real code too
         $this->postJson('/activate-account/check', ['user_code' => $user->user_code, 'activation_code' => $slip['code']])->assertStatus(422);
         $this->assertDatabaseHas('activity_logs', ['action' => 'Activation Cancelled']);
     }
 
-    public function test_five_wrong_tries_cancel_the_code(): void
+    public function test_three_wrong_tries_cancel_the_code(): void
     {
         [$user, $slip] = $this->register();
 
-        for ($i = 0; $i < 5; $i++) {
+        for ($i = 0; $i < 3; $i++) {
             $this->activate($user, 'AAAA-BBBB-CCCC')->assertStatus(422);
         }
 

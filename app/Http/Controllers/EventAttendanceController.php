@@ -429,9 +429,12 @@ class EventAttendanceController extends Controller
         ->with('event')  // ✅ ADD THIS - LOADS THE EVENT RELATIONSHIP
         ->orderBy('time_in', 'desc')
         ->get()
+        // A record whose event was deleted or cancelled is not listed at all (no "(deleted event)" rows).
+        ->filter(fn ($attendance) => $attendance->event !== null)
+        ->values()
         ->map(function ($attendance) {
-            $isEventDeleted = is_null($attendance->event);
-            
+            $isEventDeleted = false;
+
             return [
                 'id' => $attendance->id,
                 'eventId' => $attendance->event_id,
@@ -466,8 +469,8 @@ class EventAttendanceController extends Controller
         $base = EventAttendance::query()
             ->leftJoin('events', fn ($j) => $j->on('events.id', '=', 'attendances.event_id')->whereNull('events.deleted_at'))
             ->where('attendances.user_id', $userId)
-            // A deleted event with no scan left behind is just an empty "Missed" row: hide it.
-            ->where(fn ($q) => $q->whereNotNull('events.id')->orWhereNotNull('attendances.time_in')->orWhereNotNull('attendances.time_out'))
+            // A deleted or cancelled event is not listed at all (no "(deleted event)" rows).
+            ->whereNotNull('events.id')
             ->select('attendances.*');
         $allTotal = (clone $base)->count();
 

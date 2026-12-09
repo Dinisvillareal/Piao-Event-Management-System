@@ -164,7 +164,7 @@ return [
     'Staff access is changed by the Head Staff from the Staff Accounts page.' => 'Ang Head Staff ang mobag-o sa Staff access gikan sa panid sa Staff Accounts.',
     'User created successfully' => 'Malampuson nga nahimo ang user',
     'Transaction failed' => 'Napakyas ang transaksyon',
-    'Too many wrong tries. Please wait 1 minute and try again.' => 'Daghan kaayong sayop nga sulay. Paghulat og 1 ka minuto ug sulayi pag-usab.',
+    'Too many wrong tries. Please wait 5 minutes and try again.' => 'Daghan kaayong sayop nga sulay. Paghulat og 5 ka minuto ug sulayi pag-usab.',
     'Username not found.' => 'Wala makita ang username.',
     'This username has no portal account yet. Please contact the Records Office.' => 'Wala pay portal account kini nga username. Kontaka ang Records Office.',
     'Incorrect password.' => 'Sayop ang password.',
