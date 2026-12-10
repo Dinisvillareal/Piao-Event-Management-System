@@ -1,5 +1,6 @@
 import { highlightMatches } from "../../lib/highlight";
 import React, { useEffect, useMemo, useState } from "react";
+import type { AnnouncementPreviewData } from "../../components/ui/AnnouncementPreviewModal";
 
 // --- LAYOUT IMPORTS ---
 import Sidebar from "./components/Sidebar";
@@ -381,13 +382,19 @@ export default function StaffDashboard() {
   // and its own success/error popups after -- this just does the request
   // and lets EventsView's confirmDelete() catch failures, so there's no
   // second (native, jarring) confirm()/alert() stacked on top of it.
-  const handleDeleteEvent = async (id: string | number, reason: string): Promise<number> => {
+ 
+  const handleDeleteEvent = async (
+    id: string | number,
+    reason: string
+  ): Promise<{ itemsStillOut: number; announcementPreview: AnnouncementPreviewData | null }> => {
     const res = await api.delete(`/events/${id}`, { data: { reason } });
 
     setAllEvents((prev) => prev.filter((e) => String(e.id) !== String(id)));
     setEventsCount(prev => Math.max(0, prev - 1));
-    // How many borrowed items of a running event are still out (they stay in Returns until brought back).
-    return Number(res?.data?.items_still_out ?? 0);
+    return {
+      itemsStillOut: Number(res?.data?.items_still_out ?? 0),
+      announcementPreview: res?.data?.announcement_preview ?? null,
+    };
   };
 
   // ✅ Get the display name from currentUser or fallback to staff.name

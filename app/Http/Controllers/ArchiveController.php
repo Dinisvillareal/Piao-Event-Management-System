@@ -452,7 +452,7 @@ class ArchiveController extends Controller
 
                 //         $staffName       = 'Staff: ' . (auth()->user()->last_name ?? 'Unknown');
                 //         $restoredTitle   = 'Event Restored: ' . $item->name;
-                //         $restoredMessage = $staffName . ' • ' . $item->name . ' — ' .
+                //         $restoredMessage = $staffName . ' • ' . $item->name . ' - ' .
                 //             ($item->notification_message ?? 'This event has been restored and is active again.');
 
                 //         $affectedNotifications = Notification::where('event_id', $item->id)
@@ -469,7 +469,7 @@ class ArchiveController extends Controller
 
                 //         [$fbOk, $fbMessage] = app(\App\Services\FacebookService::class)->postEvent(
                 //             '✅ Event Re-opened: ' . $item->name,
-                //             //$staffName . ' • ' . $item->name . ' — This event has been re-opened and is active again. Please check the app for the updated schedule.'
+                //             //$staffName . ' • ' . $item->name . ' - This event has been re-opened and is active again. Please check the app for the updated schedule.'
                 //             'This event has been re-opened and is active again. Please check the app for the updated schedule.'
                 //         );
                 //         if (!$fbOk) {
@@ -492,14 +492,14 @@ class ArchiveController extends Controller
                 //         $this->createLog(
                 //             'Unarchive',
                 //             'Archive',
-                //             "Restored event '{$itemName}' from the archive — Reason: {$reason}"
+                //             "Restored event '{$itemName}' from the archive - Reason: {$reason}"
                 //         );
 
                 //         // ✅ Log the notification update separately
                 //         $this->createLog(
                 //             'Update',
                 //             'Notifications',
-                //             "Restored notifications for event: '{$itemName}' — {$affectedNotifications} recipient(s) notified"
+                //             "Restored notifications for event: '{$itemName}' - {$affectedNotifications} recipient(s) notified"
                 //         );
 
                 //         // ✅ Override the generic log below so we don't double-log
@@ -631,7 +631,7 @@ class ArchiveController extends Controller
                                     'event_id'   => $newEvent->id,
                                     'type'       => 'event_announcement',
                                     'title'      => 'New Event Scheduled: ' . $newEvent->name,
-                                    'message'    => "{$staffName} • {$newEvent->name} ({$newSchedText}) — " . ($newEvent->notification_message ?? 'A new event has been scheduled.'),
+                                    'message'    => "{$staffName} • {$newEvent->name} ({$newSchedText}) - " . ($newEvent->notification_message ?? 'A new event has been scheduled.'),
                                     'is_updated' => false,
                                     'read'       => false,
                                     'created_at' => $nowTs,
@@ -642,35 +642,20 @@ class ArchiveController extends Controller
                                 Notification::insert($notifRows);
                             }
 
-                            [$fbOk, $fbMessage] = app(\App\Services\FacebookService::class)->postEvent(
-                                '📅 New Event Scheduled: ' . $newEvent->name,
-                                "New Schedule: {$newSchedText}\nLocation: {$newEvent->location}\n\n" . ($newEvent->notification_message ?? 'Please check the app for details.')
-                            );
-                            if (!$fbOk) {
-                                \Illuminate\Support\Facades\Log::warning('Facebook duplicate event post failed: ' . $fbMessage, ['event' => $newEvent->name]);
-                            }
-
-                            try {
-                                app(\App\Services\SmsService::class)->broadcastToAllHouseholdHeads(
-                                    $newEvent->id,
-                                    "NEW EVENT: {$newEvent->name} scheduled on {$newSchedText} at {$newEvent->location}."
-                                    . ($newEvent->notification_message ? ' ' . \Illuminate\Support\Str::limit($newEvent->notification_message, 120) : '')
-                                    . ' Check the app for details.'
-                                );
-                            } catch (\Throwable $e) {
-                                \Illuminate\Support\Facades\Log::warning('SMS duplicate event broadcast failed: ' . $e->getMessage(), ['event' => $newEvent->name]);
-                            }
+                            $announcementPreview = app(\App\Http\Controllers\EventController::class)
+                                ->buildAnnouncementPreview($newEvent, 'create');
 
                             DB::commit();
 
                             $this->createLog(
                                 'Create',
                                 'Events',
-                                "Duplicated archived event '{$itemName}' as a new event scheduled for {$newSchedText} — Reason: {$reason}"
+                                "Duplicated archived event '{$itemName}' as a new event scheduled for {$newSchedText} - Reason: {$reason}"
                             );
 
                             return response()->json([
                                 'message' => 'Event duplicated as a new scheduled event.',
+                                'announcement_preview' => $announcementPreview ?? null,
                                 'duplicated' => true,
                                 'event' => $newEvent,
                             ]);
@@ -705,8 +690,8 @@ class ArchiveController extends Controller
                             ? 'Event Postponed & Rescheduled: ' . $item->name
                             : 'Event Restored: ' . $item->name;
                         $restoredMessage = $wasRescheduled
-                            ? "{$staffName} • {$item->name} — Postponed to {$newSchedText} at {$item->location}. Reason: {$reason}" . ($item->notification_message ? ". {$item->notification_message}" : '')
-                            : "{$staffName} • {$item->name} — " . ($item->notification_message ?? 'This event has been restored and is active again.')
+                            ? "{$staffName} • {$item->name} - Postponed to {$newSchedText} at {$item->location}. Reason: {$reason}" . ($item->notification_message ? ". {$item->notification_message}" : '')
+                            : "{$staffName} • {$item->name} - " . ($item->notification_message ?? 'This event has been restored and is active again.')
                                 . ($venueChanged ? " Venue: {$item->location}." : '');
 
                         $affectedNotifications = Notification::where('event_id', $item->id)
@@ -773,40 +758,14 @@ class ArchiveController extends Controller
                         //     \Illuminate\Support\Facades\Log::warning('SMS reopen broadcast failed: ' . $e->getMessage(), ['event' => $item->name]);
                         // }
 
-                        if ($wasRescheduled) {
-                            [$fbOk, $fbMessage] = app(\App\Services\FacebookService::class)->postEvent(
-                                '📅 Event Rescheduled: ' . $item->name,
-                                "New Schedule: {$newSchedText}\nLocation: {$item->location}\nReason: {$reason}"
-                                    . ($item->notification_message ? "\n\n{$item->notification_message}" : '')
-                                    . "\n\nPlease check the app for the updated schedule."
-                            );
-                        } else {
-                            [$fbOk, $fbMessage] = app(\App\Services\FacebookService::class)->postEvent(
-                                '✅ Event Re-opened: ' . $item->name,
-                                "This event has been re-opened and is active again.\nSchedule: {$newSchedText}\nLocation: {$item->location}\nReason: {$reason}"
-                                    . ($item->notification_message ? "\n\n{$item->notification_message}" : '')
-                            );
-                        }
-                        if (!$fbOk) {
-                            \Illuminate\Support\Facades\Log::warning('Facebook reopen post failed: ' . $fbMessage, ['event' => $item->name]);
-                        }
-
-                        try {
-                            // The venue is always in the text; the notification message is added when the event has one.
-                            $smsNote = $item->notification_message ? ' ' . \Illuminate\Support\Str::limit($item->notification_message, 120) : '';
-                            $smsBody = $wasRescheduled
-                                ? "RESCHEDULED: {$item->name} moved to {$newSchedText} at {$item->location}. Reason: {$reason}.{$smsNote}"
-                                : "RE-OPENED: {$item->name} ({$newSchedText} at {$item->location}) is active again. Reason: {$reason}.{$smsNote}";
-                            app(\App\Services\SmsService::class)->broadcastToAllHouseholdHeads($item->id, $smsBody);
-                        } catch (\Throwable $e) {
-                            \Illuminate\Support\Facades\Log::warning('SMS reopen broadcast failed: ' . $e->getMessage(), ['event' => $item->name]);
-                        }
+                        $announcementPreview = app(\App\Http\Controllers\EventController::class)
+                            ->buildAnnouncementPreview($item, $wasRescheduled ? 'reschedule' : 'reopen', "Reason: {$reason}");
 
                         DB::commit();
 
                         $logDetail = $wasRescheduled
-                            ? "Restored and rescheduled event '{$itemName}' from ({$oldStartStr} - {$oldEndStr}) to ({$newSchedText}) — Reason: {$reason}"
-                            : "Restored event '{$itemName}' from the archive — Reason: {$reason}";
+                            ? "Restored and rescheduled event '{$itemName}' from ({$oldStartStr} - {$oldEndStr}) to ({$newSchedText}) - Reason: {$reason}"
+                            : "Restored event '{$itemName}' from the archive - Reason: {$reason}";
                         if ($detailsChanged) {
                             $logDetail .= ' (details changed while restoring' . ($venueChanged ? ": venue is now '{$item->location}'" : '') . ')';
                         }
@@ -860,11 +819,15 @@ class ArchiveController extends Controller
                 $this->createLog(
                     'Unarchive',
                     'Archive',
-                    "Restored " . self::TYPE_LABELS[$request->type] . " '{$itemName}' from the archive" . ($logExtra ?? '') . " — Reason: {$reason}"
+                    "Restored " . self::TYPE_LABELS[$request->type] . " '{$itemName}' from the archive" . ($logExtra ?? '') . " - Reason: {$reason}"
                 );
             }
 
-            return response()->json(['message' => 'Item restored successfully'] + (isset($relinked) ? ['relinked' => $relinked['linked'], 'not_relinked' => $relinked['skipped']] : []));
+            return response()->json(
+                ['message' => 'Item restored successfully']
+                + (isset($relinked) ? ['relinked' => $relinked['linked'], 'not_relinked' => $relinked['skipped']] : [])
+                + (isset($announcementPreview) ? ['announcement_preview' => $announcementPreview] : [])
+            );
 
         } catch (\Exception $e) {
             return response()->json(['message' => $this->safeError($e)], 500);
