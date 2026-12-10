@@ -190,6 +190,8 @@ class ActivityLogController extends Controller
             'filterSummary' => $data['filterSummary'],
             'officials' => $data['officials'],
             'printedOn' => $data['printedOn'],
+            'generatedAt' => $data['generatedAt'],
+            'generatedTime' => $data['generatedTime'],
         ])->setPaper('a4', count($keys) <= 5 ? 'portrait' : 'landscape');
 
         // Remember the last page that really holds a table row, so the repeated header is not stamped on a

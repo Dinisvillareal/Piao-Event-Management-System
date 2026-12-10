@@ -126,6 +126,7 @@ export async function exportExpenseReportXlsx(options: ExpenseReportOptions): Pr
   //    system name + generated date on the right, heavy teal rule under.
   const generatedLong = new Date().toLocaleDateString("en-PH", { year: "numeric", month: "long", day: "numeric" });
   const generatedFull = new Date().toLocaleString();
+  const generatedTime = new Date().toLocaleTimeString("en-PH", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true });
   const lh = (row: number, left: string, right: string | null, leftStyle: Record<string, any>, rightStyle: Record<string, any> = {}) => {
     band(ws, row, 2, 4, left, { alignment: { vertical: "middle", horizontal: "left" }, ...leftStyle });
     band(ws, row, 5, 7, right, { alignment: { vertical: "middle", horizontal: "right" }, ...rightStyle });
@@ -134,7 +135,7 @@ export async function exportExpenseReportXlsx(options: ExpenseReportOptions): Pr
   const dk = { name: FONT, size: 9, color: { argb: "FF222222" } };
   lh(2, "Province of Zamboanga del Norte, Region IX", "Generated on", { font: dk }, { font: { name: FONT, size: 8, color: { argb: MUTED } } });
   lh(3, "Municipality of President Manuel A. Roxas", generatedLong, { font: dk }, { font: { name: FONT, size: 10, bold: true, color: { argb: TEAL } } });
-  lh(4, "BARANGAY PIAO", null, { font: { name: FONT, size: 13, bold: true, color: { argb: "FF000000" } } });
+  lh(4, "BARANGAY PIAO", generatedTime, { font: { name: FONT, size: 13, bold: true, color: { argb: "FF000000" } } }, { font: { name: FONT, size: 10, bold: true, color: { argb: TEAL } } });
   lh(5, "Purok Uno — Barangay Hall, Piao, Roxas, Zamboanga del Norte, 7102", null, { font: dk });
   [18, 13, 13, 22, 16, 4, 6].forEach((h, i) => (ws.getRow(i + 1).height = h));
   for (let c = FIRST_COL; c <= LAST_COL; c++) {

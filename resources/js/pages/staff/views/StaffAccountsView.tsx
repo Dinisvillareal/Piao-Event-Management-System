@@ -182,6 +182,7 @@ export default function StaffAccountsView() {
     const when = (() => { try { return new Date().toLocaleString(locale, { dateStyle: "long", timeStyle: "short" }); } catch { return new Date().toLocaleString(locale); } })();
     const cells = codes.map((c, i) => `
       <div class="code"><div class="n">${i + 1}</div><div class="body"><div class="v">${esc(c)}</div><div class="used"><span>${esc(pt("rcUsedOn"))}</span><i></i></div></div></div>`).join("");
+    const timeOnly = (() => { try { return new Date().toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true }); } catch { return ""; } })();
     const dateOnly = (() => { try { return new Date().toLocaleDateString(locale, { year: "numeric", month: "long", day: "numeric" }); } catch { return new Date().toDateString(); } })();
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(pt("rcSheetTitle"))}</title>
 <style>
@@ -246,7 +247,7 @@ export default function StaffAccountsView() {
         <h1>${esc(pt("rcBarangay"))}</h1>
         <p>${esc(pt("rcAddress"))}</p>
       </div>
-      <div class="sys"><p class="name">${esc(pt("rcSystem"))}</p><p class="gen">${esc(pt("rcGeneratedOn"))}</p><p class="date">${esc(dateOnly)}</p></div>
+      <div class="sys"><p class="name">${esc(pt("rcSystem"))}</p><p class="gen">${esc(pt("rcGeneratedOn"))}</p><p class="date">${esc(dateOnly)}</p><p class="date">${esc(timeOnly)}</p></div>
     </div>
     <div class="rule"></div>
     <div class="titlerow"><h2>${esc(pt("rcDocTitle"))}</h2><span>${esc(pt("rcDocRole"))} · ${esc(pt("rcConfidential"))}</span></div>

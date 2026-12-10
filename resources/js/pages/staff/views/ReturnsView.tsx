@@ -30,6 +30,8 @@ interface OverdueEventItem {
   quantity: number;
   // Units already reported lost from this event's loan.
   lost_quantity?: number;
+  // Units that came back broken and are waiting for a repair in Inventory.
+  damaged_quantity?: number;
   // Units still out, per condition (New / Good / Fair / Poor).
   units?: Record<string, number>;
 }
@@ -198,6 +200,14 @@ export default function ReturnsView() {
   const lostInfoFor = (item: OverdueEventItem) => lostInfo[item.id] ?? { reason: "", statement: "", files: [] };
   const setLostInfoField = (item: OverdueEventItem, patch: Partial<{ reason: string; statement: string; files: File[] }>) =>
     setLostInfo((prev) => ({ ...prev, [item.id]: { ...lostInfoFor(item), ...patch } }));
+  // Broken units: leave the loan but wait in Inventory as damaged. Statement + at least one photo are required.
+  const [damagedDraft, setDamagedDraft] = useState<Record<number, Record<string, number>>>({});
+  const [confirmDamaged, setConfirmDamaged] = useState<{ eventId: number; item: OverdueEventItem } | null>(null);
+  const [reportingDamagedId, setReportingDamagedId] = useState<number | null>(null);
+  const [damagedInfo, setDamagedInfo] = useState<Record<number, { statement: string; photos: PhotoItem[] }>>({});
+  const damagedInfoFor = (item: OverdueEventItem) => damagedInfo[item.id] ?? { statement: "", photos: [] };
+  const setDamagedInfoField = (item: OverdueEventItem, patch: Partial<{ statement: string; photos: PhotoItem[] }>) =>
+    setDamagedInfo((prev) => ({ ...prev, [item.id]: { ...damagedInfoFor(item), ...patch } }));
   const lostReady = (item: OverdueEventItem) => lostTotalFor(item) > 0 && lostInfoFor(item).reason !== "" && lostInfoFor(item).statement.trim().length >= 10;
   const [bulkReleasing, setBulkReleasing] = useState(false);
 
@@ -476,7 +486,9 @@ export default function ReturnsView() {
   const releaseDirty =
     Object.values(selectedItemIds).some(Boolean) ||
     Object.values(lostDraft).some((d) => Object.values(d).some((n) => Number(n) > 0)) ||
-    Object.values(lostInfo).some((i) => i.reason !== "" || i.statement.trim() !== "" || i.files.length > 0);
+    Object.values(lostInfo).some((i) => i.reason !== "" || i.statement.trim() !== "" || i.files.length > 0) ||
+    Object.values(damagedDraft).some((d) => Object.values(d).some((n) => Number(n) > 0)) ||
+    Object.values(damagedInfo).some((i) => i.statement.trim() !== "" || i.photos.length > 0);
   const requestCloseRelease = () => {
     if (bulkReleasing) return;
     if (releaseDirty) setConfirmDiscardRelease(true);
@@ -522,6 +534,65 @@ export default function ReturnsView() {
     const out = defaultUnits(item)[label] ?? 0;
     const clamped = Math.max(0, Math.min(out, Math.floor(value) || 0));
     setLostDraft((prev) => ({ ...prev, [item.id]: { ...lostDraftFor(item), [label]: clamped } }));
+  };
+
+  const damagedDraftFor = (item: OverdueEventItem): Record<string, number> => damagedDraft[item.id] ?? { New: 0, Good: 0, Fair: 0, Poor: 0 };
+  const damagedTotalFor = (item: OverdueEventItem) => sumUnits(damagedDraftFor(item));
+  const damagedReady = (item: OverdueEventItem) =>
+    damagedTotalFor(item) > 0 && damagedInfoFor(item).statement.trim().length >= 10 && damagedInfoFor(item).photos.some((p) => p.file);
+  const setDamagedDraftUnit = (item: OverdueEventItem, label: string, value: number) => {
+    const out = defaultUnits(item)[label] ?? 0;
+    const clamped = Math.max(0, Math.min(out, Math.floor(value) || 0));
+    setDamagedDraft((prev) => ({ ...prev, [item.id]: { ...damagedDraftFor(item), [label]: clamped } }));
+  };
+
+  const reportDamagedItem = async (eventId: number, item: OverdueEventItem) => {
+    const damagedUnits = damagedDraftFor(item);
+    const damaged = sumUnits(damagedUnits);
+    setConfirmDamaged(null);
+    if (damaged <= 0 || !damagedReady(item)) return;
+    setReportingDamagedId(item.id);
+    try {
+      const fd = new FormData();
+      Object.entries(damagedUnits).forEach(([label, n]) => { if (n > 0) fd.append(`damaged_units[${label}]`, String(n)); });
+      const info = damagedInfoFor(item);
+      fd.append("statement", info.statement.trim());
+      info.photos.filter((p) => p.file).slice(0, 5).forEach((p) => fd.append("photos[]", p.file as File));
+      await api.post(`/events/${eventId}/borrowed-items/${item.id}/damaged`, fd);
+      setEvents((prev) =>
+        prev
+          .map((ev) =>
+            ev.id === eventId
+              ? {
+                  ...ev,
+                  items: ev.items
+                    .map((it) => {
+                      if (it.id !== item.id) return it;
+                      const left = defaultUnits(it);
+                      Object.keys(left).forEach((label) => { left[label] = Math.max(0, left[label] - (damagedUnits[label] ?? 0)); });
+                      return { ...it, quantity: it.quantity - damaged, damaged_quantity: (it.damaged_quantity ?? 0) + damaged, units: left };
+                    })
+                    .filter((it) => it.quantity > 0),
+                }
+              : ev
+          )
+          .filter((ev) => ev.items.length > 0)
+      );
+      info.photos.forEach((p) => { if (p.file) URL.revokeObjectURL(p.url); });
+      setDamagedDraft((prev) => { const next = { ...prev }; delete next[item.id]; return next; });
+      setDamagedInfo((prev) => { const next = { ...prev }; delete next[item.id]; return next; });
+      setReleaseUnits((prev) => { const next = { ...prev }; delete next[item.id]; return next; });
+      setFlowToast({
+        title: t("damagedReportedTitle"),
+        message: t("damagedReportedMessage").replace("{n}", String(damaged)).replace("{item}", tc(item.name, language as any)),
+        tone: "ok",
+      });
+      fetchOverdue(true);
+    } catch (err) {
+      setError(apiErrorMessage(err, t("damagedReportFailed")));
+    } finally {
+      setReportingDamagedId(null);
+    }
   };
 
   const reportLostItem = async (eventId: number, item: OverdueEventItem) => {
@@ -1103,6 +1174,9 @@ export default function ReturnsView() {
                                 {(it.lost_quantity ?? 0) > 0 && (
                                   <span className="ml-1.5 rounded-full bg-red-500/15 px-2 py-0.5 text-[11px] font-semibold text-red-300">{t("lostSoFarChip").replace("{n}", String(it.lost_quantity))}</span>
                                 )}
+                                {(it.damaged_quantity ?? 0) > 0 && (
+                                  <span className="ml-1.5 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-300">{t("damagedSoFarChip").replace("{n}", String(it.damaged_quantity))}</span>
+                                )}
                               </li>
                             ))}
                           </ul>
@@ -1405,6 +1479,7 @@ export default function ReturnsView() {
                       <p className="text-sm text-white/60">
                         {t("borrowTotalLabel")}: <span className="font-bold text-white [font-variant-numeric:tabular-nums]">{qtyFor(it)}</span> / {it.quantity}
                         {(it.lost_quantity ?? 0) > 0 && <span className="ml-2 rounded-full bg-red-500/15 px-2 py-0.5 text-[11px] font-semibold text-red-500">{t("lostSoFarChip").replace("{n}", String(it.lost_quantity))}</span>}
+                        {(it.damaged_quantity ?? 0) > 0 && <span className="ml-2 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-600">{t("damagedSoFarChip").replace("{n}", String(it.damaged_quantity))}</span>}
                       </p>
                     </div>
                     <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${ready ? "bg-[#4FBEB0]/20 text-[#2E8E82]" : "bg-[#F5C451]/25 text-[#9A6B00]"}`}>
@@ -1444,6 +1519,74 @@ export default function ReturnsView() {
                       />
                     </div>
                   </div>
+
+                  <details className="group mt-5 rounded-2xl border border-amber-400/30 bg-amber-500/[0.05]" open={damagedTotalFor(it) > 0 ? true : undefined}>
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3">
+                      <span className="flex items-center gap-2 text-sm font-bold text-white"><AlertTriangle className="h-4 w-4 text-amber-500" />{t("returnDamagedLabel")}</span>
+                      <ChevronRight className="h-4 w-4 text-white/50 transition-transform group-open:rotate-90" />
+                    </summary>
+                    <div className="px-4 pb-4">
+                      <p className="mb-3 text-sm text-white/60">{t("returnDamagedHint")}</p>
+                      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                        {RETURN_CONDITIONS.map((c) => {
+                          const outHere = defaultUnits(it)[c.label] ?? 0;
+                          return (
+                            <div key={c.label} className={`dash-card !shadow-none min-w-0 rounded-2xl p-3 ${outHere === 0 ? "opacity-60" : ""}`}>
+                              <span className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                                <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${c.chip}`}>{t(c.key)}</span>
+                                <span className="whitespace-nowrap text-xs text-white/60">{t("lostOutOfN").replace("{n}", String(outHere))}</span>
+                              </span>
+                              <NumberStepper
+                                min={0}
+                                max={outHere}
+                                disabled={outHere === 0}
+                                fullWidth
+                                value={String(damagedDraftFor(it)[c.label] ?? 0)}
+                                onChange={(v) => setDamagedDraftUnit(it, c.label, Number(v))}
+                                className="dash-card !shadow-[0_8px_20px_rgba(15,23,42,0.16)] w-full rounded-full pl-4 pr-7 py-2.5 text-base font-sans text-white [font-variant-numeric:tabular-nums] focus:border-amber-400/60 focus:outline-none focus:ring-2 focus:ring-amber-400/20"
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
+                      {damagedTotalFor(it) > 0 && (
+                        <div className="mt-4 space-y-3 rounded-2xl border border-amber-400/25 p-3">
+                          <div>
+                            <label className="mb-1 block text-xs font-semibold text-white/70">{t("damagedStatementLabel")} *</label>
+                            <textarea
+                              rows={3}
+                              maxLength={500}
+                              value={damagedInfoFor(it).statement}
+                              onChange={(e) => setDamagedInfoField(it, { statement: e.target.value })}
+                              placeholder={t("damagedStatementPlaceholder")}
+                              className="dash-card !shadow-none w-full resize-none rounded-xl px-3 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-amber-400/60 focus:outline-none focus:ring-2 focus:ring-amber-400/20"
+                            />
+                            <p className="mt-1 text-[11px] text-white/50">{damagedInfoFor(it).statement.trim().length}/500 · {t("lostStatementMin")}</p>
+                          </div>
+                          <div>
+                            <p className="mb-2 text-xs font-semibold text-white/70">{t("damagedPhotoLabel")} <span className="text-red-500">*</span></p>
+                            <PhotoGallery
+                              compact
+                              items={damagedInfoFor(it).photos}
+                              onChange={(items) => setDamagedInfoField(it, { photos: items })}
+                              onPreview={(photo) => setViewingPhoto({ url: photo.url, name: it.name, urls: damagedInfoFor(it).photos.map((x) => x.url) })}
+                              onError={setError}
+                              emptyLabel={t("damagedPhotoHint")}
+                            />
+                          </div>
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDamaged({ eventId: modalEvent.id, item: it })}
+                        disabled={!damagedReady(it) || reportingDamagedId === it.id}
+                        className="mt-4 inline-flex items-center gap-2 rounded-full bg-amber-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <AlertTriangle className="h-4 w-4" />
+                        {reportingDamagedId === it.id ? t("savingLabel") : damagedTotalFor(it) > 0 ? t("reportDamagedN").replace("{n}", String(damagedTotalFor(it))) : t("reportDamagedButton")}
+                      </button>
+                    </div>
+                  </details>
 
                   <details className="group mt-5 rounded-2xl border border-red-400/30 bg-red-500/[0.05]" open={lostTotalFor(it) > 0 ? true : undefined}>
                     <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3">
@@ -1562,6 +1705,19 @@ export default function ReturnsView() {
         onCancel={() => setConfirmRelease(null)}
         onConfirm={() => confirmRelease && releaseOneItem(confirmRelease.eventId, confirmRelease.item, confirmRelease.qty)}
         tone="danger"
+        z={10000}
+      />
+
+      <ConfirmDialog
+        open={confirmDamaged !== null}
+        icon={<AlertTriangle size={32} />}
+        title={t("confirmDamagedTitle")}
+        body={confirmDamaged ? t("confirmDamagedBody").replace("{n}", String(damagedTotalFor(confirmDamaged.item))).replace("{item}", tc(confirmDamaged.item.name, language as any)) : ""}
+        cancelLabel={t("cancelLabel")}
+        confirmLabel={t("confirmDamagedLabel")}
+        onCancel={() => setConfirmDamaged(null)}
+        onConfirm={() => confirmDamaged && reportDamagedItem(confirmDamaged.eventId, confirmDamaged.item)}
+        tone="warning"
         z={10000}
       />
 
@@ -1736,7 +1892,7 @@ export default function ReturnsView() {
         confirmLabel={t("discardCloseButton")}
         tone="warning"
         onCancel={() => setConfirmDiscardRelease(false)}
-        onConfirm={() => { setConfirmDiscardRelease(false); setLostDraft({}); setLostInfo({}); setSelectedEventId(null); }}
+        onConfirm={() => { setConfirmDiscardRelease(false); setLostDraft({}); setLostInfo({}); setDamagedDraft({}); setDamagedInfo({}); setSelectedEventId(null); }}
         z={10000}
       />
 

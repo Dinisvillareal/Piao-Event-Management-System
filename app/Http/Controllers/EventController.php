@@ -31,7 +31,9 @@ class EventController extends Controller
         $original = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
         $ext      = \App\Support\Uploads::extension($file, \App\Support\Uploads::IMAGE);
         $clean    = preg_replace('/[^A-Za-z0-9\-_.]/', '_', $original);
-        $filename = time() . '_' . $clean . '.' . $ext;
+        // Lost/damaged evidence folders carry 6 random characters after the timestamp (the shape the database accepts).
+        $random   = $folder === 'inventory_unit_photos' ? \Illuminate\Support\Str::random(6) . '_' : '';
+        $filename = time() . '_' . $random . $clean . '.' . $ext;
 
         $path = $file->storeAs($folder, $filename, 'public');
 
@@ -1535,6 +1537,8 @@ class EventController extends Controller
                 // Units already reported lost from this event's loan, per item.
                 $lostHere = \App\Models\InventoryUnitLog::where('action', 'lost')->where('event_id', $event->id)
                     ->get()->groupBy('inventory_item_id')->map(fn ($g) => (int) $g->sum('quantity'));
+                $damagedHere = \App\Models\InventoryUnitLog::where('action', 'damaged')->where('event_id', $event->id)
+                    ->get()->groupBy('inventory_item_id')->map(fn ($g) => (int) $g->sum('quantity'));
 
                 return [
                     'id' => $event->id,
@@ -1547,6 +1551,7 @@ class EventController extends Controller
                         'name' => $b->inventoryItem->name ?? 'Unknown item',
                         'quantity' => $b->quantity,
                         'lost_quantity' => $lostHere[$b->inventory_item_id] ?? 0,
+                        'damaged_quantity' => $damagedHere[$b->inventory_item_id] ?? 0,
                         // Units still out, per condition (what the return form starts from).
                         'units' => $b->resolvedUnits($b->inventoryItem->condition ?? 'Good'),
                     ])->values(),
@@ -1636,6 +1641,7 @@ class EventController extends Controller
                 'out' => 0, 'out_units' => $zero,
                 'returned' => 0, 'returned_units' => $zero,
                 'lost' => 0, 'lost_units' => $zero,
+                'damaged' => 0, 'damaged_units' => $zero,
             ];
         };
 
@@ -1677,10 +1683,25 @@ class EventController extends Controller
             $items[$lostLog->inventory_item_id] = $row;
         }
 
+        // Units that came back broken left the loan too (they wait for a repair in Inventory).
+        $damageLogs = \App\Models\InventoryUnitLog::where('event_id', $event->id)->where('action', 'damaged')
+            ->whereNull('undone_at')->get(['inventory_item_id', 'units']);
+        $damagedItems = InventoryItem::withTrashed()->whereIn('id', $damageLogs->pluck('inventory_item_id')->unique())->get()->keyBy('id');
+        foreach ($damageLogs as $damageLog) {
+            $item = $damagedItems[$damageLog->inventory_item_id] ?? null;
+            $row = $touch($damageLog->inventory_item_id, $item->name ?? null, $item->photo_url ?? null);
+            foreach ($labels as $label) {
+                $n = (int) ($damageLog->units[$label] ?? 0);
+                $row['damaged_units'][$label] += $n;
+                $row['damaged'] += $n;
+            }
+            $items[$damageLog->inventory_item_id] = $row;
+        }
+
         $items = collect($items)->map(function ($row) {
-            $row['total'] = $row['out'] + $row['returned'] + $row['lost'];
+            $row['total'] = $row['out'] + $row['returned'] + $row['lost'] + $row['damaged'];
             $row['status'] = $row['out'] === 0
-                ? ($row['lost'] > 0 ? 'settled' : 'returned')
+                ? (($row['lost'] > 0 || $row['damaged'] > 0) ? 'settled' : 'returned')
                 : ($row['returned'] > 0 ? 'partial' : 'borrowed');
 
             return $row;
@@ -1965,6 +1986,114 @@ class EventController extends Controller
         return response()->json([
             'message' => 'Lost units recorded.',
             'lost_quantity' => $lost,
+        ]);
+    }
+
+    /**
+     * Reports units that came back from an event broken. They leave the event's loan but are NOT added to stock:
+     * they wait in the item's damaged count until staff mark them repaired in Inventory. Staff pick which units,
+     * per condition they went out in; a short statement and 1-5 photos are required.
+     */
+    public function reportDamagedBorrowedItem(Request $request, $eventId, $borrowId)
+    {
+        if (!$this->isStaff()) {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
+
+        $event = Event::withTrashed()->findOrFail($eventId);
+        $event->borrowedItems()->where('id', $borrowId)->firstOrFail();
+
+        $request->validate([
+            'damaged_units' => 'required|array',
+            'damaged_units.*' => 'nullable|integer|min:0|max:1000000',
+            'statement' => 'required|string|max:500',
+            'photos' => 'nullable|array|max:5',
+            'photos.*' => \App\Support\Uploads::IMAGE_RULE,
+        ]);
+        $statement = trim((string) $request->input('statement'));
+        if (mb_strlen($statement) < 10) {
+            return response()->json(['message' => 'Write a short statement of what happened (at least 10 characters).'], 422);
+        }
+        if (count(array_filter((array) $request->file('photos', []))) < 1) {
+            return response()->json(['message' => 'Attach at least one evidence photo.'], 422);
+        }
+
+        $damagedUnits = [];
+        $damaged = 0;
+        $item = null;
+        $paths = [];
+
+        try {
+            \DB::transaction(function () use ($event, $borrowId, $request, $statement, &$damagedUnits, &$damaged, &$item, &$paths) {
+                $borrow = $event->borrowedItems()->where('id', $borrowId)->lockForUpdate()->firstOrFail();
+                $item = InventoryItem::withTrashed()->lockForUpdate()->find($borrow->inventory_item_id);
+                $main = $item->condition ?? 'Good';
+                $out = $borrow->resolvedUnits($main);
+
+                foreach (array_keys(InventoryItem::CONDITION_COLUMNS) as $label) {
+                    $damagedUnits[$label] = max(0, (int) $request->input("damaged_units.{$label}", 0));
+                    if ($damagedUnits[$label] > ($out[$label] ?? 0)) {
+                        throw new \Illuminate\Http\Exceptions\HttpResponseException(response()->json([
+                            'message' => "Can't report {$damagedUnits[$label]} {$label} unit(s) as damaged -- only " . ($out[$label] ?? 0) . " {$label} are out on loan.",
+                        ], 422));
+                    }
+                }
+                $damaged = array_sum($damagedUnits);
+                if ($damaged <= 0) {
+                    throw new \Illuminate\Http\Exceptions\HttpResponseException(response()->json(['message' => 'Enter how many units are damaged.'], 422));
+                }
+
+                foreach ((array) $request->file('photos', []) as $file) {
+                    $paths[] = $this->localUpload($file, 'inventory_unit_photos');
+                }
+
+                // Logged BEFORE the loan is lowered: the database compares it with what the event still has out.
+                \App\Models\InventoryUnitLog::create([
+                    'inventory_item_id' => $borrow->inventory_item_id,
+                    'event_id' => $event->id,
+                    'action' => 'damaged',
+                    'quantity' => $damaged,
+                    'units' => $damagedUnits,
+                    'statement' => $statement,
+                    'photo_path' => $paths[0] ?? null,
+                    'extra_photo_paths' => count($paths) > 1 ? array_slice($paths, 1) : null,
+                    'user_code' => auth()->user()?->user_code,
+                ]);
+
+                foreach ($damagedUnits as $label => $n) {
+                    $out[$label] = ($out[$label] ?? 0) - $n;
+                }
+                $borrow->setUnits($out);
+                if ($borrow->quantity <= 0) {
+                    $borrow->delete();
+                } else {
+                    $borrow->save();
+                }
+
+                if ($item) {
+                    $item->damaged_quantity = (int) $item->damaged_quantity + $damaged;
+                    $item->save();
+                }
+            });
+        } catch (\Throwable $e) {
+            foreach ($paths as $path) {
+                Storage::disk('public')->delete($path);
+            }
+            throw $e;
+        }
+
+        $parts = [];
+        foreach ($damagedUnits as $label => $n) {
+            if ($n > 0) {
+                $parts[] = "{$n} {$label}";
+            }
+        }
+        $itemName = $item->name ?? 'item';
+        $this->createLog('Report Damaged', 'Inventory', "Reported {$damaged}x {$itemName} damaged (" . implode(', ', $parts) . ") from event: {$event->name}; statement: {$statement}");
+
+        return response()->json([
+            'message' => 'Damage recorded.',
+            'damaged_quantity' => $damaged,
         ]);
     }
 

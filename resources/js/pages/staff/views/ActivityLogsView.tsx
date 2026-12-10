@@ -614,6 +614,7 @@ export default function ActivityLogsView() {
                   const timeOfDay = new Date(act.created_at).toLocaleTimeString(locale, {
                     hour: "2-digit",
                     minute: "2-digit",
+                    second: "2-digit",
                     hour12: true,
                   });
 

@@ -26,6 +26,7 @@ function buildSlipHtml(
   t: (k: string) => string,
   expires: string,
   issued: string,
+  issuedTime: string,
   origin: string,
   forStaff = false
 ) {
@@ -79,7 +80,7 @@ ol{margin:0;padding-left:22px;font-size:12.5px;line-height:1.65}
   <p class="brgy">Barangay Piao</p>
   <p class="ln">Purok Uno — Barangay Hall, Piao, Roxas, Zamboanga del Norte, 7102</p>
  </div>
- <div class="right"><p class="sys">Piao Connect</p><p class="gen">${esc(t("actDocGenerated"))}<b>${esc(issued)}</b></p></div>
+ <div class="right"><p class="sys">Piao Connect</p><p class="gen">${esc(t("actDocGenerated"))}<b>${esc(issued)}</b></p><p class="gen"><b>${esc(issuedTime)}</b></p></div>
 </div>
 <div class="rule"></div>
 <h1>${esc(t("actDocTitle"))}</h1>
@@ -127,6 +128,10 @@ export default function ActivationSlipModal({ slip, onClose, forStaff = false }:
     }
   };
 
+  const timeOnly = (d: Date) => {
+    try { return d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true }); } catch { return ""; }
+  };
+
   const cleanup = () => {
     frameRef.current?.remove();
     frameRef.current = null;
@@ -142,7 +147,7 @@ export default function ActivationSlipModal({ slip, onClose, forStaff = false }:
     frame.setAttribute("aria-hidden", "true");
     frame.tabIndex = -1;
     frame.style.cssText = "position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0;opacity:0;pointer-events:none";
-    frame.srcdoc = buildSlipHtml(slip, t, fmt(new Date(slip.expires_at), true), fmt(new Date(), false), window.location.origin, forStaff);
+    frame.srcdoc = buildSlipHtml(slip, t, fmt(new Date(slip.expires_at), true), fmt(new Date(), false), timeOnly(new Date()), window.location.origin, forStaff);
     frame.onload = () => {
       const w = frame.contentWindow;
       if (!w) {

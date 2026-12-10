@@ -29,7 +29,7 @@ import UnitsModal from "../../../components/inventory/UnitsModal";
 // An item's condition covers the units still in use. Lost units are a separate
 // counter on the item, so "Lost" is only a *filter*, not a condition.
 type Condition = "New" | "Good" | "Fair" | "Poor";
-type ConditionFilter = Condition | "Lost";
+type ConditionFilter = Condition | "Lost" | "Damaged";
 
 interface InventoryItem {
   id: number;
@@ -38,6 +38,8 @@ interface InventoryItem {
   // Units reported lost -- separate from `condition`, so a few lost units
   // never mark the still-good ones as Lost.
   lost_quantity: number;
+  // Broken units waiting for a repair (not in stock, not lost).
+  damaged_quantity?: number;
   // Main condition (the one with the most units) -- kept for filters/reports.
   condition: Condition;
   // In-stock units per condition (they add up to `quantity`), so one item can
@@ -106,6 +108,7 @@ const CONDITION_LABEL_KEYS: Record<ConditionFilter, string> = {
   Fair: "conditionFair",
   Poor: "conditionPoor",
   Lost: "conditionLost",
+  Damaged: "conditionDamaged",
 };
 
 /**
@@ -222,7 +225,7 @@ export default function InventoryView() {
     const totalUnits = allItems.reduce((sum, i) => sum + (Number(i.quantity) || 0), 0);
     const onLoanCount = allItems.filter((i) => i.borrowed_quantity > 0).length;
     const needsAttentionCount = allItems.filter(
-      (i) => !!i.overdue_borrow_event || Number(i.poor_quantity) > 0 || (i.lost_quantity ?? 0) > 0
+      (i) => !!i.overdue_borrow_event || Number(i.poor_quantity) > 0 || (i.lost_quantity ?? 0) > 0 || (i.damaged_quantity ?? 0) > 0
     ).length;
     return { totalItems, totalUnits, onLoanCount, needsAttentionCount };
   }, [allItems]);
@@ -528,7 +531,7 @@ export default function InventoryView() {
             key: "condition", label: t("conditionColumn"), value: conditionFilter, defaultValue: "", onChange: setConditionFilter,
             options: [
               { value: "", label: t("allConditions") },
-              ...(["New", "Good", "Fair", "Poor", "Lost"] as ConditionFilter[]).map((c) => ({ value: c, label: t(CONDITION_LABEL_KEYS[c]) })),
+              ...(["New", "Good", "Fair", "Poor", "Lost", "Damaged"] as ConditionFilter[]).map((c) => ({ value: c, label: t(CONDITION_LABEL_KEYS[c]) })),
             ],
           }]}
           sort={{
@@ -638,6 +641,11 @@ export default function InventoryView() {
                           {t("lostUnitsBadge").replace("{n}", String(item.lost_quantity))}
                         </span>
                       )}
+                      {(item.damaged_quantity ?? 0) > 0 && (
+                        <span className="ml-2 inline-flex items-center rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-500 whitespace-nowrap">
+                          {t("damagedWaitingBadge").replace("{n}", String(item.damaged_quantity))}
+                        </span>
+                      )}
                     </td>
                     <td className="py-3 px-4 text-[15px] text-white/50">
                       {item.storage_location ? (
@@ -737,7 +745,7 @@ export default function InventoryView() {
             title: t("needsAttentionStatLabel"),
             sub: t("needsAttentionStatDesc"),
             icon: AlertTriangle,
-            rows: allItems.filter((i) => !!i.overdue_borrow_event || Number(i.poor_quantity) > 0 || (i.lost_quantity ?? 0) > 0),
+            rows: allItems.filter((i) => !!i.overdue_borrow_event || Number(i.poor_quantity) > 0 || (i.lost_quantity ?? 0) > 0 || (i.damaged_quantity ?? 0) > 0),
           },
           {
             key: "loan",
@@ -784,6 +792,8 @@ export default function InventoryView() {
                           ? t("overdueReturnBadge")
                           : (item.lost_quantity ?? 0) > 0
                           ? t("lostUnitsBadge").replace("{n}", String(item.lost_quantity))
+                          : (item.damaged_quantity ?? 0) > 0
+                          ? t("damagedWaitingBadge").replace("{n}", String(item.damaged_quantity))
                           : `${item.poor_quantity} ${t(CONDITION_LABEL_KEYS.Poor)}`}
                       </span>
                     ) : (

@@ -48,7 +48,7 @@ interface ReportsViewProps {
 type AgeBracketOption = { id: number; label: string; min_age: number; max_age: number | null; sort_order?: number };
 const bracketText = (b: AgeBracketOption) => `${b.label} (${b.max_age === null ? `${b.min_age}+` : `${b.min_age}-${b.max_age}`})`;
 
-const CONDITIONS = ["New", "Good", "Fair", "Poor", "Lost"];
+const CONDITIONS = ["New", "Good", "Fair", "Poor", "Lost", "Damaged"];
 
 // Attendance and Budget default to the current calendar month instead of
 // "All dates" -- as the barangay's history grows, "All dates" would pull
@@ -650,13 +650,14 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
 
   // Same mapping as InventoryView's CONDITION_STYLES -- reused as-is so the
   // condition badges look identical between the two pages.
-  const conditionLabel = (c: string) => (["New", "Good", "Fair", "Poor", "Lost"].includes(c) ? t("condition" + c) : c);
+  const conditionLabel = (c: string) => (["New", "Good", "Fair", "Poor", "Lost", "Damaged"].includes(c) ? t("condition" + c) : c);
   const conditionColor: Record<string, string> = {
     New: "bg-[#4FBEB0]/20 text-[#7DD8CB] print:bg-teal-50 print:text-teal-700",
     Good: "bg-[#4FBEB0]/10 text-[#7DD8CB] print:bg-emerald-50 print:text-emerald-700",
     Fair: "bg-gold-400/15 text-gold-300 print:bg-amber-50 print:text-amber-700",
     Poor: "bg-[#8A3D2C]/25 text-[#E2A088] print:bg-orange-50 print:text-orange-700",
     Lost: "bg-red-500/15 text-red-400 print:bg-red-50 print:text-red-600",
+    Damaged: "bg-amber-500/15 text-amber-400 print:bg-amber-50 print:text-amber-700",
   };
 
   const isEmpty =
@@ -693,6 +694,8 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
   // printing, same reasoning as the `t` override above.
   const dateLocale = isPrinting ? "en-PH" : locale;
   const printedOn = new Date().toLocaleDateString(dateLocale, { year: "numeric", month: "long", day: "numeric" });
+  // Time of the printout, same 12-hour clock the Activity Logs show.
+  const printedAtTime = new Date().toLocaleTimeString(dateLocale, { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true });
 
   // "Message" printed under the letterhead: what the report is and exactly
   // what this printout includes (follows the Print & Export Options picks).
@@ -712,6 +715,8 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
         : conditionFilter
         ? conditionFilter === "Lost"
           ? "items with lost units"
+          : conditionFilter === "Damaged"
+          ? "items with damaged units waiting for repair"
           : `items in ${conditionFilter} condition`
         : "all items";
     return buildReportMessage({
@@ -1046,6 +1051,7 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
               <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#4FBEB0]">{t("printSystemName")}</p>
               <p className="mt-2 text-[9px] text-[#667777]">{t("printGeneratedOnLabel")}</p>
               <p className="text-[10px] font-semibold text-[#005f63]">{printedOn}</p>
+              <p className="text-[10px] font-semibold text-[#005f63]">{printedAtTime}</p>
             </div>
           </div>
           <div className="mt-3 h-[3px] bg-[#005f63]" />
@@ -1745,6 +1751,9 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
               <AlertTriangle className="h-5 w-5 text-[#2E8E82]" />
               <h2 className={`mt-2 font-black whitespace-nowrap ${statSize(inventorySummary.lost_units ?? 0)}`}><AnimatedNumber value={inventorySummary.lost_units ?? 0} delay={210} /></h2>
               <p className="mt-1 text-xs font-semibold uppercase tracking-wide">{t("lostUnitsLabel")}</p>
+              {Number(inventorySummary.damaged_units ?? 0) > 0 && (
+                <p className="mt-1 text-[11px] text-white/50 print:text-gray-500">{t("damagedWaitingBadge").replace("{n}", String(inventorySummary.damaged_units))}</p>
+              )}
             </div>
           </div>
 
@@ -1767,6 +1776,11 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
                       {Number(item.lost_quantity) > 0 && (
                         <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${conditionColor.Lost}`}>
                           {conditionLabel("Lost")} ×{item.lost_quantity}
+                        </span>
+                      )}
+                      {Number(item.damaged_quantity) > 0 && (
+                        <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${conditionColor.Damaged}`}>
+                          {conditionLabel("Damaged")} ×{item.damaged_quantity}
                         </span>
                       )}
                     </div>
@@ -1797,7 +1811,7 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
             <div className="mx-2 border-t border-[#667777] pt-1 text-center text-[12px] font-normal text-[#1a1a1a]">{t("printBarangayCaptainLabel")}</div>
           </div>
         </div>
-        <p className="mt-6 text-center text-[9px] text-[#999]">{t("printFooterAttributionLabel")} · {printedOn}</p>
+        <p className="mt-6 text-center text-[9px] text-[#999]">{t("printFooterAttributionLabel")} · {printedOn}, {printedAtTime}</p>
       </div>
         </div>
       </div>

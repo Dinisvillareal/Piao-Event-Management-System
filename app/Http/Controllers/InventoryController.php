@@ -60,6 +60,8 @@ class InventoryController extends Controller
     {
         if ($condition === 'Lost') {
             $query->where('lost_quantity', '>', 0);
+        } elseif ($condition === 'Damaged') {
+            $query->where('damaged_quantity', '>', 0);
         } elseif (isset(InventoryItem::CONDITION_COLUMNS[$condition])) {
             // Items hold units in several conditions at once, so match any
             // item with at least one unit in this condition.
@@ -87,6 +89,7 @@ class InventoryController extends Controller
                 $query->where(function ($q) {
                     $q->where('poor_quantity', '>', 0)
                       ->orWhere('lost_quantity', '>', 0)
+                      ->orWhere('damaged_quantity', '>', 0)
                       // Out on loan to an event whose last day is over (after 11:59:59 PM).
                       ->orWhereHas('borrows.event', fn ($e) => $e->withTrashed()->whereRaw('COALESCE(deleted_at, event_end, event_start) < ?', [now()->startOfDay()]));
                 });
@@ -470,6 +473,92 @@ class InventoryController extends Controller
     }
 
     /**
+     * Marks damaged units as repaired: they go back into stock, in the condition they have now (staff choose
+     * it, usually Good or Fair). A photo of the fixed item is required. A repair can never be bigger than the
+     * item's damaged count.
+     */
+    public function markRepaired(Request $request, $id)
+    {
+        if (!$this->isStaff()) {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
+
+        $request->validate([
+            'units' => 'required|array',
+            'units.*' => 'nullable|integer|min:0|max:1000000',
+            'statement' => 'nullable|string|max:500',
+            'photos' => 'nullable|array|max:5',
+            'photos.*' => \App\Support\Uploads::IMAGE_RULE,
+        ]);
+
+        $units = [];
+        foreach (array_keys(InventoryItem::CONDITION_COLUMNS) as $label) {
+            $units[$label] = max(0, (int) $request->input("units.{$label}", 0));
+        }
+        $total = array_sum($units);
+        if ($total < 1) {
+            return response()->json(['message' => 'Enter how many units were repaired.'], 422);
+        }
+        if (count(array_filter((array) $request->file('photos', []))) < 1) {
+            return response()->json(['message' => 'Attach at least one photo of the repaired units.'], 422);
+        }
+        $statement = trim((string) $request->input('statement', '')) ?: null;
+
+        $fail = fn (string $message) => throw new \Illuminate\Http\Exceptions\HttpResponseException(
+            response()->json(['message' => $message], 422)
+        );
+
+        $photos = [];
+        $item = null;
+
+        try {
+            \DB::transaction(function () use ($id, $request, $units, $total, $statement, &$photos, &$item, $fail) {
+                $item = InventoryItem::lockForUpdate()->findOrFail($id);
+
+                $waiting = max(0, (int) $item->damaged_quantity);
+                if ($waiting < 1) {
+                    return $fail('No damaged units are waiting for repair for this item.');
+                }
+                if ($total > $waiting) {
+                    return $fail("Can't mark {$total} as repaired -- only {$waiting} are recorded as damaged.");
+                }
+
+                $photos = PhotoSet::resolve([], $request, fn ($f) => $this->localUpload($f, 'inventory_unit_photos'))['final'];
+
+                $item->damaged_quantity = $waiting - $total;
+                $item->giveUnits($units);
+
+                InventoryUnitLog::create([
+                    'inventory_item_id' => $item->id,
+                    'event_id' => null,
+                    'action' => 'repaired',
+                    'quantity' => $total,
+                    'units' => $units,
+                    'statement' => $statement,
+                    'photo_path' => $photos[0] ?? null,
+                    'extra_photo_paths' => count($photos) > 1 ? array_slice($photos, 1) : null,
+                    'user_code' => auth()->user()?->user_code,
+                ]);
+            });
+        } catch (\Throwable $e) {
+            foreach ($photos as $path) {
+                $this->localDelete($path);
+            }
+            throw $e;
+        }
+
+        $parts = [];
+        foreach ($units as $label => $n) {
+            if ($n > 0) {
+                $parts[] = "{$n} {$label}";
+            }
+        }
+        $this->createLog('Mark Repaired', 'Inventory', "{$total} unit(s) of {$item->name} repaired and back in stock (" . implode(', ', $parts) . ')');
+
+        return response()->json(['message' => 'Repair recorded.', 'item' => $item->refresh()]);
+    }
+
+    /**
      * Undoes a "found" report that was entered wrongly (wrong condition split,
      * wrong item): those units leave stock again, in exactly the conditions they
      * were found in, and go back to lost. The entry stays in the history marked
@@ -771,6 +860,11 @@ class InventoryController extends Controller
                 'lost' => (int) InventoryUnitLog::where('inventory_item_id', $item->id)->where('action', 'lost')->whereNull('undone_at')->sum('quantity'),
                 'recovered' => $item->recoveredTotal(),
                 'missing' => (int) $item->lost_quantity,
+            ],
+            // Broken units waiting for a repair, and how many were fixed so far.
+            'damage' => [
+                'waiting' => (int) $item->damaged_quantity,
+                'repaired' => (int) InventoryUnitLog::where('inventory_item_id', $item->id)->where('action', 'repaired')->sum('quantity'),
             ],
             'logs' => $logs->map(fn ($l) => [
                 'id' => $l->id,

@@ -271,6 +271,7 @@ export function EventsView({
     inventory_item_id: number; name: string; photo_url?: string | null; total: number; status: "borrowed" | "partial" | "returned" | "settled";
     out: number; out_units: Record<string, number>; returned: number; returned_units: Record<string, number>;
     lost: number; lost_units: Record<string, number>;
+    damaged?: number; damaged_units?: Record<string, number>;
   };
   const [eventInventory, setEventInventory] = useState<{
     items: EventInventoryRow[];
@@ -2199,6 +2200,11 @@ useEffect(() => {
                                           <span className="ml-2 text-white/40">{pct}%</span>
                                         </p>
                                       </div>
+                                      {(row.damaged ?? 0) > 0 && (
+                                        <span className="rounded-full bg-amber-500/15 px-3 py-1 text-xs font-bold text-amber-300">
+                                          {t("damagedSoFarChip").replace("{n}", String(row.damaged))}
+                                        </span>
+                                      )}
                                       {row.lost > 0 && (
                                         <span
                                           className="rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-white/70"

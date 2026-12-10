@@ -199,7 +199,8 @@
       <td style="width:130px; text-align:right; vertical-align:top;">
         <p class="system" style="margin:0;">Piao Connect</p>
         <p class="muted" style="margin:8px 0 0 0;">Generated on</p>
-        <p class="muted" style="margin:1px 0 0 0; color:#005F63; font-weight:bold;">{{ now()->format('F j, Y') }}</p>
+        <p class="muted" style="margin:1px 0 0 0; color:#005F63; font-weight:bold;">{{ $printedOn }}</p>
+        <p class="muted" style="margin:1px 0 0 0; color:#005F63; font-weight:bold;">{{ $generatedTime ?? '' }}</p>
       </td>
     </tr></table>
     <div style="border-top: 3px solid #005F63; margin-top: 8px;"></div>
@@ -246,6 +247,7 @@
         'Poor' => ['bg' => '#FFF7ED', 'text' => '#C2410C'],
         'Disposed' => ['bg' => '#F3F4F6', 'text' => '#6B7280'],
         'Lost' => ['bg' => '#FEF2F2', 'text' => '#DC2626'],
+        'Damaged' => ['bg' => '#FFFBEB', 'text' => '#B45309'],
     ];
     // Which sections to print. null = everything except the (opt-in) attendee lists.
     $show = fn ($key) => $sections === null || in_array($key, $sections, true);
@@ -659,6 +661,7 @@
       ['Total Units', $data['summary']['total_quantity']],
       ['Usable', ($data['summary']['usable_percentage'] ?? 0) . '%'],
       ['Lost Units', $data['summary']['lost_units'] ?? 0],
+      ['Damaged Units', $data['summary']['damaged_units'] ?? 0],
     ]) }}
     @endif
 
@@ -683,7 +686,7 @@
                     @php $cc = $chipColor($cu['condition']); @endphp
                     <span class="chip" style="background:{{ $cc['bg'] }}; color:{{ $cc['text'] }};">{{ $cu['condition'] }} ×{{ $cu['units'] }}</span>
                   @endforeach
-                  @foreach(['Lost' => $item['lost_quantity'] ?? 0, 'Disposed' => $item['disposed_quantity'] ?? 0] as $wl => $wu)
+                  @foreach(['Lost' => $item['lost_quantity'] ?? 0, 'Damaged' => $item['damaged_quantity'] ?? 0, 'Disposed' => $item['disposed_quantity'] ?? 0] as $wl => $wu)
                     @if($wu > 0)
                       @php $wc = $chipColor($wl); @endphp
                       <span class="chip" style="background:{{ $wc['bg'] }}; color:{{ $wc['text'] }};">{{ $wl }} ×{{ $wu }}</span>
@@ -722,7 +725,7 @@
         <td><div class="sig-line">Barangay Captain</div></td>
       </tr>
     </table>
-    <p class="footer">Generated via Piao Connect — Barangay Event Management System · {{ $printedOn }}</p>
+    <p class="footer">Generated via Piao Connect — Barangay Event Management System · {{ $generatedAt ?? $printedOn }}</p>
   </div>
 </body>
 </html>

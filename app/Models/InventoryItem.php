@@ -18,6 +18,7 @@ class InventoryItem extends Model
         'photo_path',
         'deleted_by',
         'lost_quantity',
+        'damaged_quantity',
         'new_quantity',
         'good_quantity',
         'fair_quantity',
@@ -45,6 +46,7 @@ class InventoryItem extends Model
         'fair_quantity' => 'integer',
         'poor_quantity' => 'integer',
         'lost_quantity' => 'integer',
+        'damaged_quantity' => 'integer',
     ];
 
     // Same convention as User::validation_id_url and

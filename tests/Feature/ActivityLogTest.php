@@ -374,7 +374,7 @@ class ActivityLogTest extends TestCase
         $this->assertSame(['a'], array_column($json['rows'], 6));
         $this->assertSame('1', $json['rows'][0][0]);
         $this->assertSame('10.0.0.1', $json['rows'][0][7]);
-        $this->assertSame('Nov 13, 2026 8:00 AM', $json['rows'][0][1]);
+        $this->assertSame('Nov 13, 2026 8:00:00 AM', $json['rows'][0][1]);
         $this->assertSame(1, $json['total']);
     }
 

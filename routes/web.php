@@ -235,6 +235,7 @@ Route::middleware(['auth', SessionGuard::class, SecurityHeaders::class, 'throttl
     Route::post('/events/{id}/release-borrowed-items', [EventController::class, 'returnBorrowedItems']);
     Route::post('/events/{eventId}/borrowed-items/{borrowId}/release', [EventController::class, 'releaseBorrowedItem']);
     Route::post('/events/{eventId}/borrowed-items/{borrowId}/lost', [EventController::class, 'reportLostBorrowedItem']);
+    Route::post('/events/{eventId}/borrowed-items/{borrowId}/damaged', [EventController::class, 'reportDamagedBorrowedItem']);
 
     /*
     |--------------------------------------------------------------------------
@@ -388,6 +389,7 @@ Route::put('/feedback/{kind}/{id}/reply', [FeedbackController::class, 'reply'])
     Route::post('/inventory', [InventoryController::class, 'store'])->middleware(EnsureStaff::class);
     Route::put('/inventory/{id}', [InventoryController::class, 'update'])->middleware(EnsureStaff::class);
     Route::post('/inventory/{id}/units', [InventoryController::class, 'adjustUnits'])->middleware(EnsureStaff::class);
+    Route::post('/inventory/{id}/repaired', [InventoryController::class, 'markRepaired'])->middleware(EnsureStaff::class);
     Route::get('/inventory/{id}/unit-logs', [InventoryController::class, 'unitLogs'])->middleware(EnsureStaff::class);
     Route::post('/inventory/{id}/unit-logs/{logId}/undo', [InventoryController::class, 'undoFound'])->middleware(EnsureStaff::class);
     Route::post('/inventory/{id}/unit-logs/{logId}/edit', [InventoryController::class, 'editFound'])->middleware(EnsureStaff::class);
