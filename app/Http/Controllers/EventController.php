@@ -664,7 +664,7 @@ class EventController extends Controller
             $this->sendEventNotifications($event, false);
             
             //LAST WORKING IMPLEMENTATION
-            // Adviser recommendation: "2 in 1 — Facebook Page" second announcement channel
+            // Adviser recommendation: "2 in 1 - Facebook Page" second announcement channel
             // if (filter_var($request->post_to_facebook, FILTER_VALIDATE_BOOLEAN)) {
             //     // Build the Facebook post body: Description first (the "what is
             //     // this event" context), then the short Message reminder underneath
@@ -924,7 +924,7 @@ class EventController extends Controller
                 $notificationUpdated = true;
             }
 
-            // Adviser recommendation: "2 in 1 — Facebook Page" -- re-post a
+            // Adviser recommendation: "2 in 1 - Facebook Page" -- re-post a
             // correction to the Page whenever a resident-visible detail
             // actually changed (schedule, venue, or the notification
             // message) AND the event was originally announced on Facebook
@@ -1026,7 +1026,7 @@ class EventController extends Controller
             //LAST WORKING IMPLEMENTATION DEC 2, 2026
             //  [$fbOk, $fbMessage] = app(FacebookService::class)->postEvent(
             //     '❌ Event Cancelled: ' . $eventName,
-            //     //'Staff: ' . $user->last_name . ' • ' . $eventName . ' — Event cancelled. We apologize for the inconvenience.'
+            //     //'Staff: ' . $user->last_name . ' • ' . $eventName . ' - Event cancelled. We apologize for the inconvenience.'
             //     'We apologize for the inconvenience.'
             // );
             // if (!$fbOk) {
@@ -1047,7 +1047,7 @@ class EventController extends Controller
             $announcementPreview = $this->buildAnnouncementPreview($event, 'cancel', $reason);
 
             // ✅ Step 3: Log the archive action
-            $this->createLog('Archive', 'Archive', "Archived event '{$eventName}' — Reason: {$reason}" . ($itemsStillOut ? " — {$itemsStillOut} borrowed item(s) still out, to be returned from Returns" : ''));
+            $this->createLog('Archive', 'Archive', "Archived event '{$eventName}' - Reason: {$reason}" . ($itemsStillOut ? " - {$itemsStillOut} borrowed item(s) still out, to be returned from Returns" : ''));
 
             DB::commit();
 
@@ -1088,7 +1088,7 @@ class EventController extends Controller
 
     //         $event->restore();
 
-    //         $this->createLog('Unarchive', 'Archive', "Restored event '{$eventName}' from the archive — Reason: {$reason}");
+    //         $this->createLog('Unarchive', 'Archive', "Restored event '{$eventName}' from the archive - Reason: {$reason}");
 
     //         return response()->json([
     //             'message' => 'Event restored successfully',
