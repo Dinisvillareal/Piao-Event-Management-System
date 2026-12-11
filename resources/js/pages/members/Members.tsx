@@ -466,6 +466,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Sidebar from "../../components/layout/Sidebar";
 import TopHeader from "../../components/layout/TopHeader";
 import MobileBrandBanner from "../../components/layout/MobileBrandBanner";
+import { OPEN_SIDEBAR_EVENT } from "../../components/layout/PhoneChrome";
 import SettingsView from "./views/SettingsView";
 import DashboardView, { MemberDashboardSkeleton } from "./views/DashboardView";
 import QRCodesView from "./views/QRCodesView";
@@ -482,6 +483,7 @@ import { memberKeyFromPath, memberUrlFor } from "../../lib/memberRoutes";
 import { attendanceStatus } from "../../lib/attendanceStatus";
 import { useThemeScope } from "../../lib/theme";
 import { useFeedHealth, useVisiblePoll } from "../../hooks/useLiveFeeds";
+import { useCappedLoading } from "../../hooks/useCappedLoading";
 
 export default function MemberDashboard() {
   const { t } = useLanguage();
@@ -517,10 +519,16 @@ export default function MemberDashboard() {
   const [pastEvents, setPastEvents] = useState<any[]>([]);
   const [notifications, setNotifications] = useState<any[]>([]);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  // The phone Overview header (menu button) asks for the drawer through this event.
+  useEffect(() => {
+    const open = () => setMobileSidebarOpen(true);
+    window.addEventListener(OPEN_SIDEBAR_EVENT, open);
+    return () => window.removeEventListener(OPEN_SIDEBAR_EVENT, open);
+  }, []);
   // First-load flags for the data-driven pages, so each page can show its own
   // skeleton (like the staff pages) instead of flashing empty states / zeros.
-  const [eventsLoading, setEventsLoading] = useState(true);
-  const [attendanceLoading, setAttendanceLoading] = useState(true);
+  const [eventsLoading, setEventsLoading] = useCappedLoading(true);
+  const [attendanceLoading, setAttendanceLoading] = useCappedLoading(true);
 
   const parseApiDate = (value: string) => {
     if (!value) return new Date(0);
@@ -788,6 +796,10 @@ export default function MemberDashboard() {
   const [navSwitching, setNavSwitching] = useState(false);
   const navTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Phones: the whole page (header included) scrolls together, like the Overview.
+  const mainRef = useRef<HTMLElement | null>(null);
+  useEffect(() => { mainRef.current?.scrollTo?.({ top: 0 }); }, [active]);
+
   const setActive = (page: string) => {
     window.history.pushState({}, "", memberUrlFor(page));
     if (["dashboard", "attendance", "events"].includes(page)) {
@@ -827,9 +839,9 @@ export default function MemberDashboard() {
           badges={{ notify: unreadNotificationCount, events: replyUnread }}
         />
 
-        <main className="flex-1 min-w-0 flex flex-col">
-          <TopHeader memberName={member.name} onMenuClick={() => setMobileSidebarOpen(true)} userId={member.id} userCode={member.user_code} onNavigate={setActive} />
-          <MobileBrandBanner />
+        <main ref={mainRef} className={`flex-1 min-w-0 flex flex-col${active !== "dashboard" && active !== "notify" ? " phone-scrollaway" : ""}`}>
+          <TopHeader memberName={member.name} onMenuClick={() => setMobileSidebarOpen(true)} userId={member.id} userCode={member.user_code} onNavigate={setActive} hideOnPhone={active === "dashboard"} title={["dashboard","qr","attendance","events","notify","settings"].includes(String(active)) ? t(String(active)) : undefined} />
+          {active !== "dashboard" && <MobileBrandBanner key={String(active)} autoHideMs={1000} />}
           <OfflineBanner />
           <FeedbackPrompt />
           <MemberReplyAlerts active={active} onOpenEvents={(eventId) => { if (typeof eventId === "number") setFocusEventId(eventId); setActive("events"); }} onOpenNotifications={() => setActive("notify")} onUnreadChange={setReplyUnread} />
@@ -841,7 +853,7 @@ export default function MemberDashboard() {
               is what allows its flex-shrink-0 header (containing the
               pagination) to stay pinned while only the list scrolls.
               ================================================================ */}
-          <div className="h-[calc(100dvh-73px)] overflow-hidden flex-1">
+          <div className={`h-[calc(100dvh-73px)] overflow-hidden flex-1 ${active === "dashboard" ? "max-sm:h-[100dvh]" : ""}`}>
             <div className="h-full">
               {/* Same behaviour as the staff portal: the shell (sidebar +
                   header) is always on screen and only the page body shows a
@@ -875,6 +887,7 @@ export default function MemberDashboard() {
                   upcomingEvents={upcomingEvents}
                   pastEventsCount={pastEvents.length}
                   highlightText={highlightText}
+                  unreadNotifs={unreadNotificationCount}
                   failedFeeds={failedCount}
                   lastUpdatedAt={lastOkAt}
                   onRetryFeeds={retryDashboard}

@@ -8,8 +8,8 @@
     {{-- Apply the saved light/dark choice before the first paint, so a reload never flashes dark first. --}}
     <script nonce="{{ Vite::cspNonce() }}">
         try {
-            var m = document.cookie.match(/(?:^|;\s*)piao-theme=(light|dark)/);
-            var t = m ? m[1] : localStorage.getItem('piao-theme');
+            var m = document.cookie.match(/(?:^|;\s*)piao-theme-v2=(light|dark)/);
+            var t = m ? m[1] : localStorage.getItem('piao-theme-v2');
             if (t === 'light') document.documentElement.setAttribute('data-theme', 'light');
         } catch (e) {}
     </script>

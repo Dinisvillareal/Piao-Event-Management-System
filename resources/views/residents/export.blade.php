@@ -54,6 +54,7 @@
       <p class="system" style="margin:0;">Piao Connect</p>
       <p class="muted" style="margin:8px 0 0 0;">Generated on</p>
       <p class="muted" style="margin:1px 0 0 0; color:#005F63; font-weight:bold;">{{ $printedOn }}</p>
+      <p class="muted" style="margin:1px 0 0 0; color:#005F63; font-weight:bold;">{{ $generatedTime ?? '' }}</p>
     </td>
   </tr></table>
   <div style="border-top: 3px solid #005F63; margin-top: 8px;"></div>
@@ -112,7 +113,7 @@
         <td><div class="sig-line">Barangay Captain</div></td>
       </tr>
     </table>
-    <p class="footer">Generated via Piao Connect — Barangay Event Management System · {{ $printedOn }}</p>
+    <p class="footer">Generated via Piao Connect — Barangay Event Management System · {{ $generatedAt ?? $printedOn }}</p>
   </div>
 </body>
 </html>

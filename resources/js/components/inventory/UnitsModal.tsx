@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, Ban, CheckCircle2, Eye, Pencil, RotateCcw } from "lucide-react";
+import { AlertTriangle, Ban, CheckCircle2, Eye, Pencil, RotateCcw, Wrench } from "lucide-react";
 import FormDrawer, { FormSection } from "../ui/FormDrawer";
 import SaveButton from "../ui/SaveButton";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import NumberStepper from "../ui/NumberStepper";
 import SimplePager from "../ui/SimplePager";
+import FilterBar from "../ui/FilterBar";
+import DateRangePicker from "../ui/DateRangePicker";
 import PhotoGallery, { type PhotoItem, photoItemsFromUrls, appendPhotoFields, photoItemsChanged } from "../ui/PhotoGallery";
+import { LogRowsSkeleton } from "../ui/Skeleton";
 import api, { apiErrorMessage } from "../../lib/api";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { tc } from "../../lib/contentTranslations";
@@ -16,9 +19,10 @@ import { tc } from "../../lib/contentTranslations";
 // per condition, so nothing is ever chosen at random.
 // The history below also lists the lost reports that came from event loans.
 
-type Action = "found";
+// Damage is reported only from an event's loan (Returns); here staff mark damaged units as repaired.
+type Action = "found" | "repaired";
 // History also lists stock changes made from the Add / Edit form.
-type LogAction = Action | "lost" | "added" | "adjusted";
+type LogAction = Action | "lost" | "added" | "adjusted" | "damaged";
 
 export interface UnitsItem {
   id: number;
@@ -29,6 +33,7 @@ export interface UnitsItem {
   fair_quantity: number;
   poor_quantity: number;
   lost_quantity: number;
+  damaged_quantity?: number;
 }
 
 /** An event that still has units of this item missing (what the Found form can name). */
@@ -63,6 +68,8 @@ const ACTION_STYLE: Record<LogAction, string> = {
   adjusted: "bg-sky-400/15 text-sky-300",
   lost: "bg-red-500/15 text-red-300",
   found: "bg-[#4FBEB0]/15 text-[#7DD8CB]",
+  damaged: "bg-amber-500/15 text-amber-300",
+  repaired: "bg-[#4FBEB0]/15 text-[#7DD8CB]",
 };
 const zero = (): Record<string, number> => ({ New: 0, Good: 0, Fair: 0, Poor: 0 });
 const sum = (u: Record<string, number>) => Object.values(u).reduce((a, b) => a + (Number(b) || 0), 0);
@@ -139,6 +146,44 @@ function FoundCards({ units, caps, onChange }: { units: Record<string, number>; 
   );
 }
 
+/**
+ * Units per condition for "report damaged" (capped by what is in stock in each condition) and for "mark repaired"
+ * (each box can take up to the damaged count, but the total never passes it -- staff choose the condition they come back in).
+ */
+function ConditionCards({
+  units, caps, joint, hintKey, totalKey, onChange,
+}: { units: Record<string, number>; caps: Record<string, number>; joint?: number; hintKey: string; totalKey: string; onChange: (next: Record<string, number>) => void }) {
+  const { t } = useLanguage();
+  const total = sum(units);
+  const setOne = (l: string, v: number) => {
+    const others = total - (units[l] ?? 0);
+    const room = joint === undefined ? Infinity : Math.max(0, joint - others);
+    onChange({ ...units, [l]: Math.max(0, Math.min(caps[l] ?? 0, room, Math.floor(v) || 0)) });
+  };
+  return (
+    <div>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-3">
+        {LABELS.map((l) => {
+          const cap = joint === undefined ? (caps[l] ?? 0) : Math.min(caps[l] ?? 0, joint);
+          const n = units[l] ?? 0;
+          return (
+            <div key={l} className={`space-y-2.5 rounded-2xl border p-3 transition-colors ${cap === 0 ? "opacity-50" : ""} ${n > 0 ? "border-white/25 bg-white/[0.05]" : "border-white/10 bg-white/[0.03]"}`}>
+              <div className="flex items-center justify-between gap-2">
+                <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${CHIP[l]}`}>{t(KEY[l])}</span>
+                {joint === undefined && <span className="text-xs font-semibold text-white/55 [font-variant-numeric:tabular-nums]">{t(hintKey).replace("{n}", String(cap))}</span>}
+              </div>
+              <NumberStepper min={0} max={cap} disabled={cap === 0 && joint === undefined} fullWidth value={String(n)} onChange={(v) => setOne(l, Number(v))} className={INPUT_CLASS} />
+            </div>
+          );
+        })}
+      </div>
+      <p className="mt-3 text-sm text-white/60 [font-variant-numeric:tabular-nums]">
+        {t(totalKey).replace("{n}", String(total)).replace("{max}", String(joint ?? sum(caps)))}
+      </p>
+    </div>
+  );
+}
+
 export default function UnitsModal({
   item,
   onClose,
@@ -158,10 +203,12 @@ export default function UnitsModal({
 
   // Lost units that can go back into stock.
   const returnable = Math.max(0, item.lost_quantity);
+  const waiting = Math.max(0, Number(item.damaged_quantity) || 0);
   const available: Record<Action, boolean> = {
     found: returnable > 0,
+    repaired: waiting > 0,
   };
-  const tabs = (["found"] as Action[]).filter((a) => available[a]);
+  const tabs = (["found", "repaired"] as Action[]).filter((a) => available[a]);
 
   const [action, setAction] = useState<Action>(tabs[0] ?? "found");
   const [units, setUnits] = useState<Record<string, number>>(zero());
@@ -169,6 +216,7 @@ export default function UnitsModal({
   // "Are you sure?" before saving, and before throwing away picked units.
   const [confirm, setConfirm] = useState<"submit" | "cancel" | null>(null);
   const [logs, setLogs] = useState<UnitLog[]>([]);
+  const [logsLoading, setLogsLoading] = useState(true);
   // Lost units still outstanding per condition (from the server). Found units come back
   // in the condition they were lost in, so this is also the most each box can take.
   const [lostBy, setLostBy] = useState<Record<string, number> | null>(null);
@@ -176,11 +224,25 @@ export default function UnitsModal({
   // Recoveries belong to the item, never to an event.
   const [summary, setSummary] = useState<{ lost: number; recovered: number; missing: number } | null>(null);
   const [logPage, setLogPage] = useState(1);
+  // Filters for the activity list (the server narrows the list): a word, one kind of activity, a from / to day.
+  const [logQuery, setLogQuery] = useState("");
+  const [logKind, setLogKind] = useState("all");
+  const [logFrom, setLogFrom] = useState("");
+  const [logTo, setLogTo] = useState("");
+  const [logTotal, setLogTotal] = useState(0);
+  const [logMatching, setLogMatching] = useState(0);
+  const logFiltersOn = logQuery.trim() !== "" || logKind !== "all" || logFrom !== "" || logTo !== "";
+  // Only worth showing the filter row once the list is long enough to need it.
+  const showLogFilters = logTotal > 0 || logFiltersOn;
   const LOGS_PER_PAGE = 5;
   const logPages = Math.max(1, Math.ceil(logs.length / LOGS_PER_PAGE));
   const pagedLogs = logs.slice((Math.min(logPage, logPages) - 1) * LOGS_PER_PAGE, Math.min(logPage, logPages) * LOGS_PER_PAGE);
   const [photos, setPhotos] = useState<PhotoItem[]>([]);
   const [photoError, setPhotoError] = useState("");
+  // Statement for a damage report (required) or a repair note (optional).
+  const [statement, setStatement] = useState("");
+  // Broken units waiting for a repair, and how many were fixed so far (from the server).
+  const [damage, setDamage] = useState<{ waiting: number; repaired: number } | null>(null);
   // A found report staff are about to undo (asks "Are you sure?" first).
   const [undoLog, setUndoLog] = useState<UnitLog | null>(null);
   const [undoBusy, setUndoBusy] = useState(false);
@@ -239,16 +301,29 @@ export default function UnitsModal({
   };
 
   const loadLogs = () =>
-    api.get(`/inventory/${item.id}/unit-logs`)
+    api.get(`/inventory/${item.id}/unit-logs`, { params: {
+      search: logQuery.trim() || undefined,
+      action: logKind !== "all" ? logKind : undefined,
+      from: logFrom || undefined,
+      to: logTo || undefined,
+    } })
       .then((res) => {
         setLogs(res.data?.logs ?? []);
+        setLogTotal(res.data?.total ?? 0);
+        setLogMatching(res.data?.matching ?? 0);
         setLostBy(res.data?.lost_by ?? null);
         setSummary(res.data?.summary ?? null);
+        setDamage(res.data?.damage ?? null);
         setLogPage(1);
       })
       .catch(() => {});
 
-  useEffect(() => { loadLogs(); }, [item.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Load on open and whenever a filter changes (typing waits a moment, so it is not one request per letter).
+  useEffect(() => {
+    setLogsLoading(true);
+    const id = setTimeout(() => { loadLogs().then(() => setLogsLoading(false)); }, logQuery.trim() ? 250 : 0);
+    return () => clearTimeout(id);
+  }, [item.id, logQuery, logKind, logFrom, logTo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => () => { photos.forEach((p) => { if (p.file) URL.revokeObjectURL(p.url); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -264,13 +339,17 @@ export default function UnitsModal({
     setPhotos([]);
     setPhotoError("");
     setUnits(zero());
+    setStatement("");
   };
 
-  // Evidence photos are required.
+  // Evidence photos are required to report a loss, a find or damage; a repair photo is optional.
   const needsPhotos = true;
 
   // A condition can't take more than was lost in it.
-  const capFor = (label: string): number => Math.max(0, Math.min(returnable, lostBy?.[label] ?? 0));
+  // Found: what was lost in it. Damaged: what is in stock in it. Repaired: up to the damaged count (the total is capped as well).
+  const capFor = (label: string): number =>
+    action === "repaired" ? waiting
+    : Math.max(0, Math.min(returnable, lostBy?.[label] ?? 0));
   const setUnit = (label: string, value: number) =>
     setUnits((prev) => ({ ...prev, [label]: Math.max(0, Math.min(capFor(label), Math.floor(value) || 0)) }));
 
@@ -287,16 +366,22 @@ export default function UnitsModal({
     setBusy(true);
     try {
       const fd = new FormData();
-      fd.append("action", action);
       LABELS.forEach((l) => { if ((units[l] ?? 0) > 0) fd.append(`units[${l}]`, String(units[l])); });
       photos.forEach((p) => { if (p.file) fd.append("photos[]", p.file); });
-      await api.post(`/inventory/${item.id}/units`, fd);
+      if (action === "found") {
+        fd.append("action", action);
+        await api.post(`/inventory/${item.id}/units`, fd);
+      } else {
+        if (statement.trim()) fd.append("statement", statement.trim());
+        await api.post(`/inventory/${item.id}/repaired`, fd);
+      }
       // Stay in the drawer: clear the form, refresh the activity list, and let
       // the parent refresh the stock numbers (the tabs follow the new counts).
       setUnits(zero());
       photos.forEach((p) => { if (p.file) URL.revokeObjectURL(p.url); });
       setPhotos([]);
       setPhotoError("");
+      setStatement("");
       loadLogs();
       onDone(t(`unitsDone_${action}`).replace("{n}", String(count)).replace("{item}", tc(item.name, language as any)));
     } catch (e) {
@@ -310,19 +395,22 @@ export default function UnitsModal({
   const [voidLog, setVoidLog] = useState<UnitLog | null>(null);
   const [voidReason, setVoidReason] = useState("");
   const [voidBusy, setVoidBusy] = useState(false);
+  // The same dialog voids a loss or a damage report; the entry's action decides the wording and the endpoint.
+  const voidingDamage = voidLog?.action === "damaged";
   const voidLost = async () => {
     const log = voidLog;
     if (!log || voidReason.trim().length < 5) return;
+    const damage = log.action === "damaged";
     setVoidBusy(true);
     try {
-      await api.post(`/inventory/${item.id}/unit-logs/${log.id}/void`, { reason: voidReason.trim() });
+      await api.post(`/inventory/${item.id}/unit-logs/${log.id}/${damage ? "void-damaged" : "void"}`, { reason: voidReason.trim() });
       setVoidLog(null);
       setVoidReason("");
       loadLogs();
-      onDone(t("voidLostDone").replace("{n}", String(log.quantity)).replace("{item}", tc(item.name, language as any)));
+      onDone(t(damage ? "voidDamagedDone" : "voidLostDone").replace("{n}", String(log.quantity)).replace("{item}", tc(item.name, language as any)));
     } catch (e) {
       setVoidLog(null);
-      onError(apiErrorMessage(e, t("voidLostFailed")));
+      onError(apiErrorMessage(e, t(damage ? "voidDamagedFailed" : "voidLostFailed")));
     } finally {
       setVoidBusy(false);
     }
@@ -346,11 +434,11 @@ export default function UnitsModal({
     }
   };
 
-  const tabLabel: Record<Action, string> = { found: t("unitTabFound") };
-  const logLabel: Record<LogAction, string> = { ...tabLabel, lost: t("unitTabLost"), added: t("unitsLogAdded"), adjusted: t("unitsLogAdjusted") };
+  const tabLabel: Record<Action, string> = { found: t("unitTabFound"), repaired: t("unitTabRepaired") };
+  const logLabel: Record<LogAction, string> = { found: t("unitTabFound"), damaged: t("unitLogDamaged"), repaired: t("unitLogRepaired"), lost: t("unitTabLost"), added: t("unitsLogAdded"), adjusted: t("unitsLogAdjusted") };
   const submitLabel = busy ? t("savingLabel") : count > 0 ? t(`unitsSubmit_${action}`).replace("{n}", String(count)) : tabLabel[action];
-  const Icon = CheckCircle2;
-  const dirty = total > 0 || photos.length > 0;
+  const Icon = action === "repaired" ? Wrench : CheckCircle2;
+  const dirty = total > 0 || photos.length > 0 || statement.trim() !== "";
   const requestClose = () => {
     if (busy) return;
     if (dirty) setConfirm("cancel");
@@ -380,7 +468,7 @@ export default function UnitsModal({
         }
       >
         {tabs.length === 0 && (
-          <p className="rounded-2xl border border-white/10 bg-white/[0.03] px-5 py-6 text-center text-base text-white/55">{t("unitsNothing")}</p>
+          <p className="rounded-2xl border border-white/10 bg-white/[0.03] px-5 py-6 text-center text-base text-white/55 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:px-0 max-sm:py-0 max-sm:!text-left">{t("unitsNothing")}</p>
         )}
         {tabs.length > 0 && (
           <>
@@ -401,12 +489,32 @@ export default function UnitsModal({
             </FormSection>
 
             <FormSection title={t("unitsUnitsSection")} className="space-y-5">
-              <FoundCards
-                units={units}
-                caps={Object.fromEntries(LABELS.map((x) => [x, capFor(x)]))}
-                onChange={(next) => setUnits(next)}
-              />
-              {summary && (
+              {action === "found" ? (
+                <FoundCards
+                  units={units}
+                  caps={Object.fromEntries(LABELS.map((x) => [x, capFor(x)]))}
+                  onChange={(next) => setUnits(next)}
+                />
+              ) : (
+                <div>
+                  <label className="mb-2 block text-base font-semibold text-white">{t("repairedConditionLabel")} *</label>
+                  <ConditionCards
+                    units={units}
+                    caps={Object.fromEntries(LABELS.map((x) => [x, capFor(x)]))}
+                    joint={waiting}
+                    hintKey="damagedCardOf"
+                    totalKey="repairedTotalLabel"
+                    onChange={(next) => setUnits(next)}
+                  />
+                </div>
+              )}
+              {action !== "found" && damage && (
+                <div className="grid grid-cols-2 gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-center">
+                  <div><p className="text-xs text-white/45">{t("damagedSummaryWaiting")}</p><p className="text-lg font-bold text-amber-300">{damage.waiting}</p></div>
+                  <div><p className="text-xs text-white/45">{t("damagedSummaryRepaired")}</p><p className="text-lg font-bold text-emerald-300">{damage.repaired}</p></div>
+                </div>
+              )}
+              {action === "found" && summary && (
                 <div className="space-y-2 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3">
                   <div className="grid grid-cols-3 gap-3 text-center">
                     <div><p className="text-xs text-white/45">{t("foundSummaryLost")}</p><p className="text-lg font-bold text-white">{summary.lost}</p></div>
@@ -418,9 +526,22 @@ export default function UnitsModal({
               )}
             </FormSection>
 
+            {action !== "found" && (
+              <FormSection title={t("repairedStatementLabel")} className="space-y-2">
+                <textarea
+                  rows={3}
+                  maxLength={500}
+                  value={statement}
+                  onChange={(e) => setStatement(e.target.value)}
+                  placeholder={t("repairedStatementPlaceholder")}
+                  className="w-full resize-none rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-base text-white placeholder:text-white/40 focus:border-[#4FBEB0]/50 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20"
+                />
+              </FormSection>
+            )}
+
             {needsPhotos && (
               <FormSection title={t("unitsEvidenceSection")} className="space-y-3">
-                <p className="text-sm text-white/55">{t("unitsEvidenceHint")}</p>
+                <p className="text-sm text-white/55">{action === "repaired" ? t("unitsEvidenceRepaired") : t("unitsEvidenceHint")}</p>
                 <PhotoGallery
                   items={photos}
                   onChange={(next) => { setPhotos(next); setPhotoError(""); }}
@@ -435,20 +556,59 @@ export default function UnitsModal({
           </>
         )}
 
-        {logs.length > 0 && (
+        {(logTotal > 0 || logs.length > 0 || logsLoading) && (
           <FormSection title={t("unitsHistory")} className="space-y-3">
-            <ul className="space-y-3">
+            {showLogFilters && (
+              <FilterBar
+                search={{ value: logQuery, onChange: setLogQuery, placeholder: t("unitsLogSearch") }}
+                filters={[{
+                  key: "kind", label: t("unitsHistory"), value: logKind, defaultValue: "all", onChange: setLogKind,
+                  options: [
+                    { value: "all", label: t("unitsLogAllKinds") },
+                    ...(["added", "adjusted", "lost", "found", "damaged", "repaired"] as LogAction[]).map((k) => ({ value: k, label: logLabel[k] })),
+                  ],
+                }]}
+                count={{ shown: logMatching, total: logTotal }}
+                extraChips={(logFrom || logTo) ? [{ key: "date", label: [logFrom, logTo].filter(Boolean).filter((d, k, a) => a.indexOf(d) === k).join(" – "), onRemove: () => { setLogFrom(""); setLogTo(""); } }] : []}
+                onClearExtras={() => { setLogFrom(""); setLogTo(""); }}
+                childrenLabel={t("fltDateChip")}
+              >
+                <div className="min-w-0 [&>*]:w-full [&_button]:w-full [&_button]:min-h-[44px] [&_button]:justify-between">
+                  <DateRangePicker
+                    from={logFrom}
+                    to={logTo}
+                    onChange={(f, to) => { setLogFrom(f); setLogTo(to); }}
+                    fromLabel={t("fromLabel")}
+                    toLabel={t("toLabel")}
+                    allDatesLabel={t("allDatesLabel")}
+                    todayLabel={t("todayLabel")}
+                    thisWeekLabel={t("dateRangeThisWeek")}
+                    thisMonthLabel={t("thisMonthLabel")}
+                    thisYearLabel={t("thisYearLabel")}
+                    clearLabel={t("clearLabel")}
+                    applyLabel={t("applyLabel")}
+                    dark
+                  />
+                </div>
+              </FilterBar>
+            )}
+            {logsLoading && <LogRowsSkeleton />}
+            {!logsLoading && logs.length === 0 && <p className="rounded-2xl border border-dashed border-white/15 px-4 py-6 text-center text-sm text-white/55 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:px-0 max-sm:py-0 max-sm:!text-left">{t("fltNoMatches")}</p>}
+            <ul className={`space-y-3 ${logsLoading ? "hidden" : ""}`}>
               {pagedLogs.map((l) => (
                 <li key={l.id} className={`flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm ${l.undone_at ? "opacity-60" : ""}`}>
                   <span className={`mt-0.5 shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold ${ACTION_STYLE[l.action]}`}>{l.action === "adjusted" ? "\u00B1" : l.action === "added" ? "+" : ""}{l.quantity}{l.action === "adjusted" || l.action === "added" ? " " : "\u00D7 "}{logLabel[l.action]}</span>
-                  <div className="min-w-0 flex-1 text-white/60">
+                  <div className="min-w-0 flex-1 text-white/60 max-sm:text-white">
                     <p className="[font-variant-numeric:tabular-nums]">
                       {l.units
                         ? LABELS.filter((x) => (l.units?.[x] ?? 0) !== 0).map((x) => `${l.action === "adjusted" && (l.units?.[x] ?? 0) > 0 ? "+" : ""}${l.units?.[x]} ${t(KEY[x])}`).join(", ")
                         : t("unitsStillOnLoan")}
-                      {l.action === "lost" && l.event_name && <> &bull; {tc(l.event_name, language as any)}</>}
+                      {(l.action === "lost" || l.action === "damaged") && l.event_name && <> &bull; {tc(l.event_name, language as any)}</>}
                     </p>
-                    {l.action === "added" && <p className="mt-0.5 text-xs text-white/45">{t("unitsAddedNote")}</p>}
+                    {l.action === "added" && <p className="mt-0.5 text-xs text-white/45 max-sm:text-white/75">{t("unitsAddedNote")}</p>}
+                    {(l.action === "damaged" || l.action === "repaired") && l.statement && (
+                      <p className="mt-1 break-words text-xs text-white/55"><span className="font-semibold text-white/70">{t("lostStatementShown")}:</span> {l.statement}</p>
+                    )}
                     {l.action === "lost" && (l.reason || l.statement) && (
                       <div className="mt-1 space-y-0.5 text-xs text-white/55">
                         {l.reason && <p><span className="font-semibold text-white/70">{t("lostReasonShown")}:</span> {t(`lostReason_${l.reason}`)}</p>}
@@ -465,20 +625,20 @@ export default function UnitsModal({
                         ))}
                       </div>
                     )}
-                    <p className="mt-1 text-xs text-white/35">{l.by} &bull; {when(l.at)}</p>
-                    {l.action === "lost" && l.undone_at && (
+                    <p className="mt-1 text-xs text-white/35 max-sm:text-white/60">{l.by} &bull; {when(l.at)}</p>
+                    {(l.action === "lost" || l.action === "damaged") && l.undone_at && (
                       <p className="mt-1.5 inline-flex max-w-full items-start gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-semibold text-white/70">
                         <Ban className="mt-0.5 h-3 w-3 shrink-0" /> <span className="break-words">{t("unitVoidedChip").replace("{by}", l.undone_by ?? "").replace("{when}", when(l.undone_at)).replace("{reason}", l.undo_reason ?? "")}</span>
                       </p>
                     )}
-                    {l.action === "lost" && !l.undone_at && l.can_void && (
+                    {(l.action === "lost" || l.action === "damaged") && !l.undone_at && l.can_void && (
                       <div className="mt-2 flex flex-wrap items-center gap-2">
                         <button
                           type="button"
                           onClick={() => { setVoidReason(""); setVoidLog(l); }}
                           className="inline-flex items-center gap-1.5 rounded-full border border-red-400/30 px-3 py-1 text-xs font-semibold text-red-300 transition hover:bg-red-500/10"
                         >
-                          <Ban className="h-3.5 w-3.5" /> {t("voidLostBtn")}
+                          <Ban className="h-3.5 w-3.5" /> {t(l.action === "damaged" ? "voidDamagedBtn" : "voidLostBtn")}
                         </button>
                       </div>
                     )}
@@ -591,10 +751,10 @@ export default function UnitsModal({
       <ConfirmDialog
         open={!!voidLog}
         icon={<Ban size={32} />}
-        title={t("voidLostTitle")}
+        title={t(voidingDamage ? "voidDamagedTitle" : "voidLostTitle")}
         body={
           <div className="space-y-3 text-left">
-            <p className="text-center">{t("voidLostBody").replace("{n}", String(voidLog?.quantity ?? 0)).replace("{item}", tc(item.name, language as any))}</p>
+            <p className="text-center">{t(voidingDamage ? "voidDamagedBody" : "voidLostBody").replace("{n}", String(voidLog?.quantity ?? 0)).replace("{item}", tc(item.name, language as any))}</p>
             <label className="block text-xs font-semibold text-white/70">{t("voidReasonLabel")}</label>
             <textarea
               rows={3}

@@ -12,6 +12,7 @@ import PagerSkeleton from "../../../components/ui/PagerSkeleton";
 import FilterBar from "../../../components/ui/FilterBar";
 import Portal from "../../../components/ui/Portal";
 import PurokSelect from "../../../components/ui/PurokSelect";
+import { useCappedLoading } from "../../../hooks/useCappedLoading";
 
 /**
  * Real Household module -- staff pick an existing household (or create one)
@@ -109,7 +110,7 @@ export default function HouseholdsView() {
   const [households, setHouseholds] = useState<Household[]>([]);
   const [loadTick, setLoadTick] = useState(0); // bumps after every reload so the pickers refetch
   const [addHeadPicked, setAddHeadPicked] = useState<Member | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useCappedLoading(true);
   const [search, setSearch] = useState("");
   // Server-side size filter + sort (the list is paginated by the API).
   const [sizeFilter, setSizeFilter] = useState("all");
@@ -401,7 +402,7 @@ export default function HouseholdsView() {
           light theme, same scoping used on the Residents page. */}
       <div className="-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas p-4 sm:p-8">
       <div className="space-y-6">
-      <div className="dash-card flex flex-col justify-between gap-4 rounded-[32px] p-5 sm:flex-row sm:items-center sm:p-6">
+      <div className="dash-card flex flex-col justify-between gap-4 rounded-[32px] p-5 max-sm:hidden sm:flex-row sm:items-center sm:p-6">
         <div>
           <h1
             className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl page-title-gradient"
@@ -422,10 +423,21 @@ export default function HouseholdsView() {
           </span>
         </button>
       </div>
+      {/* Phones: the add button floats (the title card is gone, like Residents). */}
+      <button
+        type="button"
+        onClick={openAdd}
+        disabled={loading}
+        aria-label={t("addHouseholdLabel")}
+        className="fab-phone btn-live-navy sm:hidden"
+      >
+        <Plus className="h-6 w-6 shrink-0 text-white" />
+        <span className="fab-label">{t("fabAdd")}</span>
+      </button>
 
-      <div className="dash-card rounded-[32px] p-4 sm:p-6">
+      <div className="res-filter res-nogap dash-card rounded-[32px] p-4 sm:p-6">
         <FilterBar
-          search={{ value: search, onChange: setSearch, placeholder: t("searchHouseholdsPlaceholder") }}
+          search={{ value: search, onChange: setSearch, placeholder: (typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches) ? t("searchHouseholdsShort") : t("searchHouseholdsPlaceholder") }}
           filters={[{
             key: "size", label: t("hhSizeLabel"), value: sizeFilter, onChange: setSizeFilter,
             options: [
@@ -475,7 +487,7 @@ export default function HouseholdsView() {
       )}
 
       {loading ? (
-        <div className="space-y-3">
+        <div className="space-y-3 max-sm:pt-3">
           {Array.from({ length: 4 }).map((_, i) => (
             <div key={i} className="dash-card rounded-[28px] p-5 flex items-center gap-4">
               <Skeleton className="h-11 w-11 shrink-0 rounded-full" />
@@ -491,7 +503,7 @@ export default function HouseholdsView() {
           {t("noHouseholdsFound")}
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-3 max-sm:pt-3">
           {households.map((h) => {
             const expanded = expandedId === h.id;
             const head = h.members?.find((m) => m.is_household_head);
@@ -507,29 +519,30 @@ export default function HouseholdsView() {
                       setExpandedId(expanded ? null : h.id);
                     }
                   }}
-                  className="px-5 py-[18px] flex flex-wrap items-center gap-4 cursor-pointer"
+                  className="px-5 py-[18px] flex flex-wrap items-center gap-4 max-sm:gap-x-3 max-sm:gap-y-2.5 max-sm:px-4 max-sm:py-3.5 cursor-pointer"
                 >
-                  <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#4FBEB0]/10 shrink-0">
-                    <Home className="h-5 w-5 text-[#4FBEB0]" />
+                  <div className="flex h-11 w-11 max-sm:h-10 max-sm:w-10 items-center justify-center rounded-full bg-[#4FBEB0]/10 shrink-0 max-sm:bg-white/10">
+                    <Home className="h-5 w-5 max-sm:h-[18px] max-sm:w-[18px] text-[#4FBEB0] max-sm:text-white" />
                   </div>
                   <div className="min-w-[140px]">
-                    <p className="text-base font-bold leading-snug text-white">{highlightMatches(h.code, search)}</p>
-                    <p className="mt-0.5 text-sm text-white/55">{h.address ? highlightMatches(h.address, search) : t("noAddressOnFile")}</p>
+                    <p className="text-base font-bold leading-snug text-white max-sm:text-[14px] max-sm:font-semibold">{highlightMatches(h.code, search)}</p>
+                    <p className="mt-0.5 text-sm text-white/55 max-sm:text-[12px]">{h.address ? highlightMatches(h.address, search) : t("noAddressOnFile")}</p>
                   </div>
-                  <div className="flex items-center gap-1.5 text-[13.5px] text-[#7DD8CB] bg-[#4FBEB0]/10 rounded-full px-3.5 py-1.5">
-                    <Users className="h-4 w-4" /> {h.members_count} {t("membersLabel")}
+                  {/* Phones: the members count sits in the right corner, level with the household code. */}
+                  <div className="flex items-center gap-1.5 text-[13.5px] max-sm:text-[12px] max-sm:ml-auto max-sm:self-start text-[#7DD8CB] bg-[#4FBEB0]/10 rounded-full px-3.5 py-1.5 max-sm:px-3 max-sm:py-1">
+                    <Users className="h-4 w-4 max-sm:h-3.5 max-sm:w-3.5" /> {h.members_count} {t("membersLabel")}
                   </div>
                   {head ? (
-                    <span className="inline-flex items-center gap-1 text-[13.5px] font-medium text-gold-300 bg-gold-500/10 rounded-full px-3.5 py-1.5">
-                      <Star className="h-4 w-4 fill-gold-300" /> {highlightMatches(fullName(head), search)}
+                    <span className="inline-flex items-center gap-1 text-[13.5px] max-sm:text-[12px] font-medium max-sm:font-normal text-gold-300 bg-gold-500/10 rounded-full px-3.5 py-1.5 max-sm:px-3 max-sm:py-1">
+                      <Star className="h-4 w-4 max-sm:h-3.5 max-sm:w-3.5 fill-gold-300" /> {highlightMatches(fullName(head), search)}
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 text-[13.5px] font-medium text-amber-300 bg-amber-400/10 border border-amber-400/25 rounded-full px-3.5 py-1.5">
-                      <AlertCircle className="h-4 w-4" /> {t("noHeadAssigned")}
+                    <span className="inline-flex items-center gap-1 text-[13.5px] max-sm:text-[12px] font-medium max-sm:font-normal text-amber-300 bg-amber-400/10 border border-amber-400/25 rounded-full px-3.5 py-1.5 max-sm:px-3 max-sm:py-1">
+                      <AlertCircle className="h-4 w-4 max-sm:h-3.5 max-sm:w-3.5" /> {t("noHeadAssigned")}
                     </span>
                   )}
                   {h.contact_number && (
-                    <span className="text-[13.5px] text-white/50">{highlightMatches(h.contact_number, search)}</span>
+                    <span className="text-[13.5px] max-sm:text-[12px] text-white/50">{highlightMatches(h.contact_number, search)}</span>
                   )}
 
                   <div className="ml-auto flex items-center gap-1">
@@ -546,8 +559,8 @@ export default function HouseholdsView() {
                     ) : (
                       <div className="flex flex-wrap gap-2">
                         {h.members.map((m) => (
-                          <div key={m.id} className="flex items-center gap-2 rounded-full bg-white/[0.05] border border-white/10 pl-3 pr-1.5 py-1.5 text-sm">
-                            <span className="font-medium text-white">{highlightMatches(fullName(m), search)}</span>
+                          <div key={m.id} className="flex items-center gap-2 rounded-full bg-white/[0.05] border border-white/10 pl-3 pr-1.5 py-1.5 text-sm max-sm:text-[13px]">
+                            <span className="font-medium max-sm:font-normal text-white">{highlightMatches(fullName(m), search)}</span>
                             {m.role === "Staff" && (
                               <span className="rounded-full bg-gold-400/15 text-gold-300 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide">{t("staffBadge")}</span>
                             )}
@@ -573,14 +586,17 @@ export default function HouseholdsView() {
                       </div>
                     )}
 
-                    {pickerFor === h.id ? (
-                      <div className="rounded-2xl border border-dashed border-white/15 bg-white/[0.03] p-3 space-y-2">
+                    {pickerFor === h.id && (
+                      <Portal>
+                      <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 px-8 backdrop-blur-sm sm:px-4" onClick={() => { setPickerFor(null); setMemberSearch(""); }}>
+                      <div className="relative w-full max-w-md space-y-3 rounded-[24px] border border-white/10 bg-[#0A0E1A] p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+                        <h3 className="text-base font-semibold text-white">{t("addMemberLabel")}</h3>
                         <input
                           autoFocus
                           value={memberSearch}
                           onChange={(e) => setMemberSearch(e.target.value)}
                           placeholder={t("searchResidentPlaceholder")}
-                          className="w-full rounded-full border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20 focus:border-[#4FBEB0]/50 pr-[4.5rem]"
+                          className="w-full rounded-full border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:border-white/40 pr-[4.5rem]"
                         />
                         {memberSearch && (
                           <button
@@ -593,7 +609,7 @@ export default function HouseholdsView() {
                             {t("clearLabel")}
                           </button>
                         )}
-                        <div className="max-h-40 overflow-y-auto space-y-1">
+                        <div className="max-h-64 overflow-y-auto space-y-1">
                           {filteredUnassigned.length === 0 ? (
                             <p className="text-sm text-white/40 px-2 py-1">{t("noUnassignedResidents")}</p>
                           ) : (
@@ -625,17 +641,20 @@ export default function HouseholdsView() {
                           </button>
                         </div>
                       </div>
-                    ) : (
-                      <div className="flex items-center justify-between gap-3 sm:flex-wrap">
+                      </div>
+                      </Portal>
+                    )}
+                    {(
+                      <div className="flex items-center justify-between gap-3 max-sm:justify-end max-sm:gap-2 sm:flex-wrap">
                         <button
                           type="button"
                           onClick={() => setPickerFor(h.id)}
                           aria-label={t("addMemberLabel")}
                           title={t("addMemberLabel")}
-                          className="group inline-flex items-center gap-3 rounded-full border border-slate-300 bg-white py-1.5 pl-5 pr-1.5 text-[15px] font-semibold text-slate-900 shadow-md transition-all duration-500 ease-out hover:border-slate-400 hover:bg-slate-100 active:scale-95 max-sm:gap-0 max-sm:p-1.5"
+                          className="mono-phone group inline-flex items-center gap-3 rounded-full border border-slate-300 bg-white py-1.5 pl-5 pr-1.5 text-[15px] font-semibold text-slate-900 shadow-md transition-all duration-500 ease-out hover:border-slate-400 hover:bg-slate-100 active:scale-95 max-sm:h-10 max-sm:w-10 max-sm:justify-center max-sm:gap-0 max-sm:p-0 max-sm:!border-white max-sm:!bg-white max-sm:!shadow-none"
                         >
                           <span className="max-sm:hidden">{t("addMemberLabel")}</span>
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-900/10 transition-colors duration-500 ease-out group-hover:bg-slate-900/15">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-900/10 transition-colors duration-500 ease-out group-hover:bg-slate-900/15 max-sm:h-auto max-sm:w-auto max-sm:!bg-transparent">
                             <UserPlus className="h-[18px] w-[18px] text-slate-900" />
                           </span>
                         </button>
@@ -643,7 +662,7 @@ export default function HouseholdsView() {
                           <button
                             type="button"
                             onClick={(e) => { e.stopPropagation(); openEdit(h); }}
-                            className="btn-live-navy inline-flex items-center justify-center gap-1.5 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] px-4 py-2 text-sm font-semibold !text-white shadow-sm transition hover:border-[#274A77] active:scale-95 max-sm:h-10 max-sm:w-10 max-sm:p-0"
+                            className="btn-live-navy mono-phone inline-flex items-center justify-center gap-1.5 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] px-4 py-2 text-sm font-semibold !text-white shadow-sm transition hover:border-[#274A77] active:scale-95 max-sm:h-10 max-sm:w-10 max-sm:p-0"
                             title={t("editLabel")}
                             aria-label={t("editLabel")}
                           >
@@ -652,7 +671,7 @@ export default function HouseholdsView() {
                           <button
                             type="button"
                             onClick={(e) => { e.stopPropagation(); setDeleteRecord(h); }}
-                            className="inline-flex items-center justify-center gap-1.5 rounded-full border border-red-600 bg-red-600 px-4 py-2 text-sm font-semibold !text-white shadow-sm transition hover:border-red-700 hover:bg-red-700 active:scale-95 max-sm:h-10 max-sm:w-10 max-sm:p-0"
+                            className="mono-phone inline-flex items-center justify-center gap-1.5 rounded-full border border-red-600 bg-red-600 px-4 py-2 text-sm font-semibold !text-white shadow-sm transition hover:border-red-700 hover:bg-red-700 active:scale-95 max-sm:h-10 max-sm:w-10 max-sm:p-0"
                             title={t("deleteTitle")}
                             aria-label={t("deleteTitle")}
                           >
@@ -707,7 +726,7 @@ export default function HouseholdsView() {
                     value={addHeadSearch}
                     onChange={(e) => setAddHeadSearch(e.target.value)}
                     placeholder={t("hhSearchHeadPlaceholder")}
-                    className="h-[52px] w-full rounded-full border border-white/25 bg-white/10 pl-12 pr-5 text-base text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20 focus:border-[#4FBEB0]/50"
+                    className="h-[52px] w-full rounded-full border border-white/25 bg-white/10 pl-12 pr-5 text-base text-white placeholder:text-white/40 focus:outline-none focus:border-white/40"
                   />
                 </div>
                 <div className="max-h-60 overflow-y-auto rounded-2xl border border-white/10 bg-white/[0.03] p-1.5 space-y-1">
@@ -742,7 +761,7 @@ export default function HouseholdsView() {
                     onChange={(e) => setAddMemberSearch(e.target.value)}
                     placeholder={t("hhSearchMembersPlaceholder")}
                     disabled={addHeadId === null}
-                    className="h-[52px] w-full rounded-full border border-white/25 bg-white/10 pl-12 pr-5 text-base text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20 focus:border-[#4FBEB0]/50 disabled:opacity-50"
+                    className="h-[52px] w-full rounded-full border border-white/25 bg-white/10 pl-12 pr-5 text-base text-white placeholder:text-white/40 focus:outline-none focus:border-white/40 disabled:opacity-50"
                   />
                 </div>
                 <div className="max-h-60 overflow-y-auto rounded-2xl border border-white/10 bg-white/[0.03] p-1.5 space-y-1">
@@ -811,7 +830,7 @@ export default function HouseholdsView() {
                 value={editForm.contact_number}
                 onChange={(e) => setEditForm((p) => ({ ...p, contact_number: e.target.value }))}
                 placeholder={t("householdContactPlaceholder")}
-                className="w-full rounded-full border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20 focus:border-[#4FBEB0]/50"
+                className="w-full rounded-full border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:border-white/40"
               />
             </div>
           </FormSection>

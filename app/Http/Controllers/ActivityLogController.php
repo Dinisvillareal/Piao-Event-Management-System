@@ -49,7 +49,7 @@ class ActivityLogController extends Controller
                 ->filtered($this->filters($request))
                 ->orderBy('created_at', $this->direction($request))
                 ->orderBy('id', $this->direction($request))
-                ->paginate(20)
+                ->paginate(max(1, min(100, (int) $request->query('per_page', 20))))
                 ->through(fn ($log) => $this->localized($log))
         );
     }
@@ -190,6 +190,8 @@ class ActivityLogController extends Controller
             'filterSummary' => $data['filterSummary'],
             'officials' => $data['officials'],
             'printedOn' => $data['printedOn'],
+            'generatedAt' => $data['generatedAt'],
+            'generatedTime' => $data['generatedTime'],
         ])->setPaper('a4', count($keys) <= 5 ? 'portrait' : 'landscape');
 
         // Remember the last page that really holds a table row, so the repeated header is not stamped on a

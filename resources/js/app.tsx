@@ -129,7 +129,7 @@ export default function App() {
   // issue -- the splash simply keeps showing until it's done either way.
   // No saved session at load time = the login page is what will show, so use
   // the logo-less PIAOCONNECT wordmark splash there.
-  const MIN_SPLASH_MS = 6000; // the shine is done by ~6.5s; start fading just before it ends so there is no empty dark gap
+  const MIN_SPLASH_MS = 3700; // the shine is done by ~4s; start fading just before it ends so there is no empty dark gap
   // An account holding a staff-issued temporary password must choose its own first.
   const [forcedPwUser, setForcedPwUser] = useState<{ id: number; head: boolean } | null>(null);
   useEffect(() => {
@@ -152,7 +152,7 @@ export default function App() {
     // mirror shine across the logo and letters before it fades out.
     const remaining = Math.max(0, MIN_SPLASH_MS - (Date.now() - splashStartRef.current));
     const startFade = setTimeout(() => setSplashVisible(false), remaining);
-    const unmount = setTimeout(() => setSplashMounted(false), remaining + 700);
+    const unmount = setTimeout(() => setSplashMounted(false), remaining + 500);
     return () => {
       clearTimeout(startFade);
       clearTimeout(unmount);

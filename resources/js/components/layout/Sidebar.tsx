@@ -10,6 +10,8 @@ import {
 } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
+import { SidebarProfileCard, SidebarLogoutButton, OPEN_ACCOUNT_EVENT } from "./PhoneChrome";
+import useMyPhoto from "../../hooks/useMyPhoto";
 
 interface SidebarProps {
   active: string;
@@ -39,6 +41,7 @@ interface SidebarProps {
 
 export default function Sidebar({ active, setActive, mobileOpen = false, onCloseMobile, userName, userRole, badges }: SidebarProps) {
   const { t } = useLanguage();
+  const photo = useMyPhoto();
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -98,20 +101,30 @@ export default function Sidebar({ active, setActive, mobileOpen = false, onClose
   return (
     <>
       {mobileOpen && (
-        <div className="fixed inset-0 bg-black/55 z-30 xl:hidden" />
+        <div className="fixed inset-0 bg-black/55 z-[96] xl:hidden" onClick={onCloseMobile} aria-hidden="true" />
       )}
 
       <aside
-        className={`w-[300px] sm:w-[320px] xl:w-[300px] 2xl:w-[340px] max-w-[88vw] flex-col transition-transform duration-300 ease-out overscroll-contain bg-[#0A0E1A] h-[100dvh] fixed xl:sticky top-0 z-40 flex overflow-hidden ${
+        className={`phone-aside w-[300px] sm:w-[320px] xl:w-[300px] 2xl:w-[340px] max-w-[88vw] max-sm:w-[89vw] max-sm:max-w-[89vw] flex-col transition-transform duration-300 ease-out overscroll-contain bg-[#0A0E1A] h-[100dvh] fixed xl:sticky top-0 z-[97] xl:z-40 flex overflow-hidden ${
           mobileOpen ? "translate-x-0" : "-translate-x-full xl:translate-x-0"
         }`}
       >
-        <button onClick={onCloseMobile} className="xl:hidden absolute top-3 right-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full text-white/50 hover:bg-white/10 hover:text-white">
+        <button onClick={onCloseMobile} className="xl:hidden max-sm:hidden absolute top-3 right-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full text-white/50 hover:bg-white/10 hover:text-white">
           <XIcon size={20} />
         </button>
 
+        {/* Phones: your profile card heads the drawer (Facebook style); tapping it opens the account screen. */}
+        <div className="shrink-0 px-3 pb-1 pt-4 sm:hidden">
+          <SidebarProfileCard
+            name={userName ?? ""}
+            role={t("memberRole")}
+            photo={photo}
+            onOpen={() => { onCloseMobile?.(); window.dispatchEvent(new Event(OPEN_ACCOUNT_EVENT)); }}
+          />
+        </div>
+
         {/* Sidebar Header -- same block as the staff Sidebar's own. */}
-        <div className="border-b border-white/10 px-4 h-[73px] box-border shrink-0 flex items-center gap-3">
+        <div className="max-sm:hidden border-b border-white/10 px-4 h-[73px] box-border shrink-0 flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 border border-white/15 shrink-0 overflow-hidden">
             <img
               src="/logo-removebg-preview.png"
@@ -127,8 +140,8 @@ export default function Sidebar({ active, setActive, mobileOpen = false, onClose
         </div>
 
         {/* Navigation Menu */}
-        <div className="flex-1 px-3 py-5 overflow-y-auto smooth-scroll">
-          <p className="mb-3 px-3 text-[11px] font-bold uppercase tracking-[0.12em] text-white/35">
+        <div className="phone-nav flex-1 px-3 py-5 overflow-y-auto smooth-scroll">
+          <p className="nav-heading mb-3 px-3 text-[11px] font-bold uppercase tracking-[0.12em] text-white/35">
             {t("memberArea")}
           </p>
           <div className="space-y-1.5">
@@ -154,8 +167,10 @@ export default function Sidebar({ active, setActive, mobileOpen = false, onClose
               );
             })}
           </div>
-        </div>
 
+          {/* Phones: at the very end of the menu, like Facebook's Log Out. It scrolls with the menu, it is not pinned. */}
+          <SidebarLogoutButton onClick={() => setShowLogoutConfirm(true)} />
+        </div>
       </aside>
 
       {/* Same dark "are you sure" confirm used by the staff Sidebar's own
@@ -169,7 +184,7 @@ export default function Sidebar({ active, setActive, mobileOpen = false, onClose
             <p className="text-[15px] text-white/55 mb-5">{t("confirmLogoutMessage")}</p>
             <div className="flex justify-center gap-4">
               <button onClick={() => setShowLogoutConfirm(false)} disabled={loggingOut} className="px-5 py-2.5 rounded-full border border-white/15 text-white/70 hover:bg-white/5 transition disabled:opacity-60">{t("cancel")}</button>
-              <button onClick={handleLogout} disabled={loggingOut} className="px-5 py-2.5 rounded-full bg-gradient-to-r from-gold-400 to-[#4FBEB0] text-[#08130F] font-bold hover:opacity-90 transition disabled:opacity-60">{t("yesLogoutButton")}</button>
+              <button onClick={handleLogout} disabled={loggingOut} className="px-5 py-2.5 rounded-full btn-live-navy border border-[#1E3A5F] !text-white font-bold hover:opacity-90 transition disabled:opacity-60">{t("yesLogoutButton")}</button>
             </div>
           </div>
         </div>

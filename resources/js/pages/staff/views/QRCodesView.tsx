@@ -4,7 +4,7 @@ import FormDrawer, { FormSection } from "../../../components/ui/FormDrawer";
 import useFilterSwitching from "../../../hooks/useFilterSwitching";
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { Users, Plus, Pencil, Trash2, Search, CheckCircle, AlertCircle, AlertTriangle, Layers, ChevronRight, ChevronDown, X, Save } from "lucide-react";
+import { LayoutGrid, List as ListIcon, CalendarDays, Users, Plus, Pencil, Trash2, Search, CheckCircle, AlertCircle, AlertTriangle, Layers, ChevronRight, ChevronDown, X, Save } from "lucide-react";
 import FormSelect from "../../../components/ui/FormSelect";
 import AnchoredMenu from "../../../components/ui/AnchoredMenu";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog";
@@ -13,6 +13,9 @@ import { useLanguage } from "../../../i18n/LanguageContext";
 import { tc } from "../../../lib/contentTranslations";
 import ArchiveReasonDialog from "../../../components/ui/ArchiveReasonDialog";
 import PagerSkeleton from "../../../components/ui/PagerSkeleton";
+import { useCappedLoading } from "../../../hooks/useCappedLoading";
+import { MailSearchSheet } from "../../../components/ui/MailUI";
+import { OPEN_PAGE_SEARCH_EVENT } from "../../../components/layout/PhoneChrome";
 
 
 export interface Membership {
@@ -221,7 +224,7 @@ function EligibilityPreview({ form, membershipId, ageBrackets, civilStatuses, cu
 // template -- so this screen reads as part of the same product instead of
 // an older, differently-themed page bolted on.
 export default function QRCodesView({ highlightText }: QRCodesViewProps) {
-  const { t, language } = useLanguage();
+  const { t, language, locale } = useLanguage();
   const itemsPerPage = 6;
   const [memberships, setMemberships] = useState<any[]>([]);
   const [allResidents, setAllResidents] = useState<any[]>([]);
@@ -243,7 +246,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
     pageSwitchTimer.current = setTimeout(() => setPageSwitching(false), 0);
   };
   useEffect(() => () => { if (pageSwitchTimer.current) clearTimeout(pageSwitchTimer.current); }, []);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useCappedLoading(true);
   const [selectedMembership, setSelectedMembership] = useState<any>(null);
   // Eligibility is only enforced when a resident is first assigned to a
   // gated membership -- nothing re-checks it afterward, so residents can
@@ -252,6 +255,13 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
   const [eligibilityCheck, setEligibilityCheck] = useState<{ membershipId: number; membershipName: string; ineligible: any[] } | null>(null);
   const [checkingEligibilityId, setCheckingEligibilityId] = useState<number | null>(null);
   const [showModal, setShowModal] = useState(false);
+  // "View events" modal: every event launched for one group (loaded when it opens).
+  const [eventsGroup, setEventsGroup] = useState<any>(null);
+  const [groupEvents, setGroupEvents] = useState<any[]>([]);
+  const [groupEventsLoading, setGroupEventsLoading] = useState(false);
+  const [groupEventsFailed, setGroupEventsFailed] = useState(false);
+  const [groupEventsPage, setGroupEventsPage] = useState(1);
+  const [groupEventsMeta, setGroupEventsMeta] = useState({ total: 0, last_page: 1 });
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [editingMembership, setEditingMembership] = useState<any>(null);
@@ -331,7 +341,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
 
   // Prevent body scroll when modal is open
   useEffect(() => {
-    if (showModal || showAddModal || showEditModal || showDeleteConfirm || showDeleteFailed || showDeleteSuccess || showUpdateSuccess || showAddSuccess || genericError) {
+    if (showModal || eventsGroup || showAddModal || showEditModal || showDeleteConfirm || showDeleteFailed || showDeleteSuccess || showUpdateSuccess || showAddSuccess || genericError) {
       document.body.style.overflow = 'hidden';
     } else {
       document.body.style.overflow = 'unset';
@@ -339,7 +349,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
     return () => {
       document.body.style.overflow = 'unset';
     };
-  }, [showModal, showAddModal, showEditModal, showDeleteConfirm, showDeleteFailed, showAddSuccess, showDeleteSuccess, showUpdateSuccess, genericError]);
+  }, [showModal, eventsGroup, showAddModal, showEditModal, showDeleteConfirm, showDeleteFailed, showAddSuccess, showDeleteSuccess, showUpdateSuccess, genericError]);
 
   // Search and paging are done by the server (MembershipController::index, paged=1).
   const [membershipMeta, setMembershipMeta] = useState({ total: 0, last_page: 1 });
@@ -656,7 +666,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
   // becomes visible again -- instead of only updating on this tab's own
   // actions. A modal open pauses the poll so it never yanks a card out
   // from under an in-progress edit.
-  const anyModalOpen = showModal || showAddModal || showEditModal || showDeleteConfirm;
+  const anyModalOpen = showModal || !!eventsGroup || showAddModal || showEditModal || showDeleteConfirm;
   const anyModalOpenRef = useRef(anyModalOpen);
   anyModalOpenRef.current = anyModalOpen;
 
@@ -740,6 +750,44 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
     setShowModal(false);
     setSelectedMembership(null);
   };
+
+  const openEventsModal = (membership: any) => {
+    setGroupEvents([]);
+    setGroupEventsMeta({ total: 0, last_page: 1 });
+    setGroupEventsFailed(false);
+    setGroupEventsPage(1);
+    setEventsGroup(membership);
+  };
+
+  const closeEventsModal = () => {
+    setEventsGroup(null);
+    setGroupEvents([]);
+  };
+
+  // One page of the open group's events from the server; runs on open and on every page change.
+  useEffect(() => {
+    if (!eventsGroup) return;
+    let cancelled = false;
+    setGroupEventsLoading(true);
+    setGroupEventsFailed(false);
+    fetch(`/memberships/${eventsGroup.id}/events?page=${groupEventsPage}&per_page=5`, { headers: { Accept: "application/json" } })
+      .then((res) => {
+        if (!res.ok) throw new Error(String(res.status));
+        return res.json();
+      })
+      .then((body) => {
+        if (cancelled) return;
+        setGroupEvents(Array.isArray(body?.data) ? body.data : []);
+        setGroupEventsMeta({ total: body?.meta?.total ?? 0, last_page: Math.max(1, body?.meta?.last_page ?? 1) });
+      })
+      .catch((e) => {
+        if (cancelled) return;
+        console.error("group events load:", e);
+        setGroupEventsFailed(true);
+      })
+      .finally(() => { if (!cancelled) setGroupEventsLoading(false); });
+    return () => { cancelled = true; };
+  }, [eventsGroup, groupEventsPage]);
 
   const closeAddModal = () => {
     setShowAddModal(false);
@@ -856,14 +904,30 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
     return () => document.removeEventListener('keydown', handleEsc);
   }, [showModal, showAddModal, showEditModal, showDeleteConfirm, showDeleteFailed, showAddSuccess, showDeleteSuccess, showUpdateSuccess, genericError, showCancelConfirm]);
 
+  // Phones: the header search icon opens a full-screen search (same sheet as Notifications and Reports).
+  const [phoneSearchOpen, setPhoneSearchOpen] = useState(false);
+  // Phones: boxes (cards) or rows, like the Drive app's grid / list switch. Remembered per phone.
+  const [rowView, setRowView] = useState<boolean>(() => {
+    try { return window.localStorage.getItem("piao-memberships-view") === "row"; } catch { return false; }
+  });
+  const pickView = (row: boolean) => {
+    setRowView(row);
+    try { window.localStorage.setItem("piao-memberships-view", row ? "row" : "box"); } catch { /* ignore */ }
+  };
+  useEffect(() => {
+    const open = () => setPhoneSearchOpen(true);
+    window.addEventListener(OPEN_PAGE_SEARCH_EVENT, open);
+    return () => window.removeEventListener(OPEN_PAGE_SEARCH_EVENT, open);
+  }, []);
+
   return (
     <div className="space-y-6">
       {/* Full-bleed dark navy wrapper -- matches the Dashboard/Residents/
           Households background and palette. Modals further down stay in
           the original light theme, same scoping used on those pages. */}
-      <div className="-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas p-4 sm:p-8">
+      <div className="-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas tight-top p-4 max-sm:px-6 sm:p-8">
       <div className="space-y-6">
-      <div className="dash-card flex flex-col justify-between gap-4 rounded-[32px] p-5 sm:flex-row sm:items-center sm:p-6">
+      <div className="dash-card flex flex-col justify-between gap-4 rounded-[32px] p-5 max-sm:hidden sm:flex-row sm:items-center sm:p-6">
         <div>
           <h1
             className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl page-title-gradient"
@@ -885,7 +949,19 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
         </button>
       </div>
 
-      <div className="dash-card rounded-[32px] p-4 sm:p-6">
+      {/* Phones: the add button floats (the title card is gone) and search lives in the header icon. */}
+      <button
+        type="button"
+        onClick={() => setShowAddModal(true)}
+        disabled={loading || pageSwitching}
+        aria-label={t("newMembershipGroupButton")}
+        className="fab-phone btn-live-navy sm:hidden"
+      >
+        <Plus className="h-6 w-6 shrink-0 text-white" />
+        <span className="fab-label">{t("fabNew")}</span>
+      </button>
+
+      <div className="dash-card rounded-[32px] p-4 max-sm:hidden sm:p-6">
         <div className="relative" data-phone-filterbar>
           <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40 max-sm:h-5 max-sm:w-5 max-sm:text-white/50" />
           <input
@@ -910,8 +986,35 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
       </div>
 
       <span ref={listTopRef} className="block h-0 w-0 !m-0 scroll-mt-24" />
+      {/* Phones: box / row switch (two icon buttons, the selected one filled). */}
+      <div className="res-nogap flex items-center justify-between gap-3 pb-4 sm:hidden">
+        <p className="text-[15px] text-white/85">{t("membershipGroupsTitle")}</p>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => pickView(true)}
+            aria-label="Row view"
+            aria-pressed={rowView}
+            className={`flex h-10 w-12 items-center justify-center rounded-full transition ${rowView ? "bg-[#3B5B8F] text-white" : "bg-white/10 text-white/75"}`}
+          >
+            <ListIcon className="h-5 w-5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => pickView(false)}
+            aria-label="Box view"
+            aria-pressed={!rowView}
+            className={`flex h-10 w-12 items-center justify-center rounded-full transition ${!rowView ? "bg-[#3B5B8F] text-white" : "bg-white/10 text-white/75"}`}
+          >
+            <LayoutGrid className="h-5 w-5" />
+          </button>
+        </div>
+      </div>
+      {searchQuery.trim() !== "" && (
+        <p className="px-1 text-[11px] text-white/50 sm:hidden">{t("fltResults").replace("{n}", String(membershipMeta.total))}</p>
+      )}
       {loading || pageSwitching ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+        <div className="res-nogap grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
           {Array.from({ length: 6 }).map((_, i) => (
             <div key={i} className="dash-card rounded-[28px] p-5">
               <div className="flex items-start justify-between gap-3">
@@ -925,11 +1028,11 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
           ))}
         </div>
       ) : filteredMemberships.length === 0 ? (
-        <div className="dash-card rounded-[32px] p-10 text-center text-sm text-white/50">
+        <div className="res-nogap dash-card rounded-[32px] p-10 text-center text-sm text-white/50">
           {t("noMembershipsFoundAdmin")}
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="res-nogap space-y-4">
           {totalPages > 1 && ((pageSwitching) ? <PagerSkeleton className="justify-end" /> : (
             <div className="flex items-center justify-end gap-2">
               <button
@@ -958,7 +1061,43 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
               </button>
             </div>
           ))}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+          {/* Phones, row view: one slim line per group. */}
+          {rowView && (
+            <ul className="space-y-3 sm:hidden">
+              {paginatedMemberships.map((m) => (
+                <li key={m.id} className="dash-card flex items-center gap-3 rounded-[24px] px-4 py-3">
+                  <button type="button" onClick={() => handleViewMembers(m)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#2E8E82] text-white">
+                      <Layers className="h-[18px] w-[18px]" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[14px] font-semibold text-white">{highlightText(tc(m.name, language as any), searchQuery)}</span>
+                      <span className="block truncate text-[12px] text-white/50">{getResidentsByMembership(m.name).length} {t("membersBadgeSuffix")}</span>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openEventsModal(m)}
+                    aria-label={t("viewEventsLabel")}
+                    title={t("viewEventsLabel")}
+                    className="dash-tile inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white/70"
+                  >
+                    <CalendarDays className="h-[18px] w-[18px]" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(m)}
+                    aria-label={t("editMembershipTitle")}
+                    title={t("editMembershipTitle")}
+                    className="dash-tile inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white/70"
+                  >
+                    <Pencil className="h-[18px] w-[18px]" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 ${rowView ? "max-sm:hidden" : ""}`}>
             {paginatedMemberships.map((m) => {
               const residentCount = getResidentsByMembership(m.name).length;
               const hasEligibility = !!((m.eligible_age_brackets?.length > 0) || m.eligible_civil_status?.label || m.eligible_current_status?.label || m.eligible_gender);
@@ -973,10 +1112,10 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
                       <Layers className="h-5 w-5" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <h2 className="text-base font-bold leading-snug text-white break-words">
+                      <h2 className="text-base font-bold leading-snug text-white break-words max-sm:text-[14px] max-sm:font-semibold">
                         {highlightText(tc(m.name, language as any), searchQuery)}
                       </h2>
-                      <p className="mt-0.5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#2E8E82]">
+                      <p className="mt-0.5 inline-flex items-center gap-1.5 text-xs font-semibold max-sm:font-normal text-[#2E8E82] max-sm:text-white">
                         <Users className="h-3.5 w-3.5" />
                         {residentCount} {t("membersBadgeSuffix")}
                       </p>
@@ -991,7 +1130,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
                     </button>
                   </div>
 
-                  <p className="mt-4 text-sm leading-relaxed text-white/55 break-words line-clamp-3">
+                  <p className="mt-4 text-sm max-sm:text-[12px] leading-relaxed text-white/55 break-words line-clamp-3">
                     {highlightText(tc(m.description || t("noDescription"), language as any), searchQuery)}
                   </p>
 
@@ -1001,13 +1140,21 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
                     </p>
                   )}
 
-                  <div className="mt-auto flex items-center justify-between gap-2 pt-5">
+                  <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-5">
+                    <div className="flex flex-wrap items-center gap-2">
                     <button
                       onClick={() => handleViewMembers(m)}
-                      className="dash-tile inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-white/85 transition hover:text-white"
+                      className="dash-tile inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm max-sm:text-[12.5px] font-semibold max-sm:font-normal text-white/85 transition hover:text-white"
                     >
-                      {t("viewRosterLabel")} <ChevronRight className="h-4 w-4 text-[#2E8E82]" />
+                      {t("viewRosterLabel")} <ChevronRight className="h-4 w-4 text-[#2E8E82] max-sm:text-current" />
                     </button>
+                    <button
+                      onClick={() => openEventsModal(m)}
+                      className="dash-tile inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm max-sm:text-[12.5px] font-semibold max-sm:font-normal text-white/85 transition hover:text-white"
+                    >
+                      {t("viewEventsLabel")} <ChevronRight className="h-4 w-4 text-[#2E8E82] max-sm:text-current" />
+                    </button>
+                    </div>
                     {hasEligibility && (
                       <button
                         onClick={() => checkEligibility(m)}
@@ -1026,6 +1173,22 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
       )}
       </div>
       </div>
+
+      {/* Phones: full-screen search, opened by the header search icon. */}
+      <MailSearchSheet
+        open={phoneSearchOpen}
+        onClose={() => setPhoneSearchOpen(false)}
+        value={searchQuery}
+        onChange={setSearchQuery}
+        placeholder={t("searchMembershipsAdminPlaceholder")}
+        recentKey="staff-memberships"
+        extra={<span className="text-sm font-semibold text-white/70">{t("fltResults").replace("{n}", String(membershipMeta.total))}</span>}
+        footer={(
+          <button type="button" onClick={() => setPhoneSearchOpen(false)} className="flex h-12 w-full items-center justify-center rounded-full bg-[#2E8E82] text-base font-semibold !text-white active:brightness-95">
+            {t("fltResults").replace("{n}", String(membershipMeta.total))}
+          </button>
+        )}
+      />
 
       {/* View Roster Modal */}
       {showModal && selectedMembership && createPortal(
@@ -1072,7 +1235,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
                       className="dash-tile flex items-center justify-between rounded-2xl p-3 sm:p-4"
                     >
                       <div className="flex items-center gap-3 sm:gap-4">
-                        <div className="w-10 h-10 sm:w-12 sm:h-12 shrink-0 rounded-full bg-[#4FBEB0]/10 border border-[#4FBEB0]/20 flex items-center justify-center text-[#4FBEB0] font-bold text-sm sm:text-base">
+                        <div className="w-10 h-10 sm:w-12 sm:h-12 shrink-0 rounded-full bg-[#4FBEB0]/10 border border-[#4FBEB0]/20 flex items-center justify-center text-[#4FBEB0] max-sm:bg-white/10 max-sm:border-white/20 max-sm:text-white font-bold text-sm sm:text-base">
                           {resident.first_name?.charAt(0)}{resident.last_name?.charAt(0)}
                         </div>
                         <div>
@@ -1091,7 +1254,117 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
             </div>
 
             <div className="bg-[#0A0E1A] px-5 sm:px-7 py-5 flex justify-end">
-              <button onClick={closeModal} className="bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white px-6 py-2.5 rounded-full text-sm font-bold shadow-sm transition hover:brightness-125 active:scale-95">
+              <button onClick={closeModal} className="flat-blue-phone bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white px-6 py-2.5 rounded-full text-sm font-bold shadow-sm transition hover:brightness-125 active:scale-95">
+                {t("closeLabel")}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* View Events Modal */}
+      {eventsGroup && createPortal(
+        <div
+          className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 sm:p-0"
+          style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}
+          onClick={(e) => { if (e.target === e.currentTarget) closeEventsModal(); }}
+          role="dialog"
+          aria-modal="true"
+          aria-label={t("groupEventsLabel")}
+        >
+          <div className="bg-[#0A0E1A] border border-white/10 rounded-[32px] w-full max-w-2xl max-h-[85vh] overflow-hidden shadow-2xl relative mx-4 sm:mx-auto">
+            <div className="bg-[#0A0E1A] px-5 sm:px-7 pt-6 pb-5 flex items-start gap-4">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#2E8E82] text-white shadow-sm">
+                <CalendarDays className="h-5 w-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h2 className="font-display text-xl sm:text-2xl font-extrabold tracking-tight text-white">{tc(eventsGroup.name, language as any)}</h2>
+                <p className="text-xs sm:text-sm text-white/50 mt-1">{t("groupEventsLabel")}</p>
+              </div>
+              <button onClick={closeEventsModal} aria-label={t("closeLabel")} className="dash-tile flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white/60 hover:text-white"><X size={20} /></button>
+            </div>
+
+            <div className="px-5 pb-5 sm:px-7 overflow-y-auto max-h-[55vh]">
+              {!groupEventsLoading && !groupEventsFailed && (
+                <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-[#4FBEB0]/10 px-3.5 py-1.5">
+                  <CalendarDays className="h-4 w-4 text-[#2E8E82]" />
+                  <span className="text-sm font-semibold text-[#2E8E82]">{groupEventsMeta.total} {t("eventsLaunchedSuffix")}</span>
+                </div>
+              )}
+
+              {groupEventsLoading ? (
+                <div className="space-y-2">
+                  {[0, 1, 2].map((i) => <Skeleton key={i} className="h-16 w-full rounded-2xl" />)}
+                </div>
+              ) : groupEventsFailed ? (
+                <div className="text-center py-8 sm:py-12">
+                  <AlertCircle className="h-12 w-12 mx-auto text-white/40 opacity-60" />
+                  <p className="mt-2 text-white/50 text-sm sm:text-base">{t("groupEventsLoadFailed")}</p>
+                </div>
+              ) : groupEvents.length === 0 ? (
+                <div className="text-center py-8 sm:py-12">
+                  <CalendarDays className="h-12 w-12 mx-auto text-white/40 opacity-50" />
+                  <p className="mt-2 text-white/50 text-sm sm:text-base">{t("groupNoEventsLabel")}</p>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {groupEvents.map((ev: any) => {
+                    const start = ev.event_start ? new Date(ev.event_start) : null;
+                    return (
+                      <div key={ev.id} className="dash-tile flex items-center justify-between gap-3 rounded-2xl p-3 sm:p-4">
+                        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+                          <div className="flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 flex-col items-center justify-center rounded-xl border border-[#4FBEB0]/20 bg-[#4FBEB0]/10 text-[#4FBEB0] max-sm:border-white/20 max-sm:bg-white/10 max-sm:text-white">
+                            <span className="text-[10px] font-bold uppercase leading-none">{start ? start.toLocaleDateString(locale, { month: "short" }) : ""}</span>
+                            <span className="text-sm sm:text-base font-extrabold leading-tight">{start ? start.getDate() : ""}</span>
+                          </div>
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold text-white text-sm sm:text-base" title={ev.name}>{ev.name}</p>
+                            <p className="truncate text-xs text-white/40">
+                              {[start ? start.toLocaleDateString(locale, { year: "numeric", month: "long", day: "numeric" }) : "", ev.location].filter(Boolean).join(" • ")}
+                            </p>
+                          </div>
+                        </div>
+                        <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${ev.status === "ended" ? "bg-white/10 text-white/50" : ev.status === "ongoing" ? "bg-[#4FBEB0]/15 text-[#7DD8CB]" : "bg-gold-400/15 text-gold-300"}`}>
+                          {ev.status === "ended" ? t("groupEventEndedBadge") : ev.status === "ongoing" ? t("ongoingBadge") : t("upcomingBadge")}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div className="bg-[#0A0E1A] px-5 sm:px-7 py-5 flex items-center justify-between gap-3">
+              {groupEventsMeta.last_page > 1 ? (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setGroupEventsPage((p) => Math.max(1, p - 1))}
+                    disabled={groupEventsPage === 1 || groupEventsLoading}
+                    aria-label={t("previousPageLabel")}
+                    className="h-9 w-9 rounded-full border border-white/10 bg-white/[0.04] text-white/70 text-sm font-medium transition hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed active:scale-95"
+                  >
+                    &larr;
+                  </button>
+                  <span
+                    title={`${t("pageOfLabel")} ${groupEventsPage} ${t("ofPagesLabel")} ${groupEventsMeta.last_page}`}
+                    className="h-9 w-9 rounded-full bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm flex items-center justify-center text-sm font-bold"
+                  >
+                    {groupEventsPage}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setGroupEventsPage((p) => Math.min(groupEventsMeta.last_page, p + 1))}
+                    disabled={groupEventsPage >= groupEventsMeta.last_page || groupEventsLoading}
+                    aria-label={t("nextPageLabel")}
+                    className="h-9 w-9 rounded-full border border-white/10 bg-white/[0.04] text-white/70 text-sm font-medium transition hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed active:scale-95"
+                  >
+                    &rarr;
+                  </button>
+                </div>
+              ) : <span />}
+              <button onClick={closeEventsModal} className="flat-blue-phone bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white px-6 py-2.5 rounded-full text-sm font-bold shadow-sm transition hover:brightness-125 active:scale-95">
                 {t("closeLabel")}
               </button>
             </div>

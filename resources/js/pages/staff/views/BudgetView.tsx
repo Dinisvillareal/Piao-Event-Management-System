@@ -1,15 +1,16 @@
 import KpiCard from "../../../components/ui/KpiCard";
 import { highlightMatches } from "../../../lib/highlight";
 import React, { useEffect, useRef, useState } from "react";
-import { Lock, Banknote, PiggyBank, AlertTriangle, ChevronRight, ChevronDown, TrendingUp, Wallet, LayoutList, Clock, CalendarClock, Archive } from "lucide-react";
+import { Lock, Banknote, PiggyBank, AlertTriangle, ChevronRight, Wallet, LayoutList, Clock, CalendarClock, Archive } from "lucide-react";
 import api, { apiErrorMessage } from "../../../lib/api";
 import Skeleton from "../../../components/ui/Skeleton";
 import DatePicker from "../../../components/ui/DatePicker";
 import FormDrawer from "../../../components/ui/FormDrawer";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog";
+import PhonePageSearch from "../../../components/ui/PhonePageSearch";
 import FilterBar, { type ExtraChip } from "../../../components/ui/FilterBar";
 import QuickTabs from "../../../components/ui/QuickTabs";
-import SpeedDial from "../../../components/ui/SpeedDial";
+import { MailBottomNav } from "../../../components/ui/MailUI";
 import SimplePager from "../../../components/ui/SimplePager";
 import { useLanguage } from "../../../i18n/LanguageContext";
 
@@ -19,6 +20,7 @@ import { ChartCard } from "./reports/ReportCharts";
 import { LineChart, CHART_COLORS } from "../../../components/ui/Charts";
 
 import { tc } from "../../../lib/contentTranslations";
+import { useCappedLoading } from "../../../hooks/useCappedLoading";
 /**
  * UC-8: Record Event Budget and Expenses. A portfolio-wide KPI strip (total
  * approved, total spent, remaining, events over budget) sits on top of the
@@ -32,7 +34,6 @@ const EVENTS_PAGE_SIZE = 9;
 export default function BudgetView({ allEvents = [] }: { allEvents?: EventOption[] }) {
   const { t, locale, language } = useLanguage();
   const [search, setSearch] = useState("");
-  const [trendOpen, setTrendOpen] = useState(false); // phones: the spending chart starts collapsed
   // Left list: which time bucket to show. "all" keeps every bucket on screen, in sections.
   const [timeTab, setTimeTab] = useState<"all" | "ongoing" | "upcoming" | "past">("all");
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
@@ -117,7 +118,7 @@ export default function BudgetView({ allEvents = [] }: { allEvents?: EventOption
   const [pageNo, setPageNo] = useState(1);
   const [meta, setMeta] = useState({ total: 0, last_page: 1 });
   const [counts, setCounts] = useState({ status: { all: 0, ongoing: 0, upcoming: 0, past: 0 }, budget: { all: 0, near: 0, over: 0 } });
-  const [pageLoading, setPageLoading] = useState(true);
+  const [pageLoading, setPageLoading] = useCappedLoading(true);
   // True once the first count has arrived. Until then the tabs show no number at all (never a fake 0),
   // and after that they keep the last real numbers while a new tab / search is loading.
   const [countsReady, setCountsReady] = useState(false);
@@ -138,7 +139,7 @@ export default function BudgetView({ allEvents = [] }: { allEvents?: EventOption
           date: selectedDate || undefined,
           sort: sortKey,
           page: pageNo,
-          per_page: EVENTS_PAGE_SIZE,
+          per_page: typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches ? 100 : EVENTS_PAGE_SIZE,
         },
       });
       if (seq !== pageSeq.current) return;
@@ -221,8 +222,19 @@ export default function BudgetView({ allEvents = [] }: { allEvents?: EventOption
         Expense modal is darkened along with the page, matching the
         Households/Inventory Edit modal treatment. */}
     <div className="-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas p-4 sm:p-8">
+    {/* Phones: All / Ongoing / Upcoming / Past as a tab row at the top (like Events and Reports). */}
+    <MailBottomNav
+      ariaLabel="Budget"
+      value={timeTab}
+      items={([
+        { key: "all", label: t("budgetFilterAll"), icon: LayoutList, count: countsReady ? counts.status.all : 0, tone: "quiet" },
+        { key: "ongoing", label: t("timeTabOngoing"), icon: Clock, count: countsReady ? counts.status.ongoing : 0, tone: "quiet" },
+        { key: "upcoming", label: t("timeTabUpcoming"), icon: CalendarClock, count: countsReady ? counts.status.upcoming : 0, tone: "quiet" },
+        { key: "past", label: t("timeTabPast"), icon: Archive, count: countsReady ? counts.status.past : 0, tone: "quiet" },
+      ] as const).map((o) => ({ ...o, onSelect: () => setTimeTab(o.key) }))}
+    />
     <div className="space-y-6 max-sm:flex max-sm:flex-col">
-      <div className="dash-card flex flex-col justify-between gap-4 rounded-[32px] p-5 sm:flex-row sm:items-center sm:p-6 max-sm:order-[-3]">
+      <div className="dash-card flex flex-col justify-between gap-4 rounded-[32px] p-5 sm:flex-row sm:items-center sm:p-6 max-sm:order-[-3] max-sm:hidden">
         <div>
           <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl page-title-gradient page-title-fit">{t("budget")}</h1>
           <p className="mt-1.5 text-sm text-white/50 max-w-xl">{t("budgetSubtitle")}</p>
@@ -244,22 +256,20 @@ export default function BudgetView({ allEvents = [] }: { allEvents?: EventOption
           fetchPortfolio above), not just the one currently selected. */}
       {/* Phones: title, then search + filters, then ONE compact summary card (2x2 figures) and a collapsible spending chart, then the list. */}
       <div className="sm:space-y-6 max-sm:flex max-sm:flex-col max-sm:gap-3 max-sm:order-[-1]">
-      <div className="dash-card rounded-[28px] p-4 sm:hidden">
-        <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+      <div className="sm:hidden">
+        <div className="kpi-strip grid grid-cols-2 gap-3">
           {([
             { label: t("totalApprovedBudgetStatLabel"), value: Number(portfolioSummary.total_approved_budget || 0), money: true, icon: Wallet, tone: "" },
             { label: t("totalSpentStatLabel"), value: Number(portfolioSummary.total_expenses || 0), money: true, icon: Banknote, tone: "" },
             { label: t("remainingBudgetStatLabel"), value: Number(portfolioSummary.total_remaining || 0), money: true, icon: PiggyBank, tone: "text-[#2E8E82]" },
             { label: t("eventsOverBudgetStatLabel"), value: Number(portfolioSummary.events_over_budget || 0), money: false, icon: AlertTriangle, tone: Number(portfolioSummary.events_over_budget || 0) > 0 ? "text-red-500" : "" },
           ]).map((c, i) => (
-            <div key={i} className={`min-w-0 ${i % 2 === 1 ? "border-l border-white/10 pl-4" : ""} ${i > 1 ? "border-t border-white/10 pt-4" : ""}`}>
-              <div className="flex items-center gap-1.5 text-white/50">
-                <c.icon className="h-3.5 w-3.5 shrink-0 text-[#2E8E82]" />
-                <span className="truncate text-[11px] font-bold uppercase tracking-wide">{c.label}</span>
-              </div>
+            <div key={i} className="dash-card min-w-0 rounded-[22px] p-4 text-white">
+              <c.icon className="h-5 w-5 text-white" />
               {initialLoading ? <Skeleton className="mt-2 h-6 w-24" /> : (
-                <p className={`mt-1.5 truncate font-display text-xl font-extrabold tabular-nums ${c.tone || "text-white"}`}>{c.money ? money(c.value) : c.value}</p>
+                <h2 className={`mt-2 whitespace-nowrap text-xl font-black tabular-nums ${c.tone || "text-white"}`}>{c.money ? money(c.value) : c.value}</h2>
               )}
+              <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-white/70">{c.label}</p>
             </div>
           ))}
         </div>
@@ -284,16 +294,7 @@ export default function BudgetView({ allEvents = [] }: { allEvents?: EventOption
       {/* One graphic: spending over time (curve with a hover tooltip). */}
       {portfolio && (
         <>
-        <button
-          type="button"
-          onClick={() => setTrendOpen((v) => !v)}
-          aria-expanded={trendOpen}
-          className="dash-card flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left sm:hidden"
-        >
-          <span className="flex items-center gap-2.5 text-[15px] font-bold text-white"><TrendingUp className="h-5 w-5 text-[#2E8E82]" />{t("rpSpendTrendTitle")}</span>
-          <ChevronDown className={`h-4 w-4 text-white/60 transition-transform ${trendOpen ? "rotate-180" : ""}`} />
-        </button>
-        <div className={trendOpen ? "" : "max-sm:hidden"}>
+        <div>
         <ChartCard title={t("rpSpendTrendTitle")} desc={t("rpSpendTrendDesc")}>
           {portfolio.trend && portfolio.trend.points?.length >= 2 ? (
             <LineChart
@@ -312,16 +313,28 @@ export default function BudgetView({ allEvents = [] }: { allEvents?: EventOption
       </div>
 
       {/* Toolbar: status tabs + search / budget health / sort / date, then the event cards. */}
-      <div className="dash-card space-y-4 rounded-[32px] p-4 sm:p-5 max-sm:order-[-2]">
-        <SpeedDial
-          value={timeTab}
-          items={([
-            { key: "all", label: t("budgetFilterAll"), icon: LayoutList, count: countsReady ? counts.status.all : undefined },
-            { key: "ongoing", label: t("timeTabOngoing"), icon: Clock, count: countsReady ? counts.status.ongoing : undefined },
-            { key: "upcoming", label: t("timeTabUpcoming"), icon: CalendarClock, count: countsReady ? counts.status.upcoming : undefined },
-            { key: "past", label: t("timeTabPast"), icon: Archive, count: countsReady ? counts.status.past : undefined },
-          ] as const).map((o) => ({ ...o, onSelect: () => setTimeTab(o.key) }))}
-        />
+      <PhonePageSearch
+        value={search}
+        onChange={setSearch}
+        placeholder={t("searchEventsPlaceholder")}
+        recentKey="staff-budget"
+        resultCount={countsReady && !pageLoading ? meta.total : undefined}
+        chips={[
+          { key: "budget", label: t("budgetFilterLabel"), value: budgetFilter, defaultValue: "all", onChange: (v: string) => setBudgetFilter(v as typeof budgetFilter), options: [
+            { value: "all", label: t("budgetFilterAll") },
+            { value: "near", label: t("budgetFilterNear") },
+            { value: "over", label: t("budgetFilterOver") },
+          ] },
+          { key: "sort", label: t("fltSortBy"), value: sortKey, defaultValue: "default", onChange: setSortKey, options: [
+            { value: "default", label: t("sortEventDefault") },
+            { value: "soonest", label: t("sortEventSoonest") },
+            { value: "latest", label: t("sortEventLatest") },
+            { value: "spent", label: t("sortSpentHigh") },
+            { value: "used", label: t("sortUsedHigh") },
+          ] },
+        ]}
+      />
+      <div className="dash-card space-y-4 rounded-[32px] p-4 sm:p-5 max-sm:order-[-2] max-sm:hidden">
         <FilterBar
           tabsOnPhone={false}
           tabs={
@@ -392,12 +405,12 @@ export default function BudgetView({ allEvents = [] }: { allEvents?: EventOption
               <section key={sec.key}>
                 <div className="mb-3 flex items-center gap-2.5">
                   <span className={`h-2 w-2 rounded-full ${meta.dot} ${sec.key === "Ongoing" ? "animate-pulse" : ""}`} />
-                  <h3 className={`text-xs font-bold uppercase tracking-wider ${meta.text}`}>{eventStatusLabel(sec.key)}</h3>
+                  <h3 className={`text-xs font-bold uppercase tracking-wider max-sm:text-[13px] ${meta.text} max-sm:!text-white`}>{eventStatusLabel(sec.key)}</h3>
                   <span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-white/70">{sec.total}</span>
                   <span className="h-px flex-1 bg-white/10" />
                   <span className="text-[11px] text-white/35">{t(meta.hint)}</span>
                 </div>
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 max-sm:gap-3">
                   {sec.items.map(({ e, status }) => {
                     const locked = status === "Past";
                     const { approved, spent, pct } = figuresOf(e as any);
@@ -414,26 +427,26 @@ export default function BudgetView({ allEvents = [] }: { allEvents?: EventOption
                         key={e.id}
                         type="button"
                         onClick={() => setSelectedEventId(String(e.id))}
-                        className="dash-card group relative flex w-full flex-col overflow-hidden rounded-[28px] py-5 pl-7 pr-5 text-left text-white transition hover:-translate-y-0.5 hover:border-[#4FBEB0]/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4FBEB0]/50"
+                        className="dash-card group relative flex w-full flex-col overflow-hidden rounded-[28px] py-5 pl-7 pr-5 max-sm:rounded-[22px] max-sm:p-4 text-left text-white transition hover:-translate-y-0.5 hover:border-[#4FBEB0]/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4FBEB0]/50"
                       >
-                        <span className={`absolute inset-y-0 left-0 w-1.5 ${meta.accent}`} />
+                        <span className={`absolute inset-y-0 left-0 w-1.5 max-sm:hidden ${meta.accent}`} />
                         <div className="flex items-center justify-between gap-2">
-                          <p className={`flex items-center gap-1.5 text-xs font-semibold ${meta.text}`}>
+                          <p className={`flex items-center gap-1.5 text-xs font-semibold max-sm:text-[13px] max-sm:font-normal max-sm:text-white ${meta.text}`}>
                             {locked && <Lock className="h-3 w-3 shrink-0 opacity-70" aria-label={t("expenseAddLockedHint")} />}
                             {relativeLabel(e, status)}
                           </p>
                           {over && <span className="shrink-0 rounded-full bg-red-500 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">{t("budgetRowOverTag")}</span>}
                           {near && <span className="shrink-0 rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">{t("budgetRowNearTag")}</span>}
                         </div>
-                        <p className="mt-2 break-words text-base font-semibold leading-snug">{highlightMatches(tc(e.title, language as any), search)}</p>
-                        {dateLine && <p className="mt-1 text-xs text-white/45">{dateLine}</p>}
+                        <p className="mt-2 break-words text-base font-semibold leading-snug max-sm:text-[14px]">{highlightMatches(tc(e.title, language as any), search)}</p>
+                        {dateLine && <p className="mt-1 text-xs text-white/45 max-sm:text-[13px]">{dateLine}</p>}
                         <div className="mt-auto pt-4">
                           {pct !== null ? (
                             <>
                               <div className="h-2 overflow-hidden rounded-full bg-white/10">
                                 <div className={`h-full rounded-full ${over ? "bg-red-500" : near ? "bg-amber-400" : "bg-[#4FBEB0]"}`} style={{ width: `${pct}%` }} />
                               </div>
-                              <p className="mt-2 flex items-center justify-between gap-2 text-xs text-white/50">
+                              <p className="mt-2 flex items-center justify-between gap-2 text-xs text-white/50 max-sm:text-[13px]">
                                 <span>{money(spent)} / {money(approved ?? 0)}</span>
                                 {over ? (
                                   <span className="font-bold text-red-400">{t("budgetRowOverBy").replace("{over}", money(spent - (approved ?? 0)))}</span>
@@ -443,9 +456,9 @@ export default function BudgetView({ allEvents = [] }: { allEvents?: EventOption
                               </p>
                             </>
                           ) : (
-                            <p className="text-xs italic text-white/35">{t("budgetRowNoBudget")}</p>
+                            <p className="text-xs italic text-white/35 max-sm:text-[13px]">{t("budgetRowNoBudget")}</p>
                           )}
-                          <p className="mt-3 flex items-center justify-end gap-1 border-t border-white/10 pt-3 text-xs font-semibold text-[#2E8E82] opacity-80 transition group-hover:opacity-100">
+                          <p className="mt-3 flex items-center justify-end gap-1 border-t border-white/10 pt-3 text-xs max-sm:text-[13px] font-semibold text-[#2E8E82] max-sm:text-white/80 opacity-80 transition group-hover:opacity-100">
                             {t("budgetOpenCard")} <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
                           </p>
                         </div>
@@ -459,7 +472,7 @@ export default function BudgetView({ allEvents = [] }: { allEvents?: EventOption
         </div>
       )}
 
-      <SimplePager page={pageNo} totalPages={meta.last_page} onChange={setPageNo} loading={pageLoading} />
+      <div className="max-sm:hidden"><SimplePager page={pageNo} totalPages={meta.last_page} onChange={setPageNo} loading={pageLoading} /></div>
 
       {/* The event's whole budget slides in from the right, like every other form. */}
       {selectedEvent && (

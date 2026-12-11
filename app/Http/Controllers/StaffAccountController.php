@@ -307,7 +307,7 @@ class StaffAccountController extends Controller
         ])->save();
         $slip = app(ActivationSlipService::class)->issue($target, $me);
 
-        $this->createLog('Reset Staff Password', "Reset the password of {$target->user_code}: the old password no longer works and an activation slip was printed");
+        $this->createLog('Reset Staff Password', "Reset the password of {$target->user_code}: the old password no longer works and an activation slip was issued (code is hidden on screen, printed only)");
         $this->security->alert($target, 'password_reset', 'Password reset',
             'The Head Staff reset your password and printed an activation slip for you. Use "Activate my account" on the sign-in page to choose a new password.');
         $this->security->alertAllStaff('password_reset', 'Staff password reset',
@@ -490,7 +490,7 @@ class StaffAccountController extends Controller
 
         $key = 'recover:' . $request->ip();
         // Count first (atomic), then judge, so parallel guesses can't skip the cap.
-        if (RateLimiter::hit($key, 900) > 5) {
+        if (RateLimiter::hit($key, 900) > SecurityService::MAX_WRONG_TRIES) {
             return response()->json(['message' => 'Too many attempts. Please wait 15 minutes and try again.'], 429);
         }
 
@@ -587,7 +587,7 @@ class StaffAccountController extends Controller
             return response()->json(['message' => 'Start the setup first.'], 422);
         }
         $key = 'tfa-confirm:' . $me->id;
-        if (RateLimiter::tooManyAttempts($key, 8)) {
+        if (RateLimiter::tooManyAttempts($key, SecurityService::MAX_WRONG_TRIES)) {
             return response()->json(['message' => 'Too many attempts. Please wait a few minutes.'], 429);
         }
 

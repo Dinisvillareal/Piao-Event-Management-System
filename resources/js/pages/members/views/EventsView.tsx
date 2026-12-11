@@ -1356,14 +1356,16 @@ import { ABSENCE_REASON_KEYS, absenceKeyFromLabel } from "../../../lib/absence";
 import SearchBar from "../../../components/ui/SearchBar";
 import DatePicker from "../../../components/ui/DatePicker";
 import FilterDropdown from "../../../components/ui/FilterDropdown";
+import PhonePageSearch from "../../../components/ui/PhonePageSearch";
 import FilterBar from "../../../components/ui/FilterBar";
-import Skeleton from "../../../components/ui/Skeleton";
+import Skeleton, { EventCardsSkeleton } from "../../../components/ui/Skeleton";
 import { useLanguage } from "../../../i18n/LanguageContext";
 import { tc } from "../../../lib/contentTranslations";
 import api, { apiErrorMessage } from "../../../lib/api";
 import { matchesSearch } from "../../../lib/search";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog";
 import StatusModal from "../../../components/ui/StatusModal";
+import { useCappedLoading } from "../../../hooks/useCappedLoading";
 
 interface Event {
   id: number;
@@ -1716,7 +1718,7 @@ export default function EventsView({
   const [pageEvents, setPageEvents] = useState<Event[]>([]);
   const [eventMeta, setEventMeta] = useState({ total: 0, last_page: 1 });
   const [visibleTotal, setVisibleTotal] = useState(0);
-  const [pageLoading, setPageLoading] = useState(true);
+  const [pageLoading, setPageLoading] = useCappedLoading(true);
   const pageSeq = useRef(0);
   const fetchPage = async (silent = false) => {
     const seq = ++pageSeq.current;
@@ -1848,6 +1850,7 @@ export default function EventsView({
             </div>
 
             <div className="dash-card tight-after mt-4 rounded-[32px] p-4 sm:p-5">
+              <PhonePageSearch value={eventSearch} onChange={setEventSearch} placeholder={t("searchEventsPlaceholder")} recentKey="member-events" />
               <FilterBar
                 search={{ value: eventSearch, onChange: setEventSearch, placeholder: t("searchEventsPlaceholder") }}
                 filters={[
@@ -1907,18 +1910,7 @@ export default function EventsView({
 
         <div className="pl-1">
           {pageSwitching || pageLoading || forceSkeleton ? (
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div
-                  key={i}
-                  className="dash-card rounded-[28px] p-5 space-y-3"
-                >
-                  <Skeleton className="h-4 w-2/3" />
-                  <Skeleton className="h-3 w-1/2" />
-                  <Skeleton className="h-3 w-1/3" />
-                </div>
-              ))}
-            </div>
+            <EventCardsSkeleton count={4} />
           ) : filteredEvents.length === 0 ? (
             <div className="dash-card rounded-[28px] flex flex-col items-center justify-center h-48 text-center px-4"><Filter className="h-8 w-8 text-white/20 mb-2" /><p className="text-white/50">{t("noEventsMatch")}</p></div>
           ) : (

@@ -50,7 +50,7 @@ export const authTranslations: Dict = {
   loginErrNoPortalAccount: { en: "This username has no portal account yet. Please contact the Records Office.", tl: "Wala pang portal account ang username na ito. Makipag-ugnayan sa Records Office.", ceb: "Wala pay portal account kini nga username. Kontaka ang Records Office." },
   loginErrSuspended: { en: "This account is suspended. Please contact the Head Staff.", tl: "Naka-suspend ang account na ito. Makipag-ugnayan sa Head Staff.", ceb: "Gi-suspend kini nga account. Kontaka ang Head Staff." },
   loginErrWrongPassword: { en: "Incorrect password. Please try again.", tl: "Maling password. Subukan muli.", ceb: "Sayop ang password. Sulayi pag-usab." },
-  loginErrLockedBody: { en: "Too many wrong tries. Please wait 1 minute and try again.", tl: "Masyadong maraming maling subok. Maghintay ng 1 minuto at subukan muli.", ceb: "Daghan kaayong sayop nga sulay. Paghulat og 1 ka minuto ug sulayi pag-usab." },
+  loginErrLockedBody: { en: "Too many wrong tries. Please wait 5 minutes and try again.", tl: "Masyadong maraming maling subok. Maghintay ng 5 minuto at subukan muli.", ceb: "Daghan kaayong sayop nga sulay. Paghulat og 5 ka minuto ug sulayi pag-usab." },
   loginErrEnterUsername: { en: "Enter your username.", tl: "Ilagay ang iyong username.", ceb: "Ibutang ang imong username." },
   loginErrEnterPassword: { en: "Enter your password.", tl: "Ilagay ang iyong password.", ceb: "Ibutang ang imong password." },
   loginErrLockedTitle: { en: "Sign-in temporarily locked", tl: "Pansamantalang naka-lock ang pag-sign in", ceb: "Temporaryong naka-lock ang pag-sign in" },

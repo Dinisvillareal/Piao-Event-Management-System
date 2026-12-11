@@ -20,6 +20,9 @@ use Illuminate\Validation\ValidationException;
  */
 class SecurityService
 {
+    /** Wrong passwords / codes allowed before the door closes. The same number is used everywhere. */
+    public const MAX_WRONG_TRIES = 3;
+
     // ---------------------------------------------------------------
     // Alerts (shown in the staff bell / Security page)
     // ---------------------------------------------------------------
@@ -101,7 +104,7 @@ class SecurityService
 
     /**
      * Password re-entry gate for sensitive actions. Throws a 422 on a wrong
-     * password, and locks the gate for 10 minutes after 5 wrong tries so a
+     * password, and locks the gate for 10 minutes after 3 wrong tries so a
      * hijacked, unattended session can't be used to guess the password.
      */
     public function requirePassword(User $user, ?string $password, string $field = 'password'): void
@@ -110,7 +113,7 @@ class SecurityService
 
         // Count the try first (atomic), then judge it: parallel guesses can't
         // all pass a "check, then count" gap.
-        if (RateLimiter::hit($key, 600) > 5) {
+        if (RateLimiter::hit($key, 600) > self::MAX_WRONG_TRIES) {
             throw ValidationException::withMessages([
                 $field => ['Too many wrong attempts. Please wait a few minutes and try again.'],
             ]);
@@ -139,8 +142,15 @@ class SecurityService
             ]);
         }
 
+        // Nothing typed is not a guess: ask for the code without using up a try.
+        if (!is_string($code) || trim($code) === '') {
+            throw ValidationException::withMessages([
+                $field => ['That code is not valid. Check the 6-digit code in your authenticator app.'],
+            ]);
+        }
+
         $key = 'reauth-otp:' . $user->id;
-        if (RateLimiter::hit($key, 600) > 5) {
+        if (RateLimiter::hit($key, 600) > self::MAX_WRONG_TRIES) {
             throw ValidationException::withMessages([
                 $field => ['Too many wrong codes. Please wait a few minutes and try again.'],
             ]);

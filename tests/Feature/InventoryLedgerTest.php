@@ -122,9 +122,9 @@ class InventoryLedgerTest extends TestCase
     public function test_only_a_found_entry_can_be_undone(): void
     {
         $item = $this->item();
-        foreach (['added', 'adjusted'] as $action) {   // a found report and a reported loss can be undone; nothing else
+        foreach (['added', 'adjusted'] as $action) {   // a found report, a reported loss and a damage report can be undone; nothing else
             $e = $this->entry($item, $action, 1);
-            $this->refused(fn () => DB::table('inventory_unit_logs')->where('id', $e->id)->update(['undone_at' => now()->toDateTimeString(), 'undone_by' => 'PR-0001']), 'Only a found report or a reported loss can be undone');
+            $this->refused(fn () => DB::table('inventory_unit_logs')->where('id', $e->id)->update(['undone_at' => now()->toDateTimeString(), 'undone_by' => 'PR-0001']), 'Only a found report, a reported loss or a damage report can be undone');
         }
     }
 

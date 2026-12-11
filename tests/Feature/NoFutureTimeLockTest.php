@@ -180,7 +180,8 @@ class NoFutureTimeLockTest extends TestCase
         $m = $this->migration();
         $listed = [];
         $scans = require database_path('migrations/2026_11_19_000022_create_attendance_scan_ledger.php');   // added later, so it lists its own recorded times
-        foreach ([$m::RECORDED, $m::PLANNED, [$scans::TABLE => $scans::RECORDED]] as $group) {
+        $photoLog = require database_path('migrations/2026_12_10_000005_create_borrow_photo_log.php');   // the history of borrowed-item photos
+        foreach ([$m::RECORDED, $m::PLANNED, [$scans::TABLE => $scans::RECORDED], $photoLog::RECORDED] as $group) {
             foreach ($group as $table => $columns) {
                 foreach ($columns as $column) {
                     $listed[] = "{$table}.{$column}";

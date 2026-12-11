@@ -875,6 +875,7 @@ import { renderMemberIdCard, renderMemberIdCardSides } from "../../../lib/member
 import IdCardFlip from "../../../components/ui/IdCardFlip";
 import { useBarangayOfficials } from "../../../lib/barangayOfficials";
 import PagerSkeleton from "../../../components/ui/PagerSkeleton";
+import { useCappedLoading } from "../../../hooks/useCappedLoading";
 
 export default function QRCodesView({ highlightText, userId, userCode, fullName, forceSkeleton = false }: any) {
   const { t, language } = useLanguage();
@@ -894,7 +895,7 @@ export default function QRCodesView({ highlightText, userId, userCode, fullName,
   };
   useEffect(() => () => { if (pageSwitchTimer.current) clearTimeout(pageSwitchTimer.current); }, []);
   const [allMemberships, setAllMemberships] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useCappedLoading(true);
   const [error, setError] = useState<string | null>(null);
   const itemsPerPage = 6;
   const qrCodeRef = useRef<HTMLDivElement>(null);

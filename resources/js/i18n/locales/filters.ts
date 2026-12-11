@@ -11,6 +11,7 @@ export const filtersTranslations: Dict = {
   fltSearchChip: { en: "Search", tl: "Paghahanap", ceb: "Pangita" },
   fltDateChip: { en: "Date", tl: "Petsa", ceb: "Petsa" },
   fltSortBy: { en: "Sort by", tl: "Ayusin ayon sa", ceb: "Ayusa suno sa" },
+  fltFeedback: { en: "Feedback", tl: "Mga puna", ceb: "Mga komento" },
   fltNoMatches: { en: "Nothing matches these filters.", tl: "Walang tumutugma sa mga filter na ito.", ceb: "Walay mohaum sa mga filter." },
 
   // Sort options
@@ -64,6 +65,13 @@ export const filtersTranslations: Dict = {
   hhSortCode: { en: "Household code", tl: "Code ng sambahayan", ceb: "Code sa panimalay" },
   hhSortFewest: { en: "Fewest members", tl: "Pinakakaunting miyembro", ceb: "Pinakagamay nga miyembro" },
   sortRecentlyDeleted: { en: "Recently deleted", tl: "Kamakailang binura", ceb: "Bag-ong gitangtang" },
+  mailSearchNotifications: { en: "Search notifications", tl: "Maghanap ng abiso", ceb: "Pangita og pahibalo" },
+  mailSearchSms: { en: "Search SMS deliveries", tl: "Maghanap ng SMS", ceb: "Pangita og SMS" },
+  mailSearchFeedback: { en: "Search feedback", tl: "Maghanap ng puna", ceb: "Pangita og puna" },
+  sentByColon: { en: "Sent by:", tl: "Ipinadala ni:", ceb: "Gipadala ni:" },
+  mailFilters: { en: "Filters", tl: "Mga filter", ceb: "Mga filter" },
+  mailClearFilters: { en: "Clear filters", tl: "I-clear ang mga filter", ceb: "I-clear ang mga filter" },
+  mailRecentSearches: { en: "Recent searches", tl: "Mga huling hinanap", ceb: "Mga bag-ong gipangita" },
   fltWhen: { en: "When", tl: "Kailan", ceb: "Kanus-a" },
   fltEvent: { en: "Event", tl: "Event", ceb: "Event" },
   sortSpentHigh: { en: "Highest spent", tl: "Pinakamalaking gastos", ceb: "Pinakadako nga gasto" },

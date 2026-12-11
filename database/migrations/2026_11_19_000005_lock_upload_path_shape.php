@@ -43,6 +43,7 @@ return new class extends Migration
             ['event_inventory_release_undos', 'photo_path',                 self::IMAGE,   'release_undo_photos',     false, false],
             ['inventory_unit_logs',           'photo_path',                 self::IMAGE,   'inventory_unit_photos',   true,  false],
             ['inventory_unit_logs',           'extra_photo_paths',          self::IMAGE,   'inventory_unit_photos',   true,  true],
+            ['event_inventory_items',         'lend_photo_paths',           self::IMAGE,   'event_lend_photos',       true,  true],
             ['event_expenses',                'receipt_path',               self::RECEIPT, 'expense_receipts',        false, false],
             ['event_expenses',                'extra_receipt_paths',        self::RECEIPT, 'expense_receipts',        false, true],
         ];
@@ -59,9 +60,18 @@ return new class extends Migration
         $this->rebuild(false);
     }
 
-    private function rebuild(bool $shape): void
+    /** Lays the shape lock for one column only (a column added by a later migration), leaving every other trigger as it is. */
+    public function lockOnly(string $table, string $column): void
+    {
+        $this->rebuild(true, [$table, $column]);
+    }
+
+    private function rebuild(bool $shape, ?array $only = null): void
     {
         foreach ($this->targets() as [$table, $column, $exts, $folder, $random, $isList]) {
+            if ($only && $only !== [$table, $column]) {
+                continue;
+            }
             if (!Schema::hasColumn($table, $column)) {
                 continue;
             }

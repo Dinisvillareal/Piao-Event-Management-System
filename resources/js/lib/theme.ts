@@ -6,14 +6,16 @@
 import { useEffect, useSyncExternalStore } from "react";
 
 export type Theme = "dark" | "light";
-const KEY = "piao-theme";
+// Dark is the default everywhere. The "-v2" name means a "light" choice saved by an older version is ignored once, so everyone starts on dark;
+// from then on whatever the person picks with the toggle is remembered.
+const KEY = "piao-theme-v2";
 
 // The app calls localStorage.clear() on login and logout, which would wipe a
 // localStorage-only preference. A long-lived cookie survives that, so the
 // choice made on the login page is still there on the dashboard (and back).
 const readCookie = (): Theme | null => {
   try {
-    const m = document.cookie.match(/(?:^|;\s*)piao-theme=(light|dark)/);
+    const m = document.cookie.match(/(?:^|;\s*)piao-theme-v2=(light|dark)/);
     return m ? (m[1] as Theme) : null;
   } catch {
     return null;
@@ -32,7 +34,7 @@ const read = (): Theme => {
 
 const persist = (t: Theme) => {
   try {
-    document.cookie = `piao-theme=${t}; path=/; max-age=31536000; SameSite=Lax`;
+    document.cookie = `piao-theme-v2=${t}; path=/; max-age=31536000; SameSite=Lax`;
   } catch {
     /* cookies blocked */
   }

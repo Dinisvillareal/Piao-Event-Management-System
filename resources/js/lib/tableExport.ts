@@ -104,6 +104,7 @@ export async function exportTableXlsx(options: TableExportOptions): Promise<void
   //    indent step ~9px) closes the remaining distance -- no wide empty gutter.
   const generatedLong = new Date().toLocaleDateString("en-PH", { year: "numeric", month: "long", day: "numeric" });
   const generatedFull = new Date().toLocaleString();
+  const generatedTime = new Date().toLocaleTimeString("en-PH", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true });
   const SEAL_H = 96;
   const SEAL_LEFT = 6;
   const TEXT_GAP = 16;
@@ -148,7 +149,7 @@ export async function exportTableXlsx(options: TableExportOptions): Promise<void
   lh(1, "REPUBLIC OF THE PHILIPPINES", "PIAO CONNECT", { font: { name: FONT, size: 10, bold: true, color: { argb: "FF222222" } } }, { font: { name: FONT, size: 11, bold: true, color: { argb: TEAL_LIGHT } } });
   lh(2, "Province of Zamboanga del Norte, Region IX", "Generated on", { font: dk }, { font: { name: FONT, size: 10, color: { argb: MUTED } } });
   lh(3, "Municipality of President Manuel A. Roxas", generatedLong, { font: dk }, { font: { name: FONT, size: 12, bold: true, color: { argb: TEAL } } });
-  lh(4, "BARANGAY PIAO", null, { font: { name: FONT, size: 16, bold: true, color: { argb: "FF000000" } } });
+  lh(4, "BARANGAY PIAO", generatedTime, { font: { name: FONT, size: 16, bold: true, color: { argb: "FF000000" } } }, { font: { name: FONT, size: 12, bold: true, color: { argb: TEAL } } });
   lh(5, "Purok Uno — Barangay Hall, Piao, Roxas, Zamboanga del Norte, 7102", null, { font: dk });
   [22, 17, 17, 28, 19, 4, 8].forEach((h, i) => (ws.getRow(i + 1).height = h));
   for (let c = 1; c <= LAST_COL; c++) ws.getCell(7, c).border = { bottom: { style: "thick", color: { argb: TEAL } } };

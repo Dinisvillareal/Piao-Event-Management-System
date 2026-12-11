@@ -3,11 +3,12 @@ import { MessageCircle, QrCode, CheckCircle2, Link2, Unlink } from "lucide-react
 import EyeToggleIcon from "../../../components/ui/EyeToggleIcon";
 import api, { apiErrorMessage } from "../../../lib/api";
 import SectionCard from "../../../components/ui/SectionCard";
-import SpeedDial from "../../../components/ui/SpeedDial";
+import { MailBottomNav } from "../../../components/ui/MailUI";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog";
 import StatusModal from "../../../components/ui/StatusModal";
 import Skeleton from "../../../components/ui/Skeleton";
 import { useLanguage } from "../../../i18n/LanguageContext";
+import { useCappedLoading } from "../../../hooks/useCappedLoading";
 
 /**
  * Adviser recommendation: "2 in 1 — Facebook Page (Developer Portal / API)
@@ -21,7 +22,7 @@ export default function IntegrationsView() {
   const [status, setStatus] = useState<{ connected: boolean; page_id: string | null; connected_at: string | null } | null>(null);
   const [pageId, setPageId] = useState("");
   const [accessToken, setAccessToken] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useCappedLoading(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -121,19 +122,21 @@ export default function IntegrationsView() {
     /* Dark-navy full-bleed page + pill tabs, same "moduling" as the Age &
        Status Categories settings page, instead of the old light paper cards. */
     <div className="-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas p-4 sm:p-8">
+      {/* Phones: the two channels as a tab row at the top (like Events and Reports). */}
+      <MailBottomNav
+        ariaLabel="Integrations"
+        value={activeTab}
+        items={[
+          { key: "facebook", label: t("facebookPageTitle"), icon: MessageCircle, tone: "quiet" as const, onSelect: () => switchTab("facebook") },
+          { key: "qr", label: t("physicalQrIdTitle"), icon: QrCode, tone: "quiet" as const, onSelect: () => switchTab("qr") },
+        ]}
+      />
       <div className="space-y-6">
-        <div className="dash-card rounded-[32px] p-5 sm:p-6">
+        <div className="dash-card rounded-[32px] p-5 sm:p-6 max-sm:hidden">
           <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl page-title-gradient page-title-fit">{t("integrations")}</h1>
           <p className="mt-1.5 max-w-2xl text-sm text-white/55">{t("integrationsSubtitle")}</p>
         </div>
 
-        <SpeedDial
-          value={activeTab}
-          items={[
-            { key: "facebook", label: t("facebookPageTitle"), icon: MessageCircle, onSelect: () => switchTab("facebook") },
-            { key: "qr", label: t("physicalQrIdTitle"), icon: QrCode, onSelect: () => switchTab("qr") },
-          ]}
-        />
         <div className="flex flex-wrap gap-2.5 max-sm:hidden">
           <button type="button" onClick={() => switchTab("facebook")} className={tabCls(activeTab === "facebook")}>
             <MessageCircle className="h-4 w-4" />
@@ -149,7 +152,7 @@ export default function IntegrationsView() {
         </div>
 
         {activeTab === "facebook" && (
-          <SectionCard icon={<MessageCircle className="h-5 w-5" />} title={t("facebookPageTitle")} desc={t("facebookPageDesc")}>
+          <SectionCard flatOnPhone contentClass="max-sm:!pt-4" icon={<MessageCircle className="h-5 w-5" />} title={t("facebookPageTitle")} desc={t("facebookPageDesc")}>
               {loading || tabSwitching ? (
                 <div className="space-y-3">
                   <Skeleton className="h-10 w-full rounded-full" />
@@ -159,15 +162,15 @@ export default function IntegrationsView() {
               ) : (
                 <div>
                   {status?.connected ? (
-                    <div className="rounded-2xl border border-[#4FBEB0]/30 bg-[#4FBEB0]/10 px-5 py-4 flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex items-center gap-2.5 text-[#7DD8CB] text-sm font-semibold">
+                    <div className="rounded-2xl border border-[#4FBEB0]/30 bg-[#4FBEB0]/10 px-5 py-4 flex flex-wrap items-center justify-between gap-3 max-sm:flex-col max-sm:items-stretch max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
+                      <div className="flex items-center gap-2.5 text-[#7DD8CB] text-sm font-semibold max-sm:text-[13px] max-sm:font-normal max-sm:!text-[#7DD8CB]">
                         <CheckCircle2 className="h-5 w-5 shrink-0" />
                         {t("connectedToPageId")} {status.page_id}
                       </div>
                       <button
                         onClick={() => setConfirmDisconnect(true)}
                         disabled={saving}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-red-500/30 px-4 py-2 text-sm font-semibold text-red-400 hover:bg-red-500/10 transition disabled:opacity-60"
+                        className="inline-flex items-center justify-center gap-1.5 rounded-full border border-red-500/30 px-4 py-2 text-sm font-semibold text-red-400 hover:bg-red-500/10 transition disabled:opacity-60 max-sm:w-full max-sm:py-3 max-sm:text-[15px] max-sm:font-medium"
                       >
                         <Unlink className="h-4 w-4" /> {t("disconnect")}
                       </button>
@@ -206,7 +209,7 @@ export default function IntegrationsView() {
                       <button
                         type="submit"
                         disabled={saving}
-                        className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#0B0F14] to-[#18212B] !text-white text-sm font-bold px-6 py-2.5 transition shadow-sm hover:opacity-90 disabled:opacity-60"
+                        className="btn-live-navy edit-flat-phone inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#0B0F14] to-[#18212B] !text-white text-sm font-bold px-6 py-2.5 transition shadow-sm hover:opacity-90 disabled:opacity-60 max-sm:w-full max-sm:py-3"
                       >
                         <Link2 className="h-5 w-5" /> {saving ? t("connecting") : t("connectPage")}
                       </button>
@@ -218,7 +221,7 @@ export default function IntegrationsView() {
         )}
 
         {activeTab === "qr" && (
-          <SectionCard icon={<QrCode className="h-5 w-5" />} title={t("physicalQrIdTitle")} desc={t("physicalQrIdDesc")}>
+          <SectionCard flatOnPhone contentClass="max-sm:!pt-4" icon={<QrCode className="h-5 w-5" />} title={t("physicalQrIdTitle")} desc={t("physicalQrIdDesc")}>
               {tabSwitching ? (
                 <div className="space-y-2.5">
                   <Skeleton className="h-4 w-full" />

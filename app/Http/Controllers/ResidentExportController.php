@@ -71,6 +71,8 @@ class ResidentExportController extends Controller
             'filterSummary' => $data['filter'] ?? '',
             'officials' => BarangayOfficials::current(),
             'printedOn' => now()->format('F j, Y'),
+            'generatedAt' => now()->format('F j, Y g:i:s A'),
+            'generatedTime' => now()->format('g:i:s A'),
         ])->setPaper('a4', count($keys) <= 5 ? 'portrait' : 'landscape');
 
         // "Page X of Y" bottom-right, same stamp as the other reports.

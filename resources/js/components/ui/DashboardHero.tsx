@@ -49,7 +49,7 @@ export default function DashboardHero({
       <div className="relative mt-6 flex flex-wrap gap-3">
         <button
           onClick={primaryAction.onClick}
-          className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-gold-400 to-[#4FBEB0] px-5 py-2.5 text-[13px] font-bold text-[#08130F] transition hover:opacity-90"
+          className="inline-flex items-center gap-2 rounded-full btn-live-navy border border-[#1E3A5F] px-5 py-2.5 text-[13px] font-bold !text-white transition hover:opacity-90"
         >
           {PrimaryIcon && <PrimaryIcon className="h-4 w-4" />}
           {primaryAction.label}

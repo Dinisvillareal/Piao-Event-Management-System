@@ -41,6 +41,7 @@ return new class extends Migration
             ['event_inventory_release_undos', 'photo_path',               self::IMAGE,   false],
             ['inventory_unit_logs',         'photo_path',                 self::IMAGE,   false],
             ['inventory_unit_logs',         'extra_photo_paths',          self::IMAGE,   true],
+            ['event_inventory_items',       'lend_photo_paths',           self::IMAGE,   true],
             ['event_expenses',              'receipt_path',               self::RECEIPT, false],
             ['event_expenses',              'extra_receipt_paths',        self::RECEIPT, true],
         ];
@@ -48,7 +49,21 @@ return new class extends Migration
 
     public function up(): void
     {
+        $this->lock();
+    }
+
+    /** Lays the lock for one column only (a column added by a later migration), leaving every other trigger as it is. */
+    public function lockOnly(string $table, string $column): void
+    {
+        $this->lock([$table, $column]);
+    }
+
+    private function lock(?array $only = null): void
+    {
         foreach ($this->targets() as [$table, $column, $exts, $isList]) {
+            if ($only && $only !== [$table, $column]) {
+                continue;
+            }
             if (!Schema::hasColumn($table, $column)) {
                 continue;
             }

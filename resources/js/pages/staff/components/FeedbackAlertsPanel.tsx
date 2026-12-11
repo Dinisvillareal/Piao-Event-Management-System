@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { CheckCheck, Filter, MessageSquareText, Star } from "lucide-react";
 import api from "../../../lib/api";
@@ -6,7 +7,11 @@ import Skeleton from "../../../components/ui/Skeleton";
 import { useLanguage } from "../../../i18n/LanguageContext";
 import { notifyStaffAlertsChanged, STAFF_ALERTS_CHANGED, useStaffAlertsUnread } from "../../../lib/staffAlertsStore";
 import { RatingOrReason } from "./NotificationBell";
+import { absenceKeyFromLabel } from "../../../lib/absence";
+import { MailLabel, MailList, MailRow, MailSearchPill, MailSearchSheet, MailSentinel, mailDate } from "../../../components/ui/MailUI";
+import type { MailChip } from "../../../components/ui/MailUI";
 import type { StaffAlert } from "./NotificationBell";
+import { useCappedLoading } from "../../../hooks/useCappedLoading";
 
 // The Notifications page's "Feedback" tab: the full, searchable history of the
 // feedback members sent, next to the live bell. Server-paginated and filtered.
@@ -18,11 +23,11 @@ const initialsOf = (title: string) => {
   return ((parts[0]?.[0] ?? "?") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
 };
 
-export default function FeedbackAlertsPanel({ forceSkeleton = false }: { forceSkeleton?: boolean }) {
+export default function FeedbackAlertsPanel({ forceSkeleton = false, pillSlot = null }: { forceSkeleton?: boolean; pillSlot?: HTMLElement | null }) {
   const { t, locale } = useLanguage();
   const unread = useStaffAlertsUnread();
   const [rows, setRows] = useState<StaffAlert[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useCappedLoading(true);
   const [search, setSearch] = useState("");
   const [rating, setRating] = useState("all");
   const [status, setStatus] = useState("all");
@@ -31,10 +36,17 @@ export default function FeedbackAlertsPanel({ forceSkeleton = false }: { forceSk
   const [lastPage, setLastPage] = useState(1);
   const [total, setTotal] = useState(0);
   const reqRef = useRef(0);
+  // Phones grow the list as you scroll (no page buttons); the extra pages are appended.
+  const [loadingMore, setLoadingMore] = useState(false);
+  const loadBusy = useRef(false);
+  // Phones: the Gmail-style full-screen search holds the filter chips.
+  const [searchOpen, setSearchOpen] = useState(false);
 
   const load = useCallback(async (quiet = false) => {
     const id = ++reqRef.current;
-    if (!quiet) setLoading(true);
+    const append = page > 1 && typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches;
+    if (append) setLoadingMore(true);
+    else if (!quiet) setLoading(true);
     try {
       const res = await api.get("/staff/alerts/all", {
         params: {
@@ -46,13 +58,14 @@ export default function FeedbackAlertsPanel({ forceSkeleton = false }: { forceSk
         },
       });
       if (id !== reqRef.current) return;
-      setRows(res.data.data ?? []);
+      const incoming: StaffAlert[] = res.data.data ?? [];
+      setRows((prev) => (append ? [...prev, ...incoming.filter((r) => !prev.some((p) => p.id === r.id))] : incoming));
       setLastPage(res.data.last_page ?? 1);
       setTotal(res.data.total ?? 0);
     } catch {
       if (id === reqRef.current && !quiet) { setRows([]); setTotal(0); }
     } finally {
-      if (id === reqRef.current) setLoading(false);
+      if (id === reqRef.current) { setLoading(false); setLoadingMore(false); loadBusy.current = false; }
     }
   }, [page, search, rating, status, kind]);
 
@@ -106,11 +119,94 @@ export default function FeedbackAlertsPanel({ forceSkeleton = false }: { forceSk
   const subject = (a: StaffAlert) => a.title.replace(/\s+(sent feedback|updated their feedback|sent a reason for not attending|liked your reply on their (?:feedback|response))$/i, "");
   const verb = (a: StaffAlert) => (/liked your reply on their/i.test(a.title) ? t("alertLikedReplyVerb") : /not attending$/i.test(a.title) ? t("alertAbsentVerb") : /updated their feedback$/i.test(a.title) ? t("alertUpdatedVerb") : t("alertSentVerb"));
 
+  const mailChips: MailChip[] = [
+    { key: "kind", label: t("fltFeedbackType"), value: kind, defaultValue: "all", onChange: (v) => setKind(v as "all" | "rating" | "absence"), options: kindOptions },
+    ...(kind !== "absence" ? [{ key: "rating", label: t("fltRating"), value: rating, defaultValue: "all", onChange: setRating, options: ratingOptions }] : []),
+    { key: "status", label: t("statusColumn"), value: status, defaultValue: "all", onChange: setStatus, options: statusOptions },
+  ];
+
+  const phoneLine = (a: StaffAlert) => {
+    const first = a.reply_like ? t("alertReplyLiked") : a.absence_reason ? (absenceKeyFromLabel(a.absence_reason) ? t(`absReason_${absenceKeyFromLabel(a.absence_reason)}`) : a.absence_reason) : a.rating ? `★ ${a.rating}/5` : "";
+    const quote = a.comment ? `\u201c${a.comment}\u201d` : "";
+    return [first, quote].filter(Boolean).join(" · ") || t("alertsNoComment");
+  };
+
+  // Phones: grouped Gmail-style rows (the unread dot is the same one the desktop list shows).
+  const renderPhoneRows = (inSheet: boolean) => {
+    if (loading || forceSkeleton) {
+      return (
+        <div className="mt-3 flex flex-col gap-0.5 overflow-hidden rounded-[28px]">
+          {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-[88px] rounded-[6px]" />)}
+        </div>
+      );
+    }
+    if (rows.length === 0) {
+      return (
+        <div className="mt-6 px-6 py-10 text-center text-white/50">
+          <MessageSquareText size={40} className="mx-auto mb-3 text-white/20" />
+          <p className="font-semibold text-white">{t("alertsEmpty")}</p>
+          <p className="mt-1 text-sm">{t("alertsEmptyHint")}</p>
+        </div>
+      );
+    }
+    return (
+      <>
+        <MailList>
+          {rows.map((a) => (
+            <MailRow
+              key={a.id}
+              name={subject(a)}
+              subject={`${verb(a)}${a.event_name ? ` ${t("alertOn")} ${a.event_name}` : ""}`}
+              preview={phoneLine(a)}
+              date={mailDate(a.created_at, locale)}
+              unread={!a.read}
+              onClick={() => { if (inSheet) setSearchOpen(false); if (a.event_id) open(a); else markRead(a); }}
+            />
+          ))}
+        </MailList>
+        {page < lastPage && <MailSentinel loading={loadingMore} onVisible={() => { if (loadBusy.current || loading) return; loadBusy.current = true; setPage((p) => p + 1); }} />}
+      </>
+    );
+  };
+
   return (
     // Same layout as the other tabs: search, count and pagination stay put
     // (static) and only the list below scrolls.
     <div className="lg:flex lg:h-full lg:min-h-0 lg:flex-col">
-      <div className="shrink-0">
+      {/* Phones: Gmail-style search bar + heading; the filters only show inside the full-screen search. */}
+      <div className="sm:hidden">
+        {/* The search bar is drawn into the page's pinned slot at the very top, outside the scrolling list. */}
+        {pillSlot && createPortal(
+          <MailSearchPill flush chips={mailChips} value={search} placeholder={t("mailSearchFeedback")} onOpen={() => setSearchOpen(true)} onClear={() => setSearch("")} />,
+          pillSlot,
+        )}
+        <MailLabel
+          action={
+            <span className="flex items-center gap-4">
+              {mailChips.some((c) => c.value !== c.defaultValue) && (
+                <button type="button" onClick={() => mailChips.forEach((c) => c.onChange(c.defaultValue))} className="text-sm font-semibold text-[#2E8E82]">{t("mailClearFilters")}</button>
+              )}
+              <button type="button" onClick={markAll} disabled={unread === 0} className="text-sm font-semibold text-[#2E8E82] disabled:opacity-40">{t("alertsMarkAll")}</button>
+            </span>
+          }
+        >
+          {t("alertsTabLabel")}
+        </MailLabel>
+        <MailSearchSheet
+          open={searchOpen}
+          onClose={() => setSearchOpen(false)}
+          value={search}
+          onChange={setSearch}
+          placeholder={t("mailSearchFeedback")}
+          chips={mailChips}
+          recentKey="staff-feedback"
+        >
+          {renderPhoneRows(true)}
+        </MailSearchSheet>
+        <div className="pb-4">{renderPhoneRows(false)}</div>
+      </div>
+
+      <div className="shrink-0 max-sm:hidden">
       <div className="dash-card tight-after mt-4 rounded-[28px] p-3 sm:p-4">
         <FilterBar
           search={{ value: search, onChange: setSearch, placeholder: t("alertsSearchPlaceholder") }}
@@ -152,7 +248,7 @@ export default function FeedbackAlertsPanel({ forceSkeleton = false }: { forceSk
       </div>
       </div>
 
-      <div className="mt-4 max-sm:mt-3 space-y-3 pb-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+      <div className="mt-4 space-y-3 pb-4 max-sm:hidden lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
         {loading || forceSkeleton ? (
           Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-24 rounded-2xl" />)
         ) : rows.length === 0 ? (
@@ -164,41 +260,12 @@ export default function FeedbackAlertsPanel({ forceSkeleton = false }: { forceSk
         ) : (
           rows.map((a) => (
             <Fragment key={a.id}>
-            {/* Phones: one compact row, like the resident Notifications list -- avatar, a one-line title,
-                the stars + comment on one line, and the date on the right. Tap it to open. */}
-            <div
-              role="button"
-              tabIndex={0}
-              onClick={() => (a.event_id ? open(a) : markRead(a))}
-              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (a.event_id) open(a); else markRead(a); } }}
-              className={`flex cursor-pointer items-center gap-3 rounded-[28px] border px-5 py-5 transition-all duration-200 active:scale-[0.985] sm:hidden ${a.read ? "dash-card" : "dash-card !border-[#4FBEB0]/60"}`}
-            >
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#4FBEB0]/40 to-gold-400/30 text-sm font-bold text-white">
-                {initialsOf(a.title)}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm text-white">
-                  <span className="font-bold">{subject(a)}</span> {verb(a)}
-                  {a.event_name && <> {t("alertOn")} <span className="font-semibold">{a.event_name}</span></>}
-                </p>
-                <div className="mt-1.5 flex min-w-0 items-center gap-2">
-                  <span className="shrink-0"><RatingOrReason a={a} size="h-3 w-3" /></span>
-                  <p className={`min-w-0 truncate text-xs ${a.comment ? "italic text-white/70" : "italic text-white/40"}`}>
-                    {a.comment ? <>&ldquo;{a.comment}&rdquo;</> : t("alertsNoComment")}
-                  </p>
-                </div>
-              </div>
-              <div className="flex shrink-0 flex-col items-end gap-1.5 text-xs text-white/40">
-                <span className="whitespace-nowrap">{new Date(a.created_at).toLocaleDateString("en-GB")}</span>
-                {!a.read && <span className="h-2.5 w-2.5 rounded-full bg-red-500" aria-label={t("alertsTabUnread")} />}
-              </div>
-            </div>
             <div
               role={a.event_id ? "button" : undefined}
               tabIndex={a.event_id ? 0 : undefined}
               onClick={a.event_id ? () => open(a) : undefined}
               onKeyDown={a.event_id ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(a); } } : undefined}
-              className={`max-sm:hidden flex flex-col gap-4 rounded-[28px] border p-4 sm:flex-row sm:items-start sm:p-5 ${a.event_id ? "cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40" : ""} transition-all duration-250 ease-out hover:-translate-y-1 active:translate-y-0 active:scale-[0.985] active:shadow-none active:duration-100 ${a.read ? "dash-card" : "dash-card !border-[#4FBEB0]/60"}`}
+              className={`flex flex-col gap-4 rounded-[28px] border p-4 sm:flex-row sm:items-start sm:p-5 ${a.event_id ? "cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40" : ""} transition-all duration-250 ease-out hover:-translate-y-1 active:translate-y-0 active:scale-[0.985] active:shadow-none active:duration-100 ${a.read ? "dash-card" : "dash-card !border-[#4FBEB0]/60"}`}
             >
               <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#4FBEB0]/40 to-gold-400/30 text-base font-bold text-white">
                 {initialsOf(a.title)}

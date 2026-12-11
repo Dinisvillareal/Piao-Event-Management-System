@@ -202,7 +202,7 @@ final class ActivityLogReport
         foreach ($this->query()->orderBy('created_at', $this->dir)->orderBy('id', $this->dir)->cursor() as $log) {
             $all = [
                 'no'          => (string) ++$n,
-                'when'        => optional($log->created_at)->format('M j, Y g:i A') ?? '',
+                'when'        => optional($log->created_at)->format('M j, Y g:i:s A') ?? '',
                 'code'        => (string) $log->user_code,
                 'staff'       => (string) ($names[$log->user_code] ?? ''),
                 'action'      => (string) $log->action,
@@ -224,7 +224,8 @@ final class ActivityLogReport
             'reportTitle'   => 'Activity Log Report',
             'filterSummary' => $this->filterLine($count),
             'printedOn'     => $printedOn,
-            'generatedAt'   => now()->format('F j, Y g:i A'),
+            'generatedAt'   => now()->format('F j, Y g:i:s A'),
+            'generatedTime' => now()->format('g:i:s A'),
             'officials'     => BarangayOfficials::current(),
             'message'       => $this->withMessage ? $this->message($count, count($staff), count($modules), $first, $last, $printedOn) : [],
             'columns'       => array_map(fn ($k) => ['key' => $k, 'label' => self::COLUMNS[$k][0]], $this->columns),

@@ -117,7 +117,7 @@ function PortalSelectionModal({
                 </p>
                 <button
                   onClick={onSelectStaff}
-                  className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-gold-400 to-[#4FBEB0] py-3.5 text-[15px] font-bold text-[#08130F] transition hover:opacity-90"
+                  className="mt-6 flex w-full items-center justify-center gap-2 rounded-full btn-live-navy border border-[#1E3A5F] py-3.5 text-[15px] font-bold !text-white transition hover:opacity-90"
                 >
                   {t("loginContinueStaff")} <ArrowRight className="h-4 w-4" />
                 </button>
@@ -138,7 +138,7 @@ function PortalSelectionModal({
                 </p>
                 <button
                   onClick={onSelectMember}
-                  className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-gold-400 to-[#4FBEB0] py-3.5 text-[15px] font-bold text-[#08130F] transition hover:opacity-90"
+                  className="mt-6 flex w-full items-center justify-center gap-2 rounded-full btn-live-navy border border-[#1E3A5F] py-3.5 text-[15px] font-bold !text-white transition hover:opacity-90"
                 >
                   {t("loginContinueMember")} <ArrowRight className="h-4 w-4" />
                 </button>
@@ -518,7 +518,7 @@ export default function LoginPage() {
         </div>
 
         {/* Slim top bar -- logo on the left, the only real-time chrome on the right */}
-        <div className="relative z-10 flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3 sm:px-10 sm:py-4">
+        <div className="relative z-10 flex items-center justify-between gap-3 border-b border-white/10 px-8 py-3 sm:px-10 sm:py-4">
           <div className="flex shrink-0 items-center gap-2.5">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/20 bg-white/10">
               <img src="/logo-removebg-preview.png" alt={t("loginLogoAlt")} className="h-full w-full object-contain" />
@@ -541,13 +541,13 @@ export default function LoginPage() {
         </div>
 
         {/* Wording on the left, the sign-in card on the right */}
-        <div className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 flex-col items-center gap-7 px-4 py-6 sm:gap-10 sm:px-10 sm:py-14 lg:flex-row lg:items-center lg:justify-between lg:gap-16">
+        <div className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 flex-col items-center gap-7 px-8 pb-6 pt-12 sm:gap-10 sm:px-10 sm:py-14 lg:flex-row lg:items-center lg:justify-between lg:gap-16">
           {/* Left: branding + wording */}
           <div className="w-full max-w-2xl text-center lg:text-left">
             <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-white/60 sm:text-[15px] sm:tracking-[0.3em]">
               {t("loginWelcomeTo")}
             </p>
-            <p className="mt-2 font-display text-[32px] font-extrabold uppercase leading-none tracking-tight min-[400px]:text-[40px] sm:text-[60px]">
+            <p className="mt-2 font-display text-[26px] font-extrabold uppercase leading-none tracking-tight min-[400px]:text-[30px] sm:text-[60px]">
               <span
                 className="bg-clip-text text-transparent"
                 style={{
@@ -567,7 +567,7 @@ export default function LoginPage() {
           </div>
 
           {/* Right: the sign-in card */}
-          <div className="w-full max-w-lg rounded-3xl border border-white/15 bg-white/[0.07] p-5 shadow-[0_25px_70px_rgba(0,0,0,0.55)] backdrop-blur-2xl sm:p-10">
+          <div className="w-full max-w-lg rounded-3xl border border-white/15 bg-white/[0.07] p-5 shadow-[0_25px_70px_rgba(0,0,0,0.55)] backdrop-blur-2xl max-sm:p-6 sm:p-10">
             <div className="text-center">
               <h2 className="font-display text-2xl font-bold text-white sm:text-[34px]">{t("welcomeBack")}</h2>
               <p className="mt-2 text-sm text-white/55 sm:text-[16px]">
@@ -581,7 +581,7 @@ export default function LoginPage() {
                 <input
                   type="text"
                   name="username"
-                  className={`w-full mt-1.5 rounded-xl border bg-white/5 px-4 py-3 text-[15px] text-white placeholder-white/30 sm:py-3.5 transition focus:outline-none focus:ring-4 ${
+                  className={`login-field w-full mt-1.5 rounded-xl border bg-white/5 px-4 py-3 text-[15px] text-white placeholder-white/30 sm:py-3.5 transition focus:outline-none focus:ring-4 ${
                     fieldErr.username || credsWrong === "username" ? "border-red-400 focus:border-red-400 focus:ring-red-400/15" : "border-white/15 focus:border-[#4FBEB0] focus:ring-[#4FBEB0]/15"
                   }`}
                   placeholder="PR-0001"
@@ -597,7 +597,7 @@ export default function LoginPage() {
                       {helpCta.kind === "pending" ? t("loginHelpPending") : helpCta.kind === "noaccount" ? t("loginHelpNoAccount") : t("loginHelpNotFound")}
                     </p>
                     {helpCta.kind === "pending" && (
-                      <button type="button" onClick={() => setShowActivate(true)} className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-gold-400 to-[#4FBEB0] px-5 py-2.5 text-[14px] font-bold text-[#08130F] transition hover:opacity-90">
+                      <button type="button" onClick={() => setShowActivate(true)} className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full btn-live-navy border border-[#1E3A5F] px-5 py-2.5 text-[14px] font-bold !text-white transition hover:opacity-90">
                         {t("loginHelpActivateBtn")} <ArrowRight className="h-4 w-4" />
                       </button>
                     )}
@@ -624,7 +624,7 @@ export default function LoginPage() {
                   <input
                     type={showPassword ? "text" : "password"}
                     name="password"
-                    className={`password-field w-full mt-1.5 rounded-xl border bg-white/5 px-4 py-3 pr-11 text-[15px] sm:py-3.5 text-white placeholder-white/30 transition focus:outline-none focus:ring-4 ${
+                    className={`login-field password-field w-full mt-1.5 rounded-xl border bg-white/5 px-4 py-3 pr-11 text-[15px] sm:py-3.5 text-white placeholder-white/30 transition focus:outline-none focus:ring-4 ${
                       fieldErr.password || credsWrong === "password" ? "border-red-400 focus:border-red-400 focus:ring-red-400/15" : "border-white/15 focus:border-[#4FBEB0] focus:ring-[#4FBEB0]/15"
                     }`}
                     placeholder="••••••••"
@@ -713,18 +713,18 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full py-3 sm:py-3.5 rounded-full font-bold text-[15px] sm:text-[16px] shadow-sm transition text-[#08130F] flex items-center justify-center gap-2 bg-gradient-to-r from-gold-400 to-[#4FBEB0] hover:opacity-90 disabled:opacity-50"
+                className="w-full py-3 sm:py-3.5 rounded-full font-bold text-[15px] sm:text-[16px] shadow-sm transition !text-white flex items-center justify-center gap-2 btn-live-navy border border-[#1E3A5F] hover:opacity-90 disabled:opacity-50"
               >
                 {isLoading ? t("loginSigningIn") : t("signInWord")}
                 {!isLoading && <ArrowRight className="h-4 w-4" />}
               </button>
 
               <div className="relative flex justify-center mt-1" ref={contactRef}>
-                <p className="text-[13px] text-white/45">
+                <p className="text-[13px] max-sm:text-[11px] text-white/45">
                   {t("loginNoAccount")}{" "}
                   <span
                     onClick={() => setShowContact(true)}
-                    className="font-semibold cursor-pointer text-[#7DD8CB] hover:underline"
+                    className="font-semibold max-sm:font-medium cursor-pointer text-[#7DD8CB] max-sm:!text-white hover:underline"
                   >
                     {t("loginContactRecords")}
                   </span>
@@ -750,7 +750,7 @@ export default function LoginPage() {
             </form>
 
             <p className="mt-5 text-center sm:mt-6">
-              <button type="button" onClick={() => setShowActivate(true)} className="text-[14px] font-semibold text-[#7DD8CB] hover:underline">{t("actLink")}</button>
+              <button type="button" onClick={() => setShowActivate(true)} className="text-[14px] max-sm:text-[14.5px] font-semibold max-sm:font-medium text-[#7DD8CB] hover:underline">{t("actLink")}</button>
             </p>
 
             <p className="mt-4 text-center text-[11px] leading-relaxed text-white/35 sm:mt-6 sm:text-[12px]">
@@ -766,7 +766,7 @@ export default function LoginPage() {
       {/* Giant watermark band -- a huge faint "PC" (PiaoConnect) outline
           behind a two-line statement, echoing the reference's oversized
           agency-initials watermark, done with our own initials and copy. */}
-      <section className="login-band relative overflow-hidden bg-gradient-to-b from-[#0A0E1A] via-[#0D1526] to-[#0A0E1A] px-6 py-12 sm:px-10 sm:py-32">
+      <section className="login-band relative overflow-hidden max-sm:hidden bg-gradient-to-b from-[#0A0E1A] via-[#0D1526] to-[#0A0E1A] px-6 py-12 sm:px-10 sm:py-32">
         <div className="pointer-events-none absolute inset-0 flex select-none items-center justify-center overflow-hidden">
           <span
             className="login-band-mark font-display font-extrabold leading-none text-transparent"

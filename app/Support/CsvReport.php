@@ -23,7 +23,7 @@ class CsvReport
     public static function stream(string $title, string $filterLine, array $header, iterable $rows, ?string $fileName = null): StreamedResponse
     {
         $fileName ??= Str::slug($title) . '-' . now()->format('Ymd') . '.csv';
-        $generated = 'Generated ' . now()->format('F j, Y g:i A');
+        $generated = 'Generated ' . now()->format('F j, Y g:i:s A');
 
         return response()->streamDownload(function () use ($title, $filterLine, $header, $rows, $generated) {
             $out = fopen('php://output', 'w');

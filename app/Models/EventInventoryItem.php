@@ -13,11 +13,24 @@ class EventInventoryItem extends Model
         'event_id',
         'inventory_item_id',
         'quantity',
+        'lend_photo_paths',
     ];
 
     protected $casts = [
         'quantity' => 'integer',
+        'lend_photo_paths' => 'array',
     ];
+
+    protected $appends = ['lend_photo_urls'];
+
+    /** Public URLs of the photos taken when this item was handed out. */
+    public function getLendPhotoUrlsAttribute(): array
+    {
+        return array_map(
+            fn ($p) => \Illuminate\Support\Facades\Storage::disk('public')->url($p),
+            array_values(array_filter($this->lend_photo_paths ?? []))
+        );
+    }
 
     public function event()
     {

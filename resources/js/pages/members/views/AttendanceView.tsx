@@ -312,12 +312,14 @@ import { Filter, CalendarDays, MapPin, CheckCircle2, Clock3, XCircle, Hourglass 
 import SearchBar from "../../../components/ui/SearchBar";
 import DatePicker from "../../../components/ui/DatePicker";
 import FilterDropdown from "../../../components/ui/FilterDropdown";
+import PhonePageSearch from "../../../components/ui/PhonePageSearch";
 import FilterBar from "../../../components/ui/FilterBar";
 import Skeleton from "../../../components/ui/Skeleton";
 import { useLanguage } from "../../../i18n/LanguageContext";
 import { tc } from "../../../lib/contentTranslations";
 import api from "../../../lib/api";
 import { attendanceStatus, weekFirstOrder } from "../../../lib/attendanceStatus";
+import { useCappedLoading } from "../../../hooks/useCappedLoading";
 
 
 export interface AttendanceRecord {
@@ -427,7 +429,7 @@ export default function AttendanceView({ attendanceRecords, highlightText, allEv
   const [pageRecords, setPageRecords] = useState<AttendanceRecord[]>([]);
   const [meta, setMeta] = useState({ total: 0, last_page: 1 });
   const [allTotal, setAllTotal] = useState(0);
-  const [pageLoading, setPageLoading] = useState(true);
+  const [pageLoading, setPageLoading] = useCappedLoading(true);
   const pageSeq = useRef(0);
   const fetchPage = async (silent = false) => {
     if (!memberId) return;
@@ -451,7 +453,7 @@ export default function AttendanceView({ attendanceRecords, highlightText, allEv
         setCurrentPage(Math.max(1, body.meta.last_page));
         return;
       }
-      setPageRecords((body.data ?? []).map((item: any) => ({
+      setPageRecords((body.data ?? []).filter((item: any) => !item.isEventDeleted).map((item: any) => ({
         id: item.id,
         eventId: item.eventId,
         eventTitle: item.eventTitle || (item.isEventDeleted ? t("eventRemovedLabel") : '—'),
@@ -512,6 +514,7 @@ export default function AttendanceView({ attendanceRecords, highlightText, allEv
           </div>
 
           <div className="dash-card tight-after mt-4 rounded-[32px] p-4 sm:p-5">
+            <PhonePageSearch value={attendanceSearch} onChange={setAttendanceSearch} placeholder={t("searchAttendancePlaceholder")} recentKey="member-attendance" />
             <FilterBar
               search={{ value: attendanceSearch, onChange: setAttendanceSearch, placeholder: t("searchAttendancePlaceholder") }}
               filters={[

@@ -2,6 +2,7 @@ import { useClockFormat } from "../../../lib/clockFormat";
 import KpiCard from "../../../components/ui/KpiCard";
 import Skeleton from "../../../components/ui/Skeleton";
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useAfterBanner } from "../../../hooks/useAfterBanner";
 import IdCardFlip from "../../../components/ui/IdCardFlip";
 import { renderMemberIdCardSides } from "../../../lib/memberIdCard";
 import { useBarangayOfficials } from "../../../lib/barangayOfficials";
@@ -11,6 +12,7 @@ import type { AttendanceRecord } from "./AttendanceView";
 import { useLanguage } from "../../../i18n/LanguageContext";
 import { tc } from "../../../lib/contentTranslations";
 import FeedWarning from "../../../components/ui/FeedWarning";
+import { PhoneOverviewHeader } from "../../../components/layout/PhoneChrome";
 
 interface Notification {
   id: number;
@@ -47,6 +49,8 @@ interface DashboardViewProps {
   loading?: boolean;
   /** How many data feeds failed on their last refresh (0 = all good), and the retry for them. */
   failedFeeds?: number;
+  /** Unread notifications: the red count on the phone header bell. */
+  unreadNotifs?: number;
   lastUpdatedAt?: Date;
   onRetryFeeds?: () => void;
   retryingFeeds?: boolean;
@@ -102,7 +106,10 @@ export function MemberDashboardSkeleton({ memberName = "" }: { memberName?: stri
   const { t } = useLanguage();
   const panel = "dash-card rounded-[32px] p-5 sm:p-6";
   return (
-    <div className="h-[calc(100dvh-73px)] overflow-y-auto dash-canvas p-4 sm:p-8">
+    <div className="overview-phone-root h-[calc(100dvh-73px)] max-sm:h-[100dvh] overflow-y-auto dash-canvas dash-flat p-4 max-sm:px-4 max-sm:pt-1 sm:p-8">
+      <div className="mx-auto w-full max-w-[1600px] sm:hidden">
+        <PhoneOverviewHeader showSearch={false} />
+      </div>
       <div className="mx-auto w-full max-w-[1600px] space-y-5">
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
           <div className="px-2">
@@ -171,6 +178,7 @@ export default function DashboardView({
   highlightText,
   loading = false,
   failedFeeds = 0,
+  unreadNotifs = 0,
   lastUpdatedAt = new Date(),
   onRetryFeeds = () => {},
   retryingFeeds = false,
@@ -285,6 +293,7 @@ export default function DashboardView({
   const captainName = useBarangayOfficials().captain?.name ?? "";
   const [contactNumber, setContactNumber] = useState("");
   const hiResQrRef = useRef<HTMLDivElement>(null);
+  const heavyReady = useAfterBanner();
   const [cardSides, setCardSides] = useState<{ front: string; back: string } | null>(null);
   useEffect(() => {
     if (!userId) return;
@@ -296,7 +305,7 @@ export default function DashboardView({
       .catch(() => {});
   }, [userId]);
   useEffect(() => {
-    if (loading || !userId || !userCode || !fullName) { setCardSides(null); return; }
+    if (loading || !heavyReady || !userId || !userCode || !fullName) { setCardSides(null); return; }
     let cancelled = false;
     const id = requestAnimationFrame(() => {
       const canvas = hiResQrRef.current?.querySelector("canvas") as HTMLCanvasElement | null;
@@ -306,7 +315,7 @@ export default function DashboardView({
       });
     });
     return () => { cancelled = true; cancelAnimationFrame(id); };
-  }, [loading, userId, userCode, fullName, contactNumber, captainName]);
+  }, [loading, heavyReady, userId, userCode, fullName, contactNumber, captainName]);
 
   if (loading) return <MemberDashboardSkeleton memberName={fullName || memberName} />;
 
@@ -334,29 +343,24 @@ export default function DashboardView({
     <>
       {/* Same "bento" layout as the staff Overview: greeting + action pill, attention card + live clock,
           upcoming events + stat cards, then the QR code and this week's notifications. */}
-      <div className="min-h-[calc(100dvh-73px)] overflow-y-auto bg-[#0A0E1A] p-4 sm:p-8 text-white">
-        <div className="mx-auto w-full max-w-[1600px] space-y-5">
+      <div className="overview-phone-root min-h-[calc(100dvh-73px)] max-sm:h-[100dvh] max-sm:min-h-0 overflow-y-auto dash-canvas dash-flat p-4 max-sm:px-4 max-sm:pt-1 sm:p-8 text-white">
+        <div className="mx-auto w-full max-w-[1600px] sm:hidden">
+          <PhoneOverviewHeader showSearch={false} />
+        </div>
+        <div className="phone-reorder mx-auto w-full max-w-[1600px] space-y-5 max-sm:flex max-sm:flex-col max-sm:gap-6">
           {/* Row 1: greeting + action pill */}
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-            <div className="flex min-w-0 flex-col justify-center px-2">
+            <div className="flex min-w-0 flex-col justify-center px-2 max-sm:hidden">
               <p className="text-sm font-semibold text-white/55">{t("welcomeBack")}</p>
               <p className="truncate font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-                <span
-                  style={{
-                    backgroundImage: "linear-gradient(90deg, #F6D365 0%, #A9C98A 28%, #5BBBA6 55%, #2A8A93 78%, #146088 100%)",
-                    WebkitBackgroundClip: "text",
-                    backgroundClip: "text",
-                    WebkitTextFillColor: "transparent",
-                    color: "transparent",
-                  }}
-                >
+                <span>
                   {fullName || memberName}
                 </span>
               </p>
             </div>
 
             {/* Phones: the five quick actions as one row of icon buttons (QR highlighted), like the staff dashboard. */}
-            <div className="dash-card grid grid-cols-5 gap-2 rounded-[28px] p-3 sm:hidden">
+            <div className="quick-actions-row grid grid-cols-5 gap-2 sm:hidden">
               {[
                 { ...quickActions[0], primary: false },
                 { ...quickActions[1], primary: false },
@@ -370,7 +374,7 @@ export default function DashboardView({
                   onClick={action.onClick}
                   title={action.label}
                   aria-label={action.label}
-                  className={`relative flex h-12 items-center justify-center rounded-2xl transition active:scale-95 ${action.primary ? "bg-[#2E8E82] !text-white shadow-sm" : "bg-white/[0.04] text-[#2E8E82]"}`}
+                  className={`relative flex h-12 items-center justify-center rounded-2xl transition active:scale-95 quick-btn bg-white/[0.04] text-[#2E8E82]`}
                 >
                   <action.icon className="h-5 w-5" />
                   {action.icon === BellIcon && unreadCount > 0 && (
@@ -416,8 +420,32 @@ export default function DashboardView({
           <FeedWarning failedCount={failedFeeds} lastOkAt={lastUpdatedAt} onRetry={onRetryFeeds} retrying={retryingFeeds} />
 
           {/* Row 2: attention card + live clock (left), upcoming events + stat cards (right) */}
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
-            <div className="dash-card flex flex-col rounded-[32px] p-3">
+          <div className="grid grid-cols-1 gap-5 max-sm:contents lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
+            {/* Phones only: the four headline numbers as ONE compact card (2x2, label over figure), first on the page. */}
+            <div className="sm:hidden max-sm:order-1">
+              <div className="grid grid-cols-2 gap-3">
+                {[
+                  { label: t("verifiedMemberships"), value: membershipsCount, icon: Award, route: "qr" },
+                  { label: t("eventsAttended"), value: attendedCount, icon: CheckCircle2, route: "attendance" },
+                  { label: t("upcomingEvents"), value: upcomingEvents.length, icon: CalendarDays, route: "events" },
+                  { label: t("missedCheckInsTile"), value: missedCount, icon: AlertCircle, route: "attendance" },
+                ].map((item, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setActive(item.route)}
+                    className="dash-card min-w-0 rounded-[22px] p-4 text-left"
+                  >
+                    <div className="flex items-center gap-1.5 text-white/50">
+                      <item.icon className="h-3.5 w-3.5 shrink-0 text-[#2E8E82]" />
+                      <span className="truncate text-[11px] font-bold uppercase tracking-wide">{item.label}</span>
+                    </div>
+                    <p className="mt-1.5 truncate font-display text-xl font-extrabold tabular-nums text-white">{item.value}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="dash-card flex flex-col rounded-[32px] p-3 max-sm:order-2">
               <div className="flex flex-1 flex-col p-3">
                 <div className="flex items-start justify-between gap-3">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#0B0F14] to-[#18212B] px-3 py-1.5 text-xs font-bold text-white">
@@ -461,9 +489,9 @@ export default function DashboardView({
               </div>
             </div>
 
-            <div className="dash-card rounded-[32px] p-3">
-              <div className="grid grid-cols-1 gap-5 p-3 xl:grid-cols-2">
-                <div className="flex min-w-0 flex-col">
+            <div className="dash-card rounded-[32px] p-3 max-sm:contents">
+              <div className="grid grid-cols-1 gap-5 p-3 max-sm:contents xl:grid-cols-2">
+                <div className="upc-phone-card flex min-w-0 flex-col max-sm:order-5">
                   <h2 className="font-display text-2xl font-extrabold leading-tight text-white">{t("upcomingEvents")}</h2>
 
                   {featuredEvents.length === 0 ? (
@@ -512,13 +540,14 @@ export default function DashboardView({
                     <button onClick={() => setActive("events")} className="inline-flex min-h-11 items-center rounded-full bg-[#2E8E82] px-6 text-sm font-bold text-white shadow-sm transition hover:bg-[#267a70] active:scale-[0.98]">
                       {t("events")}
                     </button>
-                    <button onClick={() => setActive("events")} className="inline-flex min-h-11 items-center px-3 text-sm font-bold text-white/75 transition hover:text-white">
+                    <button onClick={() => setActive("events")} className="inline-flex min-h-11 items-center gap-1.5 px-3 text-sm font-bold text-white/75 transition hover:text-white">
                       {t("dashViewAll")}
+                    <ArrowUpRight className="h-4 w-4" />
                     </button>
                   </div>
                 </div>
 
-                <div className="dash-card flex min-w-0 flex-col gap-3 rounded-[26px] p-3">
+                <div className="dash-card flex min-w-0 flex-col gap-3 rounded-[26px] p-3 max-sm:hidden">
                   <div className="report-stagger grid grid-cols-2 gap-3">
                     <KpiCard value={membershipsCount} label={t("verifiedMemberships")} description={t("membershipsDesc")} icon={Award} gradient="from-sage-400 to-sage-700" delay={0} className="!shadow-[0_14px_34px_rgba(15,23,42,0.18)]" onClick={() => setActive("qr")} />
                     <KpiCard value={attendedCount} label={t("eventsAttended")} description={t("eventsAttendedDesc")} icon={CheckCircle2} gradient="from-sage-400 to-sage-700" delay={70} className="!shadow-[0_14px_34px_rgba(15,23,42,0.18)]" onClick={() => setActive("attendance")} />
@@ -529,7 +558,7 @@ export default function DashboardView({
               </div>
 
               {/* Legend-style pill: live numbers */}
-              <div className="dash-tile dash-mint mx-3 mb-3 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-3xl px-4 py-3.5 sm:rounded-full sm:px-5 sm:py-3">
+              <div className="dash-tile dash-mint mx-3 mb-3 max-sm:hidden flex flex-wrap items-center gap-x-5 gap-y-3 rounded-3xl px-4 py-3.5 sm:rounded-full sm:px-5 sm:py-3">
                 <div className="w-full sm:w-auto">{liveBadge}</div>
                 <div className="grid w-full grid-cols-3 gap-2 sm:contents">
                   {[
@@ -548,19 +577,19 @@ export default function DashboardView({
           </div>
 
           {/* Row 3: QR code + this week's notifications */}
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 max-sm:contents lg:grid-cols-2">
         {/* My QR Code -- a live preview of the same code shown on the full
             QR page, so residents can glance at it without leaving the
             Dashboard; mirrors the staff Dashboard's own System QR Code
             card. */}
-        <div className="dash-card rounded-[28px] p-5 sm:p-6">
+        <div className="dash-card rounded-[28px] p-5 sm:p-6 max-sm:order-3">
           <div className="flex items-center gap-3">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#2E8E82]/25 bg-[#4FBEB0]/15">
               <QrCode className="h-5 w-5 text-[#2E8E82]" />
             </span>
             <h2 className="font-display text-xl font-extrabold text-white sm:text-2xl">{t("qr")}</h2>
           </div>
-          <p className="mt-3 text-sm text-white/55 sm:text-[15px]">
+          <p className="mt-3 text-sm text-white/55 max-sm:hidden sm:text-[15px]">
             {t("qrPageSubtitle")}
           </p>
 
@@ -568,9 +597,9 @@ export default function DashboardView({
               QR Code panel -- code fixed on one side, details + action next
               to it, instead of one big centered stack with a lot of empty
               space around it. */}
-          <div className="mt-5 flex flex-col items-start gap-4 sm:flex-row">
+          <div className="mt-5 max-sm:mt-4 flex flex-col items-start gap-4 max-sm:gap-3 sm:flex-row">
             <div className="w-full shrink-0 sm:w-[280px]">
-              {qrData && (
+              {qrData && heavyReady && (
                 <div ref={hiResQrRef} aria-hidden="true" style={{ position: "absolute", left: -99999, top: 0, pointerEvents: "none" }}>
                   <QRCodeCanvas value={qrData} size={720} level="H" bgColor="#ffffff" fgColor="#052e16" includeMargin={true} />
                 </div>
@@ -594,12 +623,12 @@ export default function DashboardView({
                 </div>
               )}
             </div>
-            <div className="flex-1">
-              <p className="font-medium text-white">{fullName}</p>
-              <p className="mt-1 text-sm text-white/50">{t("showQrToStaffCaption")}</p>
+            <div className="flex-1 max-sm:w-full">
+              <p className="font-medium text-white max-sm:hidden">{fullName}</p>
+              <p className="mt-1 text-sm text-white/50 max-sm:hidden">{t("showQrToStaffCaption")}</p>
               <button
                 onClick={() => setActive("qr")}
-                className="btn-live-navy group mt-3 inline-flex items-center gap-3 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] pl-5 pr-1.5 py-1.5 text-[15px] font-semibold text-white shadow-sm transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] hover:shadow-md"
+                className="btn-live-navy group mt-3 max-sm:mt-0 max-sm:w-full max-sm:justify-between inline-flex items-center gap-3 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] pl-5 pr-1.5 py-1.5 text-[15px] font-semibold text-white shadow-sm transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] hover:shadow-md"
               >
                 {t("viewFullQrCode")}
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 transition-colors duration-500 ease-out group-hover:bg-white/25">
@@ -611,7 +640,7 @@ export default function DashboardView({
         </div>
 
         {/* This Week's Notifications Card */}
-        <div className="dash-card rounded-[28px] p-5 sm:p-6 flex flex-col h-full">
+        <div className="dash-card rounded-[28px] p-5 sm:p-6 flex flex-col h-full max-sm:order-6">
           <div className="flex items-center justify-between flex-shrink-0">
             <div className="flex min-w-0 items-center gap-3">
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#2E8E82]/25 bg-[#4FBEB0]/15">

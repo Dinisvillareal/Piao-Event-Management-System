@@ -90,7 +90,7 @@ export default function LanguageSwitcher({ userId, className = "", grouped = fal
         aria-haspopup="listbox"
         aria-expanded={open}
         title={t("changeInterfaceLanguage")}
-        className={`flex items-center rounded-full text-sm font-medium text-white transition-colors focus:outline-none focus:ring-1 focus:ring-[#4FBEB0]/60 ${grouped ? "h-8 gap-2 pl-2.5 pr-2.5 hover:bg-white/10" : "h-9 sm:h-10 gap-2 sm:gap-2.5 border border-white/40 bg-[#0A0E1A] pl-3.5 pr-3 sm:pl-4 sm:pr-3.5 shadow-sm hover:bg-white/10 hover:border-white/60"}`}
+        className={`flex items-center rounded-full text-sm font-medium text-white transition-colors focus:outline-none focus:ring-1 focus:ring-[#4FBEB0]/60 ${grouped ? "h-8 gap-2 pl-2.5 pr-2.5 hover:bg-white/10" : "h-9 sm:h-10 gap-2 sm:gap-2.5 border border-white/40 bg-[#0A0E1A] pl-3.5 pr-3 sm:pl-4 sm:pr-3.5 !shadow-none hover:bg-white/10 hover:border-white/60"}`}
       >
         <Languages className="h-4 w-4 shrink-0 text-white/70" />
         <span className="hidden min-[420px]:inline">{current.label}</span>

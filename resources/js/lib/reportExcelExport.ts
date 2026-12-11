@@ -31,6 +31,7 @@ export interface ReportExcelPayload {
   filterSummary: string;
   printedOn: string;
   generatedAt: string;
+  generatedTime?: string;
   message: string[];
   officials?: { captain?: { name: string } | null; secretary?: { name: string } | null } | null;
   tiles: { label: string; value: number; format: ReportColumnFormat; tone: "sage" | "gold" | "green" | "red" }[];
@@ -185,7 +186,7 @@ function drawSheet(wb: Workbook, p: ReportExcelPayload, spec: ReportSheet, first
   lh(1, "REPUBLIC OF THE PHILIPPINES", "PIAO CONNECT", { font: { name: FONT, size: 8, bold: true, color: { argb: "FF222222" } } }, { font: { name: FONT, size: 9, bold: true, color: { argb: TEAL_LIGHT } } });
   lh(2, "Province of Zamboanga del Norte, Region IX", "Generated on", { font: dk }, { font: { name: FONT, size: 8, color: { argb: MUTED } } });
   lh(3, "Municipality of President Manuel A. Roxas", generatedLong, { font: dk }, { font: { name: FONT, size: 10, bold: true, color: { argb: TEAL } } });
-  lh(4, "BARANGAY PIAO", null, { font: { name: FONT, size: 13, bold: true, color: { argb: "FF000000" } } });
+  lh(4, "BARANGAY PIAO", p.generatedTime ?? null, { font: { name: FONT, size: 13, bold: true, color: { argb: "FF000000" } } }, { font: { name: FONT, size: 10, bold: true, color: { argb: TEAL } } });
   lh(5, "Purok Uno — Barangay Hall, Piao, Roxas, Zamboanga del Norte, 7102", null, { font: dk });
   [18, 13, 13, 22, 16, 4, 6].forEach((h, i) => (ws.getRow(i + 1).height = h));
   for (let c = 1; c <= W; c++) ws.getCell(7, c).border = { bottom: { style: "thick", color: { argb: TEAL } } };

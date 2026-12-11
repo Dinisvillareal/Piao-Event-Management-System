@@ -174,11 +174,11 @@ export default function DateRangePicker({
         onClick={() => setOpen((v) => !v)}
         className={`h-11 inline-flex items-center gap-2 pl-4 pr-3 rounded-full border text-sm transition ${
           dark
-            ? "border-white/25 bg-white/10 text-white/80 hover:border-[#4FBEB0]/50"
+            ? "border-white/25 bg-white/10 text-white/80 hover:border-[#2E8E82]/50"
             : "border-[#005f63]/20 bg-white text-gray-700 shadow-sm hover:border-[#005f63]/40"
         }`}
       >
-        <Calendar className={`h-4 w-4 ${dark ? "text-[#4FBEB0]" : "text-[#005f63]/70"}`} />
+        <Calendar className={`h-4 w-4 ${dark ? "text-[#2E8E82]" : "text-[#005f63]/70"}`} />
         <span className={from || to ? (dark ? "font-medium text-white" : "font-medium text-gray-800") : (dark ? "text-white/50" : "text-gray-500")}>{displayLabel}</span>
         <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""} ${dark ? "text-white/40" : "text-gray-400"}`} />
       </button>
@@ -189,17 +189,17 @@ export default function DateRangePicker({
         onClose={() => setOpen(false)}
         align="left"
         role="dialog"
-        className={`w-[min(92vw,340px)] rounded-[24px] border shadow-xl p-4 ${dark ? "border-white/10 bg-[#0A0E1A] shadow-2xl" : "border-[#ddd5ca] bg-white"}`}
+        className={`shadow-flat w-[min(92vw,340px)] max-sm:w-[min(88vw,288px)] rounded-[24px] max-sm:rounded-[20px] border shadow-xl p-4 max-sm:p-3 ${dark ? "border-white/10 bg-[#0A0E1A] shadow-2xl" : "border-[#ddd5ca] bg-white"}`}
       >
-          <div className="grid grid-cols-2 gap-2 mb-3">
+          <div className="grid grid-cols-2 gap-2 mb-3 max-sm:hidden">
             {quickRanges.map((r) => (
               <button
                 key={r.label}
                 type="button"
                 onClick={r.apply}
-                className={`rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+                className={`rounded-full border px-3 py-1.5 max-sm:py-1 text-xs max-sm:text-[11px] font-medium transition ${
                   dark
-                    ? "border-white/15 text-white/60 hover:bg-white/10 hover:border-[#4FBEB0]/40 hover:text-[#7DD8CB]"
+                    ? "border-white/15 text-white/60 hover:bg-white/10 hover:border-[#2E8E82]/40 hover:text-[#2E8E82]"
                     : "border-gray-200 text-gray-600 hover:bg-teal-50 hover:border-[#005f63]/30 hover:text-[#005f63]"
                 }`}
               >
@@ -208,17 +208,17 @@ export default function DateRangePicker({
             ))}
           </div>
 
-          <div className={`space-y-3 border-t pt-3 ${dark ? "border-white/10" : "border-gray-100"}`}>
+          <div className={`space-y-3 max-sm:space-y-2 border-t pt-3 max-sm:border-t-0 max-sm:pt-0 ${dark ? "border-white/10" : "border-gray-100"}`}>
             <div className="grid grid-cols-2 gap-2 text-center">
               <div>
                 <label className={`block text-[11px] font-semibold mb-1 ${dark ? "text-white/50" : "text-gray-500"}`}>{fromLabel}</label>
-                <div className={`rounded-2xl border px-2 py-1.5 text-sm truncate ${dark ? "border-white/15 text-white/80" : "border-gray-200 text-gray-700"}`}>
+                <div className={`rounded-2xl border px-2 py-1.5 max-sm:py-1 text-sm max-sm:text-xs truncate ${dark ? "border-white/15 text-white/80" : "border-gray-200 text-gray-700"}`}>
                   {draftFrom || "…"}
                 </div>
               </div>
               <div>
                 <label className={`block text-[11px] font-semibold mb-1 ${dark ? "text-white/50" : "text-gray-500"}`}>{toLabel}</label>
-                <div className={`rounded-2xl border px-2 py-1.5 text-sm truncate ${dark ? "border-white/15 text-white/80" : "border-gray-200 text-gray-700"}`}>
+                <div className={`rounded-2xl border px-2 py-1.5 max-sm:py-1 text-sm max-sm:text-xs truncate ${dark ? "border-white/15 text-white/80" : "border-gray-200 text-gray-700"}`}>
                   {draftTo || "…"}
                 </div>
               </div>
@@ -227,9 +227,9 @@ export default function DateRangePicker({
               <button
                 type="button"
                 onClick={() => setPickerTarget("from")}
-                className={`flex-1 rounded-full py-1.5 transition ${
+                className={`flex-1 rounded-full py-1.5 max-sm:py-1 transition ${
                   pickerTarget === "from"
-                    ? (dark ? "bg-[#4FBEB0] text-[#08130F] shadow-sm" : "bg-white text-[#005f63] shadow-sm")
+                    ? (dark ? "bg-[#2E8E82] !text-white shadow-sm" : "bg-white text-[#005f63] shadow-sm")
                     : (dark ? "hover:text-white/80" : "hover:text-gray-700")
                 }`}
               >
@@ -238,9 +238,9 @@ export default function DateRangePicker({
               <button
                 type="button"
                 onClick={() => setPickerTarget("to")}
-                className={`flex-1 rounded-full py-1.5 transition ${
+                className={`flex-1 rounded-full py-1.5 max-sm:py-1 transition ${
                   pickerTarget === "to"
-                    ? (dark ? "bg-[#4FBEB0] text-[#08130F] shadow-sm" : "bg-white text-[#005f63] shadow-sm")
+                    ? (dark ? "bg-[#2E8E82] !text-white shadow-sm" : "bg-white text-[#005f63] shadow-sm")
                     : (dark ? "hover:text-white/80" : "hover:text-gray-700")
                 }`}
               >
@@ -259,7 +259,7 @@ export default function DateRangePicker({
             )}
           </div>
 
-          <div className={`flex items-center justify-between mt-4 pt-3 border-t ${dark ? "border-white/10" : "border-gray-100"}`}>
+          <div className={`flex items-center justify-between mt-4 max-sm:mt-2.5 pt-3 max-sm:pt-2 border-t ${dark ? "border-white/10" : "border-gray-100"}`}>
             <button
               type="button"
               onClick={handleClear}
@@ -270,8 +270,8 @@ export default function DateRangePicker({
             <button
               type="button"
               onClick={handleApply}
-              className={`rounded-full px-5 py-2 text-xs font-semibold transition ${
-                dark ? "bg-[#4FBEB0] hover:bg-[#7DD8CB] text-[#08130F]" : "bg-[#005f63] hover:bg-[#004a4d] text-white"
+              className={`rounded-full px-5 py-2 max-sm:py-1.5 text-xs font-semibold transition ${
+                dark ? "bg-[#2E8E82] hover:bg-[#267a70] !text-white" : "bg-[#005f63] hover:bg-[#004a4d] text-white"
               }`}
             >
               {applyLabel}

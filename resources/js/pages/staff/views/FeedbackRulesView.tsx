@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, Clock, Lock, ShieldCheck } from "lucide-react";
+import { Clock, Lock, ShieldCheck } from "lucide-react";
 import api from "../../../lib/api";
 import { useLanguage } from "../../../i18n/LanguageContext";
 import PasswordConfirmDialog from "../../../components/auth/PasswordConfirmDialog";
@@ -40,7 +40,6 @@ export default function FeedbackRulesView({ isHeadStaff }: { isHeadStaff: boolea
   const [askPw, setAskPw] = useState(false);
   // "Are you sure?" -> password -> success popup; Cancel asks before throwing edits away (same as Returns).
   const [confirmSave, setConfirmSave] = useState(false);
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [savedOk, setSavedOk] = useState(false);
 
   useEffect(() => {
@@ -67,15 +66,15 @@ export default function FeedbackRulesView({ isHeadStaff }: { isHeadStaff: boolea
     setSavedOk(true);
   };
 
-  const input = "dash-card !shadow-[0_8px_20px_rgba(15,23,42,0.16)] w-32 rounded-full px-4 py-3.5 text-center text-2xl font-bold text-white focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40 disabled:opacity-60";
+  const input = "dash-card !shadow-[0_8px_20px_rgba(15,23,42,0.16)] w-32 max-sm:w-24 rounded-full px-4 py-3.5 max-sm:py-2.5 text-center text-2xl max-sm:text-xl font-bold text-white focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40 disabled:opacity-60";
   const chip = (on: boolean) =>
-    `rounded-full border border-transparent px-4 py-1.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
+    `rounded-full border border-transparent px-4 py-1.5 max-sm:px-4 max-sm:py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
       on ? "border-transparent bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm" : "dash-card text-white/65 hover:text-white"
     }`;
 
   return (
     <div className="-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas p-4 sm:p-8">
-      <div className="dash-card mb-6 rounded-[32px] p-5 sm:p-6">
+      <div className="dash-card mb-6 rounded-[32px] p-5 max-sm:hidden sm:p-6">
         <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl page-title-gradient page-title-fit">{t("fbRulesTitle")}</h1>
         <p className="mt-1.5 max-w-2xl text-sm text-white/55">{t("fbRulesSubtitle")}</p>
       </div>
@@ -112,7 +111,7 @@ export default function FeedbackRulesView({ isHeadStaff }: { isHeadStaff: boolea
               <SectionCard icon={<Clock className="h-5 w-5" />} title={t("fbRuleCloseTitle")} desc={t("fbRuleCloseDesc")} className="h-full">
                 <div className="flex flex-wrap items-center gap-3">
                   <input type="text" inputMode="numeric" value={hours} onChange={(e) => setHours(e.target.value.replace(/\D/g, "").slice(0, 3))} disabled={!isHeadStaff} className={input} aria-label={t("fbRuleCloseTitle")} />
-                  <span className="text-base font-semibold text-white/70">{t("fbUnitHours")}</span>
+                  <span className="text-base max-sm:text-[15px] font-semibold text-white/70">{t("fbUnitHours")}</span>
                 </div>
                 {isHeadStaff && (
                   <div className="mt-4 flex flex-wrap gap-2">
@@ -128,7 +127,7 @@ export default function FeedbackRulesView({ isHeadStaff }: { isHeadStaff: boolea
               <SectionCard icon={<ShieldCheck className="h-5 w-5" />} title={t("fbRuleEditTitle")} desc={t("fbRuleEditDesc")} className="h-full">
                 <div className="flex flex-wrap items-center gap-3">
                   <input type="text" inputMode="numeric" value={minutes} onChange={(e) => setMinutes(e.target.value.replace(/\D/g, "").slice(0, 4))} disabled={!isHeadStaff} className={input} aria-label={t("fbRuleEditTitle")} />
-                  <span className="text-base font-semibold text-white/70">{t("fbUnitMinutes")}</span>
+                  <span className="text-base max-sm:text-[15px] font-semibold text-white/70">{t("fbUnitMinutes")}</span>
                 </div>
                 {isHeadStaff && (
                   <div className="mt-4 flex flex-wrap gap-2">
@@ -141,25 +140,16 @@ export default function FeedbackRulesView({ isHeadStaff }: { isHeadStaff: boolea
               </SectionCard>
             </div>
 
-            <section className="dash-card rounded-[32px] p-5 sm:p-6">
+            <div className="space-y-1.5 px-1">
               <p className="text-xs font-semibold uppercase tracking-wide text-white/45">{t("fbRulePreview")}</p>
-              <ul className="mt-3 space-y-2.5 text-base text-white/85">
+              <ul className="space-y-1.5 text-sm text-white/60">
                 <li className="flex items-start gap-2.5"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#4FBEB0]" />{t("fbPreviewClose").replace("{n}", String(h || 0))}</li>
                 <li className="flex items-start gap-2.5"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#4FBEB0]" />{m > 0 ? t("fbPreviewEdit").replace("{n}", String(m)) : t("fbPreviewNoEdit")}</li>
               </ul>
-            </section>
+            </div>
 
             {isHeadStaff && (
               <div className="flex flex-wrap items-center gap-3">
-                {dirty && (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmDiscard(true)}
-                    className="dash-tile inline-flex min-h-[54px] items-center rounded-full px-7 text-sm font-semibold text-white/80 transition hover:text-white"
-                  >
-                    {t("cancelLabel")}
-                  </button>
-                )}
                 <SaveButton active={valid && dirty} className="min-w-0 flex-1">{t("saveLabel")}</SaveButton>
               </div>
             )}
@@ -176,24 +166,6 @@ export default function FeedbackRulesView({ isHeadStaff }: { isHeadStaff: boolea
         confirmLabel={t("fbRulesSureYes")}
         onCancel={() => setConfirmSave(false)}
         onConfirm={() => { setConfirmSave(false); setAskPw(true); }}
-      />
-
-      <ConfirmDialog
-        open={confirmDiscard}
-        icon={<AlertTriangle size={36} />}
-        title={t("unsavedChangesTitle")}
-        body={t("fbRulesDiscardBody")}
-        cancelLabel={t("fbRulesKeepEditing")}
-        confirmLabel={t("fbRulesDiscardYes")}
-        tone="warning"
-        onCancel={() => setConfirmDiscard(false)}
-        onConfirm={() => {
-          if (saved) {
-            setHours(String(saved.close_after_hours));
-            setMinutes(String(saved.edit_window_minutes));
-          }
-          setConfirmDiscard(false);
-        }}
       />
 
       <StatusModal

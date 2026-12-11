@@ -26,6 +26,9 @@ use Illuminate\Support\Str;
 
 class UserController extends Controller
 {
+    /** How long a sign-in stays closed after 3 wrong tries (seconds). */
+    private const LOGIN_LOCK_SECONDS = 300;
+
     // =========================
     // HELPERS
     // =========================
@@ -393,7 +396,7 @@ class UserController extends Controller
 
             $this->createLog('Create User', 'User', "Created user {$user->user_code}" . ($slip ? ' (waiting for the resident to activate the account)' : ''));
             if ($slip) {
-                $this->createLog('Activation Slip', 'User', "Printed an activation slip for {$user->user_code}");
+                $this->createLog('Activation Slip', 'User', "Issued an activation slip for {$user->user_code} (code is hidden on screen, printed only)");
             }
 
             DB::commit();
@@ -460,7 +463,7 @@ class UserController extends Controller
         $limiterKey = 'login:' . strtolower($username) . '|' . $ip;
 
         $tooMany = fn () => response()->json([
-            'message' => 'Too many wrong tries. Please wait 1 minute and try again.',
+            'message' => 'Too many wrong tries. Please wait 5 minutes and try again.',
             'code' => 'too_many_attempts',
         ], 429);
 
@@ -470,7 +473,7 @@ class UserController extends Controller
         // atomically, so a burst of parallel guesses can't all slip past a
         // "check, then count later" gap: only the first 5 are ever evaluated.
         // A successful sign-in clears the counter again.
-        if (RateLimiter::hit($limiterKey, 60) > 5) {
+        if (RateLimiter::hit($limiterKey, self::LOGIN_LOCK_SECONDS) > SecurityService::MAX_WRONG_TRIES) {
             return $tooMany();
         }
 
@@ -582,17 +585,17 @@ class UserController extends Controller
         $user->refresh();
 
         // Short, per-network lock reached (5 wrong tries in a minute) -> warn staff.
-        if ($user->role === 'Staff' && RateLimiter::attempts($limiterKey) === 5) {
-            $msg = "There were 5 failed sign-in attempts on {$user->user_code}. Sign-ins from that network are paused for 1 minute.";
+        if ($user->role === 'Staff' && RateLimiter::attempts($limiterKey) === SecurityService::MAX_WRONG_TRIES) {
+            $msg = "There were 3 failed sign-in attempts on {$user->user_code}. Sign-ins from that network are paused for 5 minutes.";
             $security->alert($user, 'failed_logins', 'Repeated failed sign-ins', $msg);
             $security->alertHead('failed_logins', 'Repeated failed sign-ins', $msg, $user->id);
         }
 
         // Long, per-account lock for slow guessing spread over many networks.
-        if ($user->failed_login_attempts >= 10) {
-            $user->forceFill(['locked_until' => now()->addMinute(), 'failed_login_attempts' => 0])->save();
+        if ($user->failed_login_attempts >= SecurityService::MAX_WRONG_TRIES) {
+            $user->forceFill(['locked_until' => now()->addSeconds(self::LOGIN_LOCK_SECONDS), 'failed_login_attempts' => 0])->save();
             if ($user->role === 'Staff') {
-                $msg = "{$user->user_code} was locked for 1 minute after 10 failed sign-in attempts.";
+                $msg = "{$user->user_code} was locked for 5 minutes after 3 failed sign-in attempts.";
                 $security->alert($user, 'account_locked', 'Account locked', $msg);
                 $security->alertHead('account_locked', 'Account locked', $msg, $user->id);
             }
@@ -849,7 +852,7 @@ class UserController extends Controller
                     $user->has_account = 1;
                     $slip = $this->issueActivationSlip($user);
                     $this->createLog('Account Created', 'User', "Created a portal account for {$user->user_code} (waiting for the resident to activate it)");
-                    $this->createLog('Activation Slip', 'User', "Printed an activation slip for {$user->user_code}");
+                    $this->createLog('Activation Slip', 'User', "Issued an activation slip for {$user->user_code} (code is hidden on screen, printed only)");
                 }
                 // An existing account's password is never set by staff here: a lost password gets a new
                 // activation slip instead (POST /users/{id}/activation-slip).
@@ -973,11 +976,51 @@ class UserController extends Controller
 
         $slip = DB::transaction(function () use ($user) {
             $slip = $this->issueActivationSlip($user);
-            $this->createLog('Activation Slip', 'User', "Printed a new activation slip for {$user->user_code}; the earlier code and password no longer work");
+            $this->createLog('Activation Slip', 'User', "Issued a new activation slip for {$user->user_code}; the earlier code and password no longer work (code is hidden on screen, printed only)");
             return $slip;
         });
 
         return response()->json(['message' => 'Activation slip ready.', 'activation_slip' => $slip]);
+    }
+
+    /**
+     * Audit trail for a slip after it was issued. The code itself is never shown on screen,
+     * so the only way to see it is the printed paper; these entries record who opened the
+     * print dialog, who confirmed the hand-over, and who closed it without printing.
+     * Only the staff member who issued the slip can write them, once per step.
+     */
+    public function activationSlipOutcome(Request $request)
+    {
+        if (!$this->isStaff()) {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
+        $request->validate([
+            'user_code' => 'required|string|max:50',
+            'outcome' => 'required|in:print_opened,confirmed,discarded',
+        ]);
+
+        $user = User::withTrashed()->where('user_code', $request->user_code)->firstOrFail();
+        $me = auth()->user();
+
+        // Only for a slip that is still waiting, and only by the person who issued it.
+        if (!$user->activation_code_hash || $user->activation_issued_by !== $me->user_code) {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
+
+        // One entry per step per slip, so a script cannot flood the log.
+        $key = 'slip-outcome:' . $user->id . ':' . optional($user->activation_expires_at)->timestamp . ':' . $request->outcome;
+        if (!Cache::add($key, true, 60 * 60 * 24 * 3)) {
+            return response()->noContent();
+        }
+
+        $text = match ($request->outcome) {
+            'print_opened' => "Opened the print dialog for the activation slip of {$user->user_code}",
+            'confirmed'    => "Activation slip of {$user->user_code} printed successfully and handed over (confirmed by staff)",
+            'discarded'    => "Closed the activation slip of {$user->user_code} without printing; a new slip must be printed",
+        };
+        $this->createLog('Activation Slip', 'User', $text);
+
+        return response()->noContent();
     }
 
     /** Staff: change a resident's ID photo straight from the profile (no need to open the edit form). */
@@ -1042,7 +1085,7 @@ class UserController extends Controller
             $user->has_account = 1;
             $slip = $this->issueActivationSlip($user);
             $this->createLog('Account Created', 'User', "Created a portal account for {$user->user_code} (waiting for the resident to activate it)");
-            $this->createLog('Activation Slip', 'User', "Printed an activation slip for {$user->user_code}");
+            $this->createLog('Activation Slip', 'User', "Issued an activation slip for {$user->user_code} (code is hidden on screen, printed only)");
             return $slip;
         });
 
@@ -1060,7 +1103,7 @@ class UserController extends Controller
 
     /**
      * Finds the account the slip belongs to and checks the code. A wrong code counts as a try
-     * (five cancel the code); returns null on any mismatch. Used by the "check my slip" step
+     * (three cancel the code); returns null on any mismatch. Used by the "check my slip" step
      * and again by the final activation, so the password step can never skip the check.
      */
     private function matchActivationSlip(string $userCode, string $activationCode): ?User
@@ -1081,12 +1124,12 @@ class UserController extends Controller
         }
 
         $attempts = (int) $user->activation_failed_attempts + 1;
-        if ($attempts >= 5) {
-            // five wrong tries cancel the code: staff must print a new slip
+        if ($attempts >= SecurityService::MAX_WRONG_TRIES) {
+            // three wrong tries cancel the code: staff must print a new slip
             $user->forceFill(['activation_code_hash' => null, 'activation_expires_at' => null, 'activation_failed_attempts' => 0])->save();
             ActivityLog::create([
                 'user_code' => $user->user_code, 'action' => 'Activation Cancelled', 'module' => 'Authentication',
-                'description' => "Five wrong activation tries for {$user->user_code}; the code was cancelled",
+                'description' => "Three wrong activation tries for {$user->user_code}; the code was cancelled",
             ]);
         } else {
             $user->forceFill(['activation_failed_attempts' => $attempts])->save();

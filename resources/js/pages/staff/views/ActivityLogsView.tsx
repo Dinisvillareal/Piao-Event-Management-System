@@ -20,8 +20,9 @@ import {
 } from "lucide-react";
 import { useLanguage } from "../../../i18n/LanguageContext";
 import StatCardSkeleton, { usePageOpenSkeleton } from "../../../components/ui/StatCardSkeleton";
-import DatePicker from "../../../components/ui/DatePicker";
+import DateRangePicker from "../../../components/ui/DateRangePicker";
 import FilterDropdown from "../../../components/ui/FilterDropdown";
+import PhonePageSearch from "../../../components/ui/PhonePageSearch";
 import FilterBar, { type ExtraChip } from "../../../components/ui/FilterBar";
 import PagerSkeleton from "../../../components/ui/PagerSkeleton";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog";
@@ -30,6 +31,7 @@ import ExportReportDialog, { ExportBox, type ExportColumnOption } from "../../..
 import api, { apiErrorMessage } from "../../../lib/api";
 import { ACTIVITY_EXPORT_COLUMNS, EXCEL_MAX_ROWS, pdfMaxRows, type ActivityExportColumnKey } from "../../../lib/activityLogExport";
 import { MIN_EXPORT_COLUMNS } from "../../../lib/tableExport";
+import { useCappedLoading } from "../../../hooks/useCappedLoading";
 
 type Activity = {
   id: number;
@@ -89,8 +91,18 @@ export default function ActivityLogsView() {
   const [searchQuery, setSearchQuery] = useState("");
   const [filterType, setFilterType] = useState("all");
   const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
+  // The date filter is a from / to range ("from" alone = that day onward, the same day twice = one day).
   const [selectedDate, setSelectedDate] = useState<string>("");
-  const [loading, setLoading] = useState(true);
+  const [dateTo, setDateTo] = useState<string>("");
+  const dateQuery = (): Record<string, string> => {
+    if (selectedDate && selectedDate === dateTo) return { date: selectedDate };
+    const q: Record<string, string> = {};
+    if (selectedDate) q.date_from = selectedDate;
+    if (dateTo) q.date_to = dateTo;
+    return q;
+  };
+  const clearDates = () => { setSelectedDate(""); setDateTo(""); };
+  const [loading, setLoading] = useCappedLoading(true);
   // Page-open skeleton for the KPI strip (first load only -- never returns on polls).
   const statsLoading = usePageOpenSkeleton(loading);
   const [currentPage, setCurrentPage] = useState(1);
@@ -133,13 +145,13 @@ export default function ActivityLogsView() {
   const [exportError, setExportError] = useState("");
   const [exportCount, setExportCount] = useState<number | null>(null);
 
-  const hasScreenFilters = searchQuery.trim() !== "" || filterType !== "all" || selectedDate !== "";
+  const hasScreenFilters = searchQuery.trim() !== "" || filterType !== "all" || selectedDate !== "" || dateTo !== "";
   // A PDF holds fewer entries than an Excel file (limited by rows x columns); say so before downloading, not after.
   const pdfLimit = pdfMaxRows(exportCols.length);
   const pdfTooMany = exportDialog === "pdf" && exportCount !== null && exportCount > pdfLimit;
   const excelTooMany = exportDialog === "excel" && exportCount !== null && exportCount > EXCEL_MAX_ROWS;
   // A day chosen on the screen wins over the quick period (the server does the same).
-  const periodLocked = exportApply && selectedDate !== "";
+  const periodLocked = exportApply && (selectedDate !== "" || dateTo !== "");
 
   /** The filters the report is built from: the screen's (when ticked) plus the quick period. */
   const exportParams = () => {
@@ -147,7 +159,7 @@ export default function ActivityLogsView() {
     if (exportApply) {
       if (searchQuery.trim()) params.search = searchQuery.trim();
       if (filterType !== "all") params.type = filterType;
-      if (selectedDate) params.date = selectedDate;
+      Object.assign(params, dateQuery());
     }
     if (!periodLocked && exportPeriod !== "all") params.period = exportPeriod;
     return params;
@@ -179,7 +191,7 @@ export default function ActivityLogsView() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [exportDialog, exportApply, exportPeriod, searchQuery, filterType, selectedDate, sortOrder]);
+  }, [exportDialog, exportApply, exportPeriod, searchQuery, filterType, selectedDate, dateTo, sortOrder]);
 
   /** A failed download comes back as a Blob when a PDF was asked for -- read the server's message out of it. */
   const exportFailureText = async (e: unknown) => {
@@ -287,9 +299,10 @@ export default function ActivityLogsView() {
         page: String(page),
         search: searchQuery,
         type: filterType !== "all" ? filterType : "",
-        date: selectedDate,
+        ...dateQuery(),
         sort: sortOrder,
       });
+      if (typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches) params.set("per_page", "100");
 
       const res = await fetch(`/activity-logs?${params.toString()}`);
       const json = await res.json();
@@ -329,7 +342,7 @@ export default function ActivityLogsView() {
   // Fetch when page, search, filter, or date changes
   useEffect(() => {
     fetchActivities(currentPage);
-  }, [currentPage, searchQuery, filterType, selectedDate, sortOrder]);
+  }, [currentPage, searchQuery, filterType, selectedDate, dateTo, sortOrder]);
 
   // The server writes each sentence in the chosen language, so a language switch needs a fresh copy of the list.
   const firstLanguageRun = useRef(true);
@@ -342,7 +355,7 @@ export default function ActivityLogsView() {
   // Reset to page 1 when any filter changes
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, filterType, selectedDate, sortOrder]);
+  }, [searchQuery, filterType, selectedDate, dateTo, sortOrder]);
 
   // Quiet background poll -- keeps the log fresh without disturbing
   // whatever the staff member is currently reading or typing.
@@ -350,7 +363,7 @@ export default function ActivityLogsView() {
     const poll = setInterval(() => fetchActivities(currentPage, true), 20000);
     return () => clearInterval(poll);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentPage, searchQuery, filterType, selectedDate, sortOrder]);
+  }, [currentPage, searchQuery, filterType, selectedDate, dateTo, sortOrder]);
 
   useEffect(() => {
     const tick = setInterval(() => setNowTick(Date.now()), 1000);
@@ -518,7 +531,16 @@ export default function ActivityLogsView() {
         its own, just the feed below. */}
     <div ref={topRef} className="-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas p-4 sm:p-8">
     <div className="space-y-6">
-      <div className="dash-card flex flex-wrap items-center justify-between gap-3 rounded-[32px] p-5 sm:p-6">
+      <div className="flex items-center justify-end gap-2 sm:hidden">
+        <button type="button" onClick={() => openExportDialog("excel")} disabled={loading || totalRecords === 0} className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border !border-[#2E8E60]/60 !bg-[#2E8E60]/15 px-3.5 text-[13px] font-semibold !text-white disabled:opacity-40">
+          <FileSpreadsheet className="h-3.5 w-3.5" /> {t("resExportExcel")}
+        </button>
+        <button type="button" onClick={() => openExportDialog("pdf")} disabled={loading || totalRecords === 0} className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border !border-[#C0392B]/60 !bg-[#C0392B]/15 px-3.5 text-[13px] font-semibold !text-white disabled:opacity-40">
+          <FileText className="h-3.5 w-3.5" /> {t("resExportPdf")}
+        </button>
+      </div>
+
+      <div className="dash-card flex flex-wrap items-center justify-between gap-3 rounded-[32px] p-5 sm:p-6 max-sm:hidden">
         <div>
           <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl page-title-gradient page-title-fit">{t("activitylogs")}</h1>
           <p className="mt-1.5 text-sm text-white/50 max-w-xl">{t("activityLogsSubtitle")}</p>
@@ -567,22 +589,64 @@ export default function ActivityLogsView() {
         )}
       </div>
 
-      <div className="dash-card rounded-[32px] p-4 sm:p-5">
+      <PhonePageSearch
+        value={searchQuery}
+        onChange={setSearchQuery}
+        placeholder={t("searchActivitiesPlaceholder")}
+        recentKey="staff-activity"
+        resultCount={loading ? undefined : totalRecords}
+        chips={[
+          { key: "type", label: t("typeColumn"), value: filterType, defaultValue: "all", onChange: setFilterType, options: typeOptions },
+          { key: "sort", label: t("fltSortBy"), value: sortOrder, defaultValue: "desc", onChange: (v: string) => setSortOrder(v as "desc" | "asc"), options: sortOptions },
+        ]}
+        extra={(
+          <DateRangePicker
+            from={selectedDate}
+            to={dateTo}
+            onChange={(f, to) => { setSelectedDate(f); setDateTo(to); }}
+            fromLabel={t("fromLabel")}
+            toLabel={t("toLabel")}
+            allDatesLabel={t("allDatesLabel")}
+            todayLabel={t("todayLabel")}
+            thisWeekLabel={t("dateRangeThisWeek")}
+            thisMonthLabel={t("thisMonthLabel")}
+            thisYearLabel={t("thisYearLabel")}
+            clearLabel={t("clearLabel")}
+            applyLabel={t("applyLabel")}
+            dark
+          />
+        )}
+      />
+      <div className="dash-card rounded-[32px] p-4 sm:p-5 max-sm:hidden">
         <FilterBar
           search={{ value: searchQuery, onChange: setSearchQuery, placeholder: t("searchActivitiesPlaceholder") }}
           filters={[{ key: "type", label: t("typeColumn"), value: filterType, onChange: setFilterType, options: typeOptions, searchable: true }]}
           sort={{ value: sortOrder, onChange: (v) => setSortOrder(v as "desc" | "asc"), options: sortOptions }}
           count={loading ? undefined : { shown: totalRecords }}
-          extraChips={(selectedDate ? [{ key: "date", label: `${t("fltDateChip")}: ${new Date(selectedDate).toLocaleDateString(locale, { year: "numeric", month: "short", day: "numeric" })}`, onRemove: () => setSelectedDate("") }] : []) as ExtraChip[]}
-          onClearExtras={() => setSelectedDate("")}
+          extraChips={((selectedDate || dateTo) ? [{ key: "date", label: `${t("fltDateChip")}: ${[selectedDate, dateTo].filter(Boolean).filter((d, i, a) => a.indexOf(d) === i).map((d) => new Date(d).toLocaleDateString(locale, { year: "numeric", month: "short", day: "numeric" })).join(" – ")}`, onRemove: clearDates }] : []) as ExtraChip[]}
+          onClearExtras={clearDates}
         >
           <div className="h-11 w-full shrink-0 sm:w-auto">
-            <DatePicker value={selectedDate} onChange={setSelectedDate} className="h-11 px-4" dark />
+            <DateRangePicker
+              from={selectedDate}
+              to={dateTo}
+              onChange={(f, to) => { setSelectedDate(f); setDateTo(to); }}
+              fromLabel={t("fromLabel")}
+              toLabel={t("toLabel")}
+              allDatesLabel={t("allDatesLabel")}
+              todayLabel={t("todayLabel")}
+              thisWeekLabel={t("dateRangeThisWeek")}
+              thisMonthLabel={t("thisMonthLabel")}
+              thisYearLabel={t("thisYearLabel")}
+              clearLabel={t("clearLabel")}
+              applyLabel={t("applyLabel")}
+              dark
+            />
           </div>
         </FilterBar>
       </div>
 
-      <p className="text-xs text-white/45">{t("showingPerPage").replace("{n}", String(itemsPerPage))}</p>
+      <p className="text-xs text-white/45 max-sm:hidden">{t("showingPerPage").replace("{n}", String(itemsPerPage))}</p>
 
       <div className="p-1 sm:p-2">
         <span ref={listTopRef} className="block h-0 w-0 !m-0 scroll-mt-24" />
@@ -597,10 +661,10 @@ export default function ActivityLogsView() {
           groupedActivities.map((group) => (
             <div key={group.key} className="mb-6 last:mb-0">
               <div className="flex items-center gap-3 mb-4">
-                <span className="text-xs font-bold uppercase tracking-wide text-white bg-gradient-to-r from-[#0B0F14] to-[#18212B] rounded-full px-3.5 py-1.5 shrink-0 shadow-sm">
+                <span className="text-xs font-bold uppercase tracking-wide text-white bg-gradient-to-r from-[#0B0F14] to-[#18212B] rounded-full px-3.5 py-1.5 shrink-0 shadow-sm date-plain-phone max-sm:px-0 max-sm:text-[13px] max-sm:normal-case max-sm:text-white/60 max-sm:shadow-none">
                   {group.label}
                 </span>
-                <span className="h-px flex-1 bg-white/10" />
+                <span className="h-px flex-1 bg-white/10 max-sm:hidden" />
               </div>
 
               <div>
@@ -614,17 +678,18 @@ export default function ActivityLogsView() {
                   const timeOfDay = new Date(act.created_at).toLocaleTimeString(locale, {
                     hour: "2-digit",
                     minute: "2-digit",
+                    second: "2-digit",
                     hour12: true,
                   });
 
                   return (
                     <div key={act.id} className={`relative pl-11 ${isLast ? "" : "pb-6"} group`}>
-                      {!isLast && <span className="absolute left-[15px] top-9 bottom-0 w-px bg-white/10" />}
-                      <span className={`absolute left-0 top-0 flex h-8 w-8 items-center justify-center rounded-full ${iconWrap}`}>
+                      {!isLast && <span className="absolute left-[15px] top-9 bottom-0 w-px bg-white/10 max-sm:left-[14px] max-sm:top-10 max-sm:-bottom-1 max-sm:w-[2px] max-sm:bg-white/30" />}
+                      <span className={`absolute left-0 top-0 flex h-8 w-8 items-center justify-center rounded-full ${iconWrap} max-sm:!bg-white/10 max-sm:!text-white`}>
                         <Icon className="h-4 w-4" />
                       </span>
 
-                      <div className="dash-card !shadow-[0_8px_22px_rgba(15,23,42,0.09)] rounded-[22px] px-4 py-3.5 transition group-hover:-translate-y-0.5 group-hover:!border-[#4FBEB0]/50">
+                      <div className="dash-card phone-flat !shadow-[0_8px_22px_rgba(15,23,42,0.09)] rounded-[22px] px-4 py-3.5 transition group-hover:-translate-y-0.5 group-hover:!border-[#4FBEB0]/50 max-sm:!py-0">
                         <div className="flex items-start justify-between gap-3 flex-wrap">
                           <div className="min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
@@ -642,15 +707,15 @@ export default function ActivityLogsView() {
                               return <p className="text-sm text-white/50 mt-0.5">{highlightMatches(plain(act.description), searchQuery)}</p>;
                             })()}
                             <div className="mt-1.5 flex items-center gap-2 flex-wrap">
-                              <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold ${MODULE_BADGE_STYLES[act.type ?? ""] ?? DEFAULT_MODULE_BADGE}`}>
+                              <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold ${MODULE_BADGE_STYLES[act.type ?? ""] ?? DEFAULT_MODULE_BADGE} max-sm:!bg-white/10 max-sm:!text-white/70`}>
                                 {highlightMatches(logLabel("logMod_", act.module), searchQuery)}
                               </span>
                               <span className="text-xs text-white/40">{t("staffColon")} {highlightMatches(act.user_code, searchQuery)}</span>
                             </div>
                           </div>
-                          <div className="shrink-0 text-right">
+                          <div className="shrink-0 text-right max-sm:flex max-sm:items-center max-sm:gap-2 max-sm:text-left">
                             <p className="text-xs font-semibold text-white/70 whitespace-nowrap">{timeOfDay}</p>
-                            <p className="text-[11px] text-white/40 mt-0.5 whitespace-nowrap">{relativeTimeLabel(act.created_at)}</p>
+                            <p className="text-[11px] text-white/40 mt-0.5 whitespace-nowrap max-sm:mt-0">&bull; {relativeTimeLabel(act.created_at)}</p>
                           </div>
                         </div>
                       </div>
@@ -664,7 +729,7 @@ export default function ActivityLogsView() {
       </div>
 
       {totalPages > 1 && ((loading) ? <PagerSkeleton withLabel /> : (
-        <div className="flex flex-col sm:flex-row gap-3 justify-between items-center">
+        <div className="flex flex-col sm:flex-row gap-3 justify-between items-center max-sm:hidden">
           <p className="text-sm text-white/45 text-center sm:text-left">
             {t("pageOfLabel")} {currentPage} {t("ofPagesLabel")} {totalPages}
           </p>

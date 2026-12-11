@@ -235,13 +235,13 @@ export default function MemberModules({
       data-theme={embedded ? "dark" : undefined}
       className={
         embedded
-          ? "embedded-member-area -m-3 sm:-m-6 min-h-[calc(100%+1.5rem)] sm:min-h-[calc(100%+3rem)] bg-[#0A0E1A] p-4 sm:p-6 text-white"
+          ? `embedded-member-area -m-3 sm:-m-6 min-h-[calc(100%+1.5rem)] sm:min-h-[calc(100%+3rem)] bg-[#0A0E1A] p-4 sm:p-6 text-white${active === "notify" ? " max-sm:!p-0" : ""}`
           : ""
       }
     >
       {embedded && (
         <style>{`
-          .embedded-member-area .dash-canvas {
+          .embedded-member-area .dash-canvas:where(:not(nav)) {
             background-color: #0A0E1A !important;
             height: auto !important;
             min-height: calc(100dvh - 73px);
@@ -253,6 +253,8 @@ export default function MemberModules({
             border: 1px solid rgba(255, 255, 255, 0.08) !important;
             box-shadow: none !important;
           }
+          /* The staff top bar already has the menu and the page title; hide the member portal's own phone header. */
+          .embedded-member-area .phone-overview-header { display: none !important; }
           .embedded-member-area .dash-tile {
             background-color: rgba(255, 255, 255, 0.05) !important;
             border-color: rgba(255, 255, 255, 0.1) !important;

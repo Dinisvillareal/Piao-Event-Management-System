@@ -1,4 +1,5 @@
 import KpiCard from "../../../components/ui/KpiCard";
+import { useAfterBanner } from "../../../hooks/useAfterBanner";
 import { renderSystemQrPoster } from "../../../lib/systemQrPoster";
 import { SYSTEM_URL } from "../../../lib/siteUrl";
 import { useClockFormat } from "../../../lib/clockFormat";
@@ -9,12 +10,14 @@ import api from "../../../lib/api";
 import { useLanguage } from "../../../i18n/LanguageContext";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog";
 import StatusModal from "../../../components/ui/StatusModal";
+import { PhoneOverviewHeader } from "../../../components/layout/PhoneChrome";
 import Skeleton from "../../../components/ui/Skeleton";
 
 import { tc } from "../../../lib/contentTranslations";
 import Portal from "../../../components/ui/Portal";
 import FeedWarning from "../../../components/ui/FeedWarning";
 import { useFeedHealth, useVisiblePoll } from "../../../hooks/useLiveFeeds";
+import { useCappedLoading } from "../../../hooks/useCappedLoading";
 interface DashboardViewProps {
   setActive: (route: string) => void;
   membershipsCount: number;
@@ -44,7 +47,7 @@ export default function DashboardView({
   });
   const [lastAction, setLastAction] = useState<{ action: string; user_code: string; created_at: string } | null>(null);
   const [memberName, setMemberName] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useCappedLoading(true);
   // The skeleton shows for the first load only; later re-fetches (e.g. when
   // the events count arrives or changes) refresh the numbers silently.
   const loadedOnceRef = useRef(false);
@@ -238,6 +241,7 @@ export default function DashboardView({
   // The canvas is tracked in state (not looked up by id) because the card can
   // mount after the page's first render -- the preview must start once it exists.
   const [qrEl, setQrEl] = useState<HTMLCanvasElement | null>(null);
+  const heavyReady = useAfterBanner();
   const buildQrPoster = async (): Promise<HTMLCanvasElement | null> => {
     if (!qrEl || !appUrl) return null;
     return renderSystemQrPoster({ qr: qrEl, url: appUrl });
@@ -248,7 +252,7 @@ export default function DashboardView({
   const [posterFailed, setPosterFailed] = useState(false);
   const [showPosterPreview, setShowPosterPreview] = useState(false);
   useEffect(() => {
-    if (!appUrl || !qrEl) return;
+    if (!appUrl || !qrEl || !heavyReady) return;
     let cancelled = false;
     (async () => {
       try {
@@ -271,7 +275,7 @@ export default function DashboardView({
       }
     })();
     return () => { cancelled = true; };
-  }, [appUrl, qrEl]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [appUrl, qrEl, heavyReady]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const performQrDownload = async () => {
     try {
@@ -351,15 +355,18 @@ export default function DashboardView({
     // Skeleton that mirrors the real "bento" page below, block for block: row 1 (greeting + quick-action pill),
     // row 2 (attention card + clock panel | upcoming events + stat cards + live pill), row 3 (QR poster ticket + budget card).
     return (
-      <div className="dash-canvas -m-3 sm:-m-6 min-h-[calc(100dvh-73px)]" aria-busy="true">
-        <div className="mx-auto w-full max-w-[1600px] space-y-5 px-4 py-6 sm:px-8 sm:py-8">
+      <div className="overview-phone-root dash-canvas dash-flat -m-3 sm:-m-6 min-h-[calc(100dvh-73px)]" aria-busy="true">
+        <div className="px-4 pt-1 sm:hidden">
+          <PhoneOverviewHeader />
+        </div>
+        <div className="mx-auto w-full max-w-[1600px] space-y-5 px-4 py-6 max-sm:pt-0 sm:px-8 sm:py-8">
           {/* Row 1 */}
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-            <div className="flex min-w-0 flex-col justify-center gap-2.5 px-2">
+            <div className="flex min-w-0 flex-col justify-center gap-2.5 px-2 max-sm:hidden">
               <Skeleton className="h-4 w-28" />
               <Skeleton className="h-10 w-64 max-w-full" />
             </div>
-            <div className="dash-card grid grid-cols-5 gap-2 rounded-[28px] p-3 sm:hidden">
+            <div className="quick-actions-row grid grid-cols-5 gap-2 sm:hidden">
               {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-12 rounded-2xl" />)}
             </div>
             <div className="dash-card hidden items-center gap-2 rounded-[36px] p-3 sm:flex">
@@ -473,29 +480,25 @@ export default function DashboardView({
   return (
     // Full-bleed "bento" page: pill bars on top, then cards of different weights (dark pill, white cards,
     // a live-gradient panel, a ticket-style QR card and one deep-green card).
-    <div className="dash-canvas -m-3 sm:-m-6 min-h-[calc(100dvh-73px)]">
-      <div className="mx-auto w-full max-w-[1600px] space-y-5 px-4 py-6 sm:px-8 sm:py-8">
+    <div className="overview-phone-root dash-canvas dash-flat -m-3 sm:-m-6 min-h-[calc(100dvh-73px)]">
+      {/* Phones: Facebook-style header (menu, PiaoConnect, search). It lives in the page, so it scrolls away. */}
+      <div className="px-4 pt-1 sm:hidden">
+        <PhoneOverviewHeader />
+      </div>
+      <div className="phone-reorder mx-auto w-full max-w-[1600px] space-y-5 px-4 py-6 max-sm:pt-0 sm:px-8 sm:py-8 max-sm:flex max-sm:flex-col max-sm:gap-6">
         {/* Row 1: dark brand pill + white action pill */}
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-          <div className="flex min-w-0 flex-col justify-center px-2">
+          <div className="flex min-w-0 flex-col justify-center px-2 max-sm:hidden">
             <p className="text-sm font-semibold text-white/55">{t("welcomeBack")}</p>
             <p className="truncate font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-              <span
-                style={{
-                  backgroundImage: "linear-gradient(90deg, #F6D365 0%, #A9C98A 28%, #5BBBA6 55%, #2A8A93 78%, #146088 100%)",
-                  WebkitBackgroundClip: "text",
-                  backgroundClip: "text",
-                  WebkitTextFillColor: "transparent",
-                  color: "transparent",
-                }}
-              >
+              <span>
                 {memberName}
               </span>
             </p>
           </div>
 
           {/* Phones: the five quick actions as one row of icon buttons (Scan QR highlighted). */}
-          <div className="dash-card grid grid-cols-5 gap-2 rounded-[28px] p-3 sm:hidden">
+          <div className="quick-actions-row grid grid-cols-5 gap-2 sm:hidden">
             {[0, 1, 3, 4, 2].map((i) => {
               const action = quickActions[i];
               const primary = i === 2;
@@ -506,7 +509,7 @@ export default function DashboardView({
                   onClick={action.onClick}
                   title={action.label}
                   aria-label={action.label}
-                  className={`flex h-12 items-center justify-center rounded-2xl transition active:scale-95 ${primary ? "bg-[#2E8E82] !text-white shadow-sm" : "bg-white/[0.04] text-[#2E8E82]"}`}
+                  className={`flex h-12 items-center justify-center rounded-2xl transition active:scale-95 quick-btn bg-white/[0.04] text-[#2E8E82]`}
                 >
                   <action.icon className="h-5 w-5" />
                 </button>
@@ -548,8 +551,27 @@ export default function DashboardView({
         <FeedWarning failedCount={failedCount} lastOkAt={lastSyncedAt} onRetry={retryFeeds} retrying={retrying} />
 
         {/* Row 2: attention card + live clock panel (left), greeting + events + stat cards (right) */}
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
-          <div className="dash-card flex flex-col rounded-[32px] p-3">
+        <div className="grid grid-cols-1 gap-5 max-sm:contents lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
+          {/* Phones only: the four headline numbers as four separate boxes in a 2x2 grid (two left, two right), first on the page. */}
+          <div className="sm:hidden max-sm:order-1">
+            <div className="grid grid-cols-2 gap-3">
+              {statsCards.map((item, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => setActive(item.route)}
+                  className="dash-card min-w-0 rounded-[22px] p-4 text-left"
+                >
+                  <div className="flex items-center gap-1.5 text-white/50">
+                    <item.icon className="h-3.5 w-3.5 shrink-0 text-[#2E8E82]" />
+                    <span className="truncate text-[11px] font-bold uppercase tracking-wide">{item.label}</span>
+                  </div>
+                  <p className="mt-1.5 truncate font-display text-xl font-extrabold tabular-nums text-white">{item.value}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="dash-card flex flex-col rounded-[32px] p-3 max-sm:order-2">
             <div className="flex flex-1 flex-col p-3">
               <div className="flex items-start justify-between gap-3">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#0B0F14] to-[#18212B] px-3 py-1.5 text-xs font-bold text-white">
@@ -595,9 +617,9 @@ export default function DashboardView({
             </div>
           </div>
 
-          <div className="dash-card rounded-[32px] p-3">
-            <div className="grid grid-cols-1 gap-5 p-3 xl:grid-cols-2">
-              <div className="flex min-w-0 flex-col">
+          <div className="dash-card rounded-[32px] p-3 max-sm:contents">
+            <div className="grid grid-cols-1 gap-5 p-3 max-sm:contents xl:grid-cols-2">
+              <div className="upc-phone-card flex min-w-0 flex-col max-sm:order-5">
                 <h2 className="font-display text-2xl font-extrabold leading-tight text-white">{t("dashUpcomingTitle")}</h2>
 
                 {upcomingEvents.length === 0 ? (
@@ -643,16 +665,17 @@ export default function DashboardView({
                 )}
 
                 <div className="mt-5 flex items-center gap-3">
-                  <button onClick={() => setActive("events")} className="inline-flex min-h-11 items-center rounded-full bg-[#2E8E82] px-6 text-sm font-bold text-white shadow-sm transition hover:bg-[#267a70] active:scale-[0.98]">
+                  <button onClick={() => setActive("events")} className="inline-flex min-h-11 items-center rounded-full bg-[#3B5B8F] px-6 text-sm font-bold text-white shadow-sm transition hover:bg-[#46689F] active:scale-[0.98]">
                     {t("dashCreateEvent")}
                   </button>
-                  <button onClick={() => setActive("events")} className="inline-flex min-h-11 items-center px-3 text-sm font-bold text-white/75 transition hover:text-white">
+                  <button onClick={() => setActive("events")} className="inline-flex min-h-11 items-center gap-1.5 px-3 text-sm font-bold text-white/75 transition hover:text-white">
                     {t("dashViewAll")}
+                    <ArrowUpRight className="h-4 w-4" />
                   </button>
                 </div>
               </div>
 
-              <div className="dash-card flex min-w-0 flex-col gap-3 rounded-[26px] p-3">
+              <div className="dash-card flex min-w-0 flex-col gap-3 rounded-[26px] p-3 max-sm:hidden">
                 <div className="report-stagger grid grid-cols-2 gap-3">
                   {statsCards.map((item, idx) => (
                     <KpiCard key={idx} value={item.value} label={item.label} description={item.description} icon={item.icon} gradient={item.gradient} plain delay={idx * 70} className="!shadow-[0_14px_34px_rgba(15,23,42,0.18)]" onClick={() => setActive(item.route)} />
@@ -662,7 +685,7 @@ export default function DashboardView({
             </div>
 
             {/* Legend-style pill: today's live numbers */}
-            <div className="dash-tile dash-mint mx-3 mb-3 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-3xl px-4 py-3.5 sm:rounded-full sm:px-5 sm:py-3">
+            <div className="dash-tile dash-mint mx-3 mb-3 max-sm:hidden flex flex-wrap items-center gap-x-5 gap-y-3 rounded-3xl px-4 py-3.5 sm:rounded-full sm:px-5 sm:py-3">
               <div className="w-full sm:w-auto">{liveBadge}</div>
               <div className="grid w-full grid-cols-3 gap-2 sm:contents">
               {[
@@ -689,10 +712,10 @@ export default function DashboardView({
         </div>
 
         {/* Row 3: ticket-style QR card + deep-green budget card */}
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-          <div className="dash-card relative flex flex-col overflow-hidden rounded-[32px] sm:flex-row">
+        <div className="grid grid-cols-1 gap-5 max-sm:contents lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+          <div className="dash-card relative flex flex-col overflow-hidden rounded-[32px] max-sm:order-3 max-sm:grid max-sm:grid-cols-[152px_minmax(0,1fr)] max-sm:gap-x-4 max-sm:gap-y-4 max-sm:p-5 sm:flex-row">
             {/* The QR itself stays in the page (hidden) -- the poster is built from it. */}
-            <QRCodeCanvas
+            {heavyReady && <QRCodeCanvas
               ref={setQrEl}
               id="system-qr-code"
               style={{ display: "none" }}
@@ -702,13 +725,13 @@ export default function DashboardView({
               fgColor="#0A0E1A"
               level="H"
               includeMargin={true}
-            />
-            <div className="flex items-center justify-center p-6 max-sm:order-2 sm:w-64 sm:shrink-0">
+            />}
+            <div className="flex items-center justify-center p-6 max-sm:col-start-1 max-sm:row-span-2 max-sm:row-start-1 max-sm:items-start max-sm:p-0 sm:w-64 sm:shrink-0">
               <button
                 type="button"
                 onClick={() => posterPreview && setShowPosterPreview(true)}
                 aria-label={t("dashViewPoster")}
-                className="group relative w-full max-w-[13rem] overflow-hidden rounded-2xl bg-white/[0.03] p-1.5 transition hover:ring-2 hover:ring-[#4FBEB0]/60"
+                className="group relative w-full max-w-[13rem] overflow-hidden rounded-2xl bg-white/[0.03] p-1.5 max-sm:rounded-xl max-sm:p-1 transition hover:ring-2 hover:ring-[#4FBEB0]/60"
               >
                 {posterPreview ? (
                   <img src={posterPreview} alt={t("dashSystemQrCode")} className="mx-auto aspect-[1240/1754] w-full rounded-lg object-contain shadow-md" />
@@ -727,22 +750,22 @@ export default function DashboardView({
               <span className="dash-canvas absolute -left-3 -top-3 h-6 w-6 rounded-full border border-white/10" />
               <span className="dash-canvas absolute -bottom-3 -left-3 h-6 w-6 rounded-full border border-white/10" />
             </div>
-            <div className="order-3 border-t-2 border-dashed border-white/15 sm:hidden" />
+            <div className="hidden" />
 
             <div className="flex min-w-0 flex-1 flex-col justify-center text-center max-sm:contents sm:p-8 sm:text-left">
-              <div className="max-sm:order-1 max-sm:px-5 max-sm:pt-6 max-sm:text-center">
-              <div className="flex flex-col items-center gap-3 sm:flex-row">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#2E8E82]/25 bg-[#4FBEB0]/15">
+              <div className="max-sm:col-start-2 max-sm:row-start-1 max-sm:self-start max-sm:text-left">
+              <div className="flex flex-col items-center gap-3 max-sm:items-start max-sm:gap-2 sm:flex-row">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#2E8E82]/25 bg-[#4FBEB0]/15 max-sm:h-9 max-sm:w-9 max-sm:rounded-xl">
                   <ScanLine className="h-5 w-5 text-[#2E8E82]" />
                 </span>
-                <h2 className="font-display text-xl font-extrabold text-white sm:text-2xl">{t("dashSystemQrCode")}</h2>
+                <h2 className="font-display text-xl font-extrabold text-white max-sm:text-[17px] max-sm:leading-tight sm:text-2xl">{t("dashSystemQrCode")}</h2>
               </div>
-              <p className="mt-3 text-sm text-white/55 sm:text-[15px]">{t("dashSystemQrDesc")}</p>
+              <p className="mt-3 text-sm text-white/55 max-sm:mt-2 max-sm:text-xs max-sm:leading-snug sm:text-[15px]">{t("dashSystemQrDesc")}</p>
               </div>
-              <p className="mt-4 rounded-2xl bg-white/[0.05] px-4 py-3 max-sm:order-4 max-sm:mx-5 text-xs text-white/55 sm:text-sm">{t("dashPrintPostHall")}</p>
+              <p className="mt-4 rounded-2xl bg-white/[0.05] px-4 py-3 max-sm:col-start-2 max-sm:row-start-2 max-sm:self-end max-sm:mt-0 max-sm:rounded-xl max-sm:px-3 max-sm:py-2 max-sm:text-left max-sm:text-[11px] max-sm:leading-snug text-xs text-white/55 sm:text-sm">{t("dashPrintPostHall")}</p>
               <button
                 onClick={downloadQRCode}
-                className="btn-live-navy group mt-5 inline-flex max-sm:order-4 max-sm:mx-5 max-sm:mb-5 items-center justify-between gap-3 sm:w-fit sm:justify-start rounded-full border border-[#1E3A5F] bg-[#1E3A5F] py-1.5 pl-5 pr-1.5 text-[15px] font-semibold text-white shadow-md transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] hover:shadow-md active:scale-95"
+                className="btn-live-navy group mt-5 inline-flex max-sm:col-span-2 max-sm:col-start-1 max-sm:row-start-3 max-sm:mt-0 max-sm:w-full items-center justify-between gap-3 sm:w-fit sm:justify-start rounded-full border border-[#1E3A5F] bg-[#1E3A5F] py-1.5 pl-5 pr-1.5 text-[15px] font-semibold text-white shadow-md transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] hover:shadow-md active:scale-95"
               >
                 {t("dashDownloadQrPoster")}
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/20 transition-colors duration-300 ease-out group-hover:bg-white/30">
@@ -752,7 +775,7 @@ export default function DashboardView({
             </div>
           </div>
 
-          <div className="dash-card relative flex flex-col overflow-hidden rounded-[32px] p-6 sm:p-8">
+          <div className="dash-card relative flex flex-col overflow-hidden rounded-[32px] p-6 max-sm:order-6 sm:p-8">
             <span className="pointer-events-none absolute -bottom-12 -right-12 h-56 w-56 rounded-full border border-dashed border-white/10" />
             <span className="pointer-events-none absolute -bottom-4 -right-4 h-32 w-32 rounded-full border border-dashed border-white/10" />
             <div className="relative flex items-start justify-between gap-3">

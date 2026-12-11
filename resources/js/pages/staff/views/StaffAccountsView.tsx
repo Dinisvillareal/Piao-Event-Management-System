@@ -1,6 +1,6 @@
 import KpiCard from "../../../components/ui/KpiCard";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Crown, UserPlus, KeyRound, LogOut, Ban, RotateCcw, UserMinus, ArrowRightLeft, Printer, Copy, Check, FileKey2, Users, X, MoreVertical, ShieldCheck, type LucideIcon } from "lucide-react";
+import { Crown, UserPlus, KeyRound, LogOut, Ban, RotateCcw, UserMinus, ArrowRightLeft, Printer, Copy, Check, FileKey2, Users, X, MoreVertical, ShieldCheck, ChevronRight, Search, type LucideIcon } from "lucide-react";
 import api, { apiErrorMessage } from "../../../lib/api";
 import { useLanguage } from "../../../i18n/LanguageContext";
 import { translate } from "../../../i18n/translations";
@@ -11,13 +11,16 @@ import StatCardSkeleton from "../../../components/ui/StatCardSkeleton";
 import SectionCard from "../../../components/ui/SectionCard";
 import SimplePager from "../../../components/ui/SimplePager";
 import useFilterSwitching from "../../../hooks/useFilterSwitching";
+import PhonePageSearch from "../../../components/ui/PhonePageSearch";
 import FilterBar, { type ExtraChip } from "../../../components/ui/FilterBar";
 import QuickTabs from "../../../components/ui/QuickTabs";
-import SpeedDial from "../../../components/ui/SpeedDial";
+import { HEADER_BACK_EVENT } from "../../../components/layout/PhoneChrome";
+import { MailBottomNav, MailSearchSheet } from "../../../components/ui/MailUI";
 import Portal from "../../../components/ui/Portal";
 import AnchoredMenu from "../../../components/ui/AnchoredMenu";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog";
 import ActivationSlipModal, { type ActivationSlip } from "../../../components/auth/ActivationSlipModal";
+import { useCappedLoading } from "../../../hooks/useCappedLoading";
 
 type Staff = {
   id: number;
@@ -45,22 +48,22 @@ type Action =
   | { kind: "codes" };
 
 const chip = "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold";
-const actBtn = "inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50";
-const actNavy = "btn-live-navy inline-flex items-center gap-1.5 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#274A77]";
+const actBtn = "inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-4 py-2 max-sm:px-3.5 max-sm:py-1.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 mono-phone max-sm:flex-1 max-sm:justify-center";
+const actNavy = "edit-flat-phone btn-live-navy inline-flex items-center gap-1.5 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#274A77]";
 
 // "⋯" menu for the less-used actions on a staff row, so each row stays calm.
-function RowMenu({ label, children }: { label: string; children: (close: () => void) => React.ReactNode }) {
+function RowMenu({ label, children, phoneRow = false }: { label: string; children: (close: () => void) => React.ReactNode; phoneRow?: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className={phoneRow ? "absolute inset-0 sm:hidden" : "relative"}>
       <button
         type="button"
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-700 shadow-sm transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40"
+        className={phoneRow ? "block h-full w-full opacity-0" : "mono-phone inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-700 shadow-sm transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40"}
       >
         <MoreVertical className="h-4 w-4" />
       </button>
@@ -77,13 +80,20 @@ const menuDanger = "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-l
 export default function StaffAccountsView() {
   const { t, locale } = useLanguage();
   const [data, setData] = useState<Overview | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useCappedLoading(true);
   const [forbidden, setForbidden] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [action, setAction] = useState<Action | null>(null);
 
   const [search, setSearch] = useState("");
+  const [candSearchOpen, setCandSearchOpen] = useState(false);
+  // Phones: the page is a short list (like My Account); picking a row opens that part.
+  const [phoneSection, setPhoneSection] = useState<null | "team" | "add" | "codes">(null);
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent(HEADER_BACK_EVENT, { detail: { onBack: phoneSection ? () => setPhoneSection(null) : null } }));
+    return () => { window.dispatchEvent(new CustomEvent(HEADER_BACK_EVENT, { detail: { onBack: null, onSearch: null } })); };
+  }, [phoneSection]);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   // One-time activation slip made by "Reset password" (shown once, to be printed).
   const [slip, setSlip] = useState<ActivationSlip | null>(null);
@@ -182,6 +192,7 @@ export default function StaffAccountsView() {
     const when = (() => { try { return new Date().toLocaleString(locale, { dateStyle: "long", timeStyle: "short" }); } catch { return new Date().toLocaleString(locale); } })();
     const cells = codes.map((c, i) => `
       <div class="code"><div class="n">${i + 1}</div><div class="body"><div class="v">${esc(c)}</div><div class="used"><span>${esc(pt("rcUsedOn"))}</span><i></i></div></div></div>`).join("");
+    const timeOnly = (() => { try { return new Date().toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true }); } catch { return ""; } })();
     const dateOnly = (() => { try { return new Date().toLocaleDateString(locale, { year: "numeric", month: "long", day: "numeric" }); } catch { return new Date().toDateString(); } })();
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(pt("rcSheetTitle"))}</title>
 <style>
@@ -246,7 +257,7 @@ export default function StaffAccountsView() {
         <h1>${esc(pt("rcBarangay"))}</h1>
         <p>${esc(pt("rcAddress"))}</p>
       </div>
-      <div class="sys"><p class="name">${esc(pt("rcSystem"))}</p><p class="gen">${esc(pt("rcGeneratedOn"))}</p><p class="date">${esc(dateOnly)}</p></div>
+      <div class="sys"><p class="name">${esc(pt("rcSystem"))}</p><p class="gen">${esc(pt("rcGeneratedOn"))}</p><p class="date">${esc(dateOnly)}</p><p class="date">${esc(timeOnly)}</p></div>
     </div>
     <div class="rule"></div>
     <div class="titlerow"><h2>${esc(pt("rcDocTitle"))}</h2><span>${esc(pt("rcDocRole"))} · ${esc(pt("rcConfidential"))}</span></div>
@@ -300,7 +311,7 @@ export default function StaffAccountsView() {
   const [teamMeta, setTeamMeta] = useState({ total: 0, last_page: 1 });
   const [tabCounts, setTabCounts] = useState({ all: 0, active: 0, suspended: 0, no2fa: 0 });
   const [teamPage, setTeamPage] = useState(1);
-  const [teamLoading, setTeamLoading] = useState(true);
+  const [teamLoading, setTeamLoading] = useCappedLoading(true);
   const [teamTick, setTeamTick] = useState(0);
   const teamSeq = useRef(0);
   const teamKey = `${teamTab}|${teamSearch}|${teamSort}`;
@@ -314,7 +325,7 @@ export default function StaffAccountsView() {
       const seq = ++teamSeq.current;
       setTeamLoading(true);
       try {
-        const res = await api.get("/staff-accounts/team", { params: { tab: teamTab, search: teamSearch.trim() || undefined, sort: teamSort, page: teamPage, per_page: 5 } });
+        const res = await api.get("/staff-accounts/team", { params: { tab: teamTab, search: teamSearch.trim() || undefined, sort: teamSort, page: teamPage, per_page: typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches ? 100 : 5 } });
         if (seq !== teamSeq.current) return;
         if (res.data.meta.last_page < teamPage) { setTeamPage(Math.max(1, res.data.meta.last_page)); return; }
         setTeamRows(res.data.data ?? []);
@@ -355,9 +366,22 @@ export default function StaffAccountsView() {
   }
 
   return (
-    <div className="-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas p-4 sm:p-8">
+    <div className="-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas p-4 max-sm:pb-6 sm:p-8">
+      {/* Phones: Gmail-style bottom bar for All / Active / Suspended / No two-step. */}
+      {!loading && phoneSection === "team" && (
+        <MailBottomNav
+          ariaLabel="Staff accounts"
+          value={teamTab}
+          items={([
+            { key: "all" as const, label: t("tabAll"), icon: Users, count: tabCounts.all, tone: "quiet" as const },
+            { key: "active" as const, label: t("tabActive"), icon: ShieldCheck, count: tabCounts.active, tone: "quiet" as const },
+            { key: "suspended" as const, label: t("tabSuspended"), icon: Ban, count: tabCounts.suspended, tone: "alert" as const },
+            { key: "no-2fa" as const, label: t("tabNoTwoStep"), icon: KeyRound, count: tabCounts.no2fa, tone: "alert" as const },
+          ]).map((o) => ({ ...o, onSelect: () => setTeamTab(o.key) }))}
+        />
+      )}
     <div className="space-y-6">
-      <div className="dash-card rounded-[32px] p-5 sm:p-6">
+      <div className="dash-card rounded-[32px] p-5 max-sm:hidden sm:p-6">
         <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl page-title-gradient page-title-fit">{t("staffaccounts")}</h1>
         <p className="mt-1.5 max-w-2xl text-sm text-white/55">{t("secStaffAccountsSubtitle")}</p>
       </div>
@@ -386,20 +410,35 @@ export default function StaffAccountsView() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(380px,1fr)] lg:items-start">
+      {/* Phones: a short list; tap a row to open it (same idea as My Account). */}
+      {!phoneSection && !loading && (
+        <div className="res-nogap sm:hidden">
+          <p className="text-[13px] leading-snug text-white/55">{t("secStaffAccountsSubtitle")}</p>
+        </div>
+      )}
+
+      {!phoneSection && !loading && (
+        <div className="divide-y divide-white/10 rounded-2xl border border-white/15 sm:hidden">
+          {([
+            { key: "team" as const, label: t("secStaffTeam"), icon: Users, badge: String(data?.staff.length ?? 0) },
+            { key: "add" as const, label: t("secAddStaffTitle"), icon: UserPlus, badge: null as string | null },
+            { key: "codes" as const, label: t("secRecoveryCodesTitle"), icon: FileKey2, badge: String(data?.recovery_codes_remaining ?? 0) },
+          ]).map((it) => (
+            <button key={it.key} type="button" onClick={() => setPhoneSection(it.key)} className="acct-row flex w-full items-center gap-4 px-4 py-4 text-left text-[15px] font-normal text-white active:bg-white/5">
+              <it.icon className="h-[22px] w-[22px] shrink-0 text-white" strokeWidth={2.25} />
+              <span className="min-w-0 flex-1 truncate">{it.label}</span>
+              {it.badge && <span className="text-[13px] text-white/55">{it.badge}</span>}
+              <ChevronRight className="h-5 w-5 shrink-0 text-white/50" />
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="res-nogap grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(380px,1fr)] lg:items-start">
         {/* ── Left: the team ── */}
-        <SectionCard icon={<Users className="h-5 w-5" />} title={t("secStaffTeam")} badge={loading ? undefined : (data?.staff.length ?? 0)} desc={t("secStaffTeamDesc")}>
+        <SectionCard flatOnPhone className={phoneSection === "team" ? "max-sm:pt-5" : "max-sm:hidden"} contentClass="max-sm:!pt-3" icon={<Users className="h-5 w-5" />} title={t("secStaffTeam")} badge={loading ? undefined : (data?.staff.length ?? 0)} desc={t("secStaffTeamDesc")}>
           {!loading && (
             <div className="mb-4 space-y-3">
-              <SpeedDial
-                value={teamTab}
-                items={([
-                  { key: "all", label: t("tabAll"), icon: Users, count: tabCounts.all },
-                  { key: "active", label: t("tabActive"), icon: ShieldCheck, count: tabCounts.active },
-                  { key: "suspended", label: t("tabSuspended"), icon: Ban, count: tabCounts.suspended },
-                  { key: "no-2fa", label: t("tabNoTwoStep"), icon: KeyRound, count: tabCounts.no2fa },
-                ] as const).map((o) => ({ ...o, onSelect: () => setTeamTab(o.key) }))}
-              />
               <QuickTabs
                 className="max-sm:!hidden"
                 value={teamTab}
@@ -411,6 +450,23 @@ export default function StaffAccountsView() {
                   { key: "no-2fa", label: t("tabNoTwoStep"), count: tabCounts.no2fa, alert: true },
                 ]}
               />
+              <PhonePageSearch
+                value={teamSearch}
+                onChange={setTeamSearch}
+                placeholder={t("secSearchStaff")}
+                recentKey="staff-accounts"
+                onOpen={() => setPhoneSection("team")}
+                resultCount={teamMeta.total}
+                chips={[
+                  { key: "sort", label: t("fltSortBy"), value: teamSort, defaultValue: "head", onChange: setTeamSort, options: [
+                    { value: "head", label: t("sortHeadFirst") },
+                    { value: "name-az", label: t("sortNameAZ") },
+                    { value: "name-za", label: t("sortNameZA") },
+                    { value: "signin", label: t("sortLastSignIn") },
+                  ] },
+                ]}
+              />
+              <div className="max-sm:hidden">
               <FilterBar
                 search={{ value: teamSearch, onChange: setTeamSearch, placeholder: t("secSearchStaff") }}
                 sort={{
@@ -426,19 +482,20 @@ export default function StaffAccountsView() {
                 extraChips={teamTabChips}
                 onClearExtras={() => setTeamTab("all")}
               />
+              </div>
             </div>
           )}
           {loading || team.switching || teamSwitching ? (
             <div className="space-y-3">{Array.from({ length: loading ? 3 : Math.max(1, team.shown.length) }, (_, i) => <Skeleton key={i} className="h-20 w-full rounded-xl" />)}</div>
           ) : (
-            <ul className="space-y-3">
+            <ul className="space-y-3 max-sm:space-y-0 max-sm:overflow-hidden max-sm:rounded-2xl max-sm:border max-sm:border-white/15">
               {team.shown.length === 0 && <li className="dash-tile rounded-[24px] border border-dashed border-white/15 px-4 py-8 text-center text-sm text-white/55">{t("fltNoMatches")}</li>}
               {team.shown.map((s) => (
-                <li key={s.id} className={`rounded-[24px] border p-4 sm:p-5 ${s.suspended_at ? "border-red-500/25 bg-red-500/[0.06]" : "dash-card !shadow-[0_8px_22px_rgba(15,23,42,0.09)]"}`}>
+                <li key={s.id} className={`plain-row-phone relative rounded-[24px] border p-4 max-sm:p-3.5 sm:p-5 ${s.suspended_at ? "border-red-500/25 bg-red-500/[0.06]" : "dash-card !shadow-[0_8px_22px_rgba(15,23,42,0.09)]"}`}>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gold-400 text-sm font-bold text-[#08130F] ring-2 ring-white shadow-sm">{initials(s.name)}</div>
+                    <div className="flex h-12 w-12 max-sm:h-11 max-sm:w-11 shrink-0 items-center justify-center rounded-full bg-gold-400 text-sm font-bold text-[#08130F] ring-2 ring-white shadow-sm max-sm:bg-white/10 max-sm:text-white max-sm:ring-0 max-sm:border max-sm:border-white/20 max-sm:shadow-none">{initials(s.name)}</div>
                     <div className="min-w-0 flex-1 basis-56">
-                      <p className="flex flex-wrap items-center gap-2 text-[17px] font-bold text-white">
+                      <p className="flex flex-wrap items-center gap-2 text-[17px] max-sm:gap-1.5 max-sm:text-[15px] font-bold text-white">
                         {s.name}
                         {s.is_head_staff && <span className={`${chip} bg-gold-400/20 text-gold-300`}><Crown className="h-3 w-3" /> {t("secHeadStaff")}</span>}
                         {s.suspended_at && <span className={`${chip} bg-red-500/20 text-red-300`}>{t("secSuspendedBadge")}</span>}
@@ -446,7 +503,7 @@ export default function StaffAccountsView() {
                         {s.must_change_password && <span className={`${chip} bg-white/10 text-white/70`}>{t("secMustChangeBadge")}</span>}
                         {s.two_factor_enabled && <span className={`${chip} bg-[#4FBEB0]/15 text-[#7DD8CB]`}>{t("secTwoStepBadge")}</span>}
                       </p>
-                      <p className="mt-0.5 text-sm text-white/55">
+                      <p className="mt-0.5 text-sm text-white/60">
                         {s.user_code}
                         {s.barangay_position ? ` · ${s.barangay_position === "captain" ? t("printBarangayCaptainLabel") : t("secSecretary")}` : ""}
                       </p>
@@ -455,7 +512,7 @@ export default function StaffAccountsView() {
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 max-sm:w-full">
                       {s.is_head_staff ? (
                         <button className={actBtn} onClick={() => signOutAll(s)}><LogOut className="h-3.5 w-3.5" /> {t("secSignOutOthers")}</button>
                       ) : (
@@ -488,13 +545,13 @@ export default function StaffAccountsView() {
               ))}
             </ul>
           )}
-          <SimplePager className="mt-4" page={team.page} totalPages={team.totalPages} onChange={team.go} loading={team.switching || teamSwitching} />
+          <SimplePager className="mt-4 max-sm:hidden" page={team.page} totalPages={team.totalPages} onChange={team.go} loading={team.switching || teamSwitching} />
           {!loading && !data?.transfer && <p className="mt-4 text-sm text-white/45">{t("secHandoverHow")}</p>}
         </SectionCard>
 
         {/* ── Right: add people, hand over, recovery ── */}
         <div className="space-y-6">
-          <SectionCard icon={<UserPlus className="h-5 w-5" />} title={t("secAddStaffTitle")} desc={t("secAddStaffDesc")}>
+          <SectionCard flatOnPhone className={phoneSection === "add" ? "" : "max-sm:hidden"} contentClass="max-sm:!pt-3" icon={<UserPlus className="h-5 w-5" />} title={t("secAddStaffTitle")} desc={t("secAddStaffDesc")}>
             {loading ? (
               <div aria-busy="true" className="space-y-3">
                 <Skeleton className="h-12 w-full !rounded-full" />
@@ -502,13 +559,35 @@ export default function StaffAccountsView() {
               </div>
             ) : (
             <>
-            <SearchBar dark value={search} onChange={setSearch} placeholder={t("secSearchResidents")} />
+            <div className="max-sm:hidden"><SearchBar dark value={search} onChange={setSearch} placeholder={t("secSearchResidents")} /></div>
+            {/* Phones: tap the field to open the full-screen search (same as the other pages). */}
+            <button
+              type="button"
+              onClick={() => setCandSearchOpen(true)}
+              className="mono-phone flex h-12 w-full items-center gap-3 rounded-full border px-4 text-left text-[14px] sm:hidden"
+            >
+              <Search className="h-[18px] w-[18px] shrink-0" />
+              <span className={`min-w-0 flex-1 truncate ${search ? "text-white" : "text-white/55"}`}>{search || t("secSearchResidents")}</span>
+            </button>
+            <MailSearchSheet
+              open={candSearchOpen}
+              onClose={() => setCandSearchOpen(false)}
+              value={search}
+              onChange={setSearch}
+              placeholder={t("secSearchResidents")}
+              recentKey="staff-add-access"
+              footer={(
+                <button type="button" onClick={() => setCandSearchOpen(false)} className="flex h-12 w-full items-center justify-center rounded-full bg-[#2E8E82] text-base font-semibold !text-white active:brightness-95">
+                  {search.trim().length >= 2 ? t("fltResults").replace("{n}", String(candidates.length)) : t("search")}
+                </button>
+              )}
+            />
             {search.trim().length >= 2 && (
-              <ul className="mt-3 space-y-2">
+              <ul className="mt-3 space-y-2 max-sm:space-y-0 max-sm:overflow-hidden max-sm:rounded-2xl max-sm:border max-sm:border-white/15">
                 {candidates.length === 0 ? (
                   <li className="px-2 py-2 text-sm text-white/45">{t("secNoCandidates")}</li>
                 ) : candidates.map((c) => (
-                  <li key={c.id} className="dash-card !shadow-[0_8px_22px_rgba(15,23,42,0.09)] flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3.5">
+                  <li key={c.id} className="plain-row-phone dash-card !shadow-[0_8px_22px_rgba(15,23,42,0.09)] flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3.5">
                     <div className="min-w-0">
                       <p className="truncate text-base font-bold text-white">{c.name}</p>
                       <p className="text-sm text-white/45">{c.user_code}</p>
@@ -523,7 +602,7 @@ export default function StaffAccountsView() {
             )}
           </SectionCard>
 
-          <SectionCard icon={<FileKey2 className="h-5 w-5" />} title={t("secRecoveryCodesTitle")} desc={t("secRecoveryCodesDesc")}>
+          <SectionCard flatOnPhone className={phoneSection === "codes" ? "" : "max-sm:hidden"} contentClass="max-sm:!pt-3" icon={<FileKey2 className="h-5 w-5" />} title={t("secRecoveryCodesTitle")} desc={t("secRecoveryCodesDesc")}>
             {loading ? (
               <div aria-busy="true" className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -549,6 +628,7 @@ export default function StaffAccountsView() {
           </SectionCard>
         </div>
       </div>
+
 
       {dialogProps && (
         <PasswordConfirmDialog

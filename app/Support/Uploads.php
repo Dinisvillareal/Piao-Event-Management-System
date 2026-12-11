@@ -65,6 +65,7 @@ class Uploads
             ['event_inventory_releases',      'extra_evidence_photo_paths', self::IMAGE,   true],
             ['inventory_unit_logs',           'photo_path',                 self::IMAGE,   false],
             ['inventory_unit_logs',           'extra_photo_paths',          self::IMAGE,   true],
+            ['event_inventory_items',         'lend_photo_paths',           self::IMAGE,   true],
             ['event_expenses',                'receipt_path',               self::RECEIPT, false],
             ['event_expenses',                'extra_receipt_paths',        self::RECEIPT, true],
         ];

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Download, FileSpreadsheet, FileText, FileType, ListChecks, Printer, Search, Users } from "lucide-react";
+import { Check, Download, FileSpreadsheet, FileText, FileType, ListChecks, Printer, Search, SlidersHorizontal, Users } from "lucide-react";
 import api from "../../../../lib/api";
 import useServerMatchIds from "../../../../hooks/useServerMatchIds";
 import FormDrawer, { FormSection } from "../../../../components/ui/FormDrawer";
@@ -43,7 +43,7 @@ const PAGE_H = 1123;
 
 function Box({ checked }: { checked: boolean }) {
   return (
-    <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${checked ? "border-[#4FBEB0] bg-[#4FBEB0] text-[#0A0E1A]" : "border-white/25 bg-transparent"}`}>
+    <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${checked ? "border-[#4FBEB0] bg-[#4FBEB0] text-[#0A0E1A] max-sm:!border-white/25 max-sm:!bg-transparent max-sm:!text-[#4FBEB0]" : "border-white/25 bg-transparent"}`}>
       {checked && <Check className="h-3.5 w-3.5" strokeWidth={3.5} />}
     </span>
   );
@@ -61,6 +61,7 @@ export default function ReportGenerateDrawer({
 }: Props) {
   const [format, setFormat] = useState<ReportFormat>(initialFormat);
   const [search, setSearch] = useState("");
+  const [presetsOpen, setPresetsOpen] = useState(false);
 
   const isCsv = format === "csv";
   const mainSections = sections.filter((s) => s.group !== "other");
@@ -108,12 +109,12 @@ export default function ReportGenerateDrawer({
         key={s.key}
         type="button"
         onClick={() => toggleSection(s.key)}
-        className={`flex items-start gap-3 rounded-2xl border px-4 py-3.5 text-left transition-colors ${on ? "border-[#4FBEB0]/50 bg-[#4FBEB0]/[0.07]" : "border-white/10 bg-white/[0.03] hover:border-white/25 hover:bg-white/[0.06]"}`}
+        className={`flex items-start gap-3 rounded-2xl border px-4 py-3.5 text-left transition-colors ${on ? "border-[#4FBEB0]/50 bg-[#4FBEB0]/[0.07] max-sm:!border-white/10 max-sm:!bg-white/[0.03]" : "border-white/10 bg-white/[0.03] hover:border-white/25 hover:bg-white/[0.06]"}`}
       >
         <span className="mt-0.5"><Box checked={on} /></span>
         <span className="min-w-0">
-          <span className="block text-[15px] font-semibold text-white">{t(s.labelKey)}</span>
-          <span className="mt-0.5 block text-[13px] leading-snug text-white/45">{t(s.descKey)}</span>
+          <span className="block text-[15px] font-semibold text-white max-sm:text-base max-sm:font-normal">{t(s.labelKey)}</span>
+          <span className="mt-0.5 block text-[13px] leading-snug text-white/45 max-sm:text-sm">{t(s.descKey)}</span>
         </span>
       </button>
     );
@@ -121,6 +122,9 @@ export default function ReportGenerateDrawer({
 
   return (
     <FormDrawer
+      noLogoOnPhone
+      flatOnPhone
+      facebookOnPhone
       z="z-[9990]"
       title={t("rpDrawerTitle")}
       subtitle={`${reportLabel} · ${t("rpDrawerSub")}`}
@@ -144,7 +148,7 @@ export default function ReportGenerateDrawer({
       }
     >
       <FormSection title={t("rpCoversHeading")} className="space-y-0">
-        <p className="rounded-2xl border border-[#4FBEB0]/25 bg-[#4FBEB0]/[0.07] px-4 py-3 text-[15px] font-semibold text-[#7DD8CB]">
+        <p className="rounded-2xl border border-[#4FBEB0]/25 bg-[#4FBEB0]/[0.07] px-4 py-3 text-[15px] font-semibold text-[#7DD8CB] max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:px-0 max-sm:py-0 max-sm:!text-sm max-sm:!font-normal rp-scope">
           {reportLabel} · {scopeText}
         </p>
       </FormSection>
@@ -159,14 +163,14 @@ export default function ReportGenerateDrawer({
                 type="button"
                 onClick={() => setFormat(f.key)}
                 aria-pressed={on}
-                className={`flex items-center gap-3.5 rounded-2xl border px-4 py-3.5 text-left transition-colors ${on ? "border-[#4FBEB0]/60 bg-[#4FBEB0]/[0.09]" : "border-white/10 bg-white/[0.03] hover:border-white/25 hover:bg-white/[0.06]"}`}
+                className={`flex items-center gap-3.5 rounded-2xl border px-4 py-3.5 text-left transition-colors ${on ? "border-[#4FBEB0]/60 bg-[#4FBEB0]/[0.09] max-sm:!border-white/10 max-sm:!bg-white/[0.03]" : "border-white/10 bg-white/[0.03] hover:border-white/25 hover:bg-white/[0.06]"}`}
               >
-                <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${on ? "bg-[#4FBEB0]/20 text-[#4FBEB0]" : "bg-white/[0.06] text-white/60"}`}>
+                <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${on ? "bg-[#4FBEB0]/20 text-[#4FBEB0] max-sm:!bg-white/[0.06]" : "bg-white/[0.06] text-white/60"}`}>
                   <f.icon className="h-5 w-5" />
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-[15px] font-bold text-white">{f.label}</span>
-                  <span className="mt-0.5 block text-[13px] leading-snug text-white/45">{f.desc}</span>
+                  <span className="block text-[15px] font-bold text-white max-sm:text-base max-sm:font-normal">{f.label}</span>
+                  <span className="mt-0.5 block text-[13px] leading-snug text-white/45 max-sm:text-sm">{f.desc}</span>
                 </span>
               </button>
             );
@@ -180,7 +184,24 @@ export default function ReportGenerateDrawer({
           <FormSection title={t("rptIncludeHeading")} className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-[13px] text-white/45">{mainSelectedCount} / {mainSections.length} {t("rptSectionsSelected")}</p>
-              <div className="flex flex-wrap gap-2">
+              {/* Phones: one filter icon instead of a row of chips; it opens the same four choices. */}
+              <div className="relative sm:hidden">
+                <button type="button" onClick={() => setPresetsOpen((v) => !v)} aria-label={t("mailFilters")} aria-expanded={presetsOpen} className="flex h-10 w-10 items-center justify-center rounded-full border border-white/12 bg-white/[0.04] text-white/70 active:bg-white/10">
+                  <SlidersHorizontal className="h-[18px] w-[18px]" />
+                </button>
+                {presetsOpen && (
+                  <>
+                    <div className="fixed inset-0 z-10" onClick={() => setPresetsOpen(false)} />
+                    <div className="absolute right-0 top-12 z-20 flex w-44 flex-col gap-1 rounded-2xl border border-white/12 bg-[#0A0E1A] p-1.5">
+                      <button type="button" className="rounded-xl px-3 py-2.5 text-left text-[14px] font-semibold text-white/80 active:bg-white/10" onClick={() => { onSelectedChange([...mainSections.map((s) => s.key), ...keptOther]); setPresetsOpen(false); }}>{t("rptPresetAll")}</button>
+                      <button type="button" className="rounded-xl px-3 py-2.5 text-left text-[14px] font-semibold text-white/80 active:bg-white/10" onClick={() => { onSelectedChange([...mainSections.filter((s) => s.key === "summary").map((s) => s.key), ...keptOther]); setPresetsOpen(false); }}>{t("rptPresetSummary")}</button>
+                      {hasRecordsSection && <button type="button" className="rounded-xl px-3 py-2.5 text-left text-[14px] font-semibold text-white/80 active:bg-white/10" onClick={() => { onSelectedChange(["records", ...keptOther]); setPresetsOpen(false); }}>{t("rptPresetLists")}</button>}
+                      <button type="button" className="rounded-xl px-3 py-2.5 text-left text-[14px] font-semibold text-white/80 active:bg-white/10" onClick={() => { onSelectedChange([...keptOther]); setPresetsOpen(false); }}>{t("rptPresetNone")}</button>
+                    </div>
+                  </>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2 max-sm:hidden">
                 <button type="button" className={presetBtn} onClick={() => onSelectedChange([...mainSections.map((s) => s.key), ...keptOther])}>{t("rptPresetAll")}</button>
                 <button type="button" className={presetBtn} onClick={() => onSelectedChange([...mainSections.filter((s) => s.key === "summary").map((s) => s.key), ...keptOther])}>{t("rptPresetSummary")}</button>
                 {hasRecordsSection && <button type="button" className={presetBtn} onClick={() => onSelectedChange(["records", ...keptOther])}>{t("rptPresetLists")}</button>}
@@ -229,11 +250,11 @@ export default function ReportGenerateDrawer({
                   filteredEvents.map((ev) => {
                     const on = recordIds.includes(ev.id);
                     return (
-                      <button key={ev.id} type="button" onClick={() => toggleEvent(ev.id)} className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-colors ${on ? "border-[#4FBEB0]/45 bg-[#4FBEB0]/[0.07]" : "border-white/10 bg-white/[0.02] hover:bg-white/[0.06]"}`}>
+                      <button key={ev.id} type="button" onClick={() => toggleEvent(ev.id)} className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-colors ${on ? "border-[#4FBEB0]/45 bg-[#4FBEB0]/[0.07] max-sm:!border-white/10 max-sm:!bg-white/[0.03]" : "border-white/10 bg-white/[0.02] hover:bg-white/[0.06]"}`}>
                         <Box checked={on} />
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[15px] font-semibold text-white">{ev.name}</span>
-                          <span className="mt-0.5 block text-[13px] text-white/45">{ev.date} · {ev.attended} / {ev.eligible} {t("rptRegisteredShort")}</span>
+                          <span className="block truncate text-[15px] font-semibold text-white max-sm:text-base max-sm:font-normal">{ev.name}</span>
+                          <span className="mt-0.5 block text-[13px] text-white/45 max-sm:text-sm">{ev.date} · {ev.attended} / {ev.eligible} {t("rptRegisteredShort")}</span>
                         </span>
                         <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[13px] font-semibold ${STATUS_STYLE[ev.status] ?? STATUS_STYLE.Past}`}>{t(`rptStatus${ev.status}`)}</span>
                       </button>

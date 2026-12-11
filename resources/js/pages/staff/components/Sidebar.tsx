@@ -1,6 +1,8 @@
 import { useStaffAlertsUnread, useSecurityUnread } from "../../../lib/staffAlertsStore";
 import { matchesSearch } from "../../../lib/search";
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
+import { SidebarProfileCard, SidebarLogoutButton, FOCUS_NAV_SEARCH_EVENT, OPEN_ACCOUNT_EVENT } from "../../../components/layout/PhoneChrome";
+import useMyPhoto from "../../../hooks/useMyPhoto";
 import {
   LayoutDashboard,
   ScanLine,
@@ -141,6 +143,14 @@ export default function Sidebar({ active, setActive, mobileOpen = false, onClose
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [navQuery, setNavQuery] = useState("");
+  const photo = useMyPhoto();
+  const navSearchRef = useRef<HTMLInputElement>(null);
+  // The search button in the phone header opens this drawer and asks for the search box to be focused.
+  useEffect(() => {
+    const focus = () => navSearchRef.current?.focus();
+    window.addEventListener(FOCUS_NAV_SEARCH_EVENT, focus);
+    return () => window.removeEventListener(FOCUS_NAV_SEARCH_EVENT, focus);
+  }, []);
   // Count of households with no head of household -- red badge on
   // Households (and its group) so staff notice a head must be added.
   const [householdAlerts, setHouseholdAlerts] = useState(0);
@@ -152,6 +162,16 @@ export default function Sidebar({ active, setActive, mobileOpen = false, onClose
   const headStaffNav = useMemo(() => (isHeadStaff ? HEAD_STAFF_NAV : []), [isHeadStaff]);
   // Time Rules shows once: in the Head Staff block for the Head Staff, in Configuration for the other staff.
   const settingsNav = useMemo(() => SETTINGS_NAV.filter((i) => !(i.key === "feedbackrules" && isHeadStaff)), [isHeadStaff]);
+  // Phones: Staff Accounts and Time Rules live inside Settings for the Head Staff. On bigger screens the separate Head Staff block is kept,
+  // so those two entries are marked hideOnDesktop (sm:hidden) and nothing changes there.
+  const phoneSettingsNav = useMemo(() => {
+    const base: any[] = SETTINGS_NAV.map((i) => ({ ...i, hideOnDesktop: i.key === "feedbackrules" && isHeadStaff }));
+    if (isHeadStaff) {
+      const at = base.findIndex((i) => i.key === "myaccount");
+      base.splice(at + 1, 0, { key: "staffaccounts", section: "account", path: staffPathFor("staffaccounts"), label: "Staff Accounts", icon: ShieldCheck, hideOnDesktop: true });
+    }
+    return base;
+  }, [isHeadStaff]);
   useEffect(() => {
     let cancelled = false;
     api.get("/households/alerts")
@@ -192,8 +212,16 @@ export default function Sidebar({ active, setActive, mobileOpen = false, onClose
     const group = NAV_GROUPS.find((g) => g.items.some((i) => i.key === activeKey));
     if (group) return group.key;
     if (SETTINGS_NAV.some((i) => i.key === activeKey)) return "settings";
+    // On phones the Head Staff pages sit inside Settings, so Settings opens for them too.
+    if (isHeadStaff && HEAD_STAFF_NAV.some((i) => i.key === activeKey) && typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches) return "settings";
     return null;
   };
+
+  // Phones: the Member Area list folds away like Facebook's "See more" rows. It starts open only when the current page is one of its items.
+  const [memberOpen, setMemberOpen] = useState<boolean>(() => MEMBER_NAV.some((i) => i.key === active));
+  useEffect(() => {
+    if (MEMBER_NAV.some((i) => i.key === active)) setMemberOpen(true);
+  }, [active]);
 
   // Collapsible modules, same interaction as the pre-existing Settings
   // submenu -- closed by default, but whichever module the current page
@@ -284,21 +312,30 @@ export default function Sidebar({ active, setActive, mobileOpen = false, onClose
   return (
     <>
       {mobileOpen && (
-        <div className="print:hidden fixed inset-0 bg-black/55 z-30 xl:hidden" />
+        <div className="print:hidden fixed inset-0 bg-black/55 z-[96] xl:hidden" onClick={onCloseMobile} aria-hidden="true" />
       )}
 
       <aside
-        className={`print:hidden w-[300px] sm:w-[320px] xl:w-[300px] 2xl:w-[340px] max-w-[88vw] flex-col transition-transform duration-300 ease-out overscroll-contain bg-[#0A0E1A] h-[100dvh] fixed xl:sticky top-0 z-40 flex overflow-hidden ${
+        className={`phone-aside print:hidden w-[300px] sm:w-[320px] xl:w-[300px] 2xl:w-[340px] max-w-[88vw] max-sm:w-[89vw] max-sm:max-w-[89vw] flex-col transition-transform duration-300 ease-out overscroll-contain bg-[#0A0E1A] h-[100dvh] fixed xl:sticky top-0 z-[97] xl:z-40 flex overflow-hidden ${
           mobileOpen ? "translate-x-0" : "-translate-x-full xl:translate-x-0"
         }`}
       >
         <button
           onClick={onCloseMobile}
-          className="xl:hidden absolute top-3 right-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full text-white/50 hover:bg-white/10 hover:text-white"
+          className="xl:hidden max-sm:hidden absolute top-3 right-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full text-white/50 hover:bg-white/10 hover:text-white"
         >
           <XIcon size={20} />
         </button>
-        <div className="border-b border-white/10 px-4 h-[73px] box-border shrink-0 flex items-center gap-3">
+        {/* Phones: your profile card heads the drawer (Facebook style); tapping it opens the account screen. */}
+        <div className="shrink-0 px-3 pb-1 pt-4 sm:hidden">
+          <SidebarProfileCard
+            name={accountName || "—"}
+            role={userRole}
+            photo={photo}
+            onOpen={() => { onCloseMobile?.(); window.dispatchEvent(new Event(OPEN_ACCOUNT_EVENT)); }}
+          />
+        </div>
+        <div className="max-sm:hidden border-b border-white/10 px-4 h-[73px] box-border shrink-0 flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 border border-white/15 font-black shrink-0 overflow-hidden">
             <img
               src="/logo-removebg-preview.png"
@@ -316,8 +353,9 @@ export default function Sidebar({ active, setActive, mobileOpen = false, onClose
             type, rather than sitting there decoratively. */}
         <div className="px-3 pt-4 shrink-0">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/35" />
+            <Search className="nav-search-icon pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/35 max-sm:h-5 max-sm:w-5" />
             <input
+              ref={navSearchRef}
               type="text"
               value={navQuery}
               onChange={(e) => setNavQuery(e.target.value)}
@@ -338,10 +376,10 @@ export default function Sidebar({ active, setActive, mobileOpen = false, onClose
           </div>
         </div>
 
-        <div className="flex-1 px-3 py-5 overflow-y-auto smooth-scroll">
+        <div className="phone-nav flex-1 px-3 py-5 overflow-y-auto smooth-scroll">
           {trimmedQuery ? (
             <>
-              <p className="mb-3 px-3 text-[11px] font-bold uppercase tracking-[0.12em] text-white/35">
+              <p className="nav-heading mb-3 px-3 text-[11px] font-bold uppercase tracking-[0.12em] text-white/35">
                 {searchResults.length > 0 ? t("dashSearchResults") : t("dashNoMatches")}
               </p>
               {searchResults.length > 0 ? (
@@ -378,8 +416,8 @@ export default function Sidebar({ active, setActive, mobileOpen = false, onClose
             <>
 
             {isHeadStaff && (
-                <div className="mb-6 border-b border-white/10 pb-5">
-                  <p className="mb-3 px-3 text-[11px] font-bold uppercase tracking-[0.12em] text-white/35">
+                <div className="mb-6 border-b border-white/10 pb-5 max-sm:hidden">
+                  <p className="nav-heading mb-3 px-3 text-[11px] font-bold uppercase tracking-[0.12em] text-white/35">
                     {t("headStaffConsole")}
                   </p>
                   <div className="space-y-1.5">
@@ -399,7 +437,7 @@ export default function Sidebar({ active, setActive, mobileOpen = false, onClose
                 </div>
               )}
 
-              <p className="mb-3 px-3 text-[11px] font-bold uppercase tracking-[0.12em] text-white/35">{t("staffConsole")}</p>
+              <p className="nav-heading mb-3 px-3 text-[11px] font-bold uppercase tracking-[0.12em] text-white/35"><span className="max-sm:hidden">{t("staffConsole")}</span><span className="sm:hidden">{isHeadStaff ? t("headStaffConsole") : t("staffConsole")}</span></p>
               <div className="space-y-1.5">
                 {/* STANDALONE LINKS -- Dashboard and Reports each go straight
                     to one page, so they stay flat instead of being wrapped in
@@ -470,15 +508,15 @@ export default function Sidebar({ active, setActive, mobileOpen = false, onClose
                   {/* SUB NAVIGATION */}
                   {openGroups["settings"] && (
                     <div className="pl-6 space-y-1 mt-1">
-                      {SETTINGS_SECTIONS.filter((sec) => settingsNav.some((i) => i.section === sec.id)).map((sec, idx) => (
+                      {SETTINGS_SECTIONS.filter((sec) => phoneSettingsNav.some((i) => i.section === sec.id)).map((sec, idx) => (
                         <div key={sec.id} className={idx === 0 ? "" : "mt-3"}>
-                          <p className="px-4 pb-1.5 pt-1 text-[11px] font-bold uppercase tracking-[0.14em] text-white/35">{t(sec.labelKey)}</p>
+                          <p className="nav-heading px-4 pb-1.5 pt-1 text-[11px] font-bold uppercase tracking-[0.14em] text-white/35">{t(sec.labelKey)}</p>
                           <div className="space-y-1">
-                          {settingsNav.filter((i) => i.section === sec.id).map((item) => (
+                          {phoneSettingsNav.filter((i) => i.section === sec.id).map((item) => (
                             <button
                               key={item.key}
                               onClick={() => handleNavClick(item.key, item.path)}
-                              className={`flex items-center w-full rounded-xl px-4 py-3 gap-3 text-[13.5px] transition-all duration-200 group ${active === item.key ? activeNav : inactiveNav}`}
+                              className={`flex items-center w-full rounded-xl px-4 py-3 gap-3 text-[13.5px] transition-all duration-200 group ${item.hideOnDesktop ? "sm:hidden " : ""}${active === item.key ? activeNav : inactiveNav}`}
                             >
                               <item.icon className="h-5 w-5 shrink-0" />
                               <span className="truncate flex-1 min-w-0 text-left">{t(item.key)}</span>
@@ -498,10 +536,19 @@ export default function Sidebar({ active, setActive, mobileOpen = false, onClose
           )}
           
           <div className="mt-6 border-t border-white/10 pt-5">
-                <p className="mb-3 px-3 text-[11px] font-bold uppercase tracking-[0.12em] text-white/35">
+                <p className="nav-heading mb-3 px-3 text-[11px] font-bold uppercase tracking-[0.12em] text-white/35 max-sm:hidden">
                   {t("memberArea")}
                 </p>
-                <div className="space-y-1.5">
+                <button
+                  type="button"
+                  onClick={() => setMemberOpen((v) => !v)}
+                  aria-expanded={memberOpen}
+                  className="member-fold flex w-full items-center justify-between rounded-xl px-4 py-2.5 text-left font-semibold text-white active:bg-white/[0.12] sm:hidden"
+                >
+                  <span>{t("memberArea")}</span>
+                  {memberOpen ? <ChevronUp size={22} /> : <ChevronDown size={22} />}
+                </button>
+                <div className={`space-y-1.5 ${memberOpen ? "" : "max-sm:hidden"}`}>
                   {MEMBER_NAV.map((item) => (
                     <button
                       key={item.key}
@@ -517,6 +564,8 @@ export default function Sidebar({ active, setActive, mobileOpen = false, onClose
                 </div>
               </div>
               
+          {/* Phones: at the very end of the menu, like Facebook's Log Out. It scrolls with the menu, it is not pinned. */}
+          <SidebarLogoutButton onClick={() => { setShowLogoutConfirm(true); }} />
         </div>
       </aside>
 
@@ -531,7 +580,7 @@ export default function Sidebar({ active, setActive, mobileOpen = false, onClose
             <p className="text-[15px] text-white/55 mb-5">{t("confirmLogoutMessage")}</p>
             <div className="flex justify-center gap-4">
               <button onClick={() => setShowLogoutConfirm(false)} disabled={loggingOut} className="px-5 py-2.5 rounded-full border border-white/15 text-white/70 hover:bg-white/5 transition disabled:opacity-60">{t("cancel")}</button>
-              <button onClick={doLogout} disabled={loggingOut} className="px-5 py-2.5 rounded-full bg-gradient-to-r from-gold-400 to-[#4FBEB0] text-[#08130F] font-bold hover:opacity-90 transition disabled:opacity-60">{t("yesLogoutButton")}</button>
+              <button onClick={doLogout} disabled={loggingOut} className="px-5 py-2.5 rounded-full btn-live-navy border border-[#1E3A5F] !text-white font-bold hover:opacity-90 transition disabled:opacity-60">{t("yesLogoutButton")}</button>
             </div>
           </div>
         </div>

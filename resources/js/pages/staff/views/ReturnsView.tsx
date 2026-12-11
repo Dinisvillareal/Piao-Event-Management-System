@@ -9,8 +9,9 @@ import { AlertTriangle, Undo2, CheckCircle2, PackageX, X, RotateCcw, Pencil, Sea
 import { createPortal } from "react-dom";
 import api, { apiErrorMessage } from "../../../lib/api";
 import DatePicker from "../../../components/ui/DatePicker";
+import PhonePageSearch from "../../../components/ui/PhonePageSearch";
 import FilterBar from "../../../components/ui/FilterBar";
-import SpeedDial from "../../../components/ui/SpeedDial";
+import { MailBottomNav } from "../../../components/ui/MailUI";
 import NumberStepper from "../../../components/ui/NumberStepper";
 import FormSelect from "../../../components/ui/FormSelect";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog";
@@ -24,12 +25,18 @@ import { tc } from "../../../lib/contentTranslations";
 import PagerSkeleton from "../../../components/ui/PagerSkeleton";
 import PhotoViewer from "../../../components/ui/PhotoViewer";
 import ActivityLog, { type ActivityEntry } from "../../../components/ui/ActivityLog";
+import { useCappedLoading } from "../../../hooks/useCappedLoading";
 interface OverdueEventItem {
   id: number;
   name: string;
   quantity: number;
   // Units already reported lost from this event's loan.
   lost_quantity?: number;
+  // Units that came back broken and are waiting for a repair in Inventory.
+  damaged_quantity?: number;
+  damaged_elsewhere?: number;
+  // Photos taken when the item was handed out, to compare with how it comes back.
+  lend_photo_urls?: string[];
   // Units still out, per condition (New / Good / Fair / Poor).
   units?: Record<string, number>;
 }
@@ -94,6 +101,7 @@ interface RecentRelease {
   activity?: ActivityEntry[];
 }
 
+const IS_PHONE = () => typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches;
 const ITEMS_PER_PAGE = 6;
 const RELEASES_PER_PAGE = 5;
 
@@ -108,7 +116,7 @@ export default function ReturnsView() {
   const [events, setEvents] = useState<OverdueEvent[]>([]);
   const [overdueMeta, setOverdueMeta] = useState({ total: 0, last_page: 1 });
   const [queueStats, setQueueStats] = useState({ totalEvents: 0, totalUnits: 0, distinctItems: 0, oldestDays: 0 });
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useCappedLoading(true);
   // Page-open skeleton for the KPI strip (first load only -- never returns on polls).
   const statsLoading = usePageOpenSkeleton(loading);
   const [error, setError] = useState<string | null>(null);
@@ -198,6 +206,16 @@ export default function ReturnsView() {
   const lostInfoFor = (item: OverdueEventItem) => lostInfo[item.id] ?? { reason: "", statement: "", files: [] };
   const setLostInfoField = (item: OverdueEventItem, patch: Partial<{ reason: string; statement: string; files: File[] }>) =>
     setLostInfo((prev) => ({ ...prev, [item.id]: { ...lostInfoFor(item), ...patch } }));
+  // Broken units: leave the loan but wait in Inventory as damaged. Statement + at least one photo are required.
+  const [damagedDraft, setDamagedDraft] = useState<Record<number, Record<string, number>>>({});
+  const [confirmDamaged, setConfirmDamaged] = useState<{ eventId: number; item: OverdueEventItem } | null>(null);
+  const [reportingDamagedId, setReportingDamagedId] = useState<number | null>(null);
+  // Which problem form is open per item (null = collapsed, undefined = open on its own once a draft exists).
+  const [problemKind, setProblemKind] = useState<Record<number, "damaged" | "lost" | null>>({});
+  const [damagedInfo, setDamagedInfo] = useState<Record<number, { statement: string; photos: PhotoItem[] }>>({});
+  const damagedInfoFor = (item: OverdueEventItem) => damagedInfo[item.id] ?? { statement: "", photos: [] };
+  const setDamagedInfoField = (item: OverdueEventItem, patch: Partial<{ statement: string; photos: PhotoItem[] }>) =>
+    setDamagedInfo((prev) => ({ ...prev, [item.id]: { ...damagedInfoFor(item), ...patch } }));
   const lostReady = (item: OverdueEventItem) => lostTotalFor(item) > 0 && lostInfoFor(item).reason !== "" && lostInfoFor(item).statement.trim().length >= 10;
   const [bulkReleasing, setBulkReleasing] = useState(false);
 
@@ -218,7 +236,7 @@ export default function ReturnsView() {
   // ("I meant to release 2, not 3") without touching Inventory's raw
   // stock count by hand. See EventController::recentReleases()/undoRelease().
   const [recentReleases, setRecentReleases] = useState<RecentRelease[]>([]);
-  const [recentReleasesLoading, setRecentReleasesLoading] = useState(true);
+  const [recentReleasesLoading, setRecentReleasesLoading] = useCappedLoading(true);
   const [recentReleasesPage, setRecentReleasesPage] = useState(1);
   const [recentReleasesTotalPages, setRecentReleasesTotalPages] = useState(1);
   const [recentReleasesTotal, setRecentReleasesTotal] = useState(0);
@@ -262,7 +280,7 @@ export default function ReturnsView() {
           search: q.search.trim() || undefined,
           ended_date: q.endedDate || undefined,
           page: q.page,
-          per_page: ITEMS_PER_PAGE,
+          per_page: IS_PHONE() ? 100 : ITEMS_PER_PAGE,
           focus: focusEventId,
         },
       });
@@ -294,6 +312,7 @@ export default function ReturnsView() {
     if (!background) setRecentReleasesLoading(true);
     try {
       const params = new URLSearchParams({ page: String(page) });
+      if (IS_PHONE()) params.set("per_page", "100");
       if (searchTerm.trim()) params.set("search", searchTerm.trim());
       const response = await api.get(`/events/borrowed-items/releases/recent?${params.toString()}`);
       const payload = response.data;
@@ -476,7 +495,9 @@ export default function ReturnsView() {
   const releaseDirty =
     Object.values(selectedItemIds).some(Boolean) ||
     Object.values(lostDraft).some((d) => Object.values(d).some((n) => Number(n) > 0)) ||
-    Object.values(lostInfo).some((i) => i.reason !== "" || i.statement.trim() !== "" || i.files.length > 0);
+    Object.values(lostInfo).some((i) => i.reason !== "" || i.statement.trim() !== "" || i.files.length > 0) ||
+    Object.values(damagedDraft).some((d) => Object.values(d).some((n) => Number(n) > 0)) ||
+    Object.values(damagedInfo).some((i) => i.statement.trim() !== "" || i.photos.length > 0);
   const requestCloseRelease = () => {
     if (bulkReleasing) return;
     if (releaseDirty) setConfirmDiscardRelease(true);
@@ -522,6 +543,65 @@ export default function ReturnsView() {
     const out = defaultUnits(item)[label] ?? 0;
     const clamped = Math.max(0, Math.min(out, Math.floor(value) || 0));
     setLostDraft((prev) => ({ ...prev, [item.id]: { ...lostDraftFor(item), [label]: clamped } }));
+  };
+
+  const damagedDraftFor = (item: OverdueEventItem): Record<string, number> => damagedDraft[item.id] ?? { New: 0, Good: 0, Fair: 0, Poor: 0 };
+  const damagedTotalFor = (item: OverdueEventItem) => sumUnits(damagedDraftFor(item));
+  const damagedReady = (item: OverdueEventItem) =>
+    damagedTotalFor(item) > 0 && damagedInfoFor(item).statement.trim().length >= 10 && damagedInfoFor(item).photos.some((p) => p.file);
+  const setDamagedDraftUnit = (item: OverdueEventItem, label: string, value: number) => {
+    const out = defaultUnits(item)[label] ?? 0;
+    const clamped = Math.max(0, Math.min(out, Math.floor(value) || 0));
+    setDamagedDraft((prev) => ({ ...prev, [item.id]: { ...damagedDraftFor(item), [label]: clamped } }));
+  };
+
+  const reportDamagedItem = async (eventId: number, item: OverdueEventItem) => {
+    const damagedUnits = damagedDraftFor(item);
+    const damaged = sumUnits(damagedUnits);
+    setConfirmDamaged(null);
+    if (damaged <= 0 || !damagedReady(item)) return;
+    setReportingDamagedId(item.id);
+    try {
+      const fd = new FormData();
+      Object.entries(damagedUnits).forEach(([label, n]) => { if (n > 0) fd.append(`damaged_units[${label}]`, String(n)); });
+      const info = damagedInfoFor(item);
+      fd.append("statement", info.statement.trim());
+      info.photos.filter((p) => p.file).slice(0, 5).forEach((p) => fd.append("photos[]", p.file as File));
+      await api.post(`/events/${eventId}/borrowed-items/${item.id}/damaged`, fd);
+      setEvents((prev) =>
+        prev
+          .map((ev) =>
+            ev.id === eventId
+              ? {
+                  ...ev,
+                  items: ev.items
+                    .map((it) => {
+                      if (it.id !== item.id) return it;
+                      const left = defaultUnits(it);
+                      Object.keys(left).forEach((label) => { left[label] = Math.max(0, left[label] - (damagedUnits[label] ?? 0)); });
+                      return { ...it, quantity: it.quantity - damaged, damaged_quantity: (it.damaged_quantity ?? 0) + damaged, units: left };
+                    })
+                    .filter((it) => it.quantity > 0),
+                }
+              : ev
+          )
+          .filter((ev) => ev.items.length > 0)
+      );
+      info.photos.forEach((p) => { if (p.file) URL.revokeObjectURL(p.url); });
+      setDamagedDraft((prev) => { const next = { ...prev }; delete next[item.id]; return next; });
+      setDamagedInfo((prev) => { const next = { ...prev }; delete next[item.id]; return next; });
+      setReleaseUnits((prev) => { const next = { ...prev }; delete next[item.id]; return next; });
+      setFlowToast({
+        title: t("damagedReportedTitle"),
+        message: t("damagedReportedMessage").replace("{n}", String(damaged)).replace("{item}", tc(item.name, language as any)),
+        tone: "ok",
+      });
+      fetchOverdue(true);
+    } catch (err) {
+      setError(apiErrorMessage(err, t("damagedReportFailed")));
+    } finally {
+      setReportingDamagedId(null);
+    }
   };
 
   const reportLostItem = async (eventId: number, item: OverdueEventItem) => {
@@ -893,8 +973,17 @@ export default function ReturnsView() {
         modals further below stay on their original light theme, same
         scoping used everywhere else. */}
     <div className="-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas p-4 sm:p-8">
+    {/* Phones: Pending / Released as a tab row at the top (like Events and Reports). */}
+    <MailBottomNav
+      ariaLabel="Returns"
+      value={activeTab}
+      items={[
+        { key: "pending", label: t("pendingReturnsTitle"), icon: PackageX, count: filteredEvents.length, tone: "quiet" as const, onSelect: () => switchTab("pending") },
+        { key: "released", label: t("recentlyReleasedTitle"), icon: History, count: recentReleasesTotal, tone: "quiet" as const, onSelect: () => switchTab("released") },
+      ]}
+    />
     <div className="space-y-6">
-      <div className="dash-card flex flex-wrap items-center justify-between gap-3 rounded-[32px] p-5 sm:p-6">
+      <div className="dash-card flex flex-wrap items-center justify-between gap-3 rounded-[32px] p-5 sm:p-6 max-sm:hidden">
         <div>
           <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl page-title-gradient page-title-fit">{t("returnsTitle")}</h1>
           <p className="mt-1.5 text-sm text-white/50 max-w-xl">{t("returnsSubtitle")}</p>
@@ -919,16 +1008,42 @@ export default function ReturnsView() {
         )}
       </div>
 
-      <div className="dash-card rounded-[32px] p-4 sm:p-5">
+      <div className="kpi-strip grid grid-cols-2 gap-3 sm:hidden">
+        {statCards.map((card) => (
+          <div key={card.key} className="dash-card min-w-0 rounded-[22px] p-4 text-white">
+            <card.icon className="h-5 w-5 text-white" />
+            {statsLoading ? <Skeleton className="mt-2 h-6 w-16" /> : (
+              <h2 className="mt-2 whitespace-nowrap text-xl font-black tabular-nums text-white">{card.value}</h2>
+            )}
+            <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-white/70">{card.label}</p>
+          </div>
+        ))}
+      </div>
+
+      <PhonePageSearch
+        value={search}
+        onChange={setSearch}
+        placeholder={t("searchReturnsPlaceholder")}
+        recentKey="staff-returns"
+        extra={(
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-[14px] font-semibold text-white/70">{t("filterEndedDateLabel").replace(/:\s*$/, "")}</span>
+            <div className="h-11">
+              <DatePicker value={endedDate} onChange={(v: string) => { setEndedDate(v); goToPage(1); }} className="h-11 px-4" dark />
+            </div>
+          </div>
+        )}
+      />
+      <div className="dash-card rounded-[32px] p-4 sm:p-5 max-sm:hidden">
         <FilterBar
           search={{ value: search, onChange: setSearch, placeholder: t("searchReturnsPlaceholder") }}
           extraChips={endedDate ? [{ key: "ended", label: `${t("filterEndedDateLabel").replace(/:\s*$/, "")}: ${new Date(endedDate).toLocaleDateString(locale, { year: "numeric", month: "short", day: "numeric" })}`, onRemove: () => { setEndedDate(""); goToPage(1); } }] : []}
           onClearExtras={() => { setEndedDate(""); goToPage(1); }}
           childrenLabel={t("filterEndedDateLabel").replace(/:\s*$/, "")}
           panelExtra={
-            <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+            <div className="grid grid-cols-2 gap-3">
               {statCards.map((card, i) => (
-                <div key={card.key} className={`min-w-0 ${i % 2 === 1 ? "border-l border-white/10 pl-4" : ""} ${i > 1 ? "border-t border-white/10 pt-4" : ""}`}>
+                <div key={card.key} className="dash-tile min-w-0 rounded-[18px] p-3">
                   <div className="flex items-center gap-1.5 text-white/50">
                     <card.icon className="h-3.5 w-3.5 shrink-0 text-[#2E8E82]" />
                     <span className="truncate text-[11px] font-bold uppercase tracking-wide">{card.label}</span>
@@ -958,13 +1073,6 @@ export default function ReturnsView() {
           stages of one return process (Pending -> Release -> Released ->
           Undo -> back to Pending), so both pills always show a live count
           and an arrow between them makes the direction of travel obvious. */}
-      <SpeedDial
-        value={activeTab}
-        items={[
-          { key: "pending", label: t("pendingReturnsTitle"), icon: PackageX, count: filteredEvents.length, onSelect: () => switchTab("pending") },
-          { key: "released", label: t("recentlyReleasedTitle"), icon: History, count: recentReleasesTotal, onSelect: () => switchTab("released") },
-        ]}
-      />
       <div className="flex flex-wrap items-center gap-2.5 max-sm:hidden">
         <button
           type="button"
@@ -1011,8 +1119,8 @@ export default function ReturnsView() {
           (icon + title + hint), only rendered while its pill button above
           is the active one. */}
       {activeTab === "pending" && (
-      <div className="dash-card overflow-hidden rounded-[32px]">
-        <div className="px-4 sm:px-6 py-4 border-b border-white/10 flex items-center gap-3">
+      <div className="dash-card phone-flat overflow-hidden rounded-[32px]">
+        <div className="px-4 sm:px-6 py-4 border-b border-white/10 flex items-center gap-3 max-sm:hidden">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#2E8E82]"><PackageX className="h-5 w-5 text-white" /></span>
           <div>
             <p className="font-display text-lg font-extrabold text-white">{t("pendingReturnsTitle")}</p>
@@ -1103,6 +1211,9 @@ export default function ReturnsView() {
                                 {(it.lost_quantity ?? 0) > 0 && (
                                   <span className="ml-1.5 rounded-full bg-red-500/15 px-2 py-0.5 text-[11px] font-semibold text-red-300">{t("lostSoFarChip").replace("{n}", String(it.lost_quantity))}</span>
                                 )}
+                                {((it.damaged_quantity ?? 0) + (it.damaged_elsewhere ?? 0)) > 0 && (
+                                  <span className="ml-1.5 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-300">{t("damagedSoFarChip").replace("{n}", String((it.damaged_quantity ?? 0) + (it.damaged_elsewhere ?? 0)))}</span>
+                                )}
                               </li>
                             ))}
                           </ul>
@@ -1110,7 +1221,7 @@ export default function ReturnsView() {
                         <td className="py-4 px-5 text-right">
                           <button
                             onClick={() => setSelectedEventId(ev.id)}
-                            className="btn-live-navy inline-flex items-center gap-1.5 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#274A77] transition-colors"
+                            className="btn-live-navy edit-flat-phone inline-flex items-center gap-1.5 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#274A77] transition-colors"
                           >
                             <Undo2 className="h-4 w-4" />
                             {t("reviewLabel")}
@@ -1123,8 +1234,8 @@ export default function ReturnsView() {
               </table>
             </div>
 
-            {totalPages > 1 && ((pageSwitching || loading) ? <PagerSkeleton withLabel className="px-4 sm:px-5 py-3.5 border-t border-white/10" /> : (
-              <div className="flex flex-col sm:flex-row gap-3 justify-between items-center px-4 sm:px-5 py-3.5 border-t border-white/10">
+            {totalPages > 1 && ((pageSwitching || loading) ? <PagerSkeleton withLabel className="px-4 sm:px-5 py-3.5 border-t border-white/10 max-sm:hidden" /> : (
+              <div className="flex flex-col sm:flex-row gap-3 justify-between items-center px-4 sm:px-5 py-3.5 border-t border-white/10 max-sm:hidden">
                 <p className="text-sm text-white/45 text-center sm:text-left">
                   {t("pageOfLabel")} {safePage} {t("ofPagesLabel")} {totalPages} &bull; {loading || pageSwitching ? 0 : filteredEvents.length} {t("recordsShownLabel")}
                 </p>
@@ -1163,8 +1274,8 @@ export default function ReturnsView() {
           while its pill button above is the active one, same as Pending
           Returns, so the two never appear stacked together. */}
       {activeTab === "released" && (
-      <div className="dash-card overflow-hidden rounded-[32px]">
-        <div className="px-4 sm:px-6 py-4 border-b border-white/10 flex items-center gap-3">
+      <div className="dash-card phone-flat overflow-hidden rounded-[32px]">
+        <div className="px-4 sm:px-6 py-4 border-b border-white/10 flex items-center gap-3 max-sm:hidden">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#2E8E82]"><History className="h-5 w-5 text-white" /></span>
           <div>
             <p className="font-display text-lg font-extrabold text-white">{t("recentlyReleasedTitle")}</p>
@@ -1189,11 +1300,11 @@ export default function ReturnsView() {
           </p>
         ) : (
           <>
-            <ul className="divide-y divide-white/[0.06]">
+            <ul className="divide-y divide-white/[0.06] max-sm:divide-y-0 max-sm:space-y-3">
               {recentReleases.map((r) => (
                 <li
                   key={r.id}
-                  className={`flex items-center justify-between gap-3 px-4 sm:px-6 py-4 flex-wrap transition-colors duration-700 ${
+                  className={`flex items-center justify-between gap-3 px-4 sm:px-6 py-4 flex-wrap transition-colors duration-700 max-sm:dash-card max-sm:rounded-[22px] ${
                     flashReleaseIds.includes(r.id) ? "bg-[#4FBEB0]/15 shadow-[inset_3px_0_0_#4FBEB0]" : ""
                   }`}
                 >
@@ -1264,7 +1375,7 @@ export default function ReturnsView() {
                   </div>
                   <button
                     onClick={() => openEdit(r)}
-                    className="btn-live-navy ml-auto shrink-0 inline-flex items-center gap-1.5 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] hover:bg-[#274A77] text-white text-sm font-semibold px-5 py-2 shadow-sm transition"
+                    className="btn-live-navy edit-flat-phone ml-auto shrink-0 inline-flex items-center gap-1.5 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] hover:bg-[#274A77] text-white text-sm font-semibold px-5 py-2 shadow-sm transition"
                   >
                     <Pencil className="h-4 w-4" />
                     {t("editLabel")}
@@ -1272,8 +1383,8 @@ export default function ReturnsView() {
                 </li>
               ))}
             </ul>
-            {recentReleasesTotalPages > 1 && ((recentReleasesLoading || pageSwitching) ? <PagerSkeleton withLabel className="px-4 sm:px-5 py-3.5 border-t border-white/10" /> : (
-              <div className="flex flex-col sm:flex-row gap-3 justify-between items-center px-4 sm:px-5 py-3.5 border-t border-white/10">
+            {recentReleasesTotalPages > 1 && ((recentReleasesLoading || pageSwitching) ? <PagerSkeleton withLabel className="px-4 sm:px-5 py-3.5 border-t border-white/10 max-sm:hidden" /> : (
+              <div className="flex flex-col sm:flex-row gap-3 justify-between items-center px-4 sm:px-5 py-3.5 border-t border-white/10 max-sm:hidden">
                 <p className="text-sm text-white/45 text-center sm:text-left">
                   {t("pageOfLabel")} {recentReleasesPage} {t("ofPagesLabel")} {recentReleasesTotalPages} &bull; {recentReleasesLoading || pageSwitching ? 0 : recentReleasesTotal} {t("recordsShownLabel")}
                 </p>
@@ -1313,6 +1424,7 @@ export default function ReturnsView() {
       {modalEvent && createPortal(
         <FormDrawer
           wide
+          smallTitleOnPhone
           z="z-[9999]"
           title={tc(modalEvent.name, language as any)}
           subtitle={modalEvent.ongoing
@@ -1346,52 +1458,52 @@ export default function ReturnsView() {
             const C = 2 * Math.PI * R;
             const pickedPct = totalItems ? Math.round((selectedCount / totalItems) * 100) : 0;
             return (
-          <div className="grid items-start gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
+          <div className="rel-flat grid items-start gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
             {/* Left: a calm summary that follows you while you work through the items. */}
             <aside className="space-y-4 xl:sticky xl:top-0">
-              <div className="dash-card rounded-[32px] p-6 text-center !shadow-[0_14px_34px_rgba(15,23,42,0.18)]">
-                <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#2E8E82]">{t("secItemsToRelease")}</p>
-                <div className="relative mx-auto mt-4 flex h-36 w-36 items-center justify-center">
+              <div className="dash-card rounded-[32px] p-6 text-center !shadow-[0_14px_34px_rgba(15,23,42,0.18)] max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-4 max-sm:gap-y-3 max-sm:rounded-[22px] max-sm:p-4 max-sm:text-left max-sm:!shadow-none">
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#2E8E82] max-sm:w-full max-sm:text-white/70">{t("secItemsToRelease")}</p>
+                <div className="relative mx-auto mt-4 flex h-36 w-36 items-center justify-center max-sm:mx-0 max-sm:mt-0 max-sm:h-24 max-sm:w-24 max-sm:shrink-0">
                   <svg viewBox="0 0 128 128" className="absolute inset-0 -rotate-90">
                     <circle cx="64" cy="64" r={R} fill="none" stroke="rgba(46,142,130,0.18)" strokeWidth="11" />
                     <circle cx="64" cy="64" r={R} fill="none" stroke="#2E8E82" strokeWidth="11" strokeLinecap="round" strokeDasharray={`${C * pickedPct / 100} ${C}`} />
                   </svg>
                   <div>
-                    <p className="font-display text-4xl font-extrabold leading-none text-white">{selectedCount}<span className="text-xl text-white/50">/{totalItems}</span></p>
-                    <p className="mt-1 text-[11px] font-bold uppercase tracking-wide text-white/55">{t("selectAllLabel")}</p>
+                    <p className="font-display text-4xl font-extrabold leading-none text-white max-sm:text-3xl">{selectedCount}<span className="text-xl text-white/50">/{totalItems}</span></p>
+                    <p className="mt-1 text-[11px] font-bold uppercase tracking-wide text-white/55 max-sm:hidden">{t("selectAllLabel")}</p>
                   </div>
                 </div>
-                <div className="mt-5 grid grid-cols-2 gap-3 text-left">
-                  <div className="dash-card !shadow-none rounded-2xl p-3">
-                    <p className="font-display text-2xl font-extrabold text-white tabular-nums">{pickedUnits}</p>
+                <div className="mt-5 grid grid-cols-2 gap-3 text-left max-sm:mt-0 max-sm:min-w-0 max-sm:flex-1 max-sm:grid-cols-1 max-sm:gap-2">
+                  <div className="rel-stat dash-card !shadow-none rounded-2xl p-3 max-sm:flex max-sm:flex-row-reverse max-sm:items-center max-sm:justify-between max-sm:px-3.5 max-sm:py-2.5">
+                    <p className="font-display text-2xl font-extrabold text-white tabular-nums max-sm:text-xl">{pickedUnits}</p>
                     <p className="text-[11px] font-bold uppercase tracking-wide text-white/55">{t("borrowTotalLabel")}</p>
                   </div>
-                  <div className="dash-card !shadow-none rounded-2xl p-3">
-                    <p className="font-display text-2xl font-extrabold text-white tabular-nums">{totalUnits}</p>
+                  <div className="rel-stat dash-card !shadow-none rounded-2xl p-3 max-sm:flex max-sm:flex-row-reverse max-sm:items-center max-sm:justify-between max-sm:px-3.5 max-sm:py-2.5">
+                    <p className="font-display text-2xl font-extrabold text-white tabular-nums max-sm:text-xl">{totalUnits}</p>
                     <p className="text-[11px] font-bold uppercase tracking-wide text-white/55">{t("itemsColumnLabel")}</p>
                   </div>
                 </div>
                 {modalEvent.items.length > 1 && (
-                  <label className="dash-card !shadow-none mt-4 flex cursor-pointer select-none items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold text-white">
+                  <label className="dash-card !shadow-none mt-4 flex cursor-pointer select-none items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold text-white max-sm:mt-0 max-sm:w-full">
                     <input type="checkbox" checked={allItemsSelected} onChange={toggleSelectAll} className="h-4 w-4 accent-[#2E8E82]" />
                     {t("selectAllLabel")}
                   </label>
                 )}
               </div>
-              <div className="dash-card !shadow-none rounded-[24px] p-4">
-                <p className="text-sm font-semibold text-white">{t("releaseEachItemHint")}</p>
-                <p className="mt-2 text-sm font-medium text-[#B7841A]">{t("releaseEvidenceHint")}</p>
+              <div className="dash-card !shadow-none rounded-[24px] p-4 max-sm:!border-0 max-sm:!bg-transparent max-sm:!p-0 max-sm:px-1">
+                <p className="text-sm font-semibold text-white max-sm:text-[13px] max-sm:font-medium max-sm:text-white/80">{t("releaseEachItemHint")}</p>
+                <p className="mt-2 text-sm font-medium text-[#B7841A] max-sm:mt-1 max-sm:text-[13px] max-sm:!text-white/55">{t("releaseEvidenceHint")}</p>
               </div>
             </aside>
 
             {/* Right: one compact card per item -- condition on the left, photo on the right. */}
-            <div className="min-w-0 space-y-5">
+            <div className="min-w-0 space-y-5 max-sm:space-y-3">
               {modalEvent.items.map((it) => {
                 const photoCount = (releasePhotos[it.id] ?? []).length;
                 const ready = photoCount > 0;
                 return (
-                <div key={it.id} className={`dash-card rounded-[32px] p-5 sm:p-6 ${isItemSelected(it) ? "" : "opacity-75"}`}>
-                  <div className="flex flex-wrap items-center gap-3 border-b border-white/10 pb-4">
+                <div key={it.id} className={`rel-item dash-card rounded-[32px] p-5 sm:p-6 max-sm:rounded-[22px] max-sm:p-4 max-sm:!shadow-none ${isItemSelected(it) ? "" : "opacity-75"}`}>
+                  <div className="flex flex-wrap items-center gap-3 border-b border-white/10 pb-4 max-sm:pb-3">
                     <input
                       type="checkbox"
                       checked={isItemSelected(it)}
@@ -1399,26 +1511,44 @@ export default function ReturnsView() {
                       className="h-5 w-5 shrink-0 rounded accent-[#2E8E82]"
                       aria-label={tc(it.name, language as any)}
                     />
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#2E8E82]"><Package className="h-5 w-5 text-white" /></span>
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#2E8E82] max-sm:bg-white/10"><Package className="h-5 w-5 text-white" /></span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-display text-lg font-extrabold text-white">{tc(it.name, language as any)}</p>
+                      <p className="font-display text-lg font-extrabold text-white sm:truncate max-sm:text-base max-sm:leading-snug">{tc(it.name, language as any)}</p>
                       <p className="text-sm text-white/60">
                         {t("borrowTotalLabel")}: <span className="font-bold text-white [font-variant-numeric:tabular-nums]">{qtyFor(it)}</span> / {it.quantity}
                         {(it.lost_quantity ?? 0) > 0 && <span className="ml-2 rounded-full bg-red-500/15 px-2 py-0.5 text-[11px] font-semibold text-red-500">{t("lostSoFarChip").replace("{n}", String(it.lost_quantity))}</span>}
+                        {((it.damaged_quantity ?? 0) + (it.damaged_elsewhere ?? 0)) > 0 && <span className="ml-2 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-600">{t("damagedSoFarChip").replace("{n}", String((it.damaged_quantity ?? 0) + (it.damaged_elsewhere ?? 0)))}</span>}
                       </p>
+                      {(it.lend_photo_urls ?? []).length > 0 && (
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                          <span className="mr-1 text-[11px] font-bold uppercase tracking-wide text-white/45">{t("returnLentPhotosLabel")}</span>
+                          {(it.lend_photo_urls ?? []).map((u) => (
+                            <button
+                              key={u}
+                              type="button"
+                              onClick={() => setViewingPhoto({ url: u, name: `${it.name} \u00b7 ${t("returnLentPhotosLabel")}`, urls: it.lend_photo_urls })}
+                              className="group relative h-10 w-10 overflow-hidden rounded-lg border border-white/15"
+                              aria-label={t("viewPhotoLabel")}
+                            >
+                              <img src={u} alt="" className="h-full w-full object-cover" />
+                              <span className="absolute bottom-0.5 right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur"><Eye className="h-2.5 w-2.5" /></span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                    <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${ready ? "bg-[#4FBEB0]/20 text-[#2E8E82]" : "bg-[#F5C451]/25 text-[#9A6B00]"}`}>
+                    <span className={`rel-plain inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold max-sm:hidden max-sm:w-full max-sm:justify-center max-sm:py-2 max-sm:text-[13px] ${ready ? "bg-[#4FBEB0]/20 text-[#2E8E82]" : "bg-[#F5C451]/25 text-[#9A6B00] max-sm:!bg-white/10 max-sm:!text-white/70"}`}>
                       {ready ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Camera className="h-3.5 w-3.5" />}
                       {ready ? `${photoCount} · ${t("evidencePhotoLabel")}` : t("evidencePhotoLabel")}
                     </span>
                   </div>
 
-                  <div className="mt-5 space-y-6">
+                  <div className={`mt-5 space-y-6 max-sm:mt-4 max-sm:space-y-5 ${isItemSelected(it) ? "" : "max-sm:hidden"}`}>
                     <div>
-                      <p className="mb-3 text-[15px] font-bold text-white">{t("returnConditionLabel")}</p>
+                      <p className="mb-3 text-[15px] font-bold text-white max-sm:mb-2 max-sm:text-[14px]"><span className="mr-2 text-white/40 sm:hidden">1.</span>{t("returnConditionLabel")}</p>
                       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                         {RETURN_CONDITIONS.map((c) => (
-                          <div key={c.label} className="dash-card !shadow-none min-w-0 rounded-2xl p-3">
+                          <div key={c.label} className="dash-card !shadow-none min-w-0 rounded-2xl p-3 max-sm:!border-0 max-sm:!bg-transparent max-sm:!p-0">
                             <span className={`mb-2 inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${c.chip}`}>{t(c.key)}</span>
                             <NumberStepper
                               min={0}
@@ -1426,14 +1556,14 @@ export default function ReturnsView() {
                               fullWidth
                               value={String(unitsFor(it)[c.label] ?? 0)}
                               onChange={(v) => setUnitFor(it, c.label, Number(v))}
-                              className="dash-card !shadow-[0_8px_20px_rgba(15,23,42,0.16)] w-full rounded-full pl-4 pr-7 py-2.5 text-base font-sans text-white [font-variant-numeric:tabular-nums] focus:border-[#4FBEB0]/60 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20"
+                              className="dash-card !shadow-[0_8px_20px_rgba(15,23,42,0.16)] max-sm:!shadow-none w-full rounded-full pl-4 pr-7 py-2.5 text-base font-sans text-white [font-variant-numeric:tabular-nums] focus:border-[#4FBEB0]/60 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20"
                             />
                           </div>
                         ))}
                       </div>
                     </div>
                     <div>
-                      <p className="mb-3 text-[15px] font-bold text-white">{t("evidencePhotoLabel")} <span className="text-red-500">*</span></p>
+                      <p className="mb-3 text-[15px] font-bold text-white max-sm:mb-2 max-sm:text-[14px]"><span className="mr-2 text-white/40 sm:hidden">2.</span>{t("evidencePhotoLabel")} <span className="text-red-500">*</span>{ready && <span className="ml-2 text-xs font-semibold text-[#4FBEB0] sm:hidden">&bull; {photoCount} {t("evidencePhotoLabel")}</span>}</p>
                       <PhotoGallery
                         compact
                         items={releasePhotos[it.id] ?? []}
@@ -1442,39 +1572,107 @@ export default function ReturnsView() {
                         onError={setError}
                         emptyLabel={t("attachEvidenceLabel")}
                       />
+                      <p className="mt-2 text-[12px] leading-snug text-white/45 sm:hidden">{t("fileHintPhotos")}</p>
                     </div>
                   </div>
 
-                  <details className="group mt-5 rounded-2xl border border-red-400/30 bg-red-500/[0.05]" open={lostTotalFor(it) > 0 ? true : undefined}>
-                    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3">
-                      <span className="flex items-center gap-2 text-sm font-bold text-white"><PackageX className="h-4 w-4 text-red-500" />{t("returnLostLabel")}</span>
-                      <ChevronRight className="h-4 w-4 text-white/50 transition-transform group-open:rotate-90" />
-                    </summary>
-                    <div className="px-4 pb-4">
-                      <p className="mb-3 text-sm text-white/60">{t("returnLostHint")}</p>
-                      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                        {RETURN_CONDITIONS.map((c) => {
-                          const outHere = defaultUnits(it)[c.label] ?? 0;
-                          return (
-                            <div key={c.label} className={`dash-card !shadow-none min-w-0 rounded-2xl p-3 ${outHere === 0 ? "opacity-60" : ""}`}>
-                              <span className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                                <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${c.chip}`}>{t(c.key)}</span>
-                                <span className="whitespace-nowrap text-xs text-white/60">{t("lostOutOfN").replace("{n}", String(outHere))}</span>
-                              </span>
-                              <NumberStepper
-                                min={0}
-                                max={outHere}
-                                disabled={outHere === 0}
-                                fullWidth
-                                value={String(lostDraftFor(it)[c.label] ?? 0)}
-                                onChange={(v) => setLostDraftUnit(it, c.label, Number(v))}
-                                className="dash-card !shadow-[0_8px_20px_rgba(15,23,42,0.16)] w-full rounded-full pl-4 pr-7 py-2.5 text-base font-sans text-white [font-variant-numeric:tabular-nums] focus:border-red-400/60 focus:outline-none focus:ring-2 focus:ring-red-400/20"
-                              />
+<div className={`rel-plain mt-5 rounded-2xl border border-white/10 bg-white/[0.03] ${isItemSelected(it) ? "" : "max-sm:hidden"}`}>
+                    {(() => {
+                      const dTotal = damagedTotalFor(it);
+                      const lTotal = lostTotalFor(it);
+                      const kind: "damaged" | "lost" | null = problemKind[it.id] !== undefined ? problemKind[it.id] : dTotal > 0 ? "damaged" : lTotal > 0 ? "lost" : null;
+                      const tabs = [
+                        { id: "damaged" as const, label: t("problemTabDamaged"), total: dTotal, Icon: AlertTriangle, on: "border-amber-400/60 bg-amber-500/15 text-white", dot: "bg-amber-500", ico: "text-amber-500" },
+                        { id: "lost" as const, label: t("problemTabLost"), total: lTotal, Icon: PackageX, on: "border-red-400/60 bg-red-500/15 text-white", dot: "bg-red-500", ico: "text-red-500" },
+                      ];
+                      return (
+                        <>
+                          <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                            <p className="text-sm font-bold text-white max-sm:text-[14px]"><span className="mr-2 text-white/40 sm:hidden">3.</span>{t("reportProblemTitle")}</p>
+                            <div role="tablist" aria-label={t("reportProblemTitle")} className="grid grid-cols-2 gap-2 sm:w-[26rem]">
+                              {tabs.map((tab) => (
+                                <button
+                                  key={tab.id}
+                                  type="button"
+                                  role="tab"
+                                  aria-selected={kind === tab.id}
+                                  onClick={() => setProblemKind((s) => ({ ...s, [it.id]: kind === tab.id ? null : tab.id }))}
+                                  className={`inline-flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold transition ${kind === tab.id ? tab.on : "border-white/10 text-white/70 hover:border-white/25 hover:text-white"}`}
+                                >
+                                  <tab.Icon className={`h-4 w-4 ${tab.ico}`} />
+                                  {tab.label}
+                                  {tab.total > 0 && <span className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold text-white ${tab.dot}`}>{tab.total}</span>}
+                                </button>
+                              ))}
                             </div>
-                          );
-                        })}
-                      </div>
-                      {lostTotalFor(it) > 0 && (
+                          </div>
+                          {kind && (
+                            <div className="border-t border-white/10 px-4 pb-4 pt-3">
+                              <p className="mb-3 text-sm text-white/60">{kind === "damaged" ? t("returnDamagedHint") : t("returnLostHint")}</p>
+                              <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                                {RETURN_CONDITIONS.map((c) => {
+                                  const outHere = defaultUnits(it)[c.label] ?? 0;
+                                  return (
+                                    <div key={c.label} className={`dash-card !shadow-none min-w-0 rounded-2xl p-3 ${outHere === 0 ? "opacity-60" : ""}`}>
+                                      <span className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                                        <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${c.chip}`}>{t(c.key)}</span>
+                                        <span className="whitespace-nowrap text-xs text-white/60">{t("lostOutOfN").replace("{n}", String(outHere))}</span>
+                                      </span>
+                                      <NumberStepper
+                                        min={0}
+                                        max={outHere}
+                                        disabled={outHere === 0}
+                                        fullWidth
+                                        value={String((kind === "damaged" ? damagedDraftFor(it) : lostDraftFor(it))[c.label] ?? 0)}
+                                        onChange={(v) => (kind === "damaged" ? setDamagedDraftUnit(it, c.label, Number(v)) : setLostDraftUnit(it, c.label, Number(v)))}
+                                        className={`dash-card !shadow-[0_8px_20px_rgba(15,23,42,0.16)] w-full rounded-full pl-4 pr-7 py-2.5 text-base font-sans text-white [font-variant-numeric:tabular-nums] ${kind === "damaged" ? "focus:border-amber-400/60 focus:outline-none focus:ring-2 focus:ring-amber-400/20" : "focus:border-red-400/60 focus:outline-none focus:ring-2 focus:ring-red-400/20"}`}
+                                      />
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                              {kind === "damaged" ? (
+                                <>
+                                  {damagedTotalFor(it) > 0 && (
+                        <div className="mt-4 space-y-3 rounded-2xl border border-amber-400/25 p-3">
+                          <div>
+                            <label className="mb-1 block text-xs font-semibold text-white/70">{t("damagedStatementLabel")} *</label>
+                            <textarea
+                              rows={3}
+                              maxLength={500}
+                              value={damagedInfoFor(it).statement}
+                              onChange={(e) => setDamagedInfoField(it, { statement: e.target.value })}
+                              placeholder={t("damagedStatementPlaceholder")}
+                              className="dash-card !shadow-none w-full resize-none rounded-xl px-3 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-amber-400/60 focus:outline-none focus:ring-2 focus:ring-amber-400/20"
+                            />
+                            <p className="mt-1 text-[11px] text-white/50">{damagedInfoFor(it).statement.trim().length}/500 · {t("lostStatementMin")}</p>
+                          </div>
+                          <div>
+                            <p className="mb-2 text-xs font-semibold text-white/70">{t("damagedPhotoLabel")} <span className="text-red-500">*</span></p>
+                            <PhotoGallery
+                              compact
+                              items={damagedInfoFor(it).photos}
+                              onChange={(items) => setDamagedInfoField(it, { photos: items })}
+                              onPreview={(photo) => setViewingPhoto({ url: photo.url, name: it.name, urls: damagedInfoFor(it).photos.map((x) => x.url) })}
+                              onError={setError}
+                              emptyLabel={t("damagedPhotoHint")}
+                            />
+                          </div>
+                        </div>
+                      )}
+                                  <button
+                        type="button"
+                        onClick={() => setConfirmDamaged({ eventId: modalEvent.id, item: it })}
+                        disabled={!damagedReady(it) || reportingDamagedId === it.id}
+                        className="mt-4 inline-flex items-center gap-2 rounded-full bg-amber-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <AlertTriangle className="h-4 w-4" />
+                        {reportingDamagedId === it.id ? t("savingLabel") : damagedTotalFor(it) > 0 ? t("reportDamagedN").replace("{n}", String(damagedTotalFor(it))) : t("reportDamagedButton")}
+                      </button>
+                                </>
+                              ) : (
+                                <>
+                                  {lostTotalFor(it) > 0 && (
                         <div className="mt-4 space-y-3 rounded-2xl border border-red-400/25 p-3">
                           <div>
                             <label className="mb-1 block text-xs font-semibold text-white/70">{t("lostReasonLabel")} *</label>
@@ -1513,7 +1711,7 @@ export default function ReturnsView() {
                           </div>
                         </div>
                       )}
-                      <button
+                                  <button
                         type="button"
                         onClick={() => setConfirmLost({ eventId: modalEvent.id, item: it })}
                         disabled={!lostReady(it) || reportingLostId === it.id}
@@ -1522,12 +1720,18 @@ export default function ReturnsView() {
                         <PackageX className="h-4 w-4" />
                         {reportingLostId === it.id ? t("savingLabel") : lostTotalFor(it) > 0 ? t("reportLostN").replace("{n}", String(lostTotalFor(it))) : t("reportLostButton")}
                       </button>
-                    </div>
-                  </details>
+                                </>
+                              )}
+                            </div>
+                          )}
+                        </>
+                      );
+                    })()}
+                  </div>
                 </div>
                 );
               })}
-              <p className="text-sm text-white/55">{t("evidencePhotoLabel")}: {t("fileHintPhotos")}</p>
+              <p className="text-sm text-white/55 max-sm:hidden">{t("evidencePhotoLabel")}: {t("fileHintPhotos")}</p>
             </div>
           </div>
             );
@@ -1562,6 +1766,19 @@ export default function ReturnsView() {
         onCancel={() => setConfirmRelease(null)}
         onConfirm={() => confirmRelease && releaseOneItem(confirmRelease.eventId, confirmRelease.item, confirmRelease.qty)}
         tone="danger"
+        z={10000}
+      />
+
+      <ConfirmDialog
+        open={confirmDamaged !== null}
+        icon={<AlertTriangle size={32} />}
+        title={t("confirmDamagedTitle")}
+        body={confirmDamaged ? t("confirmDamagedBody").replace("{n}", String(damagedTotalFor(confirmDamaged.item))).replace("{item}", tc(confirmDamaged.item.name, language as any)) : ""}
+        cancelLabel={t("cancelLabel")}
+        confirmLabel={t("confirmDamagedLabel")}
+        onCancel={() => setConfirmDamaged(null)}
+        onConfirm={() => confirmDamaged && reportDamagedItem(confirmDamaged.eventId, confirmDamaged.item)}
+        tone="warning"
         z={10000}
       />
 
@@ -1690,7 +1907,7 @@ export default function ReturnsView() {
                             fullWidth
                             value={String(editUnits[c.label] ?? 0)}
                             onChange={(v) => setEditUnit(editTarget, c.label, Number(v))}
-                            className="dash-card !shadow-[0_8px_20px_rgba(15,23,42,0.16)] w-full rounded-full pl-4 pr-7 py-2.5 text-base text-white [font-variant-numeric:tabular-nums] focus:border-[#4FBEB0]/60 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20"
+                            className="dash-card !shadow-[0_8px_20px_rgba(15,23,42,0.16)] max-sm:!shadow-none w-full rounded-full pl-4 pr-7 py-2.5 text-base text-white [font-variant-numeric:tabular-nums] focus:border-[#4FBEB0]/60 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20"
                           />
                         </div>
                       );
@@ -1736,7 +1953,7 @@ export default function ReturnsView() {
         confirmLabel={t("discardCloseButton")}
         tone="warning"
         onCancel={() => setConfirmDiscardRelease(false)}
-        onConfirm={() => { setConfirmDiscardRelease(false); setLostDraft({}); setLostInfo({}); setSelectedEventId(null); }}
+        onConfirm={() => { setConfirmDiscardRelease(false); setLostDraft({}); setLostInfo({}); setDamagedDraft({}); setDamagedInfo({}); setSelectedEventId(null); }}
         z={10000}
       />
 

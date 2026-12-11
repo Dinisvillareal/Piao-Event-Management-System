@@ -847,6 +847,8 @@ class ReportController extends Controller
                 'usable_percentage' => $inStock > 0 ? round($usable / $inStock * 100, 1) : 0,
                 // Units written off, so the Inventory report can flag losses at a glance.
                 'lost_units' => (int) $items->sum('lost_quantity'),
+                // Broken units waiting for a repair (not in stock, not lost).
+                'damaged_units' => (int) $items->sum('damaged_quantity'),
             ],
             'by_condition' => $byCondition,
             'by_location' => array_values($byLocation),
@@ -861,6 +863,7 @@ class ReportController extends Controller
                 'condition_units' => $this->conditionUnits($i),
                 'storage_location' => $i->storage_location,
                 'lost_quantity' => (int) $i->lost_quantity,
+                'damaged_quantity' => (int) $i->damaged_quantity,
             ])->values(),
         ];
     }
@@ -1036,6 +1039,7 @@ class ReportController extends Controller
         }
 
         $printedOn = now()->format('F j, Y');
+        $stamp = now();
 
         return [
             'type' => $type,
@@ -1043,6 +1047,9 @@ class ReportController extends Controller
             'reportTitle' => $titles[$type],
             'filterSummary' => $this->buildFilterSummaryLine($type, $request),
             'printedOn' => $printedOn,
+            // Date AND time the printout was made (same clock and format as the Activity Logs).
+            'generatedTime' => $stamp->format('g:i:s A'),
+            'generatedAt' => $stamp->format('F j, Y g:i:s A'),
             // Signature block: whoever is currently marked Barangay Captain /
             // Secretary on their resident record ("HON. ..."), or null if unset.
             'officials' => BarangayOfficials::current(),
@@ -1115,6 +1122,7 @@ class ReportController extends Controller
         if ($request->filled('condition')) {
             return match ($request->condition) {
                 'Lost' => 'items with lost units',
+                'Damaged' => 'items with damaged units waiting for repair',
                 default => "items in {$request->condition} condition",
             };
         }
@@ -1506,6 +1514,7 @@ class ReportController extends Controller
                         [(string) $s['total_quantity'], 'Total Units', 'C6953C'],
                         [($s['usable_percentage'] ?? 0) . '%', 'Usable', '2A423E'],
                         [(string) ($s['lost_units'] ?? 0), 'Lost Units', '9085E9'],
+                        [(string) ($s['damaged_units'] ?? 0), 'Damaged Units', 'C2410C'],
                     ]);
                 }
 
@@ -1524,7 +1533,7 @@ class ReportController extends Controller
                             $run->addText(' ');
                         }
                         // Lost units get their own chip next to the condition.
-                        foreach (['Lost' => $item['lost_quantity'] ?? 0] as $label => $units) {
+                        foreach (['Lost' => $item['lost_quantity'] ?? 0, 'Damaged' => $item['damaged_quantity'] ?? 0] as $label => $units) {
                             if ($units > 0) {
                                 [$wbg, $wfg] = $this->conditionColors($label);
                                 $run->addText('  ');
@@ -1562,7 +1571,7 @@ class ReportController extends Controller
             $sig->addCell(700)->addText('', ['size' => 2], ['spaceAfter' => 0]);
         }
         $section->addText(
-            'Generated via Piao Connect — Barangay Event Management System · ' . $payload['printedOn'],
+            'Generated via Piao Connect — Barangay Event Management System · ' . ($payload['generatedAt'] ?? $payload['printedOn']),
             ['size' => 7.5, 'color' => '999999'],
             ['alignment' => 'center', 'spaceBefore' => 160]
         );
@@ -1623,6 +1632,7 @@ class ReportController extends Controller
         $right->addText('PIAO CONNECT', ['bold' => true, 'size' => 9.5, 'color' => '4FBEB0', 'spacing' => 30], ['alignment' => 'right', 'spaceAfter' => 80]);
         $right->addText('Generated on', $muted, ['alignment' => 'right', 'spaceAfter' => 0]);
         $right->addText($payload['printedOn'], ['bold' => true, 'size' => 9, 'color' => '005F63'], ['alignment' => 'right', 'spaceAfter' => 0]);
+        $right->addText($payload['generatedTime'] ?? '', ['bold' => true, 'size' => 9, 'color' => '005F63'], ['alignment' => 'right', 'spaceAfter' => 0]);
 
         // Heavy teal rule (3pt).
         $section->addText('', ['size' => 2], ['spaceAfter' => 80, 'borderBottomSize' => 24, 'borderBottomColor' => '005F63']);
@@ -2174,6 +2184,7 @@ class ReportController extends Controller
             'Fair' => ['FFFBEB', 'B45309'],
             'Poor' => ['FFF7ED', 'C2410C'],
             'Lost' => ['FEF2F2', 'DC2626'],
+            'Damaged' => ['FFFBEB', 'B45309'],
             default => ['F3F4F6', '6B7280'],
         };
     }
@@ -2294,7 +2305,8 @@ class ReportController extends Controller
                 'reportTitle' => $payload['reportTitle'],
                 'filterSummary' => $payload['filterSummary'],
                 'printedOn' => $payload['printedOn'],
-                'generatedAt' => now()->format('F j, Y g:i A'),
+                'generatedAt' => $payload['generatedAt'],
+                'generatedTime' => $payload['generatedTime'],
                 'message' => $payload['message'],
                 'officials' => $payload['officials'],
                 'tiles' => $table['tiles'],
@@ -2577,13 +2589,13 @@ class ReportController extends Controller
             $showMain = $show('items');
             $columns = [
                 $col('Item'), $col('Quantity', 'int', true), $col('Main condition'), $col('Units by condition'),
-                $col('Storage location'), $col('Lost', 'int', true),
+                $col('Storage location'), $col('Lost', 'int', true), $col('Damaged', 'int', true),
             ];
             foreach ($data['items'] as $i) {
                 $rows[] = [
                     $i['name'], $i['quantity'], $i['condition'],
                     collect($i['condition_units'])->map(fn ($c) => "{$c['units']} {$c['condition']}")->implode('; '),
-                    $i['storage_location'], $i['lost_quantity'],
+                    $i['storage_location'], $i['lost_quantity'], $i['damaged_quantity'] ?? 0,
                 ];
             }
             $tiles = [
@@ -2591,6 +2603,7 @@ class ReportController extends Controller
                 ['label' => 'TOTAL UNITS', 'value' => (int) ($s['total_quantity'] ?? 0), 'format' => 'int', 'tone' => 'green'],
                 ['label' => 'USABLE', 'value' => (float) ($s['usable_percentage'] ?? 0), 'format' => 'percent', 'tone' => 'green'],
                 ['label' => 'LOST UNITS', 'value' => (int) ($s['lost_units'] ?? 0), 'format' => 'int', 'tone' => ($s['lost_units'] ?? 0) > 0 ? 'red' : 'sage'],
+                ['label' => 'DAMAGED UNITS', 'value' => (int) ($s['damaged_units'] ?? 0), 'format' => 'int', 'tone' => ($s['damaged_units'] ?? 0) > 0 ? 'gold' : 'sage'],
             ];
             $details = [];
 

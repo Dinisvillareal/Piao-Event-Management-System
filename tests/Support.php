@@ -21,6 +21,16 @@ trait Support
         return \Illuminate\Http\UploadedFile::fake()->createWithContent(preg_replace('/\.[^.]+$/', '', $name) . '.png', $png);
     }
 
+    /** Saves one photo the way POST /events/borrowed-items/photo does and returns its path (a borrowed item needs one). */
+    protected function lendPhotoPath(): string
+    {
+        $path = 'event_lend_photos/' . time() . '_' . \Illuminate\Support\Str::random(6) . '_item.png';
+        \Illuminate\Support\Facades\Storage::disk('public')->put($path, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='));
+        $this->beforeApplicationDestroyed(fn () => \Illuminate\Support\Facades\Storage::disk('public')->delete($path));   // leave no file behind
+
+        return $path;
+    }
+
     protected function makeUser(string $role = 'Resident', array $extra = []): User
     {
         static $n = 100;

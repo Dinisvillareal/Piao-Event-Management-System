@@ -1,10 +1,11 @@
 import { highlightMatches } from "../../lib/highlight";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { AnnouncementPreviewData } from "../../components/ui/AnnouncementPreviewModal";
 
 // --- LAYOUT IMPORTS ---
-import Sidebar from "./components/Sidebar";
+import Sidebar, { NAV, HEAD_STAFF_NAV, SETTINGS_NAV, MEMBER_NAV } from "./components/Sidebar";
 import TopHeader from "./components/TopHeader";
+import { OPEN_SIDEBAR_EVENT } from "../../components/layout/PhoneChrome";
 import MobileBrandBanner from "../../components/layout/MobileBrandBanner";
 
 // --- VIEW IMPORTS ---
@@ -77,6 +78,34 @@ export default function StaffDashboard() {
 
   const [active, setActiveState] = useState(getInitialActive());
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  // The phone Overview header (menu button) asks for the drawer through this event.
+  useEffect(() => {
+    const open = () => setMobileSidebarOpen(true);
+    window.addEventListener(OPEN_SIDEBAR_EVENT, open);
+    return () => window.removeEventListener(OPEN_SIDEBAR_EVENT, open);
+  }, []);
+
+  // Phones: the floating action button shows its text, folds to just the icon while scrolling down and shows the
+  // text again when scrolling up (like Gmail). Any scrolling surface counts, so it is listened for in the capture phase.
+  useEffect(() => {
+    const last = new WeakMap<EventTarget, number>();
+    const onScroll = (e: Event) => {
+      const t = e.target as (HTMLElement | Document | null);
+      if (!t) return;
+      const el = (t === document ? document.scrollingElement : t) as HTMLElement | null;
+      if (!el) return;
+      const top = el.scrollTop;
+      const prev = last.get(t) ?? top;
+      if (top <= 8) document.body.classList.remove("fab-collapsed");
+      else if (top - prev > 6) document.body.classList.add("fab-collapsed");
+      else if (prev - top > 6) document.body.classList.remove("fab-collapsed");
+      if (Math.abs(top - prev) > 6) last.set(t, top);
+      else if (!last.has(t)) last.set(t, top);
+    };
+    document.addEventListener("scroll", onScroll, true);
+    return () => { document.removeEventListener("scroll", onScroll, true); document.body.classList.remove("fab-collapsed"); };
+  }, []);
+  useEffect(() => { document.body.classList.remove("fab-collapsed"); }, [active]);
 
   // Slide-over forms start right under the top header so it stays visible. Keep the real header height in a CSS
   // variable (it changes with a wrapped title, the offline banner or zoom) for .staff-drawer-panel / -backdrop.
@@ -84,7 +113,7 @@ export default function StaffDashboard() {
     const root = document.documentElement;
     const measure = () => {
       const el = document.getElementById("staff-content-scroll");
-      if (el) root.style.setProperty("--staff-panel-top", `${Math.round(el.getBoundingClientRect().top)}px`);
+      if (el) root.style.setProperty("--staff-panel-top", `${Math.max(0, Math.round(el.getBoundingClientRect().top))}px`);
     };
     measure();
     const el = document.getElementById("staff-content-scroll");
@@ -118,6 +147,11 @@ export default function StaffDashboard() {
 
   // ✅ ADD THIS - State for current logged-in user
   const [currentUser, setCurrentUser] = useState<any>(null);
+
+  // Phones: the whole page (header included) scrolls together, like the Overview. Dashboard has its own header and Notifications its own Gmail-style bars.
+  const mainRef = useRef<HTMLElement | null>(null);
+  const scrollAway = active !== "dashboard" && active !== "notify";
+  useEffect(() => { mainRef.current?.scrollTo?.({ top: 0 }); }, [active]);
 
   const setActive = (page: string, path?: string) => {
     window.history.pushState({}, "", staffUrlFor(page));
@@ -414,7 +448,7 @@ export default function StaffDashboard() {
         onCloseMobile={() => setMobileSidebarOpen(false)}
       />
 
-      <main className="flex-1 min-w-0 flex flex-col h-[100dvh] print:!block print:!h-auto">
+      <main ref={mainRef} className={`flex-1 min-w-0 flex flex-col h-[100dvh] print:!block print:!h-auto${scrollAway ? " phone-scrollaway" : ""}`}>
         <TopHeader
           memberName={displayName}
           role={staff.role}
@@ -423,8 +457,20 @@ export default function StaffDashboard() {
           userCode={currentUser?.user_code}
           isHeadStaff={!!currentUser?.is_head_staff}
           onNavigate={(k) => setActive(k as any)}
+          inMemberArea={active in STAFF_TO_MEMBER_TAB}
+          hideOnPhone={active === "dashboard"}
+          pageSearch={["reports", "memberships", "events", "notify", "inventory", "returns", "budget", "activitylogs", "archive", "scan", "memberAttendance", "memberEvents", "memberNotify", "staffaccounts"].includes(String(active))}
+          hideSearch={active === "residents" || active === "households" || active === "myaccount"}
+          title={(() => {
+            // Name of the page that is open, shown in the phone header (same wording as the side menu).
+            const key = String(active);
+            if (NAV.some((n) => n.key === key) || HEAD_STAFF_NAV.some((n) => n.key === key) || SETTINGS_NAV.some((n) => n.key === key)) return t(key);
+            const member = MEMBER_NAV.find((n) => n.key === key);
+            return member ? t(member.labelKey) : undefined;
+          })()}
         />
-        <MobileBrandBanner />
+        {/* The brand card shows for a few seconds on every page (again each time you open a page), then fades away and the page moves up. */}
+        {active !== "dashboard" && <MobileBrandBanner key={String(active)} autoHideMs={1000} />}
         <OfflineBanner />
 
         <div id="staff-content-scroll" className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-6 smooth-scroll print:!h-auto print:!overflow-visible print:!p-0">

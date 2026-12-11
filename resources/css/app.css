@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Lexend:wght@600;700;800&family=Public+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Lexend:wght@600;700;800&family=Public+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap');
 
 @import './theme-light.css';
 
@@ -211,19 +211,15 @@ html[data-theme="light"] .dash-shortcut:hover .dash-shortcut-icon{background-col
 html[data-theme="light"] .dash-shortcut:hover .dash-shortcut-label{color:#0F172A !important}
 
 
-/* Page titles: one fixed-width gradient so every title shows the same colours from its first letter
-   (a short word like "Events" no longer ends up a different shade from a longer one). */
+/* Page titles inside the system: plain text that follows the theme (white in dark theme, near-black in light theme).
+   Only the login page keeps its gradient lettering. */
 .page-title-gradient {
-  background-image: linear-gradient(90deg, #F6D365 0%, #A9C98A 28%, #5BBBA6 55%, #2A8A93 78%, #146088 100%);
-  background-size: 576px 100%;
-  background-repeat: no-repeat;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent !important;
-  color: transparent !important;
+  background-image: none !important;
+  -webkit-text-fill-color: currentColor !important;
+  color: #ffffff !important;
 }
-.page-title-gradient.page-title-short { background-size: 290px 100%; }
-.page-title-gradient.page-title-fit { background-size: 100% 100%; display: inline-block; }
+html[data-theme="light"] .page-title-gradient { color: #0F172A !important; }
+.page-title-gradient.page-title-fit { display: inline-block; }
 
 /* Staff Dashboard "bento" layout: a calm canvas with rounded cards. Dark theme = slightly lighter dark
    cards on the navy canvas; light theme = white cards on a soft grey canvas. */
@@ -335,58 +331,22 @@ html:not([data-theme="light"]) [class~="border-white/[0.06]"] { border-color: rg
   backdrop-filter: blur(14px) saturate(1.3);
 }
 
-/* Translucent "live" gradient button (resident profile: View QR code): colours flow slowly, with a soft light sweep. */
-.profile-glass-btn {
+/* "Glass" buttons (Save record, Create account, View QR code, Edit budget...): the same dark navy > teal flowing
+   gradient as the other main buttons (Download QR Poster...), in the light and dark theme. */
+.profile-glass-btn, .form-glass-btn {
   position: relative;
-  overflow: hidden;
-  background: linear-gradient(110deg,
-    rgba(79, 190, 176, 0.45), rgba(230, 180, 80, 0.38), rgba(236, 120, 170, 0.38),
-    rgba(120, 140, 240, 0.40), rgba(79, 190, 176, 0.45));
+  background-image: linear-gradient(110deg, #10264A 0%, #1A4373 25%, #135863 50%, #1A4373 75%, #10264A 100%) !important;
+  background-color: #1E3A5F;
   background-size: 300% 100%;
-  animation: profile-glass-flow 7s linear infinite;
-  border: 1px solid rgba(255, 255, 255, 0.28);
+  animation: btn-live-navy-flow 9s ease-in-out infinite alternate;
+  border: 1px solid #1E3A5F;
   color: #ffffff;
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
   transition: filter 0.2s ease, transform 0.2s ease;
 }
-.profile-glass-btn::after,
-.form-glass-btn::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(100deg, transparent 35%, rgba(255, 255, 255, 0.35) 50%, transparent 65%);
-  transform: translateX(-120%);
-  animation: profile-glass-sheen 4.5s ease-in-out infinite;
-  pointer-events: none;
-}
-@keyframes profile-glass-flow {
-  from { background-position: 0% 50%; }
-  to { background-position: 300% 50%; }
-}
-@keyframes profile-glass-sheen {
-  0%, 55% { transform: translateX(-120%); }
-  100% { transform: translateX(120%); }
-}
-.form-glass-btn {
-  position: relative;
-  overflow: hidden;
-  background: linear-gradient(110deg,
-    rgba(124, 92, 246, 0.50), rgba(59, 110, 240, 0.48), rgba(52, 190, 130, 0.46),
-    rgba(240, 200, 70, 0.46), rgba(124, 92, 246, 0.50));
-  background-size: 300% 100%;
-  animation: profile-glass-flow 7s linear infinite;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  color: #ffffff;
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  transition: filter 0.2s ease, transform 0.2s ease;
-}
-.profile-glass-btn:hover, .form-glass-btn:hover { filter: brightness(1.15); animation-duration: 3.5s; }
-.form-glass-btn:active { transform: scale(0.98); }
-.profile-glass-btn:active { transform: scale(0.98); }
+.profile-glass-btn:hover, .form-glass-btn:hover { filter: brightness(1.2); animation-duration: 4s; }
+.form-glass-btn:active, .profile-glass-btn:active { transform: scale(0.98); }
 @media (prefers-reduced-motion: reduce) {
-  .profile-glass-btn, .profile-glass-btn::after, .form-glass-btn, .form-glass-btn::after { animation: none; }
+  .profile-glass-btn, .form-glass-btn { animation: none; }
 }
 
 /* Dashboard hero card: yellow > green > teal > blue colours that slowly flow (same in light and dark theme). */
@@ -535,20 +495,6 @@ html[data-theme="light"] .dash-field { background-color: #FFFFFF !important; bor
 .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
-/* Report summary tiles on phones: one full-width row each (icon tile on the left, number, label, change chip) -- same as the Dashboard stat cards. */
-@media screen and (max-width: 639px) {
-  .report-stagger > .dash-card:has(> svg:first-child) {
-    grid-column: 1 / -1; display: grid; grid-template-columns: 3rem minmax(0, 1fr); column-gap: .875rem;
-    align-items: center; padding: 1rem !important; text-align: left;
-  }
-  .report-stagger > .dash-card:has(> svg:first-child) > svg:first-child {
-    grid-row: 1 / span 4; width: 3rem; height: 3rem; padding: .8rem; border-radius: 1rem;
-    background: rgba(46,142,130,.12); border: 1px solid rgba(46,142,130,.25);
-  }
-  .report-stagger > .dash-card:has(> svg:first-child) > :not(svg) { grid-column: 2; }
-  .report-stagger > .dash-card:has(> svg:first-child) h2 { margin-top: 0 !important; font-size: 1.5rem; }
-  .report-stagger > .dash-card:has(> svg:first-child) p { margin-top: .125rem !important; }
-}
 
 /* Phone top bar: a floating glass pill (like the DOST SEI header) holding the menu, brand and controls. */
 .brand-glass { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
@@ -562,7 +508,65 @@ html[data-theme="light"] .brand-glass { background: rgba(15,23,42,.05) !importan
 @media screen and (max-width: 639px) {
   #staff-content-scroll [class~="h-[calc(100dvh-73px)]"],
   #staff-content-scroll [class~="min-h-[calc(100dvh-73px)]"],
-  .member-shell [class~="h-[calc(100dvh-73px)]"] [class~="h-[calc(100dvh-73px)]"] { padding-top: calc(76px + 1rem) !important; }
+  .member-shell [class~="h-[calc(100dvh-73px)]"] [class~="h-[calc(100dvh-73px)]"],
+  .member-shell [class~="h-[calc(100dvh-73px)]"] [class~="min-h-[calc(100dvh-73px)]"] { padding-top: calc(76px + 1rem) !important; }
+}
+
+/* Phone inbox (Notifications / SMS / Feedback), light theme: grey page, white search bar and white message rows. */
+html[data-theme="light"] .mail-surface { background-color: #ffffff !important; border-color: transparent !important; }
+@media screen and (max-width: 639px) {
+  html[data-theme="light"] #staff-content-scroll .notify-root { background-color: #F2F4F7 !important; }
+}
+html[data-theme="light"] .mail-surface:hover, html[data-theme="light"] .mail-surface:active { background-color: #F4F6F8 !important; }
+/* A lighter grey page behind the white rows (phones, light theme). */
+@media screen and (max-width: 639px) {
+  html[data-theme="light"] .dash-canvas.mail-canvas { background-color: #F2F4F7 !important; }
+}
+
+/* Phone account screen: the grey "Manage account" pill inside the white card. */
+.account-pill { background-color: rgba(255,255,255,.1); }
+html[data-theme="light"] .account-pill { background-color: #EEF1F4 !important; }
+
+/* The brand card shows for a few seconds on every phone page. Once it is gone the reserved gap at the top closes
+   smoothly, so the page's first content sits right under the top bar. */
+@media screen and (max-width: 639px) {
+  #staff-content-scroll [class~="h-[calc(100dvh-73px)]"],
+  #staff-content-scroll [class~="min-h-[calc(100dvh-73px)]"],
+  .member-shell [class~="h-[calc(100dvh-73px)]"] [class~="h-[calc(100dvh-73px)]"],
+  .member-shell [class~="h-[calc(100dvh-73px)]"] [class~="min-h-[calc(100dvh-73px)]"],
+  .member-shell [class*="max-sm:!pt-[calc(76px+1rem)]"] { transition: padding-top .45s ease-in-out; }
+  html[data-brand-banner="off"] #staff-content-scroll [class~="h-[calc(100dvh-73px)]"],
+  html[data-brand-banner="off"] #staff-content-scroll [class~="min-h-[calc(100dvh-73px)]"],
+  html[data-brand-banner="off"] .member-shell [class~="h-[calc(100dvh-73px)]"] [class~="h-[calc(100dvh-73px)]"],
+  html[data-brand-banner="off"] .member-shell [class~="h-[calc(100dvh-73px)]"] [class~="min-h-[calc(100dvh-73px)]"],
+  html[data-brand-banner="off"] .member-shell [class*="max-sm:!pt-[calc(76px+1rem)]"] { padding-top: 1rem !important; }
+}
+
+/* Gmail-style bars (phones, Notifications page): scrolling down slides the top bar and the search bar away,
+   scrolling up even a little brings them back. The page grows into the space the top bar leaves. */
+@media screen and (max-width: 639px) {
+  .staff-top-header { transition: margin-top .2s ease-out; }
+  #staff-content-scroll .notify-root { transition: padding-top .2s ease-out, height .2s ease-out; }
+  html[data-hide-header="1"] .staff-top-header { margin-top: -73px; }
+  html[data-hide-header="1"] #staff-content-scroll .notify-root { height: 100dvh; padding-top: 0 !important; }
+  html[data-hide-header="1"] .mobile-brand-banner { opacity: 0; pointer-events: none; }
+  /* Same for the members' Notifications page (its page wrappers are fixed to the screen height minus the top bar). */
+  .member-shell .member-notify-root { transition: padding-top .2s ease-out, height .2s ease-out; }
+  .member-shell [class~="h-[calc(100dvh-73px)]"] { transition: height .2s ease-out; }
+  html[data-hide-header="1"] .member-shell [class~="h-[calc(100dvh-73px)]"] { height: 100dvh; }
+  html[data-hide-header="1"] .member-shell [class~="h-[calc(100dvh-73px)]"].member-notify-root { padding-top: 0 !important; }
+  /* The same page shown inside the staff "Member Area": laid out exactly like the staff Notifications page
+     (same side spacing, same top spacing, bars that slide away), instead of the preview's own padding. */
+  #staff-content-scroll .embedded-member-area .member-notify-root.member-notify-root {
+    height: calc(100dvh - 73px) !important; min-height: 0 !important; overflow: hidden !important;
+    padding-left: .625rem !important; padding-right: .625rem !important; padding-bottom: 1rem !important;
+    transition: padding-top .2s ease-out, height .2s ease-out;
+  }
+  /* Every member page already reserves its own top space (for the brand banner); the preview must not add its padding on top of that,
+     so a page sits exactly where it does in the member portal. */
+  #staff-content-scroll .embedded-member-area:has([class~="h-[calc(100dvh-73px)]"], [class~="min-h-[calc(100dvh-73px)]"]) { padding-top: 0 !important; }
+  html:not([data-brand-banner="on"]) #staff-content-scroll .embedded-member-area .member-notify-root.member-notify-root { padding-top: 1rem !important; }
+  html[data-hide-header="1"] #staff-content-scroll .embedded-member-area .member-notify-root.member-notify-root { height: 100dvh !important; padding-top: 0 !important; }
 }
 
 /* Floating brand card: see-through glass in a fixed colour per theme (grey in light mode, deep navy-grey in dark mode),
@@ -582,7 +586,12 @@ html[data-theme="light"] .brand-banner-glass {
 /* Phones: more breathing room and clear boundaries between sections (like the DOST SEI mobile site):
    soft grey page, white cards that lift off it with a shadow, and bigger gaps between blocks. */
 @media screen and (max-width: 639px) {
-  html[data-theme="light"] .dash-canvas { background-color: #EEF1F4 !important; }
+  /* One page colour for every phone page (staff and members), the same grey as the Notifications page. */
+  html[data-theme="light"] .dash-canvas,
+  html[data-theme="light"] .staff-shell,
+  html[data-theme="light"] .member-shell,
+  html[data-theme="light"] .embedded-member-area,
+  html[data-theme="light"] #staff-content-scroll { background-color: #F2F4F7 !important; }
   html[data-theme="light"] .dash-card { border-color: #E1E6EB; box-shadow: 0 10px 28px rgba(15, 23, 42, 0.10); }
   html:not([data-theme="light"]) .dash-card { border-color: rgba(255, 255, 255, 0.12); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35); }
   .dash-canvas .space-y-6 > :not([hidden]) ~ :not([hidden]) { margin-top: 1.75rem !important; }
@@ -606,7 +615,7 @@ html[data-theme="light"] .brand-banner-glass {
 /* Phones: the search bar + filter button float on the page by themselves (no card around them). */
 @media screen and (max-width: 639px) {
   html:root .dash-card:has(> [data-phone-filterbar]) { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; border-radius: 0 !important; overflow: visible; }
-  html[data-theme="light"] .phone-search { background-color: #ffffff !important; box-shadow: 0 6px 18px rgba(15, 23, 42, .10); }
+  html[data-theme="light"] .phone-search { background-color: #ffffff !important; box-shadow: none; }
 }
 
 /* Phone search bar: plain white (dark: plain tile), no outline until it is tapped, then one thin teal line. */
@@ -614,7 +623,9 @@ html[data-theme="light"] .brand-banner-glass {
   .phone-search { border: 1px solid transparent !important; box-shadow: none !important; outline: none !important; transition: border-color .15s ease; }
   .phone-search:focus { border-color: #4FBEB0 !important; box-shadow: none !important; outline: none !important; }
   html[data-theme="light"] .phone-search, html[data-theme="light"] .phone-search:focus { background-color: #ffffff !important; }
-  html[data-theme="light"] .phone-search { box-shadow: 0 5px 16px rgba(15, 23, 42, .12), 0 1px 2px rgba(15, 23, 42, .06) !important; }
+  /* Same size and look as the Notifications search pill: tall, fully round, centred text. */
+  .phone-search { height: 3.5rem !important; text-align: center; font-size: 1rem !important; padding-left: 3rem !important; padding-right: 4.75rem !important; }
+  .phone-search::placeholder { text-align: center; }
   html:not([data-theme="light"]) .phone-search, html:not([data-theme="light"]) .phone-search:focus { background-color: rgba(255, 255, 255, .06) !important; }
 }
 
@@ -635,12 +646,370 @@ html[data-theme="light"] .brand-banner-glass {
 }
 
 /* Top bar: theme + language sit together in one soft floating pill (same idea as the phone speed-dial). */
-.topbar-group { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+.topbar-group { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); box-shadow: none; }
 .topbar-divider { background: rgba(255,255,255,.16); }
 .topbar-icon { background: rgba(79,190,176,.16); color: #7DD8CB; }
-html[data-theme="light"] .topbar-group { background: #ffffff !important; border-color: #E1E6EB; box-shadow: 0 4px 14px rgba(15,23,42,.10); }
+html[data-theme="light"] .topbar-group { background: #ffffff !important; border-color: #E1E6EB; box-shadow: none; }
 html[data-theme="light"] .topbar-divider { background: #E1E6EB !important; }
 html[data-theme="light"] .topbar-icon { background: #E6F5F2 !important; color: #2E8E82 !important; }
 
 /* Dropdown menus / pickers drawn in <body> never print (they are not part of the page or report). */
 @media print { body > [role="menu"], body > [role="listbox"] { display: none !important; } }
+
+/* Gmail-style grey pill (the "Most relevant" button position) that holds the filter icon. */
+.mail-pill { background: rgba(255, 255, 255, .10); }
+html[data-theme="light"] .mail-pill { background: #E4E8EE; color: #3C4655 !important; }
+
+/* Phones, Reports: the KPI cards are separate boxes (like the Overview), two per row, label above the figure. */
+@media screen and (max-width: 639px) {
+  .kpi-strip { gap: .75rem !important; }
+  .kpi-strip > * { display: grid !important; grid-template-columns: auto minmax(0, 1fr); column-gap: .45rem; align-content: start; border-radius: 22px !important; box-shadow: none !important; padding: 1rem 1.1rem !important; min-width: 0; }
+  html body .kpi-strip.kpi-strip > .dash-card.dash-card { box-shadow: none !important; filter: none !important; border-radius: 22px !important; }
+  .kpi-strip > * > svg { grid-column: 1; grid-row: 1; width: 1rem; height: 1rem; align-self: center; }
+  .kpi-strip > * > p:first-of-type { grid-column: 2; grid-row: 1; margin: 0 !important; font-size: .78rem; line-height: 1.2; opacity: .65; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; align-self: center; }
+  .kpi-strip > * > h2 { grid-column: 1 / -1; grid-row: 2; margin: .4rem 0 0 !important; font-size: 1.25rem !important; line-height: 1.2 !important; }
+  .kpi-strip > * > :not(svg):not(h2):not(p:first-of-type) { grid-column: 1 / -1; margin-top: .3rem; }
+}
+
+/* Phones, staff + member portals (and their slide-over forms): section sub-titles stay small but readable --
+   "Attendance Over Time", "How Residents Checked In", "Format", "This report covers", card headings and so on. */
+@media screen and (max-width: 639px) {
+  :where(.staff-shell, .member-shell, .staff-drawer-panel, .resident-form-panel) :where(h2, h3, h4)[class*="text-lg"],
+  :where(.staff-shell, .member-shell, .staff-drawer-panel, .resident-form-panel) :where(h2, h3, h4)[class*="text-xl"] { font-size: 1.05rem !important; line-height: 1.3 !important; }
+  :where(.staff-shell, .member-shell, .staff-drawer-panel, .resident-form-panel) :where(h2, h3, h4)[class*="text-lg"][class*="font-display"],
+  :where(.staff-shell, .member-shell, .staff-drawer-panel, .resident-form-panel) :where(h2, h3, h4)[class*="text-xl"][class*="font-display"] { font-size: 1.15rem !important; }
+  :where(.staff-shell, .member-shell, .staff-drawer-panel, .resident-form-panel) :where(h2, h3, h4)[class*="text-2xl"] { font-size: 1.3rem !important; line-height: 1.3 !important; }
+  :where(.staff-drawer-panel, .resident-form-panel) h1 { font-size: 1.5rem !important; line-height: 1.25 !important; }
+  :where(.staff-drawer-panel, .resident-form-panel) section > h2 { font-size: .875rem !important; letter-spacing: .06em; padding-bottom: .6rem !important; margin-bottom: 1rem !important; }
+}
+
+/* Phones: staff and member pages use the same roomy 24px side margin as the forms (Notifications, Overview and Reports stay slim). */
+@media screen and (max-width: 639px) {
+  :is(#staff-content-scroll, .member-shell) [class~="sm:p-8"][class*="100dvh-73px"] { padding-left: 1.5rem !important; padding-right: 1.5rem !important; }
+  /* Notifications, the Overview and Reports keep the slimmer side margin. */
+  :is(#staff-content-scroll, .member-shell) :is(.notify-root, .overview-phone-root, .reports-root)[class~="sm:p-8"][class*="100dvh-73px"] { padding-left: .625rem !important; padding-right: .625rem !important; }
+}
+
+/* Phones: a page's main action ("Register resident", "Add item", "Post event"...) floats as one round icon. */
+@media screen and (max-width: 639px) {
+  html body .fab-phone.btn-live-navy {
+    position: fixed !important; right: 1rem; bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px)); z-index: 30; width: auto !important; height: 56px; min-width: 56px;
+    padding: 0 16px !important; gap: 0 !important; display: flex !important; align-items: center !important; justify-content: center !important; border-radius: 9999px !important; white-space: nowrap;
+    font-size: 14px !important; font-weight: 600; line-height: 1; color: #ffffff !important; background: linear-gradient(135deg, #1E3A5F 0%, #2F6AA8 100%) !important; border-color: #2F6AA8 !important;
+    animation: none !important; box-shadow: none !important;
+  }
+  html body .fab-phone.btn-live-navy > span { background: transparent !important; width: auto !important; height: auto !important; }
+  html body .fab-phone.btn-live-navy svg { width: 1.5rem !important; height: 1.5rem !important; color: #ffffff !important; stroke: #ffffff !important; }
+  html body .fab-phone.btn-live-navy:disabled { opacity: .5; }
+  /* Gmail-style: icon + text; scrolling down folds it to the icon, scrolling up brings the text back. */
+  html body .fab-phone.btn-live-navy .fab-label { display: inline-block; overflow: hidden; max-width: 190px; margin-left: 10px; opacity: 1; transition: max-width .28s ease, margin-left .28s ease, opacity .2s ease; }
+  html body.fab-collapsed .fab-phone.btn-live-navy .fab-label { max-width: 0; margin-left: 0; opacity: 0; }
+}
+
+/* Phones, Generate Report: the "this report covers" line is plain text, not a coloured pill. */
+@media screen and (max-width: 639px) {
+  html .rp-scope, html[data-theme="light"] .rp-scope { color: #ffffff !important; }
+  html[data-theme="light"] .rp-scope { color: #0F172A !important; }
+}
+
+/* Phones, Reports: tapping a row/tile must not turn it green (the light-theme hover tint sticks after a tap). */
+@media screen and (max-width: 639px) {
+  html[data-theme="light"] .reports-root .dash-tile:hover { background-color: #F1F3F5 !important; border-color: transparent !important; }
+}
+
+/* Phones, Reports: the outer wrapper is not a card (just a label row, the report cards sit on the page). */
+@media screen and (max-width: 639px) {
+  html .reports-outer, html[data-theme="light"] .reports-outer { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }
+}
+
+/* Save / action buttons with a round icon chip: the icon stays white on a soft white chip (the light theme turned both grey). */
+html body .btn-live-navy svg, html body .form-glass-btn svg, html body .profile-glass-btn svg,
+html[data-theme="light"] body .btn-live-navy svg, html[data-theme="light"] body .form-glass-btn svg, html[data-theme="light"] body .profile-glass-btn svg { color: #ffffff !important; }
+html[data-theme="light"] .btn-live-navy [class*="bg-white/"],
+html[data-theme="light"] .form-glass-btn [class*="bg-white/"],
+html[data-theme="light"] .profile-glass-btn [class*="bg-white/"] { background-color: rgba(255, 255, 255, .22) !important; }
+
+/* Phones: field labels in the add / edit forms are smaller. */
+@media screen and (max-width: 639px) {
+  :is(.resident-form-panel, .staff-drawer-panel) label[class*="text-base"],
+  :is(.resident-form-panel, .staff-drawer-panel) p[class*="text-base"][class*="font-semibold"],
+  :is(.resident-form-panel, .staff-drawer-panel) p[class*="text-base"][class*="font-bold"] { font-size: .9333rem !important; line-height: 1.35rem !important; }
+}
+
+/* Phones, Residents: the filter block is not a card (the search bar sits on the page like Notifications),
+   and the floating register button rides above the bottom bar. */
+@media screen and (max-width: 639px) {
+  html .res-filter, html[data-theme="light"] .res-filter { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; border-radius: 0 !important; }
+  html body .fab-phone.btn-live-navy[data-above-nav] { bottom: calc(7rem + env(safe-area-inset-bottom, 0px)); }
+  html .dash-canvas .space-y-6 > .res-nogap.res-nogap.res-nogap { margin-top: 0 !important; }
+}
+
+/* Phones, Dashboard pages (staff and member): flat cards and buttons, no shadows. */
+@media screen and (max-width: 639px) {
+  html #staff-content-scroll,
+  html #staff-content-scroll *:not(:focus-visible),
+  html .member-shell main,
+  html .member-shell main *:not(:focus-visible),
+  html .shadow-flat,
+  html .shadow-flat *:not(:focus-visible),
+  html .dash-flat,
+  html .dash-flat *:not(:focus-visible),
+  html .dash-flat .dash-card,
+  html .dash-flat .dash-tile { box-shadow: none !important; }
+  /* No outline on the containers (the layout does not move: the border keeps its width, it just turns invisible). */
+  html .dash-flat .dash-card,
+  html .dash-flat .dash-tile,
+  html .dash-flat [class~="border"],
+  html .dash-flat.dash-canvas { border-color: transparent !important; }
+  /* Same slim side spacing inside the staff "Member Area" preview. */
+  #staff-content-scroll .embedded-member-area:has(.dash-flat) { padding-left: .625rem !important; padding-right: .625rem !important; }
+}
+
+/* Phones: the quick-action buttons sit straight on the page (no container behind them). */
+@media screen and (max-width: 639px) {
+  html[data-theme="light"] .quick-actions-row .quick-btn { background-color: #ffffff !important; }
+  html:not([data-theme="light"]) .quick-actions-row .quick-btn { background-color: rgba(255, 255, 255, 0.07) !important; }
+}
+
+/* Phones, staff Dashboard: the page is one column in this order - attention card, System QR code, stat cards, live numbers,
+   Upcoming Events, budget (Upcoming Events and the QR card have swapped places). */
+@media screen and (max-width: 639px) {
+  html .dash-canvas .phone-reorder > :not([hidden]) ~ :not([hidden]) { margin-top: 0 !important; }
+  .upc-phone-card { border-radius: 32px; padding: 1.5rem; }
+  html[data-theme="light"] .upc-phone-card { background-color: #ffffff; }
+  html:not([data-theme="light"]) .upc-phone-card { background-color: rgba(255, 255, 255, 0.06); }
+}
+
+/* Login page, dark mode: the username / password boxes keep their plain border when focused (no teal border or glow),
+   same quiet look as light mode. A wrong-credentials field (aria-invalid) keeps its red border. */
+html:not([data-theme="light"]) .login-field:not([aria-invalid="true"]):focus {
+  border-color: rgba(255, 255, 255, 0.15) !important;
+  --tw-ring-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* Phones, Overview page: the page brings its own header (menu, PiaoConnect, search, notifications) and shows no floating
+   brand card, so it must not keep the 76px gap that is reserved for that card. The header sits at the very top. */
+@media screen and (max-width: 639px) {
+  html #staff-content-scroll .overview-phone-root.overview-phone-root.overview-phone-root,
+  html .member-shell .overview-phone-root.overview-phone-root.overview-phone-root { padding-top: .25rem !important; transition: none; }
+}
+
+/* Phones, sidebar menu: Facebook-style rows. Pure white labels and icons (dark text in light mode), 15px text and ~26px icons.
+   The little chevrons stay small, the red count badges keep their own colours, the Log Out button keeps its own size. */
+@media screen and (max-width: 639px) {
+  .phone-nav button:not(.nav-keep) {
+    font-size: 15px !important;
+    color: #ffffff !important;
+    padding-top: .5rem !important;
+    padding-bottom: .5rem !important;
+    gap: .875rem !important;
+  }
+  .phone-nav button:not(.nav-keep) > svg:first-child { width: 26px !important; height: 26px !important; }
+  .phone-nav button:not(.nav-keep) > svg:last-child:not(:first-child) { width: 20px !important; height: 20px !important; color: rgba(255, 255, 255, 0.75) !important; }
+  .phone-nav button.member-fold { padding-top: .625rem !important; padding-bottom: .625rem !important; font-size: 17px !important; font-weight: 700 !important; }
+  /* Section titles ("Staff console", "Member area") read like Facebook's "Your shortcuts": white, bold, 17px, normal case. */
+  .phone-nav .nav-heading { text-transform: none !important; letter-spacing: 0 !important; font-size: 17px !important; font-weight: 700 !important; color: #ffffff !important; padding-top: .25rem; }
+  html[data-theme="light"] .phone-nav .nav-heading { color: #0F172A !important; }
+  html[data-theme="light"] .phone-nav button:not(.nav-keep) > svg:last-child:not(:first-child) { color: #0F172A !important; }
+  html[data-theme="light"] .phone-nav button:not(.nav-keep),
+  html[data-theme="light"] .phone-nav button:not(.nav-keep) > svg { color: #0F172A !important; }
+}
+
+/* Phones: the search icon inside the menu search box must be clearly visible. */
+@media screen and (max-width: 639px) {
+  html .nav-search-icon { color: rgba(255, 255, 255, 0.85) !important; }
+  html[data-theme="light"] .nav-search-icon { color: #475569 !important; }
+}
+
+/* Phones: the whole menu scrolls as one piece, profile card and search box included (nothing stays pinned at the top). */
+@media screen and (max-width: 639px) {
+  aside.phone-aside { overflow-y: auto !important; overflow-x: hidden !important; -webkit-overflow-scrolling: touch; }
+  aside.phone-aside > * { flex-shrink: 0 !important; }
+  aside.phone-aside .phone-nav { flex: none !important; overflow: visible !important; }
+}
+
+/* Phone tab row (Attendance / Membership / ...): the current tab is a soft BLUE pill with blue text, like Facebook's. */
+.mail-tab-on { background-color: rgba(55, 110, 190, 0.38); color: #6EA8F5 !important; }
+html[data-theme="light"] .mail-tab-on { background-color: #E7F0FE; color: #1877F2 !important; }
+
+/* Phones: a page that starts with the tab row (Reports, Residents, Staff Accounts, Notifications) sits right under the header, no gap
+   (the brand card's room is given back once the card has gone). */
+@media screen and (max-width: 639px) {
+  html[data-brand-banner="off"] #staff-content-scroll [class~="min-h-[calc(100dvh-73px)]"]:has(> .mail-tabs:first-child),
+  html[data-brand-banner="off"] #staff-content-scroll [class~="h-[calc(100dvh-73px)]"]:has(> .mail-tabs:first-child),
+  html[data-brand-banner="off"] .member-shell [class~="h-[calc(100dvh-73px)]"]:has(> .mail-tabs:first-child) { padding-top: 0.375rem !important; }
+}
+
+/* Phones, every slide-over form (Add / Edit resident, Create event, Generate report, budget, inventory ...):
+   covers the whole screen (no app header above it), the back button is a round arrow, title + note sit left in plain
+   type, one text size for labels and fields, search boxes are slim, and the Save buttons scroll with the form. */
+@media screen and (max-width: 639px) {
+  .staff-drawer-panel.staff-drawer-panel, .staff-drawer-backdrop.staff-drawer-backdrop { top: 0 !important; }
+  .staff-drawer-panel > .relative.z-10.flex-1 { padding: 1.5rem !important; }
+  .staff-drawer-panel > .relative.z-10.mx-auto { padding: 1rem 1.5rem 0 !important; }
+  .staff-drawer-panel.staff-drawer-panel h1 { text-align: left !important; font-family: inherit !important; font-weight: 600 !important; font-size: max(18px, 4.6vw) !important; letter-spacing: normal !important; line-height: 1.25 !important; }
+  .staff-drawer-panel.staff-drawer-panel h1 + p { text-align: left !important; margin: .375rem 0 0 !important; max-width: none !important; font-size: max(12px, 3.1vw) !important; line-height: 1.4 !important; }
+  .staff-drawer-panel.staff-drawer-panel section > h2 { font-size: max(13px, 3.5vw) !important; font-weight: 600 !important; text-transform: none !important; letter-spacing: 0 !important; }
+  /* Sized in proportion to Facebook's "Login and security" page: field names, options and chips are small regular text (not bold); notes smaller still. */
+  .staff-drawer-panel.staff-drawer-panel label,
+  .staff-drawer-panel.staff-drawer-panel [class*="text-base"]:not(h1):not(h2):not(h3),
+  .staff-drawer-panel.staff-drawer-panel [class*="text-[15px]"]:not(h1):not(h2):not(h3) { font-size: max(13px, 3.3vw) !important; line-height: 1.4 !important; }
+  .staff-drawer-panel.staff-drawer-panel label { font-weight: 300 !important; }
+  .staff-drawer-panel.staff-drawer-panel :where(input, textarea, select) { font-size: max(13px, 3.3vw) !important; }
+  .staff-drawer-panel.staff-drawer-panel p[class*="text-xs"], .staff-drawer-panel.staff-drawer-panel p[class*="text-[13px]"], .staff-drawer-panel.staff-drawer-panel span[class*="text-[13px]"] { font-size: max(11px, 2.9vw) !important; }
+  .staff-drawer-panel :where([class*="font-medium"], [class*="font-semibold"]):not(h1):not(h2):not(h3):not(label):not([class*="uppercase"]):not([class*="bg-sage-"]):not([class*="bg-[#2E8E82]"]) { font-weight: 400 !important; }
+  .staff-drawer-panel .sticky { position: static !important; }
+  .staff-drawer-panel .phone-search { height: 2.75rem !important; text-align: left !important; font-size: max(13px, 3.3vw) !important; padding-left: 2.75rem !important; padding-right: 4rem !important; }
+  .staff-drawer-panel .phone-search::placeholder { text-align: left; }
+  .staff-drawer-panel input[role="combobox"] { padding-top: .65rem !important; padding-bottom: .65rem !important; padding-left: 2.75rem !important; }
+}
+
+/* Phones, Memberships: only a small gap between the header and the first line of the page. */
+@media screen and (max-width: 639px) {
+  html[data-brand-banner="off"] #staff-content-scroll .tight-top[class~="min-h-[calc(100dvh-73px)]"] { padding-top: 0.375rem !important; }
+}
+
+/* Phones: the Edit button is one flat blue (same as the selected box / row button). */
+@media screen and (max-width: 639px) {
+  html body .edit-flat-phone.btn-live-navy { background-image: none !important; background-color: #3B5B8F !important; border-color: #3B5B8F !important; animation: none !important; box-shadow: none !important; }
+}
+
+/* Phones: selected option buttons are one flat blue (same as the selected box / row button), no gradient. */
+@media screen and (max-width: 639px) {
+  html body .flat-blue-phone.flat-blue-phone[class~="from-[#0B0F14]"][class~="to-[#18212B]"] { background-image: none !important; background-color: #3B5B8F !important; box-shadow: none !important; }
+}
+
+/* QR Scanner phone bottom bar (Scan / Roster) */
+.scan-bottom-bar { background: #0A0E1A; border-top: 1px solid rgba(255,255,255,0.08); }
+html[data-theme="light"] .scan-bottom-bar { background: #FFFFFF; border-top-color: rgba(0,0,0,0.08); }
+html[data-theme="light"] .scan-bottom-bar .text-white,
+html[data-theme="light"] .scan-bottom-bar .text-white\/70 { color: #4B5563 !important; }
+.scan-bottom-bar .mail-tab-on { background-color: rgba(255,255,255,.14); color: #ffffff !important; }
+html[data-theme="light"] .scan-bottom-bar .mail-tab-on { background-color: rgba(15,23,42,.08); color: #0F172A !important; }
+
+/* Phones: on every page except Overview and Notifications the whole page scrolls as one, header included (the header is
+   no longer pinned). <main> is the one scroller; the page area and the page roots just grow to their content. */
+@media screen and (max-width: 639px) {
+  main.phone-scrollaway { height: 100dvh !important; overflow-y: auto !important; overflow-x: hidden !important; display: block !important; -webkit-overflow-scrolling: touch; }
+  main.phone-scrollaway #staff-content-scroll { overflow: visible !important; height: auto !important; flex: none !important; min-height: calc(100dvh - 73px); }
+  .member-shell main.phone-scrollaway [class~="h-[calc(100dvh-73px)]"] { height: auto !important; min-height: calc(100dvh - 73px); overflow: visible !important; }
+  .member-shell main.phone-scrollaway > div.flex-1 { flex: none; }
+}
+
+/* Phones, Inventory cards: smaller, lighter text (like the other updated pages). */
+@media screen and (max-width: 639px) {
+  html body .inv-cards table.rtable td p.font-semibold { font-size: 14px !important; font-weight: 600 !important; }
+  html body .inv-cards table.rtable td p.text-\[13px\] { font-size: 12px !important; }
+  html body .inv-cards table.rtable td,
+  html body .inv-cards table.rtable td > span,
+  html body .inv-cards table.rtable td > div { font-size: 13px !important; }
+  html body .inv-cards table.rtable td::before { font-size: 11px !important; font-weight: 500 !important; }
+  html body .inv-cards table.rtable td span.rounded-full { font-size: 11px !important; font-weight: 500 !important; }
+  html body .inv-cards table.rtable td.font-semibold { font-weight: 500 !important; }
+}
+
+/* Phones, Inventory cards: the small field labels stay readable on every row. */
+@media screen and (max-width: 639px) {
+  html:not([data-theme="light"]) .inv-cards table.rtable td::before { color: #ffffff !important; opacity: .55 !important; }
+  html[data-theme="light"] .inv-cards table.rtable td::before { color: #0F172A !important; opacity: .6 !important; }
+}
+
+/* Phones: the plain round buttons (event announce / edit / cancel) are one quiet, see-through white circle with a white icon in the dark theme, and a soft grey circle with a dark icon in the light theme. No colour. */
+@media screen and (max-width: 639px) {
+  html body .mono-phone.mono-phone { background: rgba(255,255,255,.1) !important; background-image: none !important; border-color: rgba(255,255,255,.18) !important; color: #ffffff !important; box-shadow: none !important; animation: none !important; }
+  html body .mono-phone.mono-phone svg { color: #ffffff !important; stroke: #ffffff !important; }
+  html[data-theme="light"] body .mono-phone.mono-phone { background: rgba(15,23,42,.06) !important; border-color: rgba(15,23,42,.14) !important; color: #0F172A !important; }
+  html[data-theme="light"] body .mono-phone.mono-phone svg { color: #0F172A !important; stroke: #0F172A !important; }
+}
+
+/* Phones, event Budget tab: the Edit budget button is the same flat blue as the other Edit buttons. */
+@media screen and (max-width: 639px) {
+  html body .budget-edit-flat.budget-edit-flat { background: #3B5B8F !important; background-image: none !important; border-color: #3B5B8F !important; color: #ffffff !important; box-shadow: none !important; animation: none !important; }
+}
+
+/* Phones: a "plain" block (res-filter) stays plain even when it carries a card shadow class (the dark-theme card rule would turn it into a grey box). */
+@media screen and (max-width: 639px) {
+  html:not([data-theme="light"]) .res-filter[class*="shadow-[0_"][class*="rgba(15,23,42"],
+  html:not([data-theme="light"]) .res-filter[class*="shadow-[0_"][class*="rgba(20,96,136"],
+  html:not([data-theme="light"]) .res-filter[class*="shadow-[0_"][class*="rgba(8,12,20"] { background-color: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+  html:not([data-theme="light"]) .dash-card.res-filter.res-filter, html[data-theme="light"] .dash-card.res-filter.res-filter { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+}
+
+/* Phones (event details): selected option buttons are a quiet see-through grey, not blue. */
+@media screen and (max-width: 639px) {
+  html body .flat-gray-phone.flat-gray-phone[class~="from-[#0B0F14]"][class~="to-[#18212B]"] { background-image: none !important; background-color: rgba(255,255,255,.14) !important; box-shadow: none !important; color: #ffffff !important; }
+  html[data-theme="light"] body .flat-gray-phone.flat-gray-phone[class~="from-[#0B0F14]"][class~="to-[#18212B]"] { background-color: rgba(15,23,42,.10) !important; color: #0F172A !important; }
+}
+
+/* Phones: a "phone-flat" block drops its card look (box, border, blur, padding) and sits straight on the page. */
+@media screen and (max-width: 639px) {
+  html:root body .phone-flat.phone-flat.phone-flat { background: transparent !important; background-image: none !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; border-radius: 0 !important; padding-left: 0 !important; padding-right: 0 !important; }
+}
+
+/* Phones, resident profile: the round photo has a ring in the page colour so it sits cleanly on the cover edge. */
+.fb-avatar { border: 4px solid #0A0E1A; }
+html[data-theme="light"] .fb-avatar { border-color: #ffffff; }
+
+/* Phones, Register / Edit resident forms: no green or yellow. Both become plain white (dark theme) or dark (light theme). */
+@media screen and (max-width: 639px) {
+  html body .resident-form-panel.staff-drawer-panel [class*="text-[#7DD8CB]"], html body .resident-form-panel.staff-drawer-panel [class*="text-[#4FBEB0]"], html body .resident-form-panel.staff-drawer-panel [class*="text-[#2E8E82]"], html body .resident-form-panel.staff-drawer-panel [class*="text-[#5FC9BC]"], html body .resident-form-panel.staff-drawer-panel [class*="text-gold-"], html body .resident-form-panel.staff-drawer-panel [class*="text-amber-"], html body .resident-form-panel.staff-drawer-panel [class*="text-yellow-"], html body .resident-form-panel.staff-drawer-panel [class*="text-sage-"] { color: #ffffff !important; }
+  html body .resident-form-panel.staff-drawer-panel [class*="border-[#4FBEB0]"], html body .resident-form-panel.staff-drawer-panel [class*="border-[#2E8E82]"], html body .resident-form-panel.staff-drawer-panel [class*="border-gold-"], html body .resident-form-panel.staff-drawer-panel [class*="border-amber-"] { border-color: rgba(255,255,255,.55) !important; }
+  html body .resident-form-panel.staff-drawer-panel [class*="border-[#4FBEB0]/"], html body .resident-form-panel.staff-drawer-panel [class*="border-[#2E8E82]/"], html body .resident-form-panel.staff-drawer-panel [class*="border-gold-/"], html body .resident-form-panel.staff-drawer-panel [class*="border-amber-/"] { border-color: rgba(255,255,255,.22) !important; }
+  html body .resident-form-panel.staff-drawer-panel [class*="bg-[#4FBEB0]"], html body .resident-form-panel.staff-drawer-panel [class*="bg-[#2E8E82]"], html body .resident-form-panel.staff-drawer-panel [class*="bg-gold-"], html body .resident-form-panel.staff-drawer-panel [class*="bg-amber-"] { background-color: rgba(255,255,255,.18) !important; }
+  html body .resident-form-panel.staff-drawer-panel [class*="bg-[#4FBEB0]/"], html body .resident-form-panel.staff-drawer-panel [class*="bg-[#2E8E82]/"], html body .resident-form-panel.staff-drawer-panel [class*="bg-gold-/"], html body .resident-form-panel.staff-drawer-panel [class*="bg-amber-/"] { background-color: rgba(255,255,255,.08) !important; }
+  html[data-theme="light"] body .resident-form-panel.staff-drawer-panel [class*="text-[#7DD8CB]"], html[data-theme="light"] body .resident-form-panel.staff-drawer-panel [class*="text-[#4FBEB0]"], html[data-theme="light"] body .resident-form-panel.staff-drawer-panel [class*="text-[#2E8E82]"], html[data-theme="light"] body .resident-form-panel.staff-drawer-panel [class*="text-[#5FC9BC]"], html[data-theme="light"] body .resident-form-panel.staff-drawer-panel [class*="text-gold-"], html[data-theme="light"] body .resident-form-panel.staff-drawer-panel [class*="text-amber-"], html[data-theme="light"] body .resident-form-panel.staff-drawer-panel [class*="text-yellow-"], html[data-theme="light"] body .resident-form-panel.staff-drawer-panel [class*="text-sage-"] { color: #0F172A !important; }
+  html[data-theme="light"] body .resident-form-panel.staff-drawer-panel [class*="border-[#4FBEB0]"], html[data-theme="light"] body .resident-form-panel.staff-drawer-panel [class*="border-gold-"] { border-color: rgba(15,23,42,.3) !important; }
+  html[data-theme="light"] body .resident-form-panel.staff-drawer-panel [class*="bg-[#4FBEB0]"], html[data-theme="light"] body .resident-form-panel.staff-drawer-panel [class*="bg-gold-"] { background-color: rgba(15,23,42,.08) !important; }
+}
+
+/* Returns -> Release Items on phones: no shadows, items are plain sections divided by a line, fewer boxes. */
+@media screen and (max-width: 639px) {
+  html body .rel-flat .dash-card.dash-card,
+  html body .rel-flat .dash-card.dash-card * { box-shadow: none !important; filter: none !important; }
+  html body .rel-flat .rel-item.rel-item { background: transparent !important; background-image: none !important; border: 0 !important; border-bottom: 1px solid rgba(255,255,255,.12) !important; border-radius: 0 !important; padding: 0 0 20px !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+  html body .rel-flat .rel-item.rel-item > div:first-child { border-bottom: 0 !important; padding-bottom: 12px !important; }
+  html body .rel-flat .rel-stat.rel-stat { background: transparent !important; border: 0 !important; padding: 2px 0 !important; }
+  html body .rel-flat .rel-plain.rel-plain { background: transparent !important; background-image: none !important; border: 0 !important; padding-left: 0 !important; padding-right: 0 !important; border-radius: 0 !important; justify-content: flex-start !important; }
+  html body .rel-flat .rel-plain.rel-plain > div:first-child { padding-left: 0 !important; padding-right: 0 !important; }
+  html[data-theme="light"] body .rel-flat .rel-item.rel-item { border-bottom-color: #E1E6EB !important; }
+}
+
+/* Drawers with a small title on phones (Returns -> Release Items). */
+@media screen and (max-width: 639px) {
+  html body .staff-drawer-panel.drawer-title-sm.drawer-title-sm h1 { font-size: 17px !important; font-weight: 600 !important; line-height: 1.3 !important; }
+  html body .staff-drawer-panel.drawer-title-sm.drawer-title-sm h1 + p { font-size: 12px !important; margin-top: 2px !important; }
+}
+
+/* My Account menu rows on phones: plain (not bold) text. */
+@media screen and (max-width: 639px) {
+  html body button.acct-row.acct-row, html body button.acct-row.acct-row span { font-weight: 400 !important; }
+}
+
+/* Password fields that draw their own eye button: hide the browser's built-in one. */
+input[type="password"].own-eye::-ms-reveal, input[type="password"].own-eye::-ms-clear { display: none !important; }
+
+/* Plain list rows on phones: no box, just a thin line between rows. */
+@media screen and (max-width: 639px) {
+  html:root body .plain-row-phone.plain-row-phone.plain-row-phone.plain-row-phone { background: transparent !important; background-image: none !important; border: 0 !important; border-bottom: 1px solid rgba(255,255,255,.1) !important; border-radius: 0 !important; box-shadow: none !important; padding: 1rem !important; }
+  html:root body .plain-row-phone.plain-row-phone.plain-row-phone.plain-row-phone:last-child { border-bottom: 0 !important; }
+  html[data-theme="light"]:root body .plain-row-phone.plain-row-phone.plain-row-phone.plain-row-phone { border-bottom-color: #E1E6EB !important; }
+}
+
+/* Date label above a day's activities on phones: plain text, no pill. */
+@media screen and (max-width: 639px) {
+  html:root body .date-plain-phone.date-plain-phone { background: transparent !important; background-image: none !important; border: 0 !important; box-shadow: none !important; padding-left: 0 !important; }
+}
+
+/* One outlined group on phones (rows inside it are divided by thin lines). */
+@media screen and (max-width: 639px) {
+  html:root body .group-outline-phone.group-outline-phone { background: transparent !important; background-image: none !important; border: 1px solid rgba(255,255,255,.15) !important; border-radius: 16px !important; box-shadow: none !important; overflow: hidden; }
+  html[data-theme="light"]:root body .group-outline-phone.group-outline-phone { border-color: #E1E6EB !important; }
+}
+
+/* Member portal, light mode: the white cards sat on a white page with an almost invisible border, so the
+   boxes and lines seemed to disappear. Give them a clear outline and a soft shadow. */
+html[data-theme="light"] .member-shell .dash-card.dash-card,
+html[data-theme="light"] .embedded-member-area .dash-card.dash-card { border: 1px solid #C4CCD6 !important; box-shadow: 0 4px 16px rgba(15, 23, 42, .12) !important; }
+html[data-theme="light"] .member-shell .dash-tile.dash-tile,
+html[data-theme="light"] .embedded-member-area .dash-tile.dash-tile { border: 1px solid #DDE2E8 !important; }

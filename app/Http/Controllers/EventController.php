@@ -31,7 +31,9 @@ class EventController extends Controller
         $original = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
         $ext      = \App\Support\Uploads::extension($file, \App\Support\Uploads::IMAGE);
         $clean    = preg_replace('/[^A-Za-z0-9\-_.]/', '_', $original);
-        $filename = time() . '_' . $clean . '.' . $ext;
+        // Lost/damaged evidence folders carry 6 random characters after the timestamp (the shape the database accepts).
+        $random   = in_array($folder, ['inventory_unit_photos', 'event_lend_photos'], true) ? \Illuminate\Support\Str::random(6) . '_' : '';
+        $filename = time() . '_' . $random . $clean . '.' . $ext;
 
         $path = $file->storeAs($folder, $filename, 'public');
 
@@ -635,12 +637,18 @@ class EventController extends Controller
             // When sent, their sum is the quantity borrowed.
             'borrowed_items.*.conditions'         => 'nullable|array',
             'borrowed_items.*.conditions.*'       => 'integer|min:0|max:1000000',
+            'borrowed_items.*.photo_paths'    => 'nullable|array|max:5',
+            'borrowed_items.*.photo_paths.*'  => 'string|max:255',
         ]);
 
         // Double-booking guard: two events can't share the same physical venue
         // at overlapping times.
         if ($response = $this->venueConflictResponse($request, null)) {
             return $response;
+        }
+
+        if ($problem = $this->borrowPhotoProblem($request->borrowed_items ?? [])) {
+            return response()->json(['message' => $problem], 422);
         }
 
         DB::beginTransaction();
@@ -839,6 +847,8 @@ class EventController extends Controller
             // When sent, their sum is the quantity borrowed.
             'borrowed_items.*.conditions'         => 'nullable|array',
             'borrowed_items.*.conditions.*'       => 'integer|min:0|max:1000000',
+            'borrowed_items.*.photo_paths'    => 'nullable|array|max:5',
+            'borrowed_items.*.photo_paths.*'  => 'string|max:255',
         ]);
 
         // ✅ MODIFIED: Find event excluding soft-deleted
@@ -853,7 +863,7 @@ class EventController extends Controller
             ], 409);
         }
 
-        if ($event->event_end && now()->gt($event->event_end->copy()->endOfDay())) {
+        if ($event->hasEnded()) {
             return response()->json([
                 'message' => "\"{$event->name}\" has already ended and can't be edited.",
             ], 409);
@@ -876,6 +886,11 @@ class EventController extends Controller
         // moved event re-notifies people too (see $scheduleOrVenueChanged below).
         $originalEventStart = optional($event->event_start)->toDateTimeString();
         $originalLocation = $event->location;
+
+        if ($problem = $this->borrowPhotoProblem($request->borrowed_items ?? [], $event)) {
+            return response()->json(['message' => $problem], 422);
+        }
+        $lendPhotosBefore = $this->lendPhotoPaths($event);
 
         DB::beginTransaction();
 
@@ -937,6 +952,8 @@ class EventController extends Controller
             $announcementPreview = $this->buildAnnouncementPreview($event, $wasMoved ? 'reschedule' : 'update', $changeNote);
 
             DB::commit();
+
+            $this->forgetDroppedLendPhotos($event, $lendPhotosBefore);
 
             $this->createLog('Update', 'Events', "Updated event: {$event->name}", now()->addMilliseconds(500));
 
@@ -1280,6 +1297,91 @@ class EventController extends Controller
      * row per item. Throws (caller is expected to be inside a DB
      * transaction) if any item doesn't have enough stock left.
      */
+    /**
+     * What is wrong with the photos of the borrowed items, or null when they are fine. Every borrowed item needs
+     * 1 to 5 photos of how it looks as it leaves, each one uploaded through uploadBorrowPhoto() (so it is a file the
+     * app saved, in the right folder). The one exception: an item that was lent before photos existed and is saved
+     * again with the same units, or fewer, can stay without photos, so an old event can still be edited.
+     */
+    private function borrowPhotoProblem(array $items, ?Event $event = null): ?string
+    {
+        $labels = array_keys(InventoryItem::CONDITION_COLUMNS);
+        $legacy = $event ? $this->legacyBorrows($event) : [];
+
+        foreach ($items as $bi) {
+            $units = [];
+            foreach ($labels as $label) {
+                $units[$label] = max(0, (int) ($bi['conditions'][$label] ?? 0));
+            }
+            $quantity = array_sum($units) ?: (int) ($bi['quantity'] ?? 0);
+            if ($quantity <= 0) {
+                continue;
+            }
+
+            $paths = array_values(array_unique(array_filter((array) ($bi['photo_paths'] ?? []))));
+            foreach ($paths as $path) {
+                if (!is_string($path) || !preg_match('#^event_lend_photos/\d{10}_[A-Za-z0-9]{6}_[^/]+\.(jpe?g|png)$#i', $path) || !Storage::disk('public')->exists($path)) {
+                    return 'One of the photos of the borrowed items is not valid. Upload it again.';
+                }
+            }
+
+            if (count($paths) === 0) {
+                // Lent before photos existed: it may stay without photos as long as nothing is added to it
+                // (the same units, or fewer, since taking some back corrects the record).
+                $before = $legacy[(int) ($bi['inventory_item_id'] ?? 0)] ?? null;
+                if ($before !== null && collect($labels)->every(fn ($l) => $units[$l] <= $before[$l])) {
+                    continue;
+                }
+                return 'Attach at least one photo of each borrowed item (up to 5).';
+            }
+        }
+
+        return null;
+    }
+
+    /** Items of this event lent without photos (before photos existed): item id => units per condition. */
+    private function legacyBorrows(Event $event): array
+    {
+        $labels = array_keys(InventoryItem::CONDITION_COLUMNS);
+        $map = [];
+        foreach ($event->borrowedItems()->with('inventoryItem')->get() as $row) {
+            if (!empty($row->lend_photo_paths)) {
+                continue;
+            }
+            $have = $row->resolvedUnits($row->inventoryItem->condition ?? 'Good');
+            $map[(int) $row->inventory_item_id] = array_combine($labels, array_map(fn ($l) => (int) ($have[$l] ?? 0), $labels));
+        }
+
+        return $map;
+    }
+
+    /** Every lend photo path of this event's borrowed items. */
+    private function lendPhotoPaths(Event $event): array
+    {
+        return $event->borrowedItems()->get()->flatMap(fn ($r) => $r->lend_photo_paths ?? [])->filter()->values()->all();
+    }
+
+    /** Deletes the photos an edit dropped (the old list minus what the event holds now). */
+    private function forgetDroppedLendPhotos(Event $event, array $before): void
+    {
+        foreach (array_diff($before, $this->lendPhotoPaths($event)) as $path) {
+            $this->localDelete($path);
+        }
+    }
+
+    /** POST /events/borrowed-items/photo: saves one photo of an item being lent and gives back its path. */
+    public function uploadBorrowPhoto(Request $request)
+    {
+        if (!$this->isStaff()) {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
+
+        $request->validate(['photo' => 'required|' . \App\Support\Uploads::IMAGE_RULE]);
+        $path = $this->localUpload($request->file('photo'), 'event_lend_photos');
+
+        return response()->json(['path' => $path, 'url' => Storage::disk('public')->url($path)], 201);
+    }
+
     private function applyBorrowedItems(Event $event, array $items): void
     {
         // Always lock items in the same (id) order, so two requests borrowing the same items can't wait on each other.
@@ -1348,6 +1450,7 @@ class EventController extends Controller
             $borrow = new EventInventoryItem([
                 'event_id'           => $event->id,
                 'inventory_item_id'  => $item->id,
+                'lend_photo_paths'   => array_values(array_unique(array_filter((array) ($bi['photo_paths'] ?? [])))) ?: null,
             ]);
             $borrow->setUnits($units);
             $borrow->save();
@@ -1364,13 +1467,17 @@ class EventController extends Controller
      * the edit flow below, which tears the borrow list down purely to
      * rebuild it from the submitted form and isn't a real-world return.
      */
-    private function releaseBorrowedItems(Event $event, bool $logRelease = true): void
+    private function releaseBorrowedItems(Event $event, bool $logRelease = true, array $exceptItemIds = []): void
     {
         // All-or-nothing, on locked rows: either every loan of this event goes back to
         // stock (with its return record) or none does. Safe to call from inside another
         // transaction (archive / edit) -- it then simply joins it.
-        \DB::transaction(function () use ($event, $logRelease) {
-            foreach ($event->borrowedItems()->orderBy('inventory_item_id')->lockForUpdate()->get() as $borrowed) {
+        \DB::transaction(function () use ($event, $logRelease, $exceptItemIds) {
+            $rows = $event->borrowedItems()->orderBy('inventory_item_id');
+            if ($exceptItemIds) {
+                $rows->whereNotIn('inventory_item_id', $exceptItemIds);   // items already returned or reported stay as they are
+            }
+            foreach ($rows->lockForUpdate()->get() as $borrowed) {
                 $item = InventoryItem::withTrashed()->lockForUpdate()->find($borrowed->inventory_item_id);
                 // The borrowed units go back into the same conditions they came from.
                 $units = $borrowed->resolvedUnits($item->condition ?? 'Good');
@@ -1390,8 +1497,186 @@ class EventController extends Controller
                 }
             }
 
-            $event->borrowedItems()->delete();
+            $left = $event->borrowedItems();
+            if ($exceptItemIds) {
+                $left->whereNotIn('inventory_item_id', $exceptItemIds);
+            }
+            $left->delete();
         });
+    }
+
+    /**
+     * Borrowed items of this event that can no longer be rebuilt from the edit form because something real already
+     * happened to them: units given back, reported lost, or reported damaged. item id => why. Every other item of
+     * the event stays editable.
+     */
+    private function lockedBorrowItems(Event $event): array
+    {
+        $locked = [];
+        foreach (EventInventoryRelease::where('event_id', $event->id)->whereNull('undone_at')->pluck('inventory_item_id') as $id) {
+            $locked[(int) $id] = 'returned';
+        }
+        foreach (\App\Models\InventoryUnitLog::where('event_id', $event->id)->whereIn('action', ['lost', 'damaged'])->whereNull('undone_at')->get(['inventory_item_id', 'action']) as $log) {
+            $locked[(int) $log->inventory_item_id] = $log->action;
+        }
+
+        return $locked;
+    }
+
+    /**
+     * Every reason an item is locked, not only the latest one: an item can be partly given back, partly lost and partly
+     * damaged at once. Item id => list of 'returned' | 'lost' | 'damaged' (each at most once, in that order).
+     */
+    private function lockedBorrowReasons(Event $event): array
+    {
+        $found = [];
+        foreach (EventInventoryRelease::where('event_id', $event->id)->whereNull('undone_at')->pluck('inventory_item_id') as $id) {
+            $found[(int) $id]['returned'] = true;
+        }
+        foreach (\App\Models\InventoryUnitLog::where('event_id', $event->id)->whereIn('action', ['lost', 'damaged'])->whereNull('undone_at')->get(['inventory_item_id', 'action']) as $log) {
+            $found[(int) $log->inventory_item_id][$log->action] = true;
+        }
+
+        $out = [];
+        foreach ($found as $id => $set) {
+            $out[$id] = array_values(array_filter(['returned', 'lost', 'damaged'], fn ($r) => isset($set[$r])));
+        }
+
+        return $out;
+    }
+
+    /** True once the end time printed on the event has passed (it still counts as running until 11:59 PM). */
+    private function programHasEnded(Event $event): bool
+    {
+        return $event->event_end !== null && now()->gt($event->event_end);
+    }
+
+    /** Writes one line of the photo history (add-only: the database refuses to change or delete it). */
+    private function logBorrowPhoto(int $eventId, int $itemId, string $path, string $action, ?string $userCode, $at = null): void
+    {
+        DB::table('borrow_photo_logs')->insert([
+            'event_id' => $eventId, 'inventory_item_id' => $itemId, 'path' => $path, 'action' => $action,
+            'user_code' => $userCode, 'created_at' => ($at ?? now())->toDateTimeString(),
+        ]);
+    }
+
+    /**
+     * Before the first change to the equipment of a started event, every photo the loan already holds is written to the
+     * history as it was ("original"), so the history is complete from then on.
+     */
+    private function backfillPhotoLog(Event $event): void
+    {
+        $known = DB::table('borrow_photo_logs')->where('event_id', $event->id)->get(['inventory_item_id', 'path'])
+            ->map(fn ($r) => $r->inventory_item_id . '|' . $r->path)->flip();
+
+        foreach ($event->borrowedItems()->get() as $row) {
+            foreach ($row->lend_photo_paths ?? [] as $path) {
+                if (!isset($known[$row->inventory_item_id . '|' . $path])) {
+                    $at = $row->created_at && $row->created_at->lte(now()) ? $row->created_at : now();
+                    $this->logBorrowPhoto($event->id, (int) $row->inventory_item_id, $path, 'original', null, $at);
+                }
+            }
+        }
+    }
+
+    /** GET /events/{id}/borrowed-items/photo-log: who added which photo to which item, and when (newest last). */
+    public function borrowPhotoLog($id)
+    {
+        if (!$this->isStaff()) {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
+        $event = Event::withTrashed()->findOrFail($id);
+        $this->backfillPhotoLog($event);
+
+        $logs = DB::table('borrow_photo_logs')->where('event_id', $event->id)->orderBy('id')->get();
+        $people = \App\Models\User::whereIn('user_code', $logs->pluck('user_code')->filter()->unique())
+            ->get(['user_code', 'first_name', 'last_name'])->keyBy('user_code');
+        $items = InventoryItem::withTrashed()->whereIn('id', $logs->pluck('inventory_item_id')->unique())->pluck('name', 'id');
+
+        return response()->json($logs->map(fn ($l) => [
+            'id' => $l->id,
+            'inventory_item_id' => (int) $l->inventory_item_id,
+            'item' => $items[$l->inventory_item_id] ?? '#' . $l->inventory_item_id,
+            'action' => $l->action,
+            'url' => Storage::disk('public')->url($l->path),
+            'by' => $l->user_code ? trim(($people[$l->user_code]->first_name ?? '') . ' ' . ($people[$l->user_code]->last_name ?? '')) ?: $l->user_code : null,
+            'at' => $l->created_at,
+        ])->values());
+    }
+
+    /** GET /events/{id}/borrowed-items/rules: what the equipment edit screen may do right now, and which items are locked and why. */
+    public function borrowRules($id)
+    {
+        if (!$this->isStaff()) {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
+        $event = Event::withoutTrashed()->findOrFail($id);
+
+        return response()->json([
+            'program_ended' => $this->programHasEnded($event),
+            'ended' => $event->hasEnded(),
+            'locked' => (object) $this->lockedBorrowItems($event),
+            'reasons' => (object) $this->lockedBorrowReasons($event),
+        ]);
+    }
+
+    /**
+     * POST /events/{id}/borrowed-items/photos: add photos to items that are already out, without touching the list or the
+     * stock. A late photo is better than none (old loans have none). Photos are only ever added, never removed here.
+     */
+    public function addBorrowPhotos(Request $request, $id)
+    {
+        if (!$this->isStaff()) {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
+
+        $request->validate([
+            'items'                     => 'required|array|min:1',
+            'items.*.inventory_item_id' => 'required|integer',
+            'items.*.photo_paths'       => 'required|array|min:1|max:5',
+            'items.*.photo_paths.*'     => 'string|max:255',
+        ]);
+
+        $event = Event::withTrashed()->findOrFail($id);   // a cancelled event's items still wait in Returns
+        $names = [];
+        $by = auth()->user()?->user_code;
+
+        try {
+        DB::transaction(function () use ($request, $event, &$names, $by) {
+            $this->backfillPhotoLog($event);
+            foreach ($request->items as $row) {
+                $borrow = $event->borrowedItems()->where('inventory_item_id', (int) $row['inventory_item_id'])->lockForUpdate()->first();
+                if (!$borrow) {
+                    throw new \App\Exceptions\UserFacingException("That item is not on loan for this event, so photos can't be added to it.");
+                }
+                foreach ((array) $row['photo_paths'] as $path) {
+                    if (!is_string($path) || !preg_match('#^event_lend_photos/\d{10}_[A-Za-z0-9]{6}_[^/]+\.(jpe?g|png)$#i', $path) || !Storage::disk('public')->exists($path)) {
+                        throw new \App\Exceptions\UserFacingException('One of the photos of the borrowed items is not valid. Upload it again.');
+                    }
+                }
+                $merged = array_values(array_unique(array_merge($borrow->lend_photo_paths ?? [], (array) $row['photo_paths'])));
+                if (count($merged) > 5) {
+                    throw new \App\Exceptions\UserFacingException('A borrowed item can have at most 5 photos.');
+                }
+                $fresh = array_values(array_diff($merged, $borrow->lend_photo_paths ?? []));
+                $borrow->lend_photo_paths = $merged;
+                $borrow->save();
+                foreach ($fresh as $path) {
+                    $this->logBorrowPhoto($event->id, (int) $borrow->inventory_item_id, $path, 'added', $by);
+                }
+                $names[] = $borrow->inventoryItem?->name ?? ('#' . $borrow->inventory_item_id);
+            }
+        });
+        } catch (\App\Exceptions\UserFacingException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        $this->createLog('Update', 'Inventory', "Added photos to the borrowed items of event: {$event->name} (" . implode(', ', array_unique($names)) . ')');
+
+        return response()->json([
+            'message' => 'Photos added.',
+            'event'   => $event->fresh()->load('borrowedItems.inventoryItem'),
+        ]);
     }
 
     /**
@@ -1411,6 +1696,8 @@ class EventController extends Controller
             'borrowed_items.*.quantity'          => 'required_with:borrowed_items|integer|min:1|max:1000000',
             'borrowed_items.*.conditions'        => 'nullable|array',
             'borrowed_items.*.conditions.*'      => 'integer|min:0|max:1000000',
+            'borrowed_items.*.photo_paths'    => 'nullable|array|max:5',
+            'borrowed_items.*.photo_paths.*'  => 'string|max:255',
         ]);
 
         $event = Event::withoutTrashed()->findOrFail($id);
@@ -1421,19 +1708,127 @@ class EventController extends Controller
             ], 409);
         }
 
-        // Items already given back or reported lost are a record of what really happened: do not rebuild the list over them.
-        $touched = EventInventoryRelease::where('event_id', $event->id)->exists()
-            || \App\Models\InventoryUnitLog::where('action', 'lost')->where('event_id', $event->id)->exists();
-        if ($touched) {
-            return response()->json([
-                'message' => 'Some items of this event were already given back or reported lost, so the list can no longer be changed here. Use the Returns page.',
-            ], 409);
+        // Items already given back, reported lost or reported damaged are a record of what really happened: they stay
+        // exactly as they are. Every other item of the event can still be changed.
+        $locked = $this->lockedBorrowItems($event);
+        $existing = $event->borrowedItems()->with('inventoryItem')->get()->keyBy('inventory_item_id');
+        $labels = array_keys(InventoryItem::CONDITION_COLUMNS);
+        $unitsOf = function (array $bi) use ($labels) {
+            $u = [];
+            foreach ($labels as $l) {
+                $u[$l] = max(0, (int) ($bi['conditions'][$l] ?? 0));
+            }
+
+            return $u;
+        };
+
+        $editable = [];
+        $photoOnly = [];   // rows already given back / reported: units fixed, photos still editable
+        foreach ($request->borrowed_items ?? [] as $bi) {
+            $itemId = (int) ($bi['inventory_item_id'] ?? 0);
+            $row = $existing->get($itemId);
+
+            if (isset($locked[$itemId])) {
+                $name = $row?->inventoryItem?->name ?? InventoryItem::withTrashed()->find($itemId)?->name ?? 'This item';
+                if (!$row) {
+                    return response()->json(['message' => "\"{$name}\" was already given back or reported lost or damaged, so it can't be changed here. Use the Returns page."], 409);
+                }
+
+                // The units already given back, lost or damaged are a record of what happened, so they can never go down
+                // or be removed here (that is what Returns, and voiding a report, are for). More units of the same item
+                // can still be added, with a new photo of them, and the photos can still be added or taken off.
+                $have = $row->resolvedUnits($row->inventoryItem->condition ?? 'Good');
+                $want = $unitsOf($bi);
+                foreach ($labels as $l) {
+                    if ($want[$l] < ($have[$l] ?? 0)) {
+                        return response()->json(['message' => "\"{$name}\" was already given back or reported lost or damaged, so its units can't be lowered here. Use the Returns page. You can still add more units."], 409);
+                    }
+                }
+                $extra = array_combine($labels, array_map(fn ($l) => $want[$l] - ($have[$l] ?? 0), $labels));
+                if (array_sum($extra) > 0) {
+                    $newPhotos = array_diff(array_values(array_unique(array_filter((array) ($bi['photo_paths'] ?? [])))), $row->lend_photo_paths ?? []);
+                    if (count($newPhotos) === 0) {
+                        return response()->json(['message' => "Attach a photo of the extra units of \"{$name}\"."], 422);
+                    }
+                    $bi['_extra'] = $extra;
+                }
+                $photoOnly[] = $bi;
+
+                continue;
+            }
+
+            $editable[] = $bi;
         }
 
+        if ($problem = $this->borrowPhotoProblem(array_merge($editable, $photoOnly), $event)) {
+            return response()->json(['message' => $problem], 422);
+        }
+
+        $by = auth()->user()?->user_code;
+        $submittedIds = collect($editable)->pluck('inventory_item_id')->map(fn ($v) => (int) $v)->all();
+
         try {
-            DB::transaction(function () use ($event, $request) {
-                $this->releaseBorrowedItems($event, logRelease: false);
-                $this->applyBorrowedItems($event, $request->borrowed_items ?? []);
+            DB::transaction(function () use ($event, $editable, $photoOnly, $locked, $existing, $by, $submittedIds) {
+                $this->backfillPhotoLog($event);
+
+                // An item taken off the list keeps its photos in the history (and its files), marked as removed.
+                foreach ($existing as $itemId => $row) {
+                    if (!isset($locked[$itemId]) && !in_array((int) $itemId, $submittedIds, true)) {
+                        foreach ($row->lend_photo_paths ?? [] as $path) {
+                            $this->logBorrowPhoto($event->id, (int) $itemId, $path, 'item_removed', $by);
+                        }
+                    }
+                }
+
+                $this->releaseBorrowedItems($event, logRelease: false, exceptItemIds: array_keys($locked));
+                $this->applyBorrowedItems($event, $editable);
+
+                // Like a budget receipt: photos can be added or taken off, and every change is written to the history.
+                // The files are kept, so a photo that was taken off can still be seen there.
+                foreach ($photoOnly as $bi) {
+                    $itemId = (int) $bi['inventory_item_id'];
+                    $row = $existing->get($itemId);
+                    $now = array_values(array_unique(array_filter((array) ($bi['photo_paths'] ?? []))));
+                    $had = $row->lend_photo_paths ?? [];
+                    $extra = $bi['_extra'] ?? null;
+                    if ($now === $had && !$extra) {
+                        continue;
+                    }
+                    $row->lend_photo_paths = $now ?: null;
+                    if ($extra) {
+                        // More units of an item that already has reports: they come out of stock like any new loan. The
+                        // row is saved first so the database can check the loan against the stock still on the shelf.
+                        $stock = InventoryItem::lockForUpdate()->findOrFail($itemId);
+                        if ($short = $stock->shortfall($extra)) {
+                            $label = array_key_first($short);
+                            throw new \App\Exceptions\UserFacingException("Not enough {$label} stock for \"{$stock->name}\" (available: {$stock->conditionCounts()[$label]}, requested: {$extra[$label]}).");
+                        }
+                        $row->addUnits($extra, $row->inventoryItem->condition ?? 'Good');
+                        $row->save();
+                        $stock->takeUnits($extra);
+                        $this->createLog('Update', 'Inventory', "Added " . array_sum($extra) . " more of \"{$stock->name}\" to event: {$event->name}");
+                    } else {
+                        $row->save();
+                    }
+                    foreach (array_diff($now, $had) as $path) {
+                        $this->logBorrowPhoto($event->id, $itemId, $path, 'added', $by);
+                    }
+                    foreach (array_diff($had, $now) as $path) {
+                        $this->logBorrowPhoto($event->id, $itemId, $path, 'removed', $by);
+                    }
+                }
+
+                foreach ($editable as $bi) {
+                    $itemId = (int) $bi['inventory_item_id'];
+                    $had = $existing->get($itemId)?->lend_photo_paths ?? [];
+                    $now = array_values(array_unique(array_filter((array) ($bi['photo_paths'] ?? []))));
+                    foreach (array_diff($now, $had) as $path) {
+                        $this->logBorrowPhoto($event->id, $itemId, $path, 'added', $by);
+                    }
+                    foreach (array_diff($had, $now) as $path) {
+                        $this->logBorrowPhoto($event->id, $itemId, $path, 'removed', $by);
+                    }
+                }
             });
         } catch (\Exception $e) {
             return response()->json(['message' => $this->safeError($e)], $e instanceof \App\Exceptions\UserFacingException ? 422 : 500);
@@ -1486,6 +1881,8 @@ class EventController extends Controller
                 // Units already reported lost from this event's loan, per item.
                 $lostHere = \App\Models\InventoryUnitLog::where('action', 'lost')->where('event_id', $event->id)
                     ->get()->groupBy('inventory_item_id')->map(fn ($g) => (int) $g->sum('quantity'));
+                $damagedHere = \App\Models\InventoryUnitLog::where('action', 'damaged')->where('event_id', $event->id)->whereNull('undone_at')
+                    ->get()->groupBy('inventory_item_id')->map(fn ($g) => (int) $g->sum('quantity'));
 
                 return [
                     'id' => $event->id,
@@ -1498,6 +1895,12 @@ class EventController extends Controller
                         'name' => $b->inventoryItem->name ?? 'Unknown item',
                         'quantity' => $b->quantity,
                         'lost_quantity' => $lostHere[$b->inventory_item_id] ?? 0,
+                        'damaged_quantity' => $damagedHere[$b->inventory_item_id] ?? 0,
+                        // Units of this item that are waiting for repair in Inventory because of OTHER reports (another event, or an
+                        // older report made from the item), so Returns shows the same damage Inventory does.
+                        'damaged_elsewhere' => max(0, (int) ($b->inventoryItem->damaged_quantity ?? 0) - ($damagedHere[$b->inventory_item_id] ?? 0)),
+                        // Photos taken when the item was handed out, to compare with how it comes back.
+                        'lend_photo_urls' => $b->lend_photo_urls,
                         // Units still out, per condition (what the return form starts from).
                         'units' => $b->resolvedUnits($b->inventoryItem->condition ?? 'Good'),
                     ])->values(),
@@ -1506,7 +1909,7 @@ class EventController extends Controller
         };
 
         if (!$request->boolean('paged')) {
-            return response()->json($present((clone $base)->with(['borrowedItems.inventoryItem:id,name,new_quantity,good_quantity,fair_quantity,poor_quantity'])->get()));
+            return response()->json($present((clone $base)->with(['borrowedItems.inventoryItem:id,name,new_quantity,good_quantity,fair_quantity,poor_quantity,lost_quantity,damaged_quantity'])->get()));
         }
 
         // KPI strip: the whole overdue queue, whatever the filters say.
@@ -1549,7 +1952,7 @@ class EventController extends Controller
             }
         }
 
-        $paginator = $filtered->with(['borrowedItems.inventoryItem:id,name,new_quantity,good_quantity,fair_quantity,poor_quantity'])->paginate($perPage, ['*'], 'page', $page);
+        $paginator = $filtered->with(['borrowedItems.inventoryItem:id,name,new_quantity,good_quantity,fair_quantity,poor_quantity,lost_quantity,damaged_quantity'])->paginate($perPage, ['*'], 'page', $page);
 
         return response()->json(Paged::body($paginator, $present($paginator->getCollection()), ['stats' => $stats]));
     }
@@ -1587,6 +1990,7 @@ class EventController extends Controller
                 'out' => 0, 'out_units' => $zero,
                 'returned' => 0, 'returned_units' => $zero,
                 'lost' => 0, 'lost_units' => $zero,
+                'damaged' => 0, 'damaged_units' => $zero,
             ];
         };
 
@@ -1628,10 +2032,25 @@ class EventController extends Controller
             $items[$lostLog->inventory_item_id] = $row;
         }
 
+        // Units that came back broken left the loan too (they wait for a repair in Inventory).
+        $damageLogs = \App\Models\InventoryUnitLog::where('event_id', $event->id)->where('action', 'damaged')
+            ->whereNull('undone_at')->get(['inventory_item_id', 'units']);
+        $damagedItems = InventoryItem::withTrashed()->whereIn('id', $damageLogs->pluck('inventory_item_id')->unique())->get()->keyBy('id');
+        foreach ($damageLogs as $damageLog) {
+            $item = $damagedItems[$damageLog->inventory_item_id] ?? null;
+            $row = $touch($damageLog->inventory_item_id, $item->name ?? null, $item->photo_url ?? null);
+            foreach ($labels as $label) {
+                $n = (int) ($damageLog->units[$label] ?? 0);
+                $row['damaged_units'][$label] += $n;
+                $row['damaged'] += $n;
+            }
+            $items[$damageLog->inventory_item_id] = $row;
+        }
+
         $items = collect($items)->map(function ($row) {
-            $row['total'] = $row['out'] + $row['returned'] + $row['lost'];
+            $row['total'] = $row['out'] + $row['returned'] + $row['lost'] + $row['damaged'];
             $row['status'] = $row['out'] === 0
-                ? ($row['lost'] > 0 ? 'settled' : 'returned')
+                ? (($row['lost'] > 0 || $row['damaged'] > 0) ? 'settled' : 'returned')
                 : ($row['returned'] > 0 ? 'partial' : 'borrowed');
 
             return $row;
@@ -1920,6 +2339,114 @@ class EventController extends Controller
     }
 
     /**
+     * Reports units that came back from an event broken. They leave the event's loan but are NOT added to stock:
+     * they wait in the item's damaged count until staff mark them repaired in Inventory. Staff pick which units,
+     * per condition they went out in; a short statement and 1-5 photos are required.
+     */
+    public function reportDamagedBorrowedItem(Request $request, $eventId, $borrowId)
+    {
+        if (!$this->isStaff()) {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
+
+        $event = Event::withTrashed()->findOrFail($eventId);
+        $event->borrowedItems()->where('id', $borrowId)->firstOrFail();
+
+        $request->validate([
+            'damaged_units' => 'required|array',
+            'damaged_units.*' => 'nullable|integer|min:0|max:1000000',
+            'statement' => 'required|string|max:500',
+            'photos' => 'nullable|array|max:5',
+            'photos.*' => \App\Support\Uploads::IMAGE_RULE,
+        ]);
+        $statement = trim((string) $request->input('statement'));
+        if (mb_strlen($statement) < 10) {
+            return response()->json(['message' => 'Write a short statement of what happened (at least 10 characters).'], 422);
+        }
+        if (count(array_filter((array) $request->file('photos', []))) < 1) {
+            return response()->json(['message' => 'Attach at least one evidence photo.'], 422);
+        }
+
+        $damagedUnits = [];
+        $damaged = 0;
+        $item = null;
+        $paths = [];
+
+        try {
+            \DB::transaction(function () use ($event, $borrowId, $request, $statement, &$damagedUnits, &$damaged, &$item, &$paths) {
+                $borrow = $event->borrowedItems()->where('id', $borrowId)->lockForUpdate()->firstOrFail();
+                $item = InventoryItem::withTrashed()->lockForUpdate()->find($borrow->inventory_item_id);
+                $main = $item->condition ?? 'Good';
+                $out = $borrow->resolvedUnits($main);
+
+                foreach (array_keys(InventoryItem::CONDITION_COLUMNS) as $label) {
+                    $damagedUnits[$label] = max(0, (int) $request->input("damaged_units.{$label}", 0));
+                    if ($damagedUnits[$label] > ($out[$label] ?? 0)) {
+                        throw new \Illuminate\Http\Exceptions\HttpResponseException(response()->json([
+                            'message' => "Can't report {$damagedUnits[$label]} {$label} unit(s) as damaged -- only " . ($out[$label] ?? 0) . " {$label} are out on loan.",
+                        ], 422));
+                    }
+                }
+                $damaged = array_sum($damagedUnits);
+                if ($damaged <= 0) {
+                    throw new \Illuminate\Http\Exceptions\HttpResponseException(response()->json(['message' => 'Enter how many units are damaged.'], 422));
+                }
+
+                foreach ((array) $request->file('photos', []) as $file) {
+                    $paths[] = $this->localUpload($file, 'inventory_unit_photos');
+                }
+
+                // Logged BEFORE the loan is lowered: the database compares it with what the event still has out.
+                \App\Models\InventoryUnitLog::create([
+                    'inventory_item_id' => $borrow->inventory_item_id,
+                    'event_id' => $event->id,
+                    'action' => 'damaged',
+                    'quantity' => $damaged,
+                    'units' => $damagedUnits,
+                    'statement' => $statement,
+                    'photo_path' => $paths[0] ?? null,
+                    'extra_photo_paths' => count($paths) > 1 ? array_slice($paths, 1) : null,
+                    'user_code' => auth()->user()?->user_code,
+                ]);
+
+                foreach ($damagedUnits as $label => $n) {
+                    $out[$label] = ($out[$label] ?? 0) - $n;
+                }
+                $borrow->setUnits($out);
+                if ($borrow->quantity <= 0) {
+                    $borrow->delete();
+                } else {
+                    $borrow->save();
+                }
+
+                if ($item) {
+                    $item->damaged_quantity = (int) $item->damaged_quantity + $damaged;
+                    $item->save();
+                }
+            });
+        } catch (\Throwable $e) {
+            foreach ($paths as $path) {
+                Storage::disk('public')->delete($path);
+            }
+            throw $e;
+        }
+
+        $parts = [];
+        foreach ($damagedUnits as $label => $n) {
+            if ($n > 0) {
+                $parts[] = "{$n} {$label}";
+            }
+        }
+        $itemName = $item->name ?? 'item';
+        $this->createLog('Report Damaged', 'Inventory', "Reported {$damaged}x {$itemName} damaged (" . implode(', ', $parts) . ") from event: {$event->name}; statement: {$statement}");
+
+        return response()->json([
+            'message' => 'Damage recorded.',
+            'damaged_quantity' => $damaged,
+        ]);
+    }
+
+    /**
      * Releases from roughly the last two weeks, across every event, newest
      * first -- the "Undo" trail for the Returns page. Two weeks is plenty
      * of room for "wait, I released the wrong amount earlier today/this
@@ -1934,7 +2461,7 @@ class EventController extends Controller
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 
-        $perPage = 5;
+        $perPage = max(1, min(100, (int) $request->query('per_page', 5)));
         $page = max(1, (int) $request->query('page', 1));
         $search = trim((string) $request->query('search', ''));
 
