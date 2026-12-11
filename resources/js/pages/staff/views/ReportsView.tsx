@@ -1,7 +1,9 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog";
-import { SlidersHorizontal, Filter, FileText, Download, TrendingUp, Users, CalendarDays, CalendarCheck, Star, Award, Wallet, Package, ChevronDown, MapPin, Clock, AlertTriangle, CheckCircle2, History as HistoryIcon } from "lucide-react";
+import { SlidersHorizontal, Filter, FileText, Download, TrendingUp, Users, CalendarDays, CalendarCheck, Star, Award, Wallet, Package, ChevronDown, MapPin, Clock, AlertTriangle, CheckCircle2, History as HistoryIcon, Search as SearchIcon, X as XIcon } from "lucide-react";
+import { OPEN_PAGE_SEARCH_EVENT } from "../../../components/layout/PhoneChrome";
+import { matchesSearch } from "../../../lib/search";
 import api, { apiErrorMessage } from "../../../lib/api";
 import DateRangePicker from "../../../components/ui/DateRangePicker";
 import FilterDropdown from "../../../components/ui/FilterDropdown";
@@ -557,7 +559,25 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
     average_feedback_rating: null,
   };
 
-  const perEvent = reportType === "attendance" ? (data?.per_event ?? []) : [];
+  // Phones: the search icon in the header opens this search bar, which filters the lists inside the open report
+  // (events, memberships, expenses, items ...) by what you type. The totals at the top stay the full figures.
+  const [reportSearch, setReportSearch] = useState("");
+  // The header search icon opens the same full-screen search + filters sheet as the Notifications page (only on a report, not on History).
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  useEffect(() => {
+    const open = () => { if (viewRef.current === "report") setFiltersOpen(true); };
+    window.addEventListener(OPEN_PAGE_SEARCH_EVENT, open);
+    return () => window.removeEventListener(OPEN_PAGE_SEARCH_EVENT, open);
+  }, []);
+  // Each report type starts with a clean search.
+  useEffect(() => { setReportSearch(""); }, [reportType, view]);
+  const pick = (rows: any[]): any[] =>
+    reportSearch.trim()
+      ? rows.filter((r) => matchesSearch(reportSearch, ...Object.values(r ?? {}).filter((v) => typeof v === "string" || typeof v === "number")))
+      : rows;
+  const perEventAll = reportType === "attendance" ? (data?.per_event ?? []) : [];
+  const perEvent = pick(perEventAll);
 
   // ── Section selection helpers ─────────────────────────────────────────────
   const hasSection = (key: string) => selectedSections[reportType].includes(key);
@@ -630,7 +650,8 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
 
   // ── Membership ─────────────────────────────────────────────────────────────
   const membershipSummary = data?.summary ?? { total_memberships: 0, total_assignments: 0 };
-  const perMembership = reportType === "membership" ? (data?.per_membership ?? []) : [];
+  const perMembershipAll = reportType === "membership" ? (data?.per_membership ?? []) : [];
+  const perMembership = pick(perMembershipAll);
 
   // ── Budget ──────────────────────────────────────────────────────────────────
   const budgetSummary = data?.summary ?? {
@@ -640,14 +661,17 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
     total_remaining: 0,
     events_over_budget: 0,
   };
-  const budgetPerEvent = reportType === "budget" ? (data?.per_event ?? []) : [];
-  const topExpenses = reportType === "budget" ? (data?.top_expenses ?? []) : [];
-  const overBudgetList = reportType === "budget" ? (data?.over_budget ?? []) : [];
-  const unbudgeted = reportType === "budget" ? (data?.unbudgeted ?? []) : [];
+  const budgetPerEventAll = reportType === "budget" ? (data?.per_event ?? []) : [];
+  const budgetPerEvent = pick(budgetPerEventAll);
+  const topExpenses = pick(reportType === "budget" ? (data?.top_expenses ?? []) : []);
+  const overBudgetList = pick(reportType === "budget" ? (data?.over_budget ?? []) : []);
+  const unbudgetedAll = reportType === "budget" ? (data?.unbudgeted ?? []) : [];
+  const unbudgeted = pick(unbudgetedAll);
 
   // ── Inventory ───────────────────────────────────────────────────────────────
   const inventorySummary = data?.summary ?? { total_items: 0, total_quantity: 0 };
-  const inventoryItems = reportType === "inventory" ? (data?.items ?? []) : [];
+  const inventoryItemsAll = reportType === "inventory" ? (data?.items ?? []) : [];
+  const inventoryItems = pick(inventoryItemsAll);
 
   // Same mapping as InventoryView's CONDITION_STYLES -- reused as-is so the
   // condition badges look identical between the two pages.
@@ -662,10 +686,17 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
   };
 
   const isEmpty =
-    (reportType === "attendance" && !loading && perEvent.length === 0) ||
-    (reportType === "membership" && !loading && perMembership.length === 0) ||
-    (reportType === "budget" && !loading && budgetPerEvent.length === 0 && unbudgeted.length === 0) ||
-    (reportType === "inventory" && !loading && inventoryItems.length === 0);
+    (reportType === "attendance" && !loading && perEventAll.length === 0) ||
+    (reportType === "membership" && !loading && perMembershipAll.length === 0) ||
+    (reportType === "budget" && !loading && budgetPerEventAll.length === 0 && unbudgetedAll.length === 0) ||
+    (reportType === "inventory" && !loading && inventoryItemsAll.length === 0);
+  // Something is typed in the phone search and nothing in the open report matches it.
+  const searchNoMatch =
+    !!reportSearch.trim() && !loading && !isEmpty &&
+    ((reportType === "attendance" && perEvent.length === 0) ||
+      (reportType === "membership" && perMembership.length === 0) ||
+      (reportType === "budget" && budgetPerEvent.length === 0 && unbudgeted.length === 0 && topExpenses.length === 0) ||
+      (reportType === "inventory" && inventoryItems.length === 0));
 
   // ── Print-only letterhead ─────────────────────────────────────────────────
   // A one-line "as of" summary of whatever filter is active for the current
@@ -1024,7 +1055,16 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
 
   return (
     <>
-      <div className="-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas shadow-flat reports-root p-4 max-sm:px-2.5 max-sm:pt-0 max-sm:pb-20 sm:p-8 print:!m-0 print:!p-0 print:bg-white print:!min-h-0">
+      <div className="-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas shadow-flat reports-root p-4 max-sm:px-4 max-sm:pt-0 max-sm:pb-20 sm:p-8 print:!m-0 print:!p-0 print:bg-white print:!min-h-0">
+        {/* Step 1 per UC-10: choose a report type */}
+        <MailBottomNav
+          ariaLabel="Reports"
+          value={view === "history" ? "history" : reportType}
+          items={[
+            ...REPORT_TYPES.map((rt) => ({ key: rt.key as string, label: t(rt.labelKey), icon: rt.icon, onSelect: () => handleReportTypeChange(rt.key) })),
+            { key: "history", label: tUI("rpHistoryTab"), icon: HistoryIcon, onSelect: () => setView("history") },
+          ]}
+        />
         <div className="space-y-6 print:space-y-3">
       {/* Not sticky -- matches every other converted page (Inventory, Budget,
           Returns, Activity Logs, Archive), none of which pin their header
@@ -1082,14 +1122,14 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
 
         <div className="reports-outer max-sm:-mb-2 dash-card rounded-[32px] p-5 sm:p-6 print:hidden">
         {/* Phones: just a "Reports" label with the filter pill (Gmail style) instead of the big title card. */}
-        <div className="flex items-center justify-between gap-3 px-2 sm:hidden">
+        <div className="flex items-center justify-between gap-3 px-2 pt-3 sm:hidden">
           <p className="min-w-0 truncate text-sm text-white/70">{view === "history" ? tUI("rpHistoryTab") : t(REPORT_TYPES.find((r) => r.key === reportType)?.labelKey ?? "reports")}</p>
           {view === "report" && (
             <button
               type="button"
               onClick={() => setFiltersOpen(true)}
               aria-label={t("mailFilters")}
-              className={`mail-pill flex h-10 shrink-0 items-center gap-3 rounded-full pl-4 pr-3.5 text-sm active:brightness-95 ${reportChips.some((c) => c.value !== c.defaultValue) ? "!text-[#2E8E82] font-semibold" : "text-white/80"}`}
+              className={`mail-pill flex h-10 shrink-0 items-center gap-3 rounded-full pl-4 pr-3.5 text-sm active:brightness-95 ${reportChips.some((c) => c.value !== c.defaultValue) || reportSearch.trim() !== "" ? "!text-[#2E8E82] font-semibold" : "text-white/80"}`}
             >
               <span className="max-w-[9rem] truncate">{usesDates ? (presetTabs.find((x) => x.key === activePreset)?.label ?? t("mailFilters")) : t("mailFilters")}</span>
               <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z" /></svg>
@@ -1134,21 +1174,12 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
             disabled={loading || isEmpty}
             aria-label={tUI("rpGenerate")}
             title={tUI("rpGenerate")}
-            className="fixed bottom-24 right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-[#2E8E82] !text-white transition active:scale-95 disabled:opacity-50 sm:hidden print:hidden"
+            className="fab-phone btn-live-navy sm:hidden print:hidden"
           >
-            <FileText className="h-6 w-6 text-white" />
+            <FileText className="h-6 w-6 shrink-0 text-white" /><span className="fab-label">{tUI("fabGenerate")}</span>
           </button>
         )}
 
-        {/* Step 1 per UC-10: choose a report type */}
-        <MailBottomNav
-          ariaLabel="Reports"
-          value={view === "history" ? "history" : reportType}
-          items={[
-            ...REPORT_TYPES.map((rt) => ({ key: rt.key as string, label: t(rt.labelKey), icon: rt.icon, onSelect: () => handleReportTypeChange(rt.key) })),
-            { key: "history", label: tUI("rpHistoryTab"), icon: HistoryIcon, onSelect: () => setView("history") },
-          ]}
-        />
         <div className="no-scrollbar -mx-5 mt-5 flex snap-x gap-2 overflow-x-auto px-5 pb-1 max-sm:hidden print:hidden sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
           {REPORT_TYPES.map((rt) => (
             <button
@@ -1796,47 +1827,53 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
       {/* Phones: full-screen filters, the same sheet the Notifications page uses. */}
       {view === "report" && (
         <MailSearchSheet
-          searchable={false}
           open={filtersOpen}
           onClose={() => setFiltersOpen(false)}
-          value=""
-          onChange={() => {}}
-          placeholder={t("mailFilters")}
+          value={reportSearch}
+          onChange={setReportSearch}
+          placeholder={t("search")}
           chips={reportChips}
           recentKey="staff-reports"
-        >
-          <div className="flex flex-col gap-4 pt-1">
-            {usesDates && (
-              <div className="flex items-center gap-3">
-                <span className="w-[5.5rem] shrink-0 text-[13px] font-semibold text-white/60">{tUI("fltDateChip")}</span>
-                <div className="min-w-0 flex-1 [&>*]:w-full [&_button]:w-full [&_button]:justify-between">
-                  <DateRangePicker
-                    from={dateFrom}
-                    to={dateTo}
-                    onChange={(f, to) => { setDateFrom(f); setDateTo(to); }}
-                    fromLabel={tUI("fromLabel")}
-                    toLabel={tUI("toLabel")}
-                    allDatesLabel={tUI("allDatesLabel")}
-                    todayLabel={tUI("todayLabel")}
-                    thisWeekLabel={tUI("dateRangeThisWeek")}
-                    thisMonthLabel={tUI("thisMonthLabel")}
-                    thisYearLabel={tUI("thisYearLabel")}
-                    clearLabel={tUI("clearLabel")}
-                    applyLabel={tUI("applyLabel")}
-                    dark
-                  />
+          extra={(
+            <div className="flex flex-col gap-4 pt-1">
+              {usesDates && (
+                <div className="flex items-center gap-3">
+                  <span className="w-[5.5rem] shrink-0 text-[13px] font-semibold text-white/60">{tUI("fltDateChip")}</span>
+                  <div className="min-w-0 flex-1 [&>*]:w-full [&_button]:w-full [&_button]:justify-between">
+                    <DateRangePicker
+                      from={dateFrom}
+                      to={dateTo}
+                      onChange={(f, to) => { setDateFrom(f); setDateTo(to); }}
+                      fromLabel={tUI("fromLabel")}
+                      toLabel={tUI("toLabel")}
+                      allDatesLabel={tUI("allDatesLabel")}
+                      todayLabel={tUI("todayLabel")}
+                      thisWeekLabel={tUI("dateRangeThisWeek")}
+                      thisMonthLabel={tUI("thisMonthLabel")}
+                      thisYearLabel={tUI("thisYearLabel")}
+                      clearLabel={tUI("clearLabel")}
+                      applyLabel={tUI("applyLabel")}
+                      dark
+                    />
+                  </div>
                 </div>
+              )}
+              <div className="flex flex-col gap-y-1.5 text-sm text-white/60">
+                <span className="font-semibold text-white/70">{loading ? "" : tUI("fltResults").replace("{n}", String(rowCount))}</span>
+                {previous && !loading && <span className="flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5 shrink-0" />{tUI("rpComparedWith").replace("{range}", prevRangeLabel)}</span>}
+                {searchNoMatch && <span>{t("dashNoMatches")}</span>}
               </div>
-            )}
-            <div className="flex flex-col gap-y-1.5 text-sm text-white/60">
-              <span className="font-semibold text-white/70">{loading ? "" : tUI("fltResults").replace("{n}", String(rowCount))}</span>
-              {previous && !loading && <span className="flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5 shrink-0" />{tUI("rpComparedWith").replace("{range}", prevRangeLabel)}</span>}
+              {(reportChips.some((c) => c.value !== c.defaultValue) || reportSearch.trim() !== "") && (
+                <button type="button" onClick={() => { reportChips.forEach((c) => c.onChange(c.defaultValue)); setReportSearch(""); }} className="self-start text-sm font-semibold text-[#2E8E82]">{t("mailClearFilters")}</button>
+              )}
             </div>
-            {reportChips.some((c) => c.value !== c.defaultValue) && (
-              <button type="button" onClick={() => reportChips.forEach((c) => c.onChange(c.defaultValue))} className="self-start text-sm font-semibold text-[#2E8E82]">{t("mailClearFilters")}</button>
-            )}
-          </div>
-        </MailSearchSheet>
+          )}
+          footer={(
+            <button type="button" onClick={() => setFiltersOpen(false)} className="flex h-12 w-full items-center justify-center rounded-full bg-[#2E8E82] text-base font-semibold !text-white active:brightness-95">
+              {loading ? t("search") : tUI("fltResults").replace("{n}", String(rowCount))}
+            </button>
+          )}
+        />
       )}
 
       {/* Generate Report -- slides in from the right: pick the format

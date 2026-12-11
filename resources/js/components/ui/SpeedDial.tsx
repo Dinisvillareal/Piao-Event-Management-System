@@ -52,7 +52,7 @@ export default function SpeedDial({ items, value, className = "" }: { items: Spe
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           aria-label={current.label}
-          className="relative flex h-14 w-14 items-center justify-center rounded-full bg-[#2E8E82] !text-white shadow-xl transition active:scale-95"
+          className="relative flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#1E3A5F] to-[#2F6AA8] !text-white shadow-xl transition active:scale-95"
         >
           {open ? <X className="h-6 w-6" /> : <current.icon className="h-6 w-6" />}
           {!open && current.count !== undefined && current.count > 0 && (

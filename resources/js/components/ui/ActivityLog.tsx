@@ -147,7 +147,7 @@ export default function ActivityLog({
           </div>
         </div>
         {busy && <LogRowsSkeleton rows={Math.min(3, Math.max(1, list.length))} />}
-        {!busy && list.length === 0 && <p className="rounded-2xl border border-dashed border-white/15 px-4 py-6 text-center text-sm text-white/55">{t("fltNoMatches")}</p>}
+        {!busy && list.length === 0 && <p className="rounded-2xl border border-dashed border-white/15 px-4 py-6 text-center text-sm text-white/55 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:px-0 max-sm:py-0 max-sm:!text-left">{t("fltNoMatches")}</p>}
         <ul className={`space-y-3 ${busy ? "hidden" : ""}`}>
           {list.map((e, i) => (
             <li key={i} className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm">

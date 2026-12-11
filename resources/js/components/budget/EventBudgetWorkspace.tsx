@@ -67,6 +67,10 @@ interface EventBudgetWorkspaceProps {
   onDirtyChange?: (dirty: boolean) => void;
   /** Change this to make the workspace quietly re-read the numbers. */
   reloadToken?: string | number;
+  /** View only: no editing the budget, no adding / editing / deleting expenses. Records and Excel export still work. */
+  readOnly?: boolean;
+  /** The approved budget cannot be changed here (view only), but expenses can still be added. */
+  budgetViewOnly?: boolean;
 }
 
 /**
@@ -76,7 +80,25 @@ interface EventBudgetWorkspaceProps {
  * an event's own Budget tab, so the two can never drift apart and every
  * change made in one shows up in the other.
  */
-export default function EventBudgetWorkspace({ event, onChanged, onSummary, showHeader = true, reloadToken, onDirtyChange }: EventBudgetWorkspaceProps) {
+/** Phones: wraps the add-expense form in a bottom sheet. Elsewhere it renders the form as is. */
+function AddSheet({ on, title, onClose, children }: { on: boolean; title: string; onClose: () => void; children: React.ReactNode }) {
+  if (!on) return <>{children}</>;
+  return (
+    <Portal>
+      <div className="fixed inset-0 z-[80] flex items-end bg-black/60" onClick={onClose}>
+        <div className="max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl bg-[#0B0F14] px-6 pb-8 pt-5" onClick={(e) => e.stopPropagation()}>
+          <div className="mb-4 flex items-center justify-between">
+            <h3 className="text-[16px] font-semibold text-white">{title}</h3>
+            <button type="button" onClick={onClose} aria-label="Close" className="p-1 text-white/70"><X className="h-5 w-5" /></button>
+          </div>
+          {children}
+        </div>
+      </div>
+    </Portal>
+  );
+}
+
+export default function EventBudgetWorkspace({ event, onChanged, onSummary, showHeader = true, reloadToken, onDirtyChange, readOnly = false, budgetViewOnly = false }: EventBudgetWorkspaceProps) {
   const { t, locale, language } = useLanguage();
   const { formatTimeFriendly, parseEventDateTime, getEventStatus, eventStatusLabel, relativeLabel } = makeEventTiming(t);
   const selectedEventId = String(event.id);
@@ -102,7 +124,18 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
   const [form, setForm] = useState({ item: "", amount: "", notes: "" });
   const [error, setError] = useState<string | null>(null);
   // Right panel: the Add Expense form, or the list of recorded expenses.
-  const [expenseTab, setExpenseTab] = useState<"add" | "records">("add");
+  const [expenseTabState, setExpenseTab] = useState<"add" | "records">("add");
+  // Phones: "Budget" / "Records" options + a small floating + that opens the add form as a sheet.
+  const [isPhone, setIsPhone] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches);
+  const [phoneView, setPhoneView] = useState<"budget" | "records">("budget");
+  const [addOpen, setAddOpen] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 639px)");
+    const on = () => setIsPhone(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  const expenseTab = readOnly ? "records" : expenseTabState;
   // Recording an expense that pushes an event over budget is allowed
   // (approved_budget is a soft cap, not a hard wall -- see
   // EventExpenseController::store) but staff should find out right when
@@ -300,6 +333,7 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
 
       const result = await api.post(`/events/${selectedEventId}/expenses`, fd);
       setForm({ item: "", amount: "", notes: "" });
+      setAddOpen(false);
       setReceiptItems([]);
       loadSummary(selectedEventId);
       onChanged?.();
@@ -511,7 +545,7 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
   // Live "budget impact" card shown under the amount field (add + edit).
   const renderImpact = (delta: number) => {
     if (approvedNum === null) {
-      return <p className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-white/50">{t("impactNoBudget")}</p>;
+      return <p className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-white/50 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:px-0 max-sm:py-0">{t("impactNoBudget")}</p>;
     }
     const imp = computeImpact(delta);
     if (!imp) return null;
@@ -578,7 +612,7 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
 
 
   // ---- approved budget editing ----
-  const canEditBudget = selectedEventStatus?.label !== "Past";
+  const canEditBudget = !readOnly && !budgetViewOnly && selectedEventStatus?.label !== "Past";
   const syncedSeconds = lastSynced ? Math.max(0, Math.floor((tick - lastSynced) / 1000)) : 0;
   const syncedLabel =
     syncedSeconds < 5
@@ -631,7 +665,7 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
   // What the event looks like at the budget typed into the dialog.
   const budgetPreview = (() => {
     if (budgetEdit === null || budgetEditInvalid) return null;
-    if (newBudgetValue === null) return <p className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-white/50">{t("budgetWillBeNone")}</p>;
+    if (newBudgetValue === null) return <p className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-white/50 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:px-0 max-sm:py-0">{t("budgetWillBeNone")}</p>;
     const left = roundCents(newBudgetValue - spentNum);
     const over = left < 0;
     const pct = newBudgetValue > 0 ? (spentNum / newBudgetValue) * 100 : spentNum > 0 ? 100 : 0;
@@ -696,9 +730,22 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
               )}
               {/* Two columns on a wide screen (like the resident profile): the budget summary on the left, the work
                   (add an expense / records) on the right. One column on a narrow screen. */}
+              <div className="hidden w-fit items-center gap-1 rounded-full p-1.5 max-sm:mx-auto max-sm:flex dash-card">
+                {(["budget", "records"] as const).map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => setPhoneView(v)}
+                    className={`inline-flex items-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-bold transition ${phoneView === v ? "flat-gray-phone bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white" : "text-white/60"}`}
+                  >
+                    {v === "budget" ? t("budgetTabLabel") : t("recordsTab")}
+                    {v === "records" && <span className={`rounded-full px-2 py-0.5 text-[11px] ${phoneView === v ? "bg-white/20" : "bg-white/10"}`}>{summary.expenses.length}</span>}
+                  </button>
+                ))}
+              </div>
               <div className="grid gap-6 xl:grid-cols-[minmax(320px,380px)_minmax(0,1fr)] xl:items-start">
-              <aside className="space-y-4 xl:sticky xl:top-0">
-              <div className={`rounded-3xl border p-6 !shadow-[0_14px_34px_rgba(15,23,42,0.18)] ${budgetState === "over" ? "border-red-500/40 bg-red-500/[0.05]" : "dash-card"}`}>
+              <aside className={`space-y-4 xl:sticky xl:top-0 ${phoneView === "records" ? "max-sm:hidden" : ""}`}>
+              <div className={`rounded-3xl border p-6 !shadow-[0_14px_34px_rgba(15,23,42,0.18)] ${budgetState === "over" ? "border-red-500/40 bg-red-500/[0.05]" : "dash-card res-filter"}`}>
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs font-bold uppercase tracking-wider text-white/60">{t("budgetSpentLabel")}</p>
                   {budgetState === "over" && (
@@ -733,7 +780,7 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
                     </div>
                     <p className="mt-2 text-right text-sm font-semibold text-white/65">{t("budgetUsedPct").replace("{pct}", String(Math.round(usedPctRaw)))}</p>
 
-                    <dl className="mt-4 divide-y divide-white/10 overflow-hidden rounded-2xl border border-white/10">
+                    <dl className="mt-4 divide-y divide-white/10 overflow-hidden rounded-2xl border border-white/10 max-sm:rounded-none max-sm:border-0">
                       {[
                         { label: t("budgetApprovedLabel"), value: money(approvedNum), cls: "text-white" },
                         { label: t("budgetSpentLabel"), value: money(spentNum), cls: budgetState === "over" ? "text-red-300" : "text-white" },
@@ -741,7 +788,7 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
                           ? { label: t("budgetOverByLabel"), value: money(overByNum), cls: "text-red-300" }
                           : { label: t("budgetRemainingLabel"), value: money(remainingNum ?? 0), cls: budgetState === "near" ? "text-amber-300" : "text-[#7DD8CB]" },
                       ].map((row) => (
-                        <div key={row.label} className="flex items-center justify-between gap-3 px-4 py-3">
+                        <div key={row.label} className="flex items-center justify-between gap-3 px-4 py-3 max-sm:px-0">
                           <dt className="text-sm font-semibold text-white/70">{row.label}</dt>
                           <dd className={`text-lg font-bold [font-variant-numeric:tabular-nums] ${row.cls}`}>{row.value}</dd>
                         </div>
@@ -769,7 +816,7 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
                   <button
                     type="button"
                     onClick={openBudgetEdit}
-                    className="profile-glass-btn mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-bold"
+                    className="profile-glass-btn budget-edit-flat mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-bold"
                   >
                     <Pencil className="h-4 w-4" /> {approvedNum === null ? t("budgetSetLabel") : t("budgetEditLabel")}
                   </button>
@@ -787,15 +834,22 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
 
               </aside>
 
+              {isPhone && !readOnly && !isExpenseLocked && !addOpen && (
+                <Portal>
+                  <button type="button" onClick={() => setAddOpen(true)} aria-label={t("addExpenseTitle")} className="fab-phone btn-live-navy sm:hidden">
+                    <Plus className="h-6 w-6 shrink-0 text-white" /><span className="fab-label">{t("fabAdd")}</span>
+                  </button>
+                </Portal>
+              )}
               <section className="min-w-0 space-y-5">
               {/* Add an expense / the records of what was already spent. The form is the default view. */}
-              <div className="flex flex-wrap items-center justify-between gap-3 max-sm:justify-center">
-                <div className="mx-auto inline-flex max-w-full items-center gap-1 rounded-full sm:mx-0 border border-white/10 bg-white/[0.04] p-1">
+              <div className="flex flex-wrap items-center justify-between gap-3 max-sm:justify-start max-sm:gap-x-4 max-sm:gap-y-3">
+                <div className={`mx-auto inline-flex max-w-full items-center gap-1 rounded-full max-sm:hidden sm:mx-0 border border-white/10 bg-white/[0.04] p-1 max-sm:border-0 max-sm:bg-transparent max-sm:p-0`}>
                   <button
                     type="button"
                     onClick={() => setExpenseTab("add")}
                     className={`inline-flex h-11 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13px] font-semibold transition sm:gap-2 sm:px-5 sm:text-[15px] ${
-                      expenseTab === "add" ? "bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm" : "text-white/75 hover:bg-white/[0.08] hover:text-white"
+                      expenseTab === "add" ? "flat-gray-phone bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm" : "text-white/75 hover:bg-white/[0.08] hover:text-white"
                     }`}
                   >
                     <Plus className="h-4 w-4" /> {t("addExpenseTitle")}
@@ -804,7 +858,7 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
                     type="button"
                     onClick={() => setExpenseTab("records")}
                     className={`inline-flex h-11 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13px] font-semibold transition sm:gap-2 sm:px-5 sm:text-[15px] ${
-                      expenseTab === "records" ? "bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm" : "text-white/75 hover:bg-white/[0.08] hover:text-white"
+                      expenseTab === "records" ? "flat-gray-phone bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm" : "text-white/75 hover:bg-white/[0.08] hover:text-white"
                     }`}
                   >
                     <FileText className="h-4 w-4" /> {t("recordsTab")}
@@ -818,7 +872,7 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
                   onClick={() => { setExportIncludeMessage(true); setConfirmExportCsv(true); }}
                   disabled={summary.expenses.length === 0}
                   title={t("exportCsvLabel")}
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/15 px-5 text-[15px] font-semibold text-white transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
+                  className={`inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/15 px-5 text-[15px] font-semibold text-white transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40 max-sm:h-9 max-sm:border-0 max-sm:px-0 max-sm:text-[13px] max-sm:font-medium${phoneView === "budget" ? " max-sm:hidden" : ""}`}
                 >
                   <FileSpreadsheet className="h-4 w-4" /> {t("exportCsvLabel")}
                 </button>
@@ -829,26 +883,27 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
                   {t("expenseAddLockedHint")}
                 </p>
               )}
-              {expenseTab === "add" && (
+              {(isPhone ? addOpen : expenseTab === "add") && (
+              <AddSheet on={isPhone} title={t("addExpenseTitle")} onClose={() => setAddOpen(false)}>
               <form
                 onSubmit={handleAddExpense}
                 noValidate
-                className={`dash-card rounded-2xl p-5 space-y-4 ${isExpenseLocked ? "opacity-60" : ""}`}
+                className={`dash-card res-filter rounded-2xl p-5 space-y-4 ${isExpenseLocked ? "opacity-60" : ""}`}
               >
                 <fieldset disabled={isExpenseLocked} className="space-y-4 min-w-0">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-base font-semibold text-white mb-1.5">{t("itemExpenseDescPlaceholder")}</label>
+                      <label className="block text-base font-semibold text-white mb-1.5 max-sm:text-[13px] max-sm:font-normal">{t("itemExpenseDescPlaceholder")}</label>
                       <input
                         required
                         value={form.item}
                         onChange={(e) => setForm((p) => ({ ...p, item: e.target.value }))}
                         placeholder={t("itemExpenseDescPlaceholder")}
-                        className="w-full rounded-full border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20 focus:border-[#4FBEB0]/50"
+                        className="w-full rounded-full border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20 focus:border-[#4FBEB0]/50 max-sm:py-3 max-sm:text-[13px]"
                       />
                     </div>
                     <div>
-                      <label className="block text-base font-semibold text-white mb-1.5">{t("amountPlaceholder")}</label>
+                      <label className="block text-base font-semibold text-white mb-1.5 max-sm:text-[13px] max-sm:font-normal">{t("amountPlaceholder")}</label>
                       <NumberStepper
                         required
                         fullWidth
@@ -858,22 +913,22 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
                         value={form.amount}
                         onChange={(v) => setForm((p) => ({ ...p, amount: v }))}
                         placeholder={t("amountPlaceholder")}
-                        className="w-full rounded-full border border-white/10 bg-white/[0.03] pl-4 pr-8 py-2.5 text-sm font-sans text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20 focus:border-[#4FBEB0]/50"
+                        className="w-full rounded-full border border-white/25 bg-white/10 pl-5 pr-8 py-2.5 text-sm font-sans text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20 focus:border-[#4FBEB0]/50 max-sm:py-3 max-sm:text-[13px]"
                       />
                     </div>
                   </div>
                   {addDelta > 0 && renderImpact(addDelta)}
                   <div>
-                    <label className="block text-base font-semibold text-white mb-1.5">{t("notesLabel")}</label>
+                    <label className="block text-base font-semibold text-white mb-1.5 max-sm:text-[13px] max-sm:font-normal">{t("notesLabel")}</label>
                     <textarea
                       value={form.notes}
                       onChange={(e) => setForm((p) => ({ ...p, notes: e.target.value }))}
-                      className="w-full rounded-3xl border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 resize-none focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20 focus:border-[#4FBEB0]/50"
+                      className="w-full rounded-3xl border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 max-sm:text-[13px] resize-none focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20 focus:border-[#4FBEB0]/50"
                       rows={2}
                     />
                   </div>
                   <div>
-                    <label className="block text-base font-semibold text-white mb-1.5">{t("receiptLabel")}</label>
+                    <label className="block text-base font-semibold text-white mb-1.5 max-sm:text-[13px] max-sm:font-normal">{t("receiptLabel")}</label>
                     <ReceiptField
                       items={receiptItems}
                       onChange={setReceiptItems}
@@ -881,8 +936,8 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
                       onError={setError}
                       emptyLabel={t("attachReceiptRequiredLabel")}
                     />
-                    {receiptItems.length === 0 && <p className="mt-1.5 text-[13px] text-[#7DD8CB]">{t("receiptRequiredHint")}</p>}
-                    <p className="mt-1.5 text-[13px] text-white/50">{t("fileHintReceipts")}</p>
+                    {receiptItems.length === 0 && <p className="mt-1.5 text-[13px] text-[#7DD8CB] max-sm:text-[12px] max-sm:text-white/60">{t("receiptRequiredHint")}</p>}
+                    <p className="mt-1.5 text-[13px] text-white/50 max-sm:text-[12px]">{t("fileHintReceipts")}</p>
                   </div>
                   <div className="flex gap-3 pt-1">
                     <SaveButton size="sm" className="flex-1" active={form.item.trim() !== "" || form.amount.trim() !== "" || form.notes.trim() !== "" || receiptItems.length > 0}>{t("addLabel")}</SaveButton>
@@ -897,12 +952,13 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
                   </div>
                 </fieldset>
               </form>
+              </AddSheet>
               )}
 
-              {expenseTab === "records" && (
+              {(isPhone ? phoneView === "records" : expenseTab === "records") && (
               <div className="space-y-4">
                 {summary.expenses.length > 0 && (
-                  <div className="dash-card flex items-center justify-between gap-3 flex-wrap rounded-2xl px-5 py-4 text-base">
+                  <div className="dash-card res-filter flex items-center justify-between gap-3 flex-wrap rounded-2xl px-5 py-4 text-base max-sm:text-[13px]">
                     <span className="text-white/75">{t("ledgerCount").replace("{n}", String(summary.expenses.length))}</span>
                     <span className="text-white/75">
                       {t("ledgerTotalSpent")}:{" "}
@@ -911,15 +967,15 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
                     </span>
                   </div>
                 )}
-                <div className="max-h-[60vh] overflow-y-auto space-y-3 pr-1">
+                <div className="max-h-[60vh] overflow-y-auto space-y-3 pr-1 max-sm:max-h-none max-sm:space-y-0 max-sm:divide-y max-sm:divide-white/10 max-sm:pr-0">
                   {summary.expenses.length === 0 ? (
-                    <div className="py-8 text-center">
+                    <div className="py-8 text-center max-sm:py-4">
                       <p className="text-sm text-white/40 italic">{t("noExpensesRecorded")}</p>
                       {!isExpenseLocked && (
                         <button
                           type="button"
                           onClick={() => setExpenseTab("add")}
-                          className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-sage-700 hover:bg-sage-800 text-white px-5 py-2 text-sm font-bold transition"
+                          className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-sage-700 hover:bg-sage-800 text-white px-5 py-2 text-sm font-bold transition max-sm:hidden"
                         >
                           <Plus className="h-4 w-4" /> {t("ledgerAddFirst")}
                         </button>
@@ -935,7 +991,7 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
                       return (
                         <div
                           key={exp.id}
-                          className={`rounded-2xl border px-5 py-5 ${meta?.over ? "border-red-500/30 bg-red-500/[0.06]" : "dash-card"}`}
+                          className={`rounded-2xl border px-5 py-5 max-sm:!rounded-none max-sm:!border-0 max-sm:!bg-transparent max-sm:!px-0 max-sm:!py-4 max-sm:!shadow-none ${meta?.over ? "border-red-500/30 bg-red-500/[0.06]" : "dash-card"}`}
                         >
                           <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0">
@@ -1030,11 +1086,11 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
         >
           <FormSection title={t("secExpenseDetails")} className="space-y-5">
           <div>
-            <label className="block text-base font-semibold text-white mb-1.5">{t("itemExpenseDescPlaceholder")}</label>
+            <label className="block text-base font-semibold text-white mb-1.5 max-sm:text-[13px] max-sm:font-normal">{t("itemExpenseDescPlaceholder")}</label>
             <input required value={editForm.item} onChange={(e) => setEditForm((p) => ({ ...p, item: e.target.value }))} className="w-full rounded-full border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20 focus:border-[#4FBEB0]/50" />
           </div>
           <div>
-            <label className="block text-base font-semibold text-white mb-1.5">{t("amountPlaceholder")}</label>
+            <label className="block text-base font-semibold text-white mb-1.5 max-sm:text-[13px] max-sm:font-normal">{t("amountPlaceholder")}</label>
             {/* Our own up/down buttons instead of the browser's native
                 spinner -- see NumberStepper.tsx for why. */}
             <NumberStepper
@@ -1050,13 +1106,13 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
           </div>
           {Math.abs(editDelta) > 0.004 && renderImpact(editDelta)}
           <div>
-            <label className="block text-base font-semibold text-white mb-1.5">{t("notesLabel")}</label>
+            <label className="block text-base font-semibold text-white mb-1.5 max-sm:text-[13px] max-sm:font-normal">{t("notesLabel")}</label>
             <textarea value={editForm.notes} onChange={(e) => setEditForm((p) => ({ ...p, notes: e.target.value }))} className="w-full rounded-3xl border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20 focus:border-[#4FBEB0]/50" rows={3} />
           </div>
           </FormSection>
           <FormSection title={t("receiptLabel")} className="space-y-5">
           <div>
-            <label className="block text-base font-semibold text-white mb-1.5">{t("receiptLabel")}</label>
+            <label className="block text-base font-semibold text-white mb-1.5 max-sm:text-[13px] max-sm:font-normal">{t("receiptLabel")}</label>
             <ReceiptField
               items={editReceiptItems}
               onChange={setEditReceiptItems}
@@ -1080,7 +1136,7 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
           footer={<button type="button" onClick={() => setHistoryExpense(null)} className="w-full rounded-full border border-white/15 bg-white/[0.06] px-6 py-3 text-[15px] font-semibold text-white transition hover:bg-white/10">{t("closeLabel")}</button>}
         >
           <FormSection title={t("secExpenseDetails")} className="space-y-3">
-            <p className="flex items-start gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-white/60">
+            <p className="flex items-start gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-white/60 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:px-0 max-sm:py-0">
               <Lock className="mt-0.5 h-4 w-4 shrink-0 text-white/45" />
               {isExpenseLocked
                 ? t("expenseHistoryLocked")
@@ -1254,7 +1310,7 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
         >
           <FormSection title={t("secBudgetDetails")} className="space-y-5">
           <div>
-            <label className="block text-base font-semibold text-white mb-1.5">{t("budgetEditFieldLabel")}</label>
+            <label className="block text-base font-semibold text-white mb-1.5 max-sm:text-[13px] max-sm:font-normal">{t("budgetEditFieldLabel")}</label>
             <NumberStepper
               fullWidth
               min={0}

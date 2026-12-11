@@ -108,20 +108,20 @@ export default function ChangePasswordForm({
   const fieldsBlock = (
     <div className="space-y-5">
       <div>
-        <label className="mb-1.5 block text-base font-semibold text-white">{currentLabel ?? t("secCurrentPassword")}</label>
+        <label className="mb-1.5 block text-base font-semibold text-white max-sm:sr-only">{currentLabel ?? t("secCurrentPassword")}</label>
         <PasswordField value={current} onChange={setCurrent} placeholder={currentLabel ?? t("secCurrentPassword")} autoComplete="current-password" disabled={busy} invalid={!!errors.current} />
         {errors.current && <p className="mt-1.5 px-2 text-sm text-red-400">{errors.current}</p>}
       </div>
 
       <div>
-        <label className="mb-1.5 block text-base font-semibold text-white">{t("secNewPassword")}</label>
+        <label className="mb-1.5 block text-base font-semibold text-white max-sm:sr-only">{t("secNewPassword")}</label>
         <PasswordField value={next} onChange={setNext} placeholder={t("secNewPassword")} disabled={busy} invalid={!!errors.next} />
         {errors.next && <p className="mt-1.5 px-2 text-sm text-red-400">{errors.next}</p>}
         {!split && ruleList}
       </div>
 
       <div>
-        <label className="mb-1.5 block text-base font-semibold text-white">{t("secConfirmNewPassword")}</label>
+        <label className="mb-1.5 block text-base font-semibold text-white max-sm:sr-only">{t("secConfirmNewPassword")}</label>
         <PasswordField value={confirm} onChange={setConfirm} placeholder={t("secConfirmNewPassword")} disabled={busy} invalid={confirm.length > 0 && !matches} />
         {confirm.length > 0 && !matches && <p className="mt-1.5 px-2 text-sm text-red-400">{t("passwordsDoNotMatch")}</p>}
       </div>

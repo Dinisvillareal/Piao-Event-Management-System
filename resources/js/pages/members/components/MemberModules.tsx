@@ -253,6 +253,8 @@ export default function MemberModules({
             border: 1px solid rgba(255, 255, 255, 0.08) !important;
             box-shadow: none !important;
           }
+          /* The staff top bar already has the menu and the page title; hide the member portal's own phone header. */
+          .embedded-member-area .phone-overview-header { display: none !important; }
           .embedded-member-area .dash-tile {
             background-color: rgba(255, 255, 255, 0.05) !important;
             border-color: rgba(255, 255, 255, 0.1) !important;

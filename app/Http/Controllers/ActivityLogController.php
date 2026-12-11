@@ -49,7 +49,7 @@ class ActivityLogController extends Controller
                 ->filtered($this->filters($request))
                 ->orderBy('created_at', $this->direction($request))
                 ->orderBy('id', $this->direction($request))
-                ->paginate(20)
+                ->paginate(max(1, min(100, (int) $request->query('per_page', 20))))
                 ->through(fn ($log) => $this->localized($log))
         );
     }

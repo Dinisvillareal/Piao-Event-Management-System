@@ -9,8 +9,9 @@ import { AlertTriangle, Undo2, CheckCircle2, PackageX, X, RotateCcw, Pencil, Sea
 import { createPortal } from "react-dom";
 import api, { apiErrorMessage } from "../../../lib/api";
 import DatePicker from "../../../components/ui/DatePicker";
+import PhonePageSearch from "../../../components/ui/PhonePageSearch";
 import FilterBar from "../../../components/ui/FilterBar";
-import SpeedDial from "../../../components/ui/SpeedDial";
+import { MailBottomNav } from "../../../components/ui/MailUI";
 import NumberStepper from "../../../components/ui/NumberStepper";
 import FormSelect from "../../../components/ui/FormSelect";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog";
@@ -100,6 +101,7 @@ interface RecentRelease {
   activity?: ActivityEntry[];
 }
 
+const IS_PHONE = () => typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches;
 const ITEMS_PER_PAGE = 6;
 const RELEASES_PER_PAGE = 5;
 
@@ -278,7 +280,7 @@ export default function ReturnsView() {
           search: q.search.trim() || undefined,
           ended_date: q.endedDate || undefined,
           page: q.page,
-          per_page: ITEMS_PER_PAGE,
+          per_page: IS_PHONE() ? 100 : ITEMS_PER_PAGE,
           focus: focusEventId,
         },
       });
@@ -310,6 +312,7 @@ export default function ReturnsView() {
     if (!background) setRecentReleasesLoading(true);
     try {
       const params = new URLSearchParams({ page: String(page) });
+      if (IS_PHONE()) params.set("per_page", "100");
       if (searchTerm.trim()) params.set("search", searchTerm.trim());
       const response = await api.get(`/events/borrowed-items/releases/recent?${params.toString()}`);
       const payload = response.data;
@@ -970,8 +973,17 @@ export default function ReturnsView() {
         modals further below stay on their original light theme, same
         scoping used everywhere else. */}
     <div className="-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas p-4 sm:p-8">
+    {/* Phones: Pending / Released as a tab row at the top (like Events and Reports). */}
+    <MailBottomNav
+      ariaLabel="Returns"
+      value={activeTab}
+      items={[
+        { key: "pending", label: t("pendingReturnsTitle"), icon: PackageX, count: filteredEvents.length, tone: "quiet" as const, onSelect: () => switchTab("pending") },
+        { key: "released", label: t("recentlyReleasedTitle"), icon: History, count: recentReleasesTotal, tone: "quiet" as const, onSelect: () => switchTab("released") },
+      ]}
+    />
     <div className="space-y-6">
-      <div className="dash-card flex flex-wrap items-center justify-between gap-3 rounded-[32px] p-5 sm:p-6">
+      <div className="dash-card flex flex-wrap items-center justify-between gap-3 rounded-[32px] p-5 sm:p-6 max-sm:hidden">
         <div>
           <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl page-title-gradient page-title-fit">{t("returnsTitle")}</h1>
           <p className="mt-1.5 text-sm text-white/50 max-w-xl">{t("returnsSubtitle")}</p>
@@ -996,16 +1008,42 @@ export default function ReturnsView() {
         )}
       </div>
 
-      <div className="dash-card rounded-[32px] p-4 sm:p-5">
+      <div className="kpi-strip grid grid-cols-2 gap-3 sm:hidden">
+        {statCards.map((card) => (
+          <div key={card.key} className="dash-card min-w-0 rounded-[22px] p-4 text-white">
+            <card.icon className="h-5 w-5 text-white" />
+            {statsLoading ? <Skeleton className="mt-2 h-6 w-16" /> : (
+              <h2 className="mt-2 whitespace-nowrap text-xl font-black tabular-nums text-white">{card.value}</h2>
+            )}
+            <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-white/70">{card.label}</p>
+          </div>
+        ))}
+      </div>
+
+      <PhonePageSearch
+        value={search}
+        onChange={setSearch}
+        placeholder={t("searchReturnsPlaceholder")}
+        recentKey="staff-returns"
+        extra={(
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-[14px] font-semibold text-white/70">{t("filterEndedDateLabel").replace(/:\s*$/, "")}</span>
+            <div className="h-11">
+              <DatePicker value={endedDate} onChange={(v: string) => { setEndedDate(v); goToPage(1); }} className="h-11 px-4" dark />
+            </div>
+          </div>
+        )}
+      />
+      <div className="dash-card rounded-[32px] p-4 sm:p-5 max-sm:hidden">
         <FilterBar
           search={{ value: search, onChange: setSearch, placeholder: t("searchReturnsPlaceholder") }}
           extraChips={endedDate ? [{ key: "ended", label: `${t("filterEndedDateLabel").replace(/:\s*$/, "")}: ${new Date(endedDate).toLocaleDateString(locale, { year: "numeric", month: "short", day: "numeric" })}`, onRemove: () => { setEndedDate(""); goToPage(1); } }] : []}
           onClearExtras={() => { setEndedDate(""); goToPage(1); }}
           childrenLabel={t("filterEndedDateLabel").replace(/:\s*$/, "")}
           panelExtra={
-            <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+            <div className="grid grid-cols-2 gap-3">
               {statCards.map((card, i) => (
-                <div key={card.key} className={`min-w-0 ${i % 2 === 1 ? "border-l border-white/10 pl-4" : ""} ${i > 1 ? "border-t border-white/10 pt-4" : ""}`}>
+                <div key={card.key} className="dash-tile min-w-0 rounded-[18px] p-3">
                   <div className="flex items-center gap-1.5 text-white/50">
                     <card.icon className="h-3.5 w-3.5 shrink-0 text-[#2E8E82]" />
                     <span className="truncate text-[11px] font-bold uppercase tracking-wide">{card.label}</span>
@@ -1035,13 +1073,6 @@ export default function ReturnsView() {
           stages of one return process (Pending -> Release -> Released ->
           Undo -> back to Pending), so both pills always show a live count
           and an arrow between them makes the direction of travel obvious. */}
-      <SpeedDial
-        value={activeTab}
-        items={[
-          { key: "pending", label: t("pendingReturnsTitle"), icon: PackageX, count: filteredEvents.length, onSelect: () => switchTab("pending") },
-          { key: "released", label: t("recentlyReleasedTitle"), icon: History, count: recentReleasesTotal, onSelect: () => switchTab("released") },
-        ]}
-      />
       <div className="flex flex-wrap items-center gap-2.5 max-sm:hidden">
         <button
           type="button"
@@ -1088,8 +1119,8 @@ export default function ReturnsView() {
           (icon + title + hint), only rendered while its pill button above
           is the active one. */}
       {activeTab === "pending" && (
-      <div className="dash-card overflow-hidden rounded-[32px]">
-        <div className="px-4 sm:px-6 py-4 border-b border-white/10 flex items-center gap-3">
+      <div className="dash-card phone-flat overflow-hidden rounded-[32px]">
+        <div className="px-4 sm:px-6 py-4 border-b border-white/10 flex items-center gap-3 max-sm:hidden">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#2E8E82]"><PackageX className="h-5 w-5 text-white" /></span>
           <div>
             <p className="font-display text-lg font-extrabold text-white">{t("pendingReturnsTitle")}</p>
@@ -1190,7 +1221,7 @@ export default function ReturnsView() {
                         <td className="py-4 px-5 text-right">
                           <button
                             onClick={() => setSelectedEventId(ev.id)}
-                            className="btn-live-navy inline-flex items-center gap-1.5 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#274A77] transition-colors"
+                            className="btn-live-navy edit-flat-phone inline-flex items-center gap-1.5 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#274A77] transition-colors"
                           >
                             <Undo2 className="h-4 w-4" />
                             {t("reviewLabel")}
@@ -1203,8 +1234,8 @@ export default function ReturnsView() {
               </table>
             </div>
 
-            {totalPages > 1 && ((pageSwitching || loading) ? <PagerSkeleton withLabel className="px-4 sm:px-5 py-3.5 border-t border-white/10" /> : (
-              <div className="flex flex-col sm:flex-row gap-3 justify-between items-center px-4 sm:px-5 py-3.5 border-t border-white/10">
+            {totalPages > 1 && ((pageSwitching || loading) ? <PagerSkeleton withLabel className="px-4 sm:px-5 py-3.5 border-t border-white/10 max-sm:hidden" /> : (
+              <div className="flex flex-col sm:flex-row gap-3 justify-between items-center px-4 sm:px-5 py-3.5 border-t border-white/10 max-sm:hidden">
                 <p className="text-sm text-white/45 text-center sm:text-left">
                   {t("pageOfLabel")} {safePage} {t("ofPagesLabel")} {totalPages} &bull; {loading || pageSwitching ? 0 : filteredEvents.length} {t("recordsShownLabel")}
                 </p>
@@ -1243,8 +1274,8 @@ export default function ReturnsView() {
           while its pill button above is the active one, same as Pending
           Returns, so the two never appear stacked together. */}
       {activeTab === "released" && (
-      <div className="dash-card overflow-hidden rounded-[32px]">
-        <div className="px-4 sm:px-6 py-4 border-b border-white/10 flex items-center gap-3">
+      <div className="dash-card phone-flat overflow-hidden rounded-[32px]">
+        <div className="px-4 sm:px-6 py-4 border-b border-white/10 flex items-center gap-3 max-sm:hidden">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#2E8E82]"><History className="h-5 w-5 text-white" /></span>
           <div>
             <p className="font-display text-lg font-extrabold text-white">{t("recentlyReleasedTitle")}</p>
@@ -1269,11 +1300,11 @@ export default function ReturnsView() {
           </p>
         ) : (
           <>
-            <ul className="divide-y divide-white/[0.06]">
+            <ul className="divide-y divide-white/[0.06] max-sm:divide-y-0 max-sm:space-y-3">
               {recentReleases.map((r) => (
                 <li
                   key={r.id}
-                  className={`flex items-center justify-between gap-3 px-4 sm:px-6 py-4 flex-wrap transition-colors duration-700 ${
+                  className={`flex items-center justify-between gap-3 px-4 sm:px-6 py-4 flex-wrap transition-colors duration-700 max-sm:dash-card max-sm:rounded-[22px] ${
                     flashReleaseIds.includes(r.id) ? "bg-[#4FBEB0]/15 shadow-[inset_3px_0_0_#4FBEB0]" : ""
                   }`}
                 >
@@ -1344,7 +1375,7 @@ export default function ReturnsView() {
                   </div>
                   <button
                     onClick={() => openEdit(r)}
-                    className="btn-live-navy ml-auto shrink-0 inline-flex items-center gap-1.5 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] hover:bg-[#274A77] text-white text-sm font-semibold px-5 py-2 shadow-sm transition"
+                    className="btn-live-navy edit-flat-phone ml-auto shrink-0 inline-flex items-center gap-1.5 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] hover:bg-[#274A77] text-white text-sm font-semibold px-5 py-2 shadow-sm transition"
                   >
                     <Pencil className="h-4 w-4" />
                     {t("editLabel")}
@@ -1352,8 +1383,8 @@ export default function ReturnsView() {
                 </li>
               ))}
             </ul>
-            {recentReleasesTotalPages > 1 && ((recentReleasesLoading || pageSwitching) ? <PagerSkeleton withLabel className="px-4 sm:px-5 py-3.5 border-t border-white/10" /> : (
-              <div className="flex flex-col sm:flex-row gap-3 justify-between items-center px-4 sm:px-5 py-3.5 border-t border-white/10">
+            {recentReleasesTotalPages > 1 && ((recentReleasesLoading || pageSwitching) ? <PagerSkeleton withLabel className="px-4 sm:px-5 py-3.5 border-t border-white/10 max-sm:hidden" /> : (
+              <div className="flex flex-col sm:flex-row gap-3 justify-between items-center px-4 sm:px-5 py-3.5 border-t border-white/10 max-sm:hidden">
                 <p className="text-sm text-white/45 text-center sm:text-left">
                   {t("pageOfLabel")} {recentReleasesPage} {t("ofPagesLabel")} {recentReleasesTotalPages} &bull; {recentReleasesLoading || pageSwitching ? 0 : recentReleasesTotal} {t("recordsShownLabel")}
                 </p>
@@ -1393,6 +1424,7 @@ export default function ReturnsView() {
       {modalEvent && createPortal(
         <FormDrawer
           wide
+          smallTitleOnPhone
           z="z-[9999]"
           title={tc(modalEvent.name, language as any)}
           subtitle={modalEvent.ongoing
@@ -1426,52 +1458,52 @@ export default function ReturnsView() {
             const C = 2 * Math.PI * R;
             const pickedPct = totalItems ? Math.round((selectedCount / totalItems) * 100) : 0;
             return (
-          <div className="grid items-start gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
+          <div className="rel-flat grid items-start gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
             {/* Left: a calm summary that follows you while you work through the items. */}
             <aside className="space-y-4 xl:sticky xl:top-0">
-              <div className="dash-card rounded-[32px] p-6 text-center !shadow-[0_14px_34px_rgba(15,23,42,0.18)]">
-                <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#2E8E82]">{t("secItemsToRelease")}</p>
-                <div className="relative mx-auto mt-4 flex h-36 w-36 items-center justify-center">
+              <div className="dash-card rounded-[32px] p-6 text-center !shadow-[0_14px_34px_rgba(15,23,42,0.18)] max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-4 max-sm:gap-y-3 max-sm:rounded-[22px] max-sm:p-4 max-sm:text-left max-sm:!shadow-none">
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#2E8E82] max-sm:w-full max-sm:text-white/70">{t("secItemsToRelease")}</p>
+                <div className="relative mx-auto mt-4 flex h-36 w-36 items-center justify-center max-sm:mx-0 max-sm:mt-0 max-sm:h-24 max-sm:w-24 max-sm:shrink-0">
                   <svg viewBox="0 0 128 128" className="absolute inset-0 -rotate-90">
                     <circle cx="64" cy="64" r={R} fill="none" stroke="rgba(46,142,130,0.18)" strokeWidth="11" />
                     <circle cx="64" cy="64" r={R} fill="none" stroke="#2E8E82" strokeWidth="11" strokeLinecap="round" strokeDasharray={`${C * pickedPct / 100} ${C}`} />
                   </svg>
                   <div>
-                    <p className="font-display text-4xl font-extrabold leading-none text-white">{selectedCount}<span className="text-xl text-white/50">/{totalItems}</span></p>
-                    <p className="mt-1 text-[11px] font-bold uppercase tracking-wide text-white/55">{t("selectAllLabel")}</p>
+                    <p className="font-display text-4xl font-extrabold leading-none text-white max-sm:text-3xl">{selectedCount}<span className="text-xl text-white/50">/{totalItems}</span></p>
+                    <p className="mt-1 text-[11px] font-bold uppercase tracking-wide text-white/55 max-sm:hidden">{t("selectAllLabel")}</p>
                   </div>
                 </div>
-                <div className="mt-5 grid grid-cols-2 gap-3 text-left">
-                  <div className="dash-card !shadow-none rounded-2xl p-3">
-                    <p className="font-display text-2xl font-extrabold text-white tabular-nums">{pickedUnits}</p>
+                <div className="mt-5 grid grid-cols-2 gap-3 text-left max-sm:mt-0 max-sm:min-w-0 max-sm:flex-1 max-sm:grid-cols-1 max-sm:gap-2">
+                  <div className="rel-stat dash-card !shadow-none rounded-2xl p-3 max-sm:flex max-sm:flex-row-reverse max-sm:items-center max-sm:justify-between max-sm:px-3.5 max-sm:py-2.5">
+                    <p className="font-display text-2xl font-extrabold text-white tabular-nums max-sm:text-xl">{pickedUnits}</p>
                     <p className="text-[11px] font-bold uppercase tracking-wide text-white/55">{t("borrowTotalLabel")}</p>
                   </div>
-                  <div className="dash-card !shadow-none rounded-2xl p-3">
-                    <p className="font-display text-2xl font-extrabold text-white tabular-nums">{totalUnits}</p>
+                  <div className="rel-stat dash-card !shadow-none rounded-2xl p-3 max-sm:flex max-sm:flex-row-reverse max-sm:items-center max-sm:justify-between max-sm:px-3.5 max-sm:py-2.5">
+                    <p className="font-display text-2xl font-extrabold text-white tabular-nums max-sm:text-xl">{totalUnits}</p>
                     <p className="text-[11px] font-bold uppercase tracking-wide text-white/55">{t("itemsColumnLabel")}</p>
                   </div>
                 </div>
                 {modalEvent.items.length > 1 && (
-                  <label className="dash-card !shadow-none mt-4 flex cursor-pointer select-none items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold text-white">
+                  <label className="dash-card !shadow-none mt-4 flex cursor-pointer select-none items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold text-white max-sm:mt-0 max-sm:w-full">
                     <input type="checkbox" checked={allItemsSelected} onChange={toggleSelectAll} className="h-4 w-4 accent-[#2E8E82]" />
                     {t("selectAllLabel")}
                   </label>
                 )}
               </div>
-              <div className="dash-card !shadow-none rounded-[24px] p-4">
-                <p className="text-sm font-semibold text-white">{t("releaseEachItemHint")}</p>
-                <p className="mt-2 text-sm font-medium text-[#B7841A]">{t("releaseEvidenceHint")}</p>
+              <div className="dash-card !shadow-none rounded-[24px] p-4 max-sm:!border-0 max-sm:!bg-transparent max-sm:!p-0 max-sm:px-1">
+                <p className="text-sm font-semibold text-white max-sm:text-[13px] max-sm:font-medium max-sm:text-white/80">{t("releaseEachItemHint")}</p>
+                <p className="mt-2 text-sm font-medium text-[#B7841A] max-sm:mt-1 max-sm:text-[13px] max-sm:!text-white/55">{t("releaseEvidenceHint")}</p>
               </div>
             </aside>
 
             {/* Right: one compact card per item -- condition on the left, photo on the right. */}
-            <div className="min-w-0 space-y-5">
+            <div className="min-w-0 space-y-5 max-sm:space-y-3">
               {modalEvent.items.map((it) => {
                 const photoCount = (releasePhotos[it.id] ?? []).length;
                 const ready = photoCount > 0;
                 return (
-                <div key={it.id} className={`dash-card rounded-[32px] p-5 sm:p-6 ${isItemSelected(it) ? "" : "opacity-75"}`}>
-                  <div className="flex flex-wrap items-center gap-3 border-b border-white/10 pb-4">
+                <div key={it.id} className={`rel-item dash-card rounded-[32px] p-5 sm:p-6 max-sm:rounded-[22px] max-sm:p-4 max-sm:!shadow-none ${isItemSelected(it) ? "" : "opacity-75"}`}>
+                  <div className="flex flex-wrap items-center gap-3 border-b border-white/10 pb-4 max-sm:pb-3">
                     <input
                       type="checkbox"
                       checked={isItemSelected(it)}
@@ -1479,9 +1511,9 @@ export default function ReturnsView() {
                       className="h-5 w-5 shrink-0 rounded accent-[#2E8E82]"
                       aria-label={tc(it.name, language as any)}
                     />
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#2E8E82]"><Package className="h-5 w-5 text-white" /></span>
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#2E8E82] max-sm:bg-white/10"><Package className="h-5 w-5 text-white" /></span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-display text-lg font-extrabold text-white">{tc(it.name, language as any)}</p>
+                      <p className="font-display text-lg font-extrabold text-white sm:truncate max-sm:text-base max-sm:leading-snug">{tc(it.name, language as any)}</p>
                       <p className="text-sm text-white/60">
                         {t("borrowTotalLabel")}: <span className="font-bold text-white [font-variant-numeric:tabular-nums]">{qtyFor(it)}</span> / {it.quantity}
                         {(it.lost_quantity ?? 0) > 0 && <span className="ml-2 rounded-full bg-red-500/15 px-2 py-0.5 text-[11px] font-semibold text-red-500">{t("lostSoFarChip").replace("{n}", String(it.lost_quantity))}</span>}
@@ -1505,18 +1537,18 @@ export default function ReturnsView() {
                         </div>
                       )}
                     </div>
-                    <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${ready ? "bg-[#4FBEB0]/20 text-[#2E8E82]" : "bg-[#F5C451]/25 text-[#9A6B00]"}`}>
+                    <span className={`rel-plain inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold max-sm:hidden max-sm:w-full max-sm:justify-center max-sm:py-2 max-sm:text-[13px] ${ready ? "bg-[#4FBEB0]/20 text-[#2E8E82]" : "bg-[#F5C451]/25 text-[#9A6B00] max-sm:!bg-white/10 max-sm:!text-white/70"}`}>
                       {ready ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Camera className="h-3.5 w-3.5" />}
                       {ready ? `${photoCount} · ${t("evidencePhotoLabel")}` : t("evidencePhotoLabel")}
                     </span>
                   </div>
 
-                  <div className="mt-5 space-y-6">
+                  <div className={`mt-5 space-y-6 max-sm:mt-4 max-sm:space-y-5 ${isItemSelected(it) ? "" : "max-sm:hidden"}`}>
                     <div>
-                      <p className="mb-3 text-[15px] font-bold text-white">{t("returnConditionLabel")}</p>
+                      <p className="mb-3 text-[15px] font-bold text-white max-sm:mb-2 max-sm:text-[14px]"><span className="mr-2 text-white/40 sm:hidden">1.</span>{t("returnConditionLabel")}</p>
                       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                         {RETURN_CONDITIONS.map((c) => (
-                          <div key={c.label} className="dash-card !shadow-none min-w-0 rounded-2xl p-3">
+                          <div key={c.label} className="dash-card !shadow-none min-w-0 rounded-2xl p-3 max-sm:!border-0 max-sm:!bg-transparent max-sm:!p-0">
                             <span className={`mb-2 inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${c.chip}`}>{t(c.key)}</span>
                             <NumberStepper
                               min={0}
@@ -1524,14 +1556,14 @@ export default function ReturnsView() {
                               fullWidth
                               value={String(unitsFor(it)[c.label] ?? 0)}
                               onChange={(v) => setUnitFor(it, c.label, Number(v))}
-                              className="dash-card !shadow-[0_8px_20px_rgba(15,23,42,0.16)] w-full rounded-full pl-4 pr-7 py-2.5 text-base font-sans text-white [font-variant-numeric:tabular-nums] focus:border-[#4FBEB0]/60 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20"
+                              className="dash-card !shadow-[0_8px_20px_rgba(15,23,42,0.16)] max-sm:!shadow-none w-full rounded-full pl-4 pr-7 py-2.5 text-base font-sans text-white [font-variant-numeric:tabular-nums] focus:border-[#4FBEB0]/60 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20"
                             />
                           </div>
                         ))}
                       </div>
                     </div>
                     <div>
-                      <p className="mb-3 text-[15px] font-bold text-white">{t("evidencePhotoLabel")} <span className="text-red-500">*</span></p>
+                      <p className="mb-3 text-[15px] font-bold text-white max-sm:mb-2 max-sm:text-[14px]"><span className="mr-2 text-white/40 sm:hidden">2.</span>{t("evidencePhotoLabel")} <span className="text-red-500">*</span>{ready && <span className="ml-2 text-xs font-semibold text-[#4FBEB0] sm:hidden">&bull; {photoCount} {t("evidencePhotoLabel")}</span>}</p>
                       <PhotoGallery
                         compact
                         items={releasePhotos[it.id] ?? []}
@@ -1540,10 +1572,11 @@ export default function ReturnsView() {
                         onError={setError}
                         emptyLabel={t("attachEvidenceLabel")}
                       />
+                      <p className="mt-2 text-[12px] leading-snug text-white/45 sm:hidden">{t("fileHintPhotos")}</p>
                     </div>
                   </div>
 
-<div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03]">
+<div className={`rel-plain mt-5 rounded-2xl border border-white/10 bg-white/[0.03] ${isItemSelected(it) ? "" : "max-sm:hidden"}`}>
                     {(() => {
                       const dTotal = damagedTotalFor(it);
                       const lTotal = lostTotalFor(it);
@@ -1555,7 +1588,7 @@ export default function ReturnsView() {
                       return (
                         <>
                           <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                            <p className="text-sm font-bold text-white">{t("reportProblemTitle")}</p>
+                            <p className="text-sm font-bold text-white max-sm:text-[14px]"><span className="mr-2 text-white/40 sm:hidden">3.</span>{t("reportProblemTitle")}</p>
                             <div role="tablist" aria-label={t("reportProblemTitle")} className="grid grid-cols-2 gap-2 sm:w-[26rem]">
                               {tabs.map((tab) => (
                                 <button
@@ -1698,7 +1731,7 @@ export default function ReturnsView() {
                 </div>
                 );
               })}
-              <p className="text-sm text-white/55">{t("evidencePhotoLabel")}: {t("fileHintPhotos")}</p>
+              <p className="text-sm text-white/55 max-sm:hidden">{t("evidencePhotoLabel")}: {t("fileHintPhotos")}</p>
             </div>
           </div>
             );
@@ -1874,7 +1907,7 @@ export default function ReturnsView() {
                             fullWidth
                             value={String(editUnits[c.label] ?? 0)}
                             onChange={(v) => setEditUnit(editTarget, c.label, Number(v))}
-                            className="dash-card !shadow-[0_8px_20px_rgba(15,23,42,0.16)] w-full rounded-full pl-4 pr-7 py-2.5 text-base text-white [font-variant-numeric:tabular-nums] focus:border-[#4FBEB0]/60 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20"
+                            className="dash-card !shadow-[0_8px_20px_rgba(15,23,42,0.16)] max-sm:!shadow-none w-full rounded-full pl-4 pr-7 py-2.5 text-base text-white [font-variant-numeric:tabular-nums] focus:border-[#4FBEB0]/60 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20"
                           />
                         </div>
                       );

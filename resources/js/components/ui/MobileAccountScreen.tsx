@@ -1,8 +1,10 @@
 import { useEffect, type ComponentType, type ReactNode } from "react";
-import { Settings, X } from "lucide-react";
+import { Check, Languages, Moon, Settings, Sun, X } from "lucide-react";
 import Portal from "./Portal";
 import UserAvatar from "./UserAvatar";
 import { useLanguage } from "../../i18n/LanguageContext";
+import { LANGUAGES } from "../../i18n/translations";
+import { useTheme } from "../../lib/theme";
 
 export interface AccountItem {
   key: string;
@@ -22,8 +24,10 @@ export interface AccountItem {
  * then one rounded card per action) instead of a small pop-up menu. Tablet and desktop keep the dropdown.
  */
 export default function MobileAccountScreen({
-  open, onClose, photo, name, subtitle, onManage, manageBadge = 0, items,
+  open, onClose, photo, name, subtitle, onManage, manageBadge = 0, items, userId,
 }: {
+  /** Used to save the chosen language to the account. */
+  userId?: string | number;
   open: boolean;
   onClose: () => void;
   photo?: string | null;
@@ -34,7 +38,9 @@ export default function MobileAccountScreen({
   manageBadge?: number;
   items: AccountItem[];
 }) {
-  const { t } = useLanguage();
+  const { t, language, setLanguage } = useLanguage();
+  const { theme, toggle } = useTheme();
+  const toLight = theme === "dark";
 
   useEffect(() => {
     if (!open) return;
@@ -76,6 +82,39 @@ export default function MobileAccountScreen({
             <span>{t("secManageAccount")}</span>
             {manageBadge > 0 && <span className="rounded-full bg-red-500 px-2 py-0.5 text-[11px] font-bold !text-white">{manageBadge > 99 ? "99+" : manageBadge}</span>}
           </button>
+        </div>
+
+        {/* Theme and language, moved here from the top bar on phones. */}
+        <button
+          type="button"
+          onClick={toggle}
+          className="dash-tile mail-surface mt-2 flex h-16 w-full items-center gap-4 rounded-[32px] !border-0 px-6 text-left text-base font-medium text-white active:brightness-95"
+        >
+          {toLight ? <Sun className="h-6 w-6 shrink-0 text-white/70" /> : <Moon className="h-6 w-6 shrink-0 text-white/70" />}
+          <span className="min-w-0 flex-1 truncate">{toLight ? t("switchToLightMode") : t("switchToDarkMode")}</span>
+        </button>
+
+        <div className="dash-tile mail-surface mt-2 rounded-[32px] !border-0 px-3 py-3" role="listbox" aria-label={t("interfaceLanguage")}>
+          <p className="flex items-center gap-3 px-3 pb-1 pt-2 text-sm font-medium text-white/60">
+            <Languages className="h-5 w-5 shrink-0" />
+            {t("interfaceLanguage")}
+          </p>
+          {LANGUAGES.map((l) => {
+            const selected = l.code === language;
+            return (
+              <button
+                key={l.code}
+                type="button"
+                role="option"
+                aria-selected={selected}
+                onClick={() => setLanguage(l.code, { userId })}
+                className={`flex h-12 w-full items-center justify-between rounded-full px-4 text-left text-base ${selected ? "bg-[#4FBEB0]/15 font-semibold" : "font-medium"} text-white active:brightness-95`}
+              >
+                <span>{l.label}</span>
+                {selected && <Check className="h-5 w-5 text-[#4FBEB0]" />}
+              </button>
+            );
+          })}
         </div>
 
         {items.map((it) => (

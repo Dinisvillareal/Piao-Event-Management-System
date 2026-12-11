@@ -118,7 +118,7 @@ export default function ActivationSlipModal({ slip, onClose, forStaff = false }:
   const frameRef = useRef<HTMLIFrameElement | null>(null);
   const [printed, setPrinted] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
+  const [done] = useState(false);
 
   const fmt = (d: Date, withTime: boolean) => {
     try {
@@ -184,7 +184,7 @@ export default function ActivationSlipModal({ slip, onClose, forStaff = false }:
     if (printed) {
       logOutcome(slip.user_code, "confirmed");
       cleanup();
-      setDone(true);
+      onClose();
       return;
     }
     logOutcome(slip.user_code, "discarded");
@@ -194,7 +194,7 @@ export default function ActivationSlipModal({ slip, onClose, forStaff = false }:
 
   return (
     <Portal>
-      <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/80 px-3 backdrop-blur-sm sm:px-4">
+      <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/80 px-8 backdrop-blur-sm sm:px-4">
         {done ? (
           <div role="dialog" aria-modal="true" className="w-full max-w-md rounded-[24px] border border-white/10 bg-[#0A0E1A] p-7 text-center shadow-2xl sm:rounded-[30px]">
             <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#4FBEB0]/15 text-[#7DD8CB]">
@@ -214,7 +214,7 @@ export default function ActivationSlipModal({ slip, onClose, forStaff = false }:
             </button>
           </div>
         ) : (
-        <div className="flex max-h-[94vh] w-full max-w-lg flex-col rounded-[24px] border border-white/10 bg-[#0A0E1A] p-5 shadow-2xl sm:rounded-[30px] sm:p-7">
+        <div className="flex max-h-[94vh] w-full max-w-lg flex-col rounded-[24px] border border-white/10 bg-[#0A0E1A] p-6 shadow-2xl sm:rounded-[30px] sm:p-7">
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-center gap-3">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#4FBEB0]/15 text-[#7DD8CB]">
@@ -222,7 +222,7 @@ export default function ActivationSlipModal({ slip, onClose, forStaff = false }:
               </span>
               <div>
                 <h2 className="font-display text-xl font-extrabold tracking-tight text-white sm:text-2xl">{t("actSlipTitle")}</h2>
-                <p className="text-xs text-white/60 sm:text-sm">{t(forStaff ? "actSlipSubStaff" : "actSlipSub")}</p>
+                <p className="text-[13px] leading-snug text-white/60 sm:text-sm">{t(forStaff ? "actSlipSubStaff" : "actSlipSub")}</p>
               </div>
             </div>
             <button onClick={finish} aria-label={t("closeLabel")} className="shrink-0 text-white/50 hover:text-white">
@@ -231,21 +231,21 @@ export default function ActivationSlipModal({ slip, onClose, forStaff = false }:
           </div>
 
           <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-            <p className="text-sm font-semibold text-white">{slip.name}</p>
-            <p className="mt-0.5 font-mono text-sm text-white/60">{slip.user_code}</p>
+            <p className="text-[14px] font-semibold text-white sm:text-sm">{slip.name}</p>
+            <p className="mt-0.5 font-mono text-[13px] text-white/60 sm:text-sm">{slip.user_code}</p>
             <div className="mt-3 flex gap-3 text-white/70">
               <EyeOff className="mt-0.5 h-5 w-5 shrink-0 text-[#7DD8CB]" />
-              <p className="text-xs sm:text-sm">{t("actSlipHidden")}</p>
+              <p className="text-[13px] leading-snug sm:text-sm">{t("actSlipHidden")}</p>
             </div>
           </div>
 
           <div className="mt-3 flex gap-3 rounded-2xl border border-amber-400/25 bg-amber-400/10 p-3">
             <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
-            <p className="text-xs text-amber-200 sm:text-sm">{t("actSlipOnce")}</p>
+            <p className="text-[13px] leading-snug text-amber-200 sm:text-sm">{t("actSlipOnce")}</p>
           </div>
 
           {printed && (
-            <p className="mt-3 flex items-center gap-2 text-xs text-[#7DD8CB] sm:text-sm">
+            <p className="mt-3 flex items-center gap-2 text-[13px] text-[#7DD8CB] sm:text-sm">
               <CheckCircle2 className="h-4 w-4 shrink-0" /> {t("actSlipSent")}
             </p>
           )}
@@ -255,17 +255,9 @@ export default function ActivationSlipModal({ slip, onClose, forStaff = false }:
               type="button"
               onClick={print}
               disabled={busy}
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-white/20 bg-white/10 px-6 py-3 text-base font-semibold text-white transition hover:bg-white/15 disabled:opacity-60"
+              className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-[#3B5B8F] bg-[#3B5B8F] px-6 py-3 text-base font-semibold text-white transition hover:bg-[#46689F] disabled:opacity-60"
             >
               <Printer className="h-5 w-5" /> {printed ? t("actSlipPrintAgain") : t("actSlipPrint")}
-            </button>
-            <button
-              type="button"
-              onClick={finish}
-              disabled={!printed}
-              className="flex-1 rounded-full bg-[#4FBEB0] px-6 py-3 text-base font-bold text-[#0A0E1A] transition hover:bg-[#6ACBBE] disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {t("actSlipDone")}
             </button>
           </div>
         </div>

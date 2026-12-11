@@ -12,6 +12,7 @@ import SectionCard from "../../../components/ui/SectionCard";
 import Skeleton from "../../../components/ui/Skeleton";
 import SimplePager from "../../../components/ui/SimplePager";
 import usePager from "../../../hooks/usePager";
+import { HEADER_BACK_EVENT } from "../../../components/layout/PhoneChrome";
 import { notifyStaffAlertsChanged, setSecurityUnread } from "../../../lib/staffAlertsStore";
 
 type Me = {
@@ -35,6 +36,12 @@ export default function MyAccountView() {
   const [notice, setNotice] = useState("");
   // Which settings section is open on the right (picked from the list on the left).
   const [section, setSection] = useState<"password" | "twostep" | "alerts">("password");
+  // Phones: the page is a short menu (like a settings app); picking a row opens that section.
+  const [phoneOpen, setPhoneOpen] = useState(false);
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent(HEADER_BACK_EVENT, { detail: { onBack: phoneOpen ? () => setPhoneOpen(false) : null } }));
+    return () => { window.dispatchEvent(new CustomEvent(HEADER_BACK_EVENT, { detail: { onBack: null, onSearch: null } })); };
+  }, [phoneOpen]);
 
   // two-step login
   const [tfaSetup, setTfaSetup] = useState<{ secret: string; uri: string } | null>(null);
@@ -155,22 +162,70 @@ export default function MyAccountView() {
   // The picked section as one card (icon + title + short text + status, then the form).
   const row = (key: "password" | "twostep" | "alerts", Icon: any, title: string, desc: string, badge: React.ReactNode, content: React.ReactNode) =>
     section === key ? (
-      <SectionCard key={key} icon={<Icon className="h-5 w-5" />} title={title} desc={desc} action={badge ?? undefined}>
+      <SectionCard key={key} flatOnPhone icon={<Icon className="h-5 w-5" />} title={title} desc={desc} action={badge ?? undefined}>
         {content}
       </SectionCard>
     ) : null;
 
   return (
-    <div className="-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas p-4 sm:p-8">
+    <div className="-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas p-4 max-sm:pt-0 sm:p-8">
     <div className="space-y-6">
-      <div className="dash-card rounded-[32px] p-5 sm:p-6">
+      <div className="dash-card rounded-[32px] p-5 sm:p-6 max-sm:hidden">
         <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl page-title-gradient page-title-fit">{t("myaccount")}</h1>
         <p className="mt-1.5 max-w-2xl text-sm text-white/55">{t("secMyAccountSubtitle")}</p>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)_320px] lg:items-start">
+      <div className="res-nogap grid grid-cols-1 gap-6 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)_320px] lg:items-start">
         {/* Left: who you are, and the menu -- one card. */}
-        <aside className="lg:sticky lg:top-4">
+        {/* Phones: profile on top (same look as a resident's profile), then a short settings list. */}
+        {!phoneOpen && (
+          <div className="sm:hidden">
+            <div className="fb-avatar relative mx-auto mt-2 flex h-[104px] w-[104px] items-center justify-center overflow-hidden rounded-full bg-[#123A38]">
+              {!me ? <Skeleton className="h-full w-full !rounded-full" /> : me.validation_id_url ? (
+                <img src={me.validation_id_url} alt="" className="h-full w-full object-cover object-[50%_14%]" />
+              ) : (
+                <span className="text-3xl font-bold text-white">{initials}</span>
+              )}
+            </div>
+            {me ? (
+              <>
+                <h2 className="mt-3 break-words text-center text-[22px] font-bold leading-tight text-white">{me.first_name} {me.last_name}</h2>
+                <p className="mt-1 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[13px] text-white/60">
+                  <span className="font-mono">{me.user_code}</span>
+                  <span aria-hidden="true">&middot;</span>
+                  <span className="inline-flex items-center gap-1.5">
+                    {me.is_head_staff ? <><Crown className="h-3.5 w-3.5" /> {t("secHeadStaff")}</> : t("staffOption")}
+                  </span>
+                </p>
+                <p className="mt-1 text-center text-[12px] text-white/45">{t("secLastSignIn")}: {when(me.last_login_at)}</p>
+              </>
+            ) : (
+              <div className="mt-3 flex flex-col items-center"><Skeleton className="h-6 w-40" /><Skeleton className="mt-2 h-4 w-24" /></div>
+            )}
+
+            <div className="mt-6 divide-y divide-white/10 rounded-2xl border border-white/15">
+              {([
+                { key: "password", label: t("changePassword"), icon: KeyRound, badge: null as string | null },
+                { key: "twostep", label: t("secTwoStepTitle"), icon: Smartphone, badge: me ? (me.two_factor_enabled ? t("secStatusOn") : t("secStatusOff")) : null },
+                { key: "alerts", label: t("secAlertsTitle"), icon: BellRing, badge: unread > 0 ? String(unread) : null },
+              ] as const).map((it) => (
+                <button
+                  key={it.key}
+                  type="button"
+                  onClick={() => { setSection(it.key); setPhoneOpen(true); }}
+                  className="acct-row flex w-full items-center gap-4 px-4 py-4 text-left text-[15px] font-normal text-white active:bg-white/5"
+                >
+                  <it.icon className="h-[22px] w-[22px] shrink-0 text-white" strokeWidth={2.25} />
+                  <span className="min-w-0 flex-1 truncate">{it.label}</span>
+                  {it.badge && <span className="text-[13px] text-white/55">{it.badge}</span>}
+                  <ChevronRight className="h-5 w-5 shrink-0 text-white/50" />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <aside className="max-sm:hidden lg:sticky lg:top-4">
           <section className="dash-card relative overflow-hidden rounded-3xl">
             {/* Cover, fading into the card like the resident profile (mask works in light and dark) */}
             <div
@@ -259,7 +314,7 @@ export default function MyAccountView() {
         </aside>
 
         {/* Middle: the picked section. */}
-        <div className="min-w-0 space-y-5">
+        <div className={`min-w-0 space-y-5${phoneOpen ? "" : " max-sm:hidden"}`}>
           {row("password", KeyRound, t("changePassword"), t("secChangePasswordDesc"), null, (<>
             {pwDone ? (
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -318,9 +373,9 @@ export default function MyAccountView() {
               </form>
             ) : me.two_factor_enabled ? (
               <div className="space-y-4">
-                <p className="flex items-center gap-2 text-sm font-semibold text-[#7DD8CB]"><ShieldCheck className="h-5 w-5" /> {t("secTwoStepIsOn")}</p>
+                <p className="flex items-center gap-3 text-sm font-semibold text-[#7DD8CB] max-sm:text-[13px] max-sm:font-normal max-sm:!text-white/60"><ShieldCheck className="h-5 w-5 shrink-0 max-sm:h-[18px] max-sm:w-[18px]" /> {t("secTwoStepIsOn")}</p>
                 {!offOpen ? (
-                  <button onClick={() => setOffOpen(true)} className="rounded-full border border-red-400/40 px-5 py-2 text-sm font-semibold text-red-300 transition hover:bg-red-500/10">{t("secTurnOff")}</button>
+                  <button onClick={() => setOffOpen(true)} className="rounded-full border border-red-400/40 px-5 py-2 text-sm font-semibold text-red-300 transition hover:bg-red-500/10 max-sm:w-full max-sm:py-3 max-sm:text-[15px] max-sm:font-medium">{t("secTurnOff")}</button>
                 ) : (
                   <div className="max-w-xs space-y-3">
                     <label className="block text-sm font-semibold text-white/80">{t("secAuthCodeLabel")}</label>

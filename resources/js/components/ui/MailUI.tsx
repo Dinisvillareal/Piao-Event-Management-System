@@ -46,7 +46,7 @@ export function MailSearchPill({ value, placeholder, onOpen, onClear, flush = fa
   return (
     <div className={`flex items-center gap-2 ${flush ? "" : "mt-4"}`}>
       <div className="relative flex h-14 min-w-0 flex-1 items-center rounded-full dash-tile mail-surface !border-0">
-        {withIcon && <Search className="pointer-events-none absolute left-5 h-5 w-5 text-white/55" aria-hidden="true" />}
+        {withIcon && <Search className="pointer-events-none absolute left-5 h-5 w-5 text-white" aria-hidden="true" />}
         <button
           type="button"
           onClick={onOpen}
@@ -75,7 +75,7 @@ export function MailFilterButton({ chips, onOpen }: { chips: MailChip[]; onOpen:
       type="button"
       onClick={onOpen}
       aria-label={t("mailFilters")}
-      className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-full dash-tile mail-surface !border-0 text-white/80 active:brightness-95"
+      className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-full dash-tile mail-surface !border-0 text-white active:brightness-95"
     >
       <SlidersHorizontal className="h-5 w-5" />
       {activeCount > 0 && (
@@ -351,36 +351,43 @@ export interface MailNavItem {
   onSelect: () => void;
 }
 
-/** Phone bottom bar like Gmail's Mail / Meet bar: icons only, the current one sits in a soft pill, counts on the icon. */
-export function MailBottomNav({ items, value, hidden = false, ariaLabel = "Notifications" }: { items: MailNavItem[]; value: string; hidden?: boolean; ariaLabel?: string }) {
+/**
+ * Phone tab row at the TOP of the page, laid out like Facebook's (All / Reels / Posts ...): plain words, not symbols,
+ * 16px. The current one sits in a soft rounded pill, the others are bare white text, and the row slides sideways when
+ * there are more words than fit. Counts show as a small number after the word. It is part of the page (not fixed).
+ */
+export function MailBottomNav({ items, value, ariaLabel = "Notifications" }: { items: MailNavItem[]; value: string; hidden?: boolean; ariaLabel?: string }) {
+  const rowRef = useRef<HTMLDivElement>(null);
+  // Keep the current tab in view when the row is wider than the screen.
+  useEffect(() => {
+    const row = rowRef.current;
+    const el = row?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (row && el) row.scrollTo({ left: el.offsetLeft - row.clientWidth / 2 + el.offsetWidth / 2 });
+  }, [value]);
   return (
-    <nav
-      aria-label={ariaLabel}
-      className={`dash-canvas mail-canvas fixed inset-x-0 bottom-0 z-20 flex items-center justify-around border-t border-white/10 px-6 pb-[env(safe-area-inset-bottom)] transition-transform duration-200 ease-out sm:hidden print:hidden ${hidden ? "translate-y-full" : "translate-y-0"}`}
-    >
-      {items.map((it) => {
-        const on = it.key === value;
-        const n = it.count ?? 0;
-        return (
-          <button
-            key={it.key}
-            type="button"
-            aria-label={it.label}
-            aria-current={on ? "page" : undefined}
-            onClick={() => { if (!on) it.onSelect(); }}
-            className="flex h-12 flex-1 items-center justify-center"
-          >
-            <span className={`relative flex h-7 w-14 items-center justify-center rounded-full transition-colors ${on ? "bg-[#2E8E82]/25 text-white" : "text-white/60"}`}>
-              <it.icon className="h-[22px] w-[22px]" />
+    <nav aria-label={ariaLabel} className="mail-tabs shrink-0 pb-3.5 pt-1 sm:hidden print:hidden">
+      <div ref={rowRef} className="-mx-2.5 flex items-center gap-2 overflow-x-auto px-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {items.map((it) => {
+          const on = it.key === value;
+          const n = it.count ?? 0;
+          return (
+            <button
+              key={it.key}
+              type="button"
+              aria-current={on ? "page" : undefined}
+              onClick={() => { if (!on) it.onSelect(); }}
+              className={`flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors ${on ? "mail-tab-on" : "text-white active:bg-white/10"}`}
+            >
+              <span>{it.label}</span>
               {n > 0 && (
-                <span className={`absolute -top-1.5 right-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full px-1 text-[9px] font-bold leading-none ${it.tone === "alert" ? "bg-red-500 !text-white" : "bg-white/20 text-white/80"}`}>
+                <span className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold leading-none ${it.tone === "alert" ? "bg-red-500 !text-white" : "bg-white/20 text-white/80"}`}>
                   {n > 99 ? "99+" : n}
                 </span>
               )}
-            </span>
-          </button>
-        );
-      })}
+            </button>
+          );
+        })}
+      </div>
     </nav>
   );
 }

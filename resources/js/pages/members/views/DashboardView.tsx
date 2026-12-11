@@ -12,6 +12,7 @@ import type { AttendanceRecord } from "./AttendanceView";
 import { useLanguage } from "../../../i18n/LanguageContext";
 import { tc } from "../../../lib/contentTranslations";
 import FeedWarning from "../../../components/ui/FeedWarning";
+import { PhoneOverviewHeader } from "../../../components/layout/PhoneChrome";
 
 interface Notification {
   id: number;
@@ -48,6 +49,8 @@ interface DashboardViewProps {
   loading?: boolean;
   /** How many data feeds failed on their last refresh (0 = all good), and the retry for them. */
   failedFeeds?: number;
+  /** Unread notifications: the red count on the phone header bell. */
+  unreadNotifs?: number;
   lastUpdatedAt?: Date;
   onRetryFeeds?: () => void;
   retryingFeeds?: boolean;
@@ -103,7 +106,10 @@ export function MemberDashboardSkeleton({ memberName = "" }: { memberName?: stri
   const { t } = useLanguage();
   const panel = "dash-card rounded-[32px] p-5 sm:p-6";
   return (
-    <div className="h-[calc(100dvh-73px)] overflow-y-auto dash-canvas dash-flat p-4 max-sm:px-2.5 sm:p-8">
+    <div className="overview-phone-root h-[calc(100dvh-73px)] max-sm:h-[100dvh] overflow-y-auto dash-canvas dash-flat p-4 max-sm:px-4 max-sm:pt-1 sm:p-8">
+      <div className="mx-auto w-full max-w-[1600px] sm:hidden">
+        <PhoneOverviewHeader showSearch={false} />
+      </div>
       <div className="mx-auto w-full max-w-[1600px] space-y-5">
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
           <div className="px-2">
@@ -172,6 +178,7 @@ export default function DashboardView({
   highlightText,
   loading = false,
   failedFeeds = 0,
+  unreadNotifs = 0,
   lastUpdatedAt = new Date(),
   onRetryFeeds = () => {},
   retryingFeeds = false,
@@ -336,7 +343,10 @@ export default function DashboardView({
     <>
       {/* Same "bento" layout as the staff Overview: greeting + action pill, attention card + live clock,
           upcoming events + stat cards, then the QR code and this week's notifications. */}
-      <div className="min-h-[calc(100dvh-73px)] overflow-y-auto dash-canvas dash-flat p-4 max-sm:px-2.5 sm:p-8 text-white">
+      <div className="overview-phone-root min-h-[calc(100dvh-73px)] max-sm:h-[100dvh] max-sm:min-h-0 overflow-y-auto dash-canvas dash-flat p-4 max-sm:px-4 max-sm:pt-1 sm:p-8 text-white">
+        <div className="mx-auto w-full max-w-[1600px] sm:hidden">
+          <PhoneOverviewHeader showSearch={false} />
+        </div>
         <div className="phone-reorder mx-auto w-full max-w-[1600px] space-y-5 max-sm:flex max-sm:flex-col max-sm:gap-6">
           {/* Row 1: greeting + action pill */}
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
@@ -412,8 +422,8 @@ export default function DashboardView({
           {/* Row 2: attention card + live clock (left), upcoming events + stat cards (right) */}
           <div className="grid grid-cols-1 gap-5 max-sm:contents lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
             {/* Phones only: the four headline numbers as ONE compact card (2x2, label over figure), first on the page. */}
-            <div className="dash-card rounded-[28px] p-4 sm:hidden max-sm:order-1">
-              <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+            <div className="sm:hidden max-sm:order-1">
+              <div className="grid grid-cols-2 gap-3">
                 {[
                   { label: t("verifiedMemberships"), value: membershipsCount, icon: Award, route: "qr" },
                   { label: t("eventsAttended"), value: attendedCount, icon: CheckCircle2, route: "attendance" },
@@ -424,7 +434,7 @@ export default function DashboardView({
                     key={idx}
                     type="button"
                     onClick={() => setActive(item.route)}
-                    className={`min-w-0 text-left ${idx % 2 === 1 ? "border-l border-white/10 pl-4" : ""} ${idx > 1 ? "border-t border-white/10 pt-4" : ""}`}
+                    className="dash-card min-w-0 rounded-[22px] p-4 text-left"
                   >
                     <div className="flex items-center gap-1.5 text-white/50">
                       <item.icon className="h-3.5 w-3.5 shrink-0 text-[#2E8E82]" />

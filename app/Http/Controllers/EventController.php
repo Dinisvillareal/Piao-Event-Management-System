@@ -2461,7 +2461,7 @@ class EventController extends Controller
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 
-        $perPage = 5;
+        $perPage = max(1, min(100, (int) $request->query('per_page', 5)));
         $page = max(1, (int) $request->query('page', 1));
         $search = trim((string) $request->query('search', ''));
 

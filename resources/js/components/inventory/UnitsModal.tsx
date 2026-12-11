@@ -5,8 +5,7 @@ import SaveButton from "../ui/SaveButton";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import NumberStepper from "../ui/NumberStepper";
 import SimplePager from "../ui/SimplePager";
-import SearchBar from "../ui/SearchBar";
-import FormSelect from "../ui/FormSelect";
+import FilterBar from "../ui/FilterBar";
 import DateRangePicker from "../ui/DateRangePicker";
 import PhotoGallery, { type PhotoItem, photoItemsFromUrls, appendPhotoFields, photoItemsChanged } from "../ui/PhotoGallery";
 import { LogRowsSkeleton } from "../ui/Skeleton";
@@ -325,7 +324,6 @@ export default function UnitsModal({
     const id = setTimeout(() => { loadLogs().then(() => setLogsLoading(false)); }, logQuery.trim() ? 250 : 0);
     return () => clearTimeout(id);
   }, [item.id, logQuery, logKind, logFrom, logTo]); // eslint-disable-line react-hooks/exhaustive-deps
-  const clearLogFilters = () => { setLogQuery(""); setLogKind("all"); setLogFrom(""); setLogTo(""); };
 
   useEffect(() => () => { photos.forEach((p) => { if (p.file) URL.revokeObjectURL(p.url); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -470,7 +468,7 @@ export default function UnitsModal({
         }
       >
         {tabs.length === 0 && (
-          <p className="rounded-2xl border border-white/10 bg-white/[0.03] px-5 py-6 text-center text-base text-white/55">{t("unitsNothing")}</p>
+          <p className="rounded-2xl border border-white/10 bg-white/[0.03] px-5 py-6 text-center text-base text-white/55 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:px-0 max-sm:py-0 max-sm:!text-left">{t("unitsNothing")}</p>
         )}
         {tabs.length > 0 && (
           <>
@@ -561,16 +559,21 @@ export default function UnitsModal({
         {(logTotal > 0 || logs.length > 0 || logsLoading) && (
           <FormSection title={t("unitsHistory")} className="space-y-3">
             {showLogFilters && (
-              <div className="space-y-3">
-                <SearchBar dark value={logQuery} onChange={setLogQuery} placeholder={t("unitsLogSearch")} />
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <FormSelect value={logKind} onChange={(e) => setLogKind(e.target.value)}>
-                    <option value="all">{t("unitsLogAllKinds")}</option>
-                    {(["added", "adjusted", "lost", "found", "damaged", "repaired"] as LogAction[]).map((k) => (
-                      <option key={k} value={k}>{logLabel[k]}</option>
-                    ))}
-                  </FormSelect>
-                  <div className="min-w-0 [&>*]:w-full [&_button]:w-full [&_button]:min-h-[54px] [&_button]:justify-between">
+              <FilterBar
+                search={{ value: logQuery, onChange: setLogQuery, placeholder: t("unitsLogSearch") }}
+                filters={[{
+                  key: "kind", label: t("unitsHistory"), value: logKind, defaultValue: "all", onChange: setLogKind,
+                  options: [
+                    { value: "all", label: t("unitsLogAllKinds") },
+                    ...(["added", "adjusted", "lost", "found", "damaged", "repaired"] as LogAction[]).map((k) => ({ value: k, label: logLabel[k] })),
+                  ],
+                }]}
+                count={{ shown: logMatching, total: logTotal }}
+                extraChips={(logFrom || logTo) ? [{ key: "date", label: [logFrom, logTo].filter(Boolean).filter((d, k, a) => a.indexOf(d) === k).join(" – "), onRemove: () => { setLogFrom(""); setLogTo(""); } }] : []}
+                onClearExtras={() => { setLogFrom(""); setLogTo(""); }}
+                childrenLabel={t("fltDateChip")}
+              >
+                <div className="min-w-0 [&>*]:w-full [&_button]:w-full [&_button]:min-h-[44px] [&_button]:justify-between">
                   <DateRangePicker
                     from={logFrom}
                     to={logTo}
@@ -586,32 +589,23 @@ export default function UnitsModal({
                     applyLabel={t("applyLabel")}
                     dark
                   />
-                  </div>
                 </div>
-                <div className="flex items-center justify-between gap-3 text-[13px]">
-                  <p className={logFiltersOn ? "font-semibold text-[#7DD8CB]" : "text-white/45"} aria-live="polite">
-                    {t("fltShowing").replace("{shown}", String(logMatching)).replace("{total}", String(logTotal))}
-                  </p>
-                  {logFiltersOn && (
-                    <button type="button" onClick={clearLogFilters} className="font-semibold text-[#7DD8CB] hover:underline">{t("fltClearAll")}</button>
-                  )}
-                </div>
-              </div>
+              </FilterBar>
             )}
             {logsLoading && <LogRowsSkeleton />}
-            {!logsLoading && logs.length === 0 && <p className="rounded-2xl border border-dashed border-white/15 px-4 py-6 text-center text-sm text-white/55">{t("fltNoMatches")}</p>}
+            {!logsLoading && logs.length === 0 && <p className="rounded-2xl border border-dashed border-white/15 px-4 py-6 text-center text-sm text-white/55 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:px-0 max-sm:py-0 max-sm:!text-left">{t("fltNoMatches")}</p>}
             <ul className={`space-y-3 ${logsLoading ? "hidden" : ""}`}>
               {pagedLogs.map((l) => (
                 <li key={l.id} className={`flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm ${l.undone_at ? "opacity-60" : ""}`}>
                   <span className={`mt-0.5 shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold ${ACTION_STYLE[l.action]}`}>{l.action === "adjusted" ? "\u00B1" : l.action === "added" ? "+" : ""}{l.quantity}{l.action === "adjusted" || l.action === "added" ? " " : "\u00D7 "}{logLabel[l.action]}</span>
-                  <div className="min-w-0 flex-1 text-white/60">
+                  <div className="min-w-0 flex-1 text-white/60 max-sm:text-white">
                     <p className="[font-variant-numeric:tabular-nums]">
                       {l.units
                         ? LABELS.filter((x) => (l.units?.[x] ?? 0) !== 0).map((x) => `${l.action === "adjusted" && (l.units?.[x] ?? 0) > 0 ? "+" : ""}${l.units?.[x]} ${t(KEY[x])}`).join(", ")
                         : t("unitsStillOnLoan")}
                       {(l.action === "lost" || l.action === "damaged") && l.event_name && <> &bull; {tc(l.event_name, language as any)}</>}
                     </p>
-                    {l.action === "added" && <p className="mt-0.5 text-xs text-white/45">{t("unitsAddedNote")}</p>}
+                    {l.action === "added" && <p className="mt-0.5 text-xs text-white/45 max-sm:text-white/75">{t("unitsAddedNote")}</p>}
                     {(l.action === "damaged" || l.action === "repaired") && l.statement && (
                       <p className="mt-1 break-words text-xs text-white/55"><span className="font-semibold text-white/70">{t("lostStatementShown")}:</span> {l.statement}</p>
                     )}
@@ -631,7 +625,7 @@ export default function UnitsModal({
                         ))}
                       </div>
                     )}
-                    <p className="mt-1 text-xs text-white/35">{l.by} &bull; {when(l.at)}</p>
+                    <p className="mt-1 text-xs text-white/35 max-sm:text-white/60">{l.by} &bull; {when(l.at)}</p>
                     {(l.action === "lost" || l.action === "damaged") && l.undone_at && (
                       <p className="mt-1.5 inline-flex max-w-full items-start gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-semibold text-white/70">
                         <Ban className="mt-0.5 h-3 w-3 shrink-0" /> <span className="break-words">{t("unitVoidedChip").replace("{by}", l.undone_by ?? "").replace("{when}", when(l.undone_at)).replace("{reason}", l.undo_reason ?? "")}</span>

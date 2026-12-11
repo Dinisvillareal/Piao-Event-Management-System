@@ -45,3 +45,38 @@ export function LogRowsSkeleton({ rows = 3, dark = true }: { rows?: number; dark
     </ul>
   );
 }
+
+/**
+ * Loading placeholder for the event card lists (Events in the member and staff portals). Each placeholder is the same
+ * bordered card as a real event (`dash-row dash-row-white`), so the page keeps its shape in both themes instead of
+ * showing bare grey bars: a "This week" style heading, then cards with a status pill, title, date, place, a line of
+ * description, a tag and a footer action.
+ */
+export function EventCardsSkeleton({ count = 4, withImage = false, cols = "md:grid-cols-2" }: { count?: number; withImage?: boolean; cols?: string }) {
+  return (
+    <div role="status" aria-busy="true" className="space-y-4">
+      <div className="flex items-center gap-3 border-b border-white/10 pb-3">
+        <Skeleton className="h-6 w-1.5 rounded-full" />
+        <Skeleton className="h-5 w-32" />
+      </div>
+      <div className={`grid grid-cols-1 gap-5 ${cols}`}>
+        {Array.from({ length: count }).map((_, i) => (
+          <div key={i} className="dash-row dash-row-white relative flex gap-5 rounded-[28px] p-5 sm:p-6">
+            {withImage && <Skeleton className="h-20 w-20 shrink-0 rounded-2xl" />}
+            <div className="min-w-0 flex-1">
+              <Skeleton className="absolute right-4 top-4 h-6 w-16 rounded-full" />
+              <Skeleton className="h-4 w-1/2" />
+              <Skeleton className="mt-3 h-3 w-2/5" />
+              <Skeleton className="mt-2 h-3 w-1/3" />
+              <Skeleton className="mt-4 h-3 w-4/5" />
+              <Skeleton className="mt-4 h-6 w-40 rounded-full" />
+              <div className="mt-4 border-t border-white/10 pt-4">
+                <Skeleton className="h-9 w-48 rounded-full" />
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

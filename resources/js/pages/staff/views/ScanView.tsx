@@ -2,8 +2,8 @@ import AnchoredMenu from "../../../components/ui/AnchoredMenu";
 import { highlightMatches } from "../../../lib/highlight";
 import useFilterSwitching from "../../../hooks/useFilterSwitching";
 import PagerSkeleton from "../../../components/ui/PagerSkeleton";
-import React, { useState, useEffect, useMemo, useRef } from "react";
-import { Camera, X, CheckCircle, XCircle, AlertTriangle, LogIn, LogOut, IdCard, ScanLine, Search, ChevronDown } from "lucide-react";
+import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import { Camera, X, CheckCircle, XCircle, AlertTriangle, LogIn, LogOut, IdCard, ScanLine, Search, ChevronDown, Lock, CalendarX, Clock, ArrowLeft, ClipboardList } from "lucide-react";
 import { Scanner } from '@yudiel/react-qr-scanner';
 import api from "../../../lib/api";
 import { queueAttendance, classifyFailure } from "../../../lib/offlineQueue";
@@ -12,6 +12,7 @@ import { useLanguage } from "../../../i18n/LanguageContext";
 import Skeleton from "../../../components/ui/Skeleton";
 import { usePageOpenSkeleton } from "../../../components/ui/StatCardSkeleton";
 import Portal from "../../../components/ui/Portal";
+import PhonePageSearch from "../../../components/ui/PhonePageSearch";
 
 type ScanResult = {
   ok: boolean;
@@ -52,11 +53,53 @@ const SCAN_STATUS_VARIANT: Record<ModalConfig['type'], 'success' | 'warning' | '
   error: 'error',
 };
 
+// Phones: the full-screen camera. Memoised with stable props so the video stream is never restarted by the page re-rendering.
+const PhoneCamera = React.memo(function PhoneCamera({ onDecode, onError, paused }: { onDecode: (raw: string) => void; onError: (message: string) => void; paused: boolean }) {
+  const constraints = useMemo(() => ({ facingMode: "environment", advanced: [{ focusMode: "continuous" } as any] }), []);
+  const styles = useMemo(() => ({ container: { width: "100%", height: "100%" }, video: { objectFit: "cover" as const } }), []);
+  return (
+    <Scanner
+      paused={paused}
+      onScan={(result) => { if (result && result.length > 0) onDecode(result[0].rawValue); }}
+      onError={(error: any) => onError(error?.message || "Camera error")}
+      constraints={constraints}
+      sound={false}
+      allowMultiple
+      scanDelay={400}
+      components={{ finder: false }}
+      styles={styles}
+    />
+  );
+});
+
 export default function ScanView({ events, residents, memberships, loading = false, residentsReady = true, residentsFromCache = false }: any) {
           const { t, locale } = useLanguage();
   // Page-open skeleton: shown while the events the scanner lists are loading.
   const openSkeleton = usePageOpenSkeleton(loading);
   const [eventId, setEventId] = useState("");
+  // Phones get their own scanner: today's event is picked automatically, the mode follows the clock,
+  // and the camera / manual lookup / result pop-up are full-screen (see phoneUI below).
+  const [isPhone, setIsPhone] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 639px)");
+    const on = () => setIsPhone(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  const isPhoneRef = useRef(isPhone);
+  isPhoneRef.current = isPhone;
+  const [phoneTab, setPhoneTab] = useState<"scan" | "roster">("scan");
+  const [sessionOn, setSessionOn] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
+  const [scanStamp, setScanStamp] = useState<Date | null>(null);
+  const [phoneNow, setPhoneNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!isPhone) return;
+    const id = setInterval(() => setPhoneNow(Date.now()), 5000);
+    return () => clearInterval(id);
+  }, [isPhone]);
+  const decodeRef = useRef<(raw: string) => void>(() => {});
+  const stableDecode = useCallback((raw: string) => decodeRef.current(raw), []);
   const [scan, setScan] = useState<ScanResult | null>(null);
   const [attendance, setAttendance] = useState<Record<string, AttendanceEntry[]>>({});
   const [isCameraOn, setIsCameraOn] = useState(false);
@@ -191,6 +234,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
 
   const closeModal = () => {
     setModalConfig(prev => ({ ...prev, isOpen: false }));
+    if (isPhoneRef.current) scanLockRef.current = false;
   };
 
   // QUEUE MODE (camera scan): a scan is recorded straight away, its result
@@ -222,6 +266,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
     heldCodeRef.current = raw;
     handleQRCodeScan(raw);
   };
+  decodeRef.current = onCameraDecode;
 
   const clearResultTimer = () => {
     if (resultTimerRef.current) clearInterval(resultTimerRef.current);
@@ -232,6 +277,8 @@ export default function ScanView({ events, residents, memberships, loading = fal
   const startResultCountdown = () => {
     clearResultTimer();
     scanLockRef.current = true;
+    // Phones: the result stays until the staff taps OK (see dismissPhoneResult).
+    if (isPhoneRef.current) return;
     setNextScanIn(RESULT_SECONDS);
     let left = RESULT_SECONDS;
     resultTimerRef.current = setInterval(() => {
@@ -253,7 +300,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
 
   // Roster pagination: a big event (every resident + staff) no longer turns
   // the roster into one endless scroll box.
-  const ROSTER_PER_PAGE = 8;
+  const ROSTER_PER_PAGE = isPhone ? 100 : 8;
   const [rosterPage, setRosterPage] = useState(1);
   const [rosterSearch, setRosterSearch] = useState("");
   // Roster order: last name A-Z (then first name). Looked up from the
@@ -413,6 +460,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
   );
 
   useEffect(() => {
+    if (isPhoneRef.current) return;
     if (upcomingEvents.length > 0 && (!eventId || !upcomingEvents.some((e: any) => String(e.id) === String(eventId)))) {
       setEventId(String(upcomingEvents[0].id));
     }
@@ -477,6 +525,85 @@ export default function ScanView({ events, residents, memberships, loading = fal
 
   // Roster pill text. Before an event has started, nobody is "incomplete" --
   // they simply haven't had the chance to sign in yet, so show "Pending".
+
+  // ---- Phones: today's event, and which window the clock is in -------------------------------------------
+  // Sign In runs from the event's start until its end time (to the end of that minute).
+  // Sign Out runs from the next minute until 11:59 PM of the last event day. After that, everything is closed.
+  const phoneToday = useMemo(() => {
+    const toD = (raw?: string) => {
+      if (!raw) return null;
+      const d = new Date(String(raw).replace(" ", "T"));
+      return isNaN(d.getTime()) ? null : d;
+    };
+    const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const today = ymd(new Date(phoneNow));
+    const hits = (events ?? []).filter((e: any) => {
+      const st = toD(e.event_start || e.date);
+      const en = toD(e.event_end) ?? st;
+      if (!st || !en) return false;
+      return ymd(st) <= today && today <= ymd(en);
+    });
+    if (hits.length === 0) return null;
+    return hits.slice().sort((a: any, b: any) => (toD(a.event_start || a.date)?.getTime() ?? 0) - (toD(b.event_start || b.date)?.getTime() ?? 0))[0];
+  }, [events, phoneNow]);
+
+  const phoneWin = useMemo(() => {
+    if (!phoneToday) return { phase: "none" as const, start: null as Date | null, signInUntil: null as Date | null, dayEnd: null as Date | null, hasOut: false };
+    const toD = (raw?: string) => {
+      if (!raw) return null;
+      const d = new Date(String(raw).replace(" ", "T"));
+      return isNaN(d.getTime()) ? null : d;
+    };
+    const start = toD(phoneToday.event_start || phoneToday.date);
+    const end = toD(phoneToday.event_end);
+    const base = end ?? start;
+    if (!start || !base) return { phase: "none" as const, start: null, signInUntil: null, dayEnd: null, hasOut: false };
+    const dayEnd = new Date(base);
+    dayEnd.setHours(23, 59, 59, 999);
+    const signInUntil = end ? new Date(end) : new Date(dayEnd);
+    if (end) signInUntil.setSeconds(59, 999);
+    const now = phoneNow;
+    let phase: "before" | "in" | "out" | "closed" = "closed";
+    if (now < start.getTime()) phase = "before";
+    else if (now <= signInUntil.getTime()) phase = "in";
+    else if (end && now <= dayEnd.getTime()) phase = "out";
+    return { phase, start, signInUntil, dayEnd, hasOut: !!end };
+  }, [phoneToday, phoneNow]);
+  const phonePhaseRef = useRef(phoneWin.phase);
+  phonePhaseRef.current = phoneWin.phase;
+
+  // The scanner always shows today's event (or none).
+  useEffect(() => {
+    if (!isPhone) return;
+    const id = phoneToday ? String(phoneToday.id) : "";
+    if (id !== eventId) { setEventId(id); setSessionOn(false); setIsCameraOn(false); }
+  }, [isPhone, phoneToday?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The mode follows the clock (Sign In, then Sign Out, never back).
+  useEffect(() => {
+    if (!isPhone) return;
+    if (phoneWin.phase === "out") setScanMode("out");
+    else if (phoneWin.phase === "in") setScanMode("in");
+  }, [isPhone, phoneWin.phase, eventId]);
+
+  // Nothing is open any more: stop the camera and end the session.
+  useEffect(() => {
+    if (!isPhone) return;
+    if (phoneWin.phase === "closed" || phoneWin.phase === "none" || phoneWin.phase === "before") {
+      setIsCameraOn(false);
+      setSessionOn(false);
+      setManualOpen(false);
+    }
+  }, [isPhone, phoneWin.phase]);
+
+  // A blocked camera drops straight into Manual.
+  useEffect(() => {
+    if (isPhone && isCameraOn && cameraError) { setCheckInMethod("manual"); setManualOpen(true); }
+  }, [isPhone, isCameraOn, cameraError]);
+
+  // When a result shows, remember the time it was recorded.
+  useEffect(() => { if (scan) setScanStamp(new Date()); }, [scan]);
+
   const rosterStatusLabel = (r: any) => {
     if (r.status === "complete") return t("completedLabel");
     const st = selectedEvent ? getEventStatus(selectedEvent) : "ongoing";
@@ -594,6 +721,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
   // staff can still toggle back to Sign In for late-arriving elderly attendees.
   const wasBeforeSignOutRef = useRef<Record<string, boolean>>({});
   useEffect(() => {
+    if (isPhoneRef.current) return;
     if (!selectedEvent?.event_end) return;
     const signOutTarget = new Date(String(selectedEvent.event_end).replace(" ", "T"));
     if (isNaN(signOutTarget.getTime())) return;
@@ -817,6 +945,22 @@ export default function ScanView({ events, residents, memberships, loading = fal
       else showModal(kind, title, message);
     };
 
+    if (auto && isPhoneRef.current) {
+      // Phones: only Sign In (before the end time) or Sign Out (after it) can be recorded.
+      const ph = phonePhaseRef.current;
+      if (ph !== "in" && ph !== "out") {
+        setScanNote({ kind: 'error', text: t("phScanClosedNow") });
+        return;
+      }
+      if (scanMode === "out") {
+        const rec = (attendance[eventId] ?? []).find((a) => String(a.residentId) === String(target.residentId));
+        if (!rec || !rec.timeIn) {
+          setScanNote({ kind: 'error', text: t("phScanSignInClosed") });
+          return;
+        }
+      }
+    }
+
     if (auto) {
       if (windowNotYetOpen) {
         setScanNote({ kind: 'error', text: `${scanMode === "in" ? t("signInOpensAtBanner") : t("signOutOpensAtBanner")} ${formatEventOptionDateTime(windowNotYetOpen) || windowNotYetOpen}` });
@@ -916,15 +1060,15 @@ export default function ScanView({ events, residents, memberships, loading = fal
     return (
       <div className="-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas p-4 sm:p-8">
         <div className="space-y-6">
-          <div>
+          <div className="max-sm:hidden">
             <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">{t("scan")}</h1>
             <p className="mt-1.5 text-sm text-white/50 max-w-xl">{t("scanSubtitle")}</p>
           </div>
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+          <div className="res-nogap grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
             <div className="dash-card overflow-hidden rounded-[32px]">
               <div className="flex items-center justify-between gap-3 border-b border-white/10 p-5">
                 <div className="min-w-0">
-                  <h2 className="text-[17px] font-bold text-white">{t("cameraScannerLabel")}</h2>
+                  <h2 className="text-[17px] max-sm:text-[15px] font-bold max-sm:font-semibold text-white">{t("cameraScannerLabel")}</h2>
                   <p className="mt-0.5 text-sm text-white/50">{t("oneQrPerResident")}</p>
                 </div>
                 <Skeleton className="h-11 w-11 rounded-full shrink-0" />
@@ -938,7 +1082,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
             <div className="space-y-4">
               <div className="dash-card overflow-hidden rounded-[32px]">
                 <div className="border-b border-white/10 p-5">
-                  <h2 className="text-[17px] font-bold text-white">{t("scanResultTitle")}</h2>
+                  <h2 className="text-[17px] max-sm:text-[15px] font-bold max-sm:font-semibold text-white">{t("scanResultTitle")}</h2>
                   <p className="mt-0.5 text-sm text-white/50">{t("scanResultSubtitle")}</p>
                 </div>
                 <div className="p-5">{resultSkeleton}</div>
@@ -970,21 +1114,329 @@ export default function ScanView({ events, residents, memberships, loading = fal
     );
   }
 
+  // =====================================================================================================
+  // PHONES: one simple screen. Today's event is picked for you, the mode follows the clock, and the camera,
+  // manual lookup and scan result are full-screen. Scan / Roster live in a bottom bar.
+  // =====================================================================================================
+  const dismissPhoneResult = () => {
+    clearResultTimer();
+    setScan(null);
+    setScanNote(null);
+    setScanAuto(false);
+    setNextScanIn(0);
+    scanLockRef.current = false;
+  };
+
+  const fmtClock = (d: Date | null | undefined) => (d ? d.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit", hour12: true }) : "");
+  const phase = phoneWin.phase;
+  const canStart = !!phoneToday && (phase === "in" || phase === "out");
+  const leftMs = phase === "in" && phoneWin.signInUntil ? phoneWin.signInUntil.getTime() - phoneNow : phase === "out" && phoneWin.dayEnd ? phoneWin.dayEnd.getTime() - phoneNow : 0;
+  const leftMin = Math.max(0, Math.ceil(leftMs / 60000));
+  const leftText = leftMin >= 60 ? `${Math.floor(leftMin / 60)}h ${leftMin % 60}m` : `${leftMin}m`;
+  const untilText = phase === "in" ? t("phScanClosesAt").replace("{time}", fmtClock(phoneWin.signInUntil)) : phase === "out" ? t("phScanEndsAt").replace("{time}", "11:59 PM") : "";
+
+  const startPhoneSession = () => {
+    if (!canStart) return;
+    setCameraError(null);
+    setCheckInMethod("camera");
+    setSessionOn(true);
+    setIsCameraOn(true);
+  };
+
+  const phoneStatusTitle =
+    phase === "none" ? t("phScanNoEventToday")
+    : phase === "before" ? t("phScanSignInOpensAt").replace("{time}", fmtClock(phoneWin.start))
+    : phase === "in" ? (sessionOn ? t("phScanSignInStarting") : t("phScanSignInOpen"))
+    : phase === "out" ? (sessionOn ? t("phScanSignOutStarting") : t("phScanSignOutOpen"))
+    : t("phScanEventFinished");
+  const phoneStatusHint =
+    phase === "none" ? t("phScanNoEventHint")
+    : phase === "in" || phase === "out" ? `${untilText} · ${t("phScanTimeLeft").replace("{time}", leftText)}`
+    : "";
+
+  const resultOk = !!scan?.hasAccess && scanNote?.kind !== "error";
+  const resultSavedLine = scanNote?.kind === "success"
+    ? (scanMode === "in" ? t("phScanSignedIn") : t("phScanSignedOut")).replace("{time}", fmtClock(scanStamp))
+    : scanNote?.text ?? (scan?.hasAccess ? "…" : "");
+
+  const phoneUI = (
+    <div className="-m-3 min-h-[calc(100dvh-73px)] dash-canvas p-4 pb-32">
+      <PhonePageSearch value={rosterSearch} onChange={setRosterSearch} placeholder={t("search")} recentKey="staff-scan-roster" onOpen={() => setPhoneTab("roster")} />
+      {phoneTab === "scan" && (
+        <div className="space-y-4">
+          <div className="dash-card rounded-[28px] p-5">
+            {phoneToday ? (
+              <>
+                <p className="text-[15px] font-semibold leading-snug text-white">{phoneToday.title}</p>
+                <p className="mt-0.5 text-[12px] text-white/50">
+                  {formatEventOptionDateTime(phoneToday.event_start)}{phoneToday.event_end ? ` – ${fmtClock(new Date(String(phoneToday.event_end).replace(" ", "T")))}` : ""}
+                </p>
+              </>
+            ) : null}
+
+            <div className={`flex items-start gap-3 ${phoneToday ? "mt-4 border-t border-white/10 pt-4" : ""}`}>
+              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${canStart ? "bg-[#4FBEB0]/15 text-[#7DD8CB]" : "bg-white/10 text-white/60"}`}>
+                {sessionOn ? <Lock className="h-5 w-5" /> : phase === "none" || phase === "closed" ? <CalendarX className="h-5 w-5" /> : <Clock className="h-5 w-5" />}
+              </span>
+              <div className="min-w-0">
+                <p className="text-[14px] font-semibold text-white">{phoneStatusTitle}</p>
+                {phoneStatusHint && <p className="mt-0.5 text-[12px] text-white/50">{phoneStatusHint}</p>}
+                {sessionOn && <p className="mt-1 text-[11px] text-white/40">{t("phScanLocked")}</p>}
+              </div>
+            </div>
+
+            {sessionOn && !isCameraOn && (
+              <p className="mt-4 text-center text-[12px] text-white/50">{t("phScanCameraOffHint")}</p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {phoneTab === "roster" && (
+        <div className="space-y-4">
+          <div>
+            <p className="text-[15px] font-semibold text-white">{t("attendanceRosterTitle")}</p>
+            <p className="mt-0.5 text-[12px] text-white/50">{rosterAll} {t("recordsForThisEvent")}</p>
+          </div>
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-white" />
+            <input
+              value={rosterSearch}
+              onChange={(e) => setRosterSearch(e.target.value)}
+              placeholder={t("search")}
+              className="phone-search dash-tile h-12 w-full rounded-full pl-12 pr-20 text-[13px] text-white placeholder-white/40 focus:outline-none"
+            />
+            {rosterSearch && (
+              <button type="button" onClick={() => setRosterSearch("")} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full border border-white/10 bg-[#0A0E1A] px-3 py-1 text-xs font-bold text-white">
+                {t("clearLabel")}
+              </button>
+            )}
+          </div>
+          {rosterSwitching ? (
+            <div className="space-y-3">
+              {Array.from({ length: 5 }).map((_, k) => (
+                <div key={k} className="dash-card flex items-center justify-between rounded-[24px] p-4">
+                  <div className="space-y-2"><Skeleton className="h-4 w-40" /><Skeleton className="h-3 w-28" /></div>
+                  <Skeleton className="h-6 w-20 rounded-full" />
+                </div>
+              ))}
+            </div>
+          ) : !rosterAll ? (
+            <p className="px-0 py-6 text-left text-[13px] text-white/50">{eventId ? t("noAttendeesYet") : t("phScanNoEventToday")}</p>
+          ) : rosterRows.length === 0 ? (
+            <p className="px-0 py-6 text-left text-[13px] text-white/50">{t("noMatchesFoundLabel")}</p>
+          ) : (
+            <div className="space-y-3">
+              {rosterRows.map((rec, i) => (
+                <div key={rec.residentId} className="dash-card flex items-center justify-between gap-3 rounded-[24px] p-4">
+                  <div className="min-w-0">
+                    <p className="truncate text-[14px] font-semibold text-white">{i + 1}. {highlightMatches(rec.residentName, rosterSearch)}</p>
+                    <div className="mt-1 flex gap-4 text-[12px] text-white/50">
+                      <span className="flex items-center gap-1"><LogIn className="h-3.5 w-3.5" /> {rec.timeIn ? rec.timeIn : "—"}</span>
+                      <span className="flex items-center gap-1"><LogOut className="h-3.5 w-3.5" /> {rec.timeOut ? rec.timeOut : "—"}</span>
+                    </div>
+                  </div>
+                  <span className={`shrink-0 rounded-full px-3 py-1 text-[11px] ${rec.status === "complete" ? "bg-[#4FBEB0]/15 text-[#7DD8CB]" : rosterStatusLabel(rec) === t("statusPendingLabel") ? "bg-white/10 text-white/60" : "bg-amber-400/15 text-amber-300"}`}>
+                    {rosterStatusLabel(rec)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Floating camera button: reopens the scanner once the session has started. */}
+      {phoneTab === "scan" && !isCameraOn && (
+        <button
+          type="button"
+          onClick={startPhoneSession}
+          disabled={!canStart}
+          aria-label={t("phScanTurnOnCamera")}
+          data-above-nav
+          className="fab-phone btn-live-navy flex items-center justify-center"
+        >
+          <Camera className="h-6 w-6 shrink-0 text-white" /><span className="fab-label">{t("fabCamera")}</span>
+        </button>
+      )}
+
+      {/* Bottom bar: Scan / Roster. */}
+      <Portal>
+        <nav className="scan-bottom-bar fixed inset-x-0 bottom-0 z-40 flex items-stretch justify-around px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 sm:hidden" aria-label="Scanner">
+          {([
+            { key: "scan" as const, label: t("phScanTabScan"), icon: ScanLine, badge: 0 },
+            { key: "roster" as const, label: t("phScanTabRoster"), icon: ClipboardList, badge: rosterAll },
+          ]).map((tab) => {
+            const on = phoneTab === tab.key;
+            const Icon = tab.icon;
+            return (
+              <button key={tab.key} type="button" onClick={() => setPhoneTab(tab.key)} aria-current={on ? "page" : undefined} className="flex flex-1 flex-col items-center gap-1 py-1">
+                <span className={`relative flex h-8 w-16 items-center justify-center rounded-full transition ${on ? "mail-tab-on" : ""}`}>
+                  <Icon className={`h-6 w-6 ${on ? "" : "text-white/70"}`} />
+                  {tab.badge > 0 && <span className="absolute -right-0.5 -top-1 min-w-[18px] rounded-full bg-[#2E8E82] px-1 text-center text-[10px] font-bold leading-[18px] text-white">{tab.badge > 99 ? "99+" : tab.badge}</span>}
+                </span>
+                <span className={`text-[12px] ${on ? "font-semibold text-white" : "text-white/70"}`}>{tab.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      </Portal>
+
+      {/* Full-screen camera. */}
+      {isCameraOn && (
+        <Portal>
+          <div className="fixed inset-0 z-[90] bg-black">
+            <div className="absolute inset-0">
+              <PhoneCamera
+                paused={manualOpen || !!scan}
+                onDecode={stableDecode}
+                onError={(m) => setCameraError(m)}
+              />
+            </div>
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+              <div className="relative h-64 w-64">
+                <span className="absolute left-0 top-0 h-10 w-10 rounded-tl-2xl border-l-4 border-t-4 border-white" />
+                <span className="absolute right-0 top-0 h-10 w-10 rounded-tr-2xl border-r-4 border-t-4 border-white" />
+                <span className="absolute bottom-0 left-0 h-10 w-10 rounded-bl-2xl border-b-4 border-l-4 border-white" />
+                <span className="absolute bottom-0 right-0 h-10 w-10 rounded-br-2xl border-b-4 border-r-4 border-white" />
+              </div>
+            </div>
+            <div className="absolute inset-x-0 top-0 bg-gradient-to-b from-black/70 to-transparent px-5 pb-8 pt-[max(1rem,env(safe-area-inset-top))] text-center text-white">
+              <p className="text-[15px] font-semibold">{scanMode === "in" ? t("phScanSignInStarting") : t("phScanSignOutStarting")}</p>
+              <p className="mt-0.5 text-[12px] text-white/75">{untilText}{leftMin > 0 ? ` · ${t("phScanTimeLeft").replace("{time}", leftText)}` : ""}</p>
+            </div>
+            <div className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-4 bg-gradient-to-t from-black/80 to-transparent px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-10">
+              <button
+                type="button"
+                onClick={() => { setCheckInMethod("manual"); setManualOpen(true); }}
+                className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-white/15 text-[15px] font-semibold text-white backdrop-blur active:bg-white/25"
+              >
+                <IdCard className="h-5 w-5" /> {t("phScanManual")}
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsCameraOn(false)}
+                className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-white text-[15px] font-semibold text-black active:bg-white/90"
+              >
+                <X className="h-5 w-5" /> {t("phScanStop")}
+              </button>
+            </div>
+          </div>
+        </Portal>
+      )}
+
+      {/* Manual lookup (ID or name). */}
+      {manualOpen && (
+        <Portal>
+          <div className="fixed inset-0 z-[95] flex flex-col bg-[#0A0E1A]">
+            <div className="flex items-center gap-3 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))]">
+              <button type="button" onClick={() => { setManualOpen(false); setManualQuery(""); setCheckInMethod("camera"); }} aria-label={t("cancel")} className="dash-tile flex h-10 w-10 items-center justify-center rounded-full text-white">
+                <ArrowLeft className="h-6 w-6" />
+              </button>
+              <div className="min-w-0">
+                <p className="text-[15px] font-semibold text-white">{t("phScanManualTitle")}</p>
+                <p className="text-[12px] text-white/50">{t("phScanManualHint")}</p>
+              </div>
+            </div>
+            {cameraError && <p className="mx-4 mb-2 rounded-2xl border border-amber-400/30 bg-amber-400/10 px-4 py-2 text-[12px] text-amber-200">{t("phScanCameraBlocked")}</p>}
+            <div className="relative px-4">
+              <Search className="pointer-events-none absolute left-8 top-1/2 h-5 w-5 -translate-y-1/2 text-white" />
+              <input
+                autoFocus
+                value={manualQuery}
+                onChange={(e) => setManualQuery(e.target.value)}
+                disabled={manualLocked}
+                placeholder={t("phScanManualHint")}
+                className="phone-search dash-tile h-12 w-full rounded-full pl-12 pr-4 text-[13px] text-white placeholder-white/40 focus:outline-none"
+              />
+            </div>
+            <div className="flex-1 space-y-2 overflow-y-auto px-4 pb-8 pt-4">
+              {manualLocked && <p className="text-center text-[12px] text-white/50">{manualLockedText}</p>}
+              {!manualLocked && manualQuery.trim() !== "" && manualResults.length === 0 && <p className="text-center text-[12px] text-white/50">{t("noMatchesFoundLabel")}</p>}
+              {manualResults.map((r: any) => (
+                <button
+                  key={r.id ?? r.user_id ?? r.user_code}
+                  type="button"
+                  onClick={() => { handleManualSelect(r); setManualOpen(false); setCheckInMethod("camera"); }}
+                  className="dash-card flex w-full items-center justify-between gap-3 rounded-[24px] px-4 py-3 text-left"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate text-[14px] font-semibold text-white">{`${r.first_name ?? ""} ${r.last_name ?? ""}`.trim()}</span>
+                    <span className="block text-[12px] text-white/50">{r.user_code}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </Portal>
+      )}
+
+      {/* Scan result: stays until OK, then the camera is ready for the next person. */}
+      {scan && (
+        <Portal>
+          <div className="fixed inset-0 z-[96] flex items-end justify-center bg-black/70 p-4">
+            <div className={`w-full max-w-sm rounded-[28px] border p-5 ${resultOk ? "border-[#4FBEB0]/30 bg-[#0F1A22]" : "border-red-500/30 bg-[#1A1014]"}`}>
+              <div className="flex items-center gap-4">
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-white/10 text-[18px] font-semibold text-white">
+                  {scan.photo ? <img src={scan.photo} alt={scan.residentName} className="h-full w-full object-cover" /> : (scan.residentName || "?").trim().charAt(0).toUpperCase()}
+                </div>
+                <div className="min-w-0">
+                  <p className="flex items-center gap-1.5 text-[16px] font-semibold leading-snug text-white">
+                    {resultOk ? <CheckCircle className="h-5 w-5 shrink-0 text-[#7DD8CB]" /> : <XCircle className="h-5 w-5 shrink-0 text-red-400" />}
+                    <span className="truncate">{scan.residentName}</span>
+                  </p>
+                  <p className="mt-0.5 text-[12px] text-white/60">{scan.userCode.replace("-", " - ")} · {scan.role}</p>
+                </div>
+              </div>
+              <p className={`mt-4 text-[14px] font-semibold ${resultOk ? "text-[#7DD8CB]" : "text-red-400"}`}>{scan.hasAccess ? resultSavedLine : t("deniedAttendanceLabel")}</p>
+              {(!scan.hasAccess) && <p className="mt-1 text-[12px] text-white/60">{scan.reason}</p>}
+              <button
+                type="button"
+                onClick={dismissPhoneResult}
+                className="btn-live-navy edit-flat-phone mt-5 flex h-12 w-full items-center justify-center rounded-full border border-[#1E3A5F] bg-[#1E3A5F] text-[15px] font-semibold !text-white active:scale-[0.99]"
+              >
+                {t("okLabel")}
+              </button>
+            </div>
+          </div>
+        </Portal>
+      )}
+
+      {modalConfig.isOpen && (() => {
+        const variant = SCAN_STATUS_VARIANT[modalConfig.type];
+        const accent = variant === 'error' ? 'text-red-400' : variant === 'warning' ? 'text-amber-400' : 'text-sage-400';
+        const Icon = variant === 'error' ? XCircle : variant === 'warning' ? AlertTriangle : CheckCircle;
+        return (
+          <Portal><div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4">
+            <div className="flex w-full max-w-[340px] flex-col items-center rounded-[30px] border border-white/10 bg-[#0A0E1A] p-6 py-8 text-center">
+              <Icon className={`${accent} mb-4`} size={48} strokeWidth={2} />
+              <h3 className="mb-2 text-[17px] font-semibold text-white">{modalConfig.title}</h3>
+              <p className="mb-6 px-2 text-[13px] text-white/60">{modalConfig.message}</p>
+              <button onClick={closeModal} className="btn-live-navy edit-flat-phone rounded-full border border-[#1E3A5F] bg-[#1E3A5F] px-10 py-2.5 text-[14px] font-semibold !text-white">{t("okLabel")}</button>
+            </div>
+          </div></Portal>
+        );
+      })()}
+    </div>
+  );
+
+  if (isPhone) return phoneUI;
+
   return (
     <div className="-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas p-4 sm:p-8">
     <div className="space-y-6">
-      <div className="dash-card flex flex-col justify-between gap-4 rounded-[32px] p-5 sm:flex-row sm:items-center sm:p-6">
+      <div className="dash-card flex flex-col justify-between gap-4 rounded-[32px] p-5 max-sm:hidden sm:flex-row sm:items-center sm:p-6">
         <div>
           <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl page-title-gradient page-title-short">{t("scan")}</h1>
           <p className="mt-1.5 text-sm text-white/50 max-w-xl">{t("scanSubtitle")}</p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+      <div className="res-nogap grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <div className="dash-card overflow-hidden rounded-[32px]">
           <div className="flex items-center justify-between gap-3 border-b border-white/10 p-5">
             <div className="min-w-0">
-              <h2 className="text-[17px] font-bold text-white">
+              <h2 className="text-[17px] max-sm:text-[15px] font-bold max-sm:font-semibold text-white">
                 {checkInMethod === "camera" ? t("cameraScannerLabel") : t("manualPhysicalIdLookupLabel")}
               </h2>
               <p className="mt-0.5 text-sm text-white/50">
@@ -1039,7 +1491,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
                       type="button"
                       onClick={() => setIsCameraOn(true)}
                       disabled={!selectedEvent || !!windowNotYetOpen}
-                      className="btn-live-navy group inline-flex w-full items-center justify-between gap-3 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] py-2 pl-6 pr-2 text-base font-semibold !text-white shadow-md transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] active:scale-95 disabled:pointer-events-none disabled:opacity-50"
+                      className="btn-live-navy edit-flat-phone group inline-flex w-full items-center justify-between gap-3 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] py-2 pl-6 pr-2 text-base font-semibold !text-white shadow-md transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] active:scale-95 disabled:pointer-events-none disabled:opacity-50"
                     >
                       {t("openCameraButton")}
                       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15 transition-colors duration-500 group-hover:bg-white/25">
@@ -1144,7 +1596,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
                     type="button"
                     onClick={() => { setCheckInMethod("camera"); setManualQuery(""); }}
                     className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 py-3 text-[12.5px] font-semibold transition-colors sm:px-3 sm:text-[15px] ${
-                      checkInMethod === "camera" ? "bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm" : "dash-card text-white/60 hover:text-white"
+                      checkInMethod === "camera" ? "flat-blue-phone bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm" : "dash-card text-white/60 hover:text-white"
                     }`}
                   >
                     <ScanLine className="h-4 w-4 max-sm:hidden" /> {t("cameraScanLabel")}
@@ -1153,7 +1605,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
                     type="button"
                     onClick={() => { setCheckInMethod("manual"); setIsCameraOn(false); }}
                     className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 py-3 text-[12.5px] font-semibold transition-colors sm:px-3 sm:text-[15px] ${
-                      checkInMethod === "manual" ? "bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm" : "dash-card text-white/60 hover:text-white"
+                      checkInMethod === "manual" ? "flat-blue-phone bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm" : "dash-card text-white/60 hover:text-white"
                     }`}
                   >
                     <IdCard className="h-4 w-4 max-sm:hidden" /> <span className="truncate sm:hidden">{t("manualPhysicalIdLabel").split(" · ")[0]}</span><span className="truncate max-sm:hidden">{t("manualPhysicalIdLabel")}</span>
@@ -1170,7 +1622,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
                     disabled={scanMode === "out"}
                     className={`flex-1 rounded-full px-3 py-3 text-[14px] font-semibold transition-colors sm:text-[15px] ${
                       scanMode === "in"
-                        ? "bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm hover:brightness-125"
+                        ? "flat-blue-phone bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm hover:brightness-125"
                         : "dash-card text-white/30 cursor-not-allowed opacity-60"
                     }`}
                   >
@@ -1198,7 +1650,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
                     onClick={() => setScanMode("in")}
                     className={`flex-1 rounded-full px-3 py-3 text-[14px] font-semibold transition-colors sm:text-[15px] ${
                       scanMode === "in"
-                        ? "bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm hover:brightness-125"
+                        ? "flat-blue-phone bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm hover:brightness-125"
                         : "dash-card text-white/60 hover:text-white"
                     }`}
                   >
@@ -1310,7 +1762,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
           <div className="dash-card overflow-hidden rounded-[32px]">
             <div className="flex items-center justify-between gap-3 border-b border-white/10 p-5">
               <div className="min-w-0">
-                <h2 className="text-[17px] font-bold text-white">{t("scanResultTitle")}</h2>
+                <h2 className="text-[17px] max-sm:text-[15px] font-bold max-sm:font-semibold text-white">{t("scanResultTitle")}</h2>
                 <p className="mt-0.5 text-sm text-white/50">{t("scanResultSubtitle")}</p>
               </div>
             </div>
@@ -1449,10 +1901,10 @@ export default function ScanView({ events, residents, memberships, loading = fal
                   );
                 }
                 if (!rosterAll) {
-                  return <p className="dash-tile rounded-[24px] border border-dashed border-white/15 p-6 text-center text-sm text-white/50">{t("noAttendeesYet")}</p>;
+                  return <p className="dash-tile rounded-[24px] border border-dashed border-white/15 p-6 text-center text-sm text-white/50 max-sm:!rounded-none max-sm:!border-0 max-sm:!bg-transparent max-sm:!px-0 max-sm:!py-0 max-sm:!shadow-none max-sm:!text-left">{t("noAttendeesYet")}</p>;
                 }
                 if (!list.length) {
-                  return <p className="dash-tile rounded-[24px] border border-dashed border-white/15 p-6 text-center text-sm text-white/50">{t("noMatchesFoundLabel")}</p>;
+                  return <p className="dash-tile rounded-[24px] border border-dashed border-white/15 p-6 text-center text-sm text-white/50 max-sm:!rounded-none max-sm:!border-0 max-sm:!bg-transparent max-sm:!px-0 max-sm:!py-0 max-sm:!shadow-none max-sm:!text-left">{t("noMatchesFoundLabel")}</p>;
                 }
                 return (
                   <div className="space-y-3">
@@ -1465,7 +1917,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
                             <span className="flex items-center gap-1 text-gold-300"><LogOut className="h-3.5 w-3.5" /> {rec.timeOut ? highlightMatches(rec.timeOut, rosterSearch) : "—"}</span>
                           </div>
                         </div>
-                        <span className={`rounded-full px-3 py-1 text-xs font-semibold ${rec.status === "complete" ? "bg-[#4FBEB0]/15 text-[#7DD8CB]" : rosterStatusLabel(rec) === t("statusPendingLabel") ? "bg-white/10 text-white/60" : "bg-gold-400/15 text-gold-300"}`}>
+                        <span className={`rounded-full px-3 py-1 text-xs font-semibold ${rec.status === "complete" ? "bg-[#4FBEB0]/15 text-[#7DD8CB]" : rosterStatusLabel(rec) === t("statusPendingLabel") ? "bg-white/10 text-white/60" : "bg-amber-400/15 text-amber-300"}`}>
                           {highlightMatches(rosterStatusLabel(rec), rosterSearch)}
                         </span>
                       </div>

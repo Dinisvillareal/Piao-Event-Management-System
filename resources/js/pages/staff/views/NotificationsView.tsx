@@ -10,6 +10,7 @@ import FeedbackAlertsPanel from "../components/FeedbackAlertsPanel";
 import { useStaffAlertsUnread } from "../../../lib/staffAlertsStore";
 import Portal from "../../../components/ui/Portal";
 import { MailBottomNav, MailLabel, MailList, MailRow, MailSearchPill, MailSearchSheet, MailSentinel, mailDate } from "../../../components/ui/MailUI";
+import { OPEN_PAGE_SEARCH_EVENT } from "../../../components/layout/PhoneChrome";
 import type { MailChip } from "../../../components/ui/MailUI";
 import { useCappedLoading } from "../../../hooks/useCappedLoading";
 
@@ -80,6 +81,11 @@ export default function NotificationsView({ memberships = [], highlightText, ini
    const [selectedNotification, setSelectedNotification] = useState<Notification | null>(null);
    // Phones: the Gmail-style full-screen search (the filter chips live only there).
    const [mailSearchOpen, setMailSearchOpen] = useState(false);
+   useEffect(() => {
+     const open = () => setMailSearchOpen(true);
+     window.addEventListener(OPEN_PAGE_SEARCH_EVENT, open);
+     return () => window.removeEventListener(OPEN_PAGE_SEARCH_EVENT, open);
+   }, []);
    const itemsPerPage = 10;
 
 
@@ -444,6 +450,16 @@ export default function NotificationsView({ memberships = [], highlightText, ini
 
    return (
        <div className="notify-root mail-canvas -m-3 sm:-m-6 h-[calc(100dvh-73px)] dash-canvas p-4 max-sm:px-2.5 sm:p-8 flex flex-col relative overflow-y-auto max-sm:overflow-hidden lg:overflow-visible">
+           {/* Phones: Gmail-style bottom bar to switch between Notifications / Household SMS / Feedback. */}
+           <MailBottomNav
+               value={pillTab}
+               hidden={barsHidden}
+               items={[
+                   { key: "notifications", label: t("notify"), icon: Bell, count: countsReady ? allTotal : 0, tone: "quiet", onSelect: () => switchTab("notifications") },
+                   { key: "sms", label: t("householdSmsDeliveries"), icon: Smartphone, count: countsReady ? smsAllTotal : 0, tone: "quiet", onSelect: () => switchTab("sms") },
+                   { key: "feedback", label: t("alertsTabLabel"), icon: MessageSquare, count: feedbackUnread, tone: "alert", onSelect: () => switchTab("feedback") },
+               ]}
+           />
            {/* Phones: the search bar (with the filter icon beside it) sits at the top like Gmail. It slides away when you
                scroll down and comes back when you scroll up a little. The Feedback tab draws its own into this slot. */}
            <div
@@ -763,16 +779,6 @@ export default function NotificationsView({ memberships = [], highlightText, ini
 
            </div>
 
-           {/* Phones: Gmail-style bottom bar to switch between Notifications / Household SMS / Feedback. */}
-           <MailBottomNav
-               value={pillTab}
-               hidden={barsHidden}
-               items={[
-                   { key: "notifications", label: t("notify"), icon: Bell, count: countsReady ? allTotal : 0, tone: "quiet", onSelect: () => switchTab("notifications") },
-                   { key: "sms", label: t("householdSmsDeliveries"), icon: Smartphone, count: countsReady ? smsAllTotal : 0, tone: "quiet", onSelect: () => switchTab("sms") },
-                   { key: "feedback", label: t("alertsTabLabel"), icon: MessageSquare, count: feedbackUnread, tone: "alert", onSelect: () => switchTab("feedback") },
-               ]}
-           />
 
            {/* Phones: the full-screen search, where the filter chips live. */}
            {activeTab !== "feedback" && (
@@ -823,16 +829,16 @@ export default function NotificationsView({ memberships = [], highlightText, ini
                                return (
                                    <div className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2">
                                        <div className={`flex min-w-0 items-center gap-2 text-white/80 ${txt}`}>
-                                           <Users size={18} className="shrink-0 text-[#4FBEB0]" />
+                                           <Users size={18} className="shrink-0 text-[#4FBEB0] max-sm:text-white" />
                                            <span className="min-w-0">{t("recipientColon")} {selectedNotification.target_name || t("allResidentsOption")}</span>
                                        </div>
                                        <div className={`flex items-center gap-2 text-white/50 ${txt}`}>
-                                           <Send size={18} className="shrink-0 text-[#4FBEB0]" />
+                                           <Send size={18} className="shrink-0 text-[#4FBEB0] max-sm:text-white" />
                                            <span>{dt.date}<span className="max-sm:hidden">, {dt.time}</span></span>
                                        </div>
                                        {sender ? (
                                            <div className={`flex min-w-0 items-center gap-2 text-white/80 ${txt}`}>
-                                               <User size={18} className="shrink-0 text-[#4FBEB0]" />
+                                               <User size={18} className="shrink-0 text-[#4FBEB0] max-sm:text-white" />
                                                <span className="min-w-0">{t("sentByColon")} Staff {sender}</span>
                                            </div>
                                        ) : <span />}
@@ -846,7 +852,7 @@ export default function NotificationsView({ memberships = [], highlightText, ini
                            {selectedNotification.event && (
                                <div className="space-y-4 pt-5 border-t border-white/10">
                                    <div className="flex items-start gap-3.5 sm:gap-4 text-white/70">
-                                       <Calendar size={20} className="text-[#4FBEB0] mt-0.5 flex-shrink-0" />
+                                       <Calendar size={20} className="text-[#4FBEB0] max-sm:text-white mt-0.5 flex-shrink-0" />
                                        <div className="text-[15px] sm:text-base leading-relaxed">
                                            <span className="font-medium text-white">{t("dateColon")}</span>{' '}
                                            <span>{formatEventDate(selectedNotification.event.event_start)}</span>
@@ -854,7 +860,7 @@ export default function NotificationsView({ memberships = [], highlightText, ini
                                    </div>
 
                                    <div className="flex items-start gap-3.5 sm:gap-4 text-white/70">
-                                       <Clock size={20} className="text-[#4FBEB0] mt-0.5 flex-shrink-0" />
+                                       <Clock size={20} className="text-[#4FBEB0] max-sm:text-white mt-0.5 flex-shrink-0" />
                                        <div className="text-[15px] sm:text-base leading-relaxed">
                                            <span className="font-medium text-white">{t("timeColon")}</span>{' '}
                                            <span>{formatEventTime(selectedNotification.event.event_start)}</span>
@@ -863,7 +869,7 @@ export default function NotificationsView({ memberships = [], highlightText, ini
 
                                    {selectedNotification.event.location && (
                                        <div className="flex items-start gap-3.5 sm:gap-4 text-white/70">
-                                           <MapPin size={20} className="text-[#4FBEB0] mt-0.5 flex-shrink-0" />
+                                           <MapPin size={20} className="text-[#4FBEB0] max-sm:text-white mt-0.5 flex-shrink-0" />
                                            <div className="text-[15px] sm:text-base leading-relaxed">
                                                <span className="font-medium text-white">{t("locationColon")}</span>{' '}
                                                <span>{selectedNotification.event.location}</span>
@@ -873,7 +879,7 @@ export default function NotificationsView({ memberships = [], highlightText, ini
 
                                    {selectedNotification.event.description && (
                                        <div className="flex items-start gap-3.5 sm:gap-4 text-white/70">
-                                           <FileText size={20} className="text-[#4FBEB0] mt-0.5 flex-shrink-0" />
+                                           <FileText size={20} className="text-[#4FBEB0] max-sm:text-white mt-0.5 flex-shrink-0" />
                                            <div className="text-[15px] sm:text-base leading-relaxed">
                                                <span className="font-medium text-white">{t("eventDetailsColon")}</span>
                                                <p className="text-white/55 mt-1">{selectedNotification.event.description}</p>
@@ -887,7 +893,7 @@ export default function NotificationsView({ memberships = [], highlightText, ini
                            {/* Message Content */}
                            <div className="space-y-2 pt-5 border-t border-white/10">
                                <div className="flex items-start gap-3.5 sm:gap-4 text-white/70">
-                                   <MessageSquare size={20} className="text-[#4FBEB0] mt-0.5 flex-shrink-0" />
+                                   <MessageSquare size={20} className="text-[#4FBEB0] max-sm:text-white mt-0.5 flex-shrink-0" />
                                    <div className="text-[15px] sm:text-base leading-relaxed">
                                        <span className="font-medium text-white">{t("messageColon")}</span>
                                        <p className="text-white/70 mt-1">

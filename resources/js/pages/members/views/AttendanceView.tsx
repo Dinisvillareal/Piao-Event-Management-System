@@ -312,6 +312,7 @@ import { Filter, CalendarDays, MapPin, CheckCircle2, Clock3, XCircle, Hourglass 
 import SearchBar from "../../../components/ui/SearchBar";
 import DatePicker from "../../../components/ui/DatePicker";
 import FilterDropdown from "../../../components/ui/FilterDropdown";
+import PhonePageSearch from "../../../components/ui/PhonePageSearch";
 import FilterBar from "../../../components/ui/FilterBar";
 import Skeleton from "../../../components/ui/Skeleton";
 import { useLanguage } from "../../../i18n/LanguageContext";
@@ -513,6 +514,7 @@ export default function AttendanceView({ attendanceRecords, highlightText, allEv
           </div>
 
           <div className="dash-card tight-after mt-4 rounded-[32px] p-4 sm:p-5">
+            <PhonePageSearch value={attendanceSearch} onChange={setAttendanceSearch} placeholder={t("searchAttendancePlaceholder")} recentKey="member-attendance" />
             <FilterBar
               search={{ value: attendanceSearch, onChange: setAttendanceSearch, placeholder: t("searchAttendancePlaceholder") }}
               filters={[

@@ -11,6 +11,7 @@ export const filtersTranslations: Dict = {
   fltSearchChip: { en: "Search", tl: "Paghahanap", ceb: "Pangita" },
   fltDateChip: { en: "Date", tl: "Petsa", ceb: "Petsa" },
   fltSortBy: { en: "Sort by", tl: "Ayusin ayon sa", ceb: "Ayusa suno sa" },
+  fltFeedback: { en: "Feedback", tl: "Mga puna", ceb: "Mga komento" },
   fltNoMatches: { en: "Nothing matches these filters.", tl: "Walang tumutugma sa mga filter na ito.", ceb: "Walay mohaum sa mga filter." },
 
   // Sort options

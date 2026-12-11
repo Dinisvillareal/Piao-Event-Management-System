@@ -6,7 +6,9 @@ import useFilterSwitching from "../../../hooks/useFilterSwitching";
 import FormSelect from "../../../components/ui/FormSelect";
 import { highlightMatches } from "../../../lib/highlight";
 import React, { useEffect, useMemo, useState, useRef } from "react";
-import { Package, Plus, X, MapPin, Trash2, Pencil, AlertTriangle, Search, Layers, RefreshCw, Eye, ImagePlus, Filter, ChevronLeft, ChevronRight, CheckCircle2, TrendingDown } from "lucide-react";
+import { LayoutGrid, List as ListIcon, Package, Plus, X, MapPin, Trash2, Pencil, AlertTriangle, Search, Layers, RefreshCw, Eye, ImagePlus, Filter, ChevronLeft, ChevronRight, CheckCircle2, TrendingDown } from "lucide-react";
+import PhonePageSearch from "../../../components/ui/PhonePageSearch";
+import { MailBottomNav, type MailChip } from "../../../components/ui/MailUI";
 import FilterBar, { type ExtraChip } from "../../../components/ui/FilterBar";
 import QuickTabs from "../../../components/ui/QuickTabs";
 import SpeedDial from "../../../components/ui/SpeedDial";
@@ -128,7 +130,11 @@ export default function InventoryView() {
   const fetchSeq = useRef(0);
   const [loading, setLoading] = useCappedLoading(true);
   // Page-open skeleton for the KPI strip (first load only -- never returns on polls).
-  const statsLoading = usePageOpenSkeleton(loading);
+  // The skeleton is capped at 1s, so on a slow first response it would give way to "No inventory items yet" and
+  // zeros before any data had arrived. These two flags keep the skeletons up until the first real answers land.
+  const [listLoadedOnce, setListLoadedOnce] = useState(false);
+  const [statsLoadedOnce, setStatsLoadedOnce] = useState(false);
+  const statsLoading = usePageOpenSkeleton(loading) || !statsLoadedOnce;
   const [search, setSearch] = useState("");
   const [conditionFilter, setConditionFilter] = useState("");
   const [showForm, setShowForm] = useState(false);
@@ -163,7 +169,15 @@ export default function InventoryView() {
     pageSwitchTimer.current = setTimeout(() => setPageSwitching(false), 0);
   };
   useEffect(() => () => { if (pageSwitchTimer.current) clearTimeout(pageSwitchTimer.current); }, []);
-  const itemsPerPage = 10;
+  // Phones show every item in one list (no pager); other screens keep 10 per page.
+  const [itemsPerPage] = useState(() => (typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches ? 100 : 10));
+  const [rowView, setRowView] = useState<boolean>(() => {
+    try { return window.localStorage.getItem("piao-inventory-view") === "row"; } catch { return false; }
+  });
+  const pickView = (row: boolean) => {
+    setRowView(row);
+    try { window.localStorage.setItem("piao-inventory-view", row ? "row" : "box"); } catch { /* ignore */ }
+  };
 
   // Photo state for the Add/Edit form
   // One photo per item: the saved one or a newly picked file (kept as a list
@@ -187,7 +201,9 @@ export default function InventoryView() {
       const res = await api.get("/inventory");
       setAllItems(res.data);
       setLastUpdated(new Date());
+      setStatsLoadedOnce(true);
     } catch (e) {
+      setStatsLoadedOnce(true);
       // Silent -- the KPI strip just keeps showing its last good numbers.
       // The search/filter table below has its own fetchItems, which does
       // surface a real error modal if the API is actually unreachable.
@@ -252,7 +268,7 @@ export default function InventoryView() {
     } catch (e) {
       if (seq === fetchSeq.current) setError(apiErrorMessage(e, t("loadInventoryFailed")));
     } finally {
-      if (seq === fetchSeq.current) setLoading(false);
+      if (seq === fetchSeq.current) { setLoading(false); setListLoadedOnce(true); }
     }
   };
 
@@ -462,8 +478,21 @@ export default function InventoryView() {
         Confirm/success/error/delete modals further below stay on their
         original light theme, same scoping used on every other staff view. */}
     <div className="-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas p-4 sm:p-8">
+    {/* Phones: All / On loan / Low / Needs attention as a tab row at the top (like Reports and Events). */}
+    <MailBottomNav
+      ariaLabel="Inventory"
+      value={invTab}
+      items={(["all", "on-loan", "low", "attention"] as InvTab[]).map((k) => ({
+        key: k,
+        label: tabLabels[k],
+        icon: k === "all" ? Package : k === "on-loan" ? RefreshCw : k === "low" ? TrendingDown : AlertTriangle,
+        count: listLoadedOnce ? tabCount(k) : 0,
+        tone: "quiet" as const,
+        onSelect: () => setInvTab(k),
+      }))}
+    />
     <div className="space-y-6">
-      <div className="dash-card flex flex-col justify-between gap-4 rounded-[32px] p-5 sm:flex-row sm:items-center sm:p-6">
+      <div className="dash-card flex flex-col justify-between gap-4 rounded-[32px] p-5 max-sm:hidden sm:flex-row sm:items-center sm:p-6">
         <div>
           <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl page-title-gradient page-title-fit">{t("barangayInventory")}</h1>
           <p className="mt-1.5 text-sm text-white/50 max-w-xl">{t("inventorySubtitle")}</p>
@@ -482,7 +511,7 @@ export default function InventoryView() {
           <button
             onClick={openAdd}
             disabled={loading || pageSwitching}
-            className="fab-phone btn-live-navy group inline-flex max-sm:w-full max-sm:justify-between items-center gap-3 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] pl-6 pr-2 py-2 text-base font-semibold text-white shadow-sm transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] hover:shadow-md shrink-0 disabled:pointer-events-none disabled:opacity-50"
+            className="btn-live-navy group inline-flex max-sm:w-full max-sm:justify-between items-center gap-3 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] pl-6 pr-2 py-2 text-base font-semibold text-white shadow-sm transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] hover:shadow-md shrink-0 disabled:pointer-events-none disabled:opacity-50"
           >
             {t("addItem")}
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15 transition-colors duration-500 ease-out group-hover:bg-white/25">
@@ -491,6 +520,16 @@ export default function InventoryView() {
           </button>
         </div>
       </div>
+
+      <button
+        type="button"
+        onClick={openAdd}
+        disabled={loading || pageSwitching}
+        aria-label={t("addItem")}
+        className="fab-phone btn-live-navy sm:hidden"
+      >
+        <Plus className="h-6 w-6 shrink-0 text-white" /><span className="fab-label">{t("fabAdd")}</span>
+      </button>
 
         <div className="report-stagger grid grid-cols-2 gap-3 max-sm:hidden sm:gap-4 lg:grid-cols-4">
           {[
@@ -505,16 +544,39 @@ export default function InventoryView() {
           ))}
         </div>
 
-      <div className="dash-card space-y-4 rounded-[32px] p-4 sm:p-5">
+      <div className="dash-card space-y-4 rounded-[32px] p-4 max-sm:hidden sm:p-5">
         <SpeedDial
           value={invTab}
           items={(["all", "on-loan", "low", "attention"] as InvTab[]).map((k) => ({
             key: k,
             label: tabLabels[k],
-            count: tabCount(k),
+            count: listLoadedOnce ? tabCount(k) : undefined,
             icon: k === "all" ? Package : k === "on-loan" ? RefreshCw : k === "low" ? TrendingDown : AlertTriangle,
             onSelect: () => setInvTab(k),
           }))}
+        />
+        <PhonePageSearch
+          value={search}
+          onChange={setSearch}
+          placeholder={t("searchInventoryPlaceholder")}
+          recentKey="staff-inventory"
+          resultCount={listLoadedOnce ? meta.total : undefined}
+          chips={[
+            {
+              key: "condition", label: t("conditionColumn"), value: conditionFilter, defaultValue: "", onChange: (v: string) => setConditionFilter(v as ConditionFilter),
+              options: [{ value: "", label: t("allConditions") }, ...(["New", "Good", "Fair", "Poor", "Lost", "Damaged"] as ConditionFilter[]).map((c) => ({ value: c, label: t(CONDITION_LABEL_KEYS[c]) }))],
+            },
+            {
+              key: "sort", label: t("fltSortBy"), value: sortKey, defaultValue: "name-az", onChange: setSortKey,
+              options: [
+                { value: "name-az", label: t("sortNameAZ") },
+                { value: "name-za", label: t("sortNameZA") },
+                { value: "qty-high", label: t("sortQtyHigh") },
+                { value: "qty-low", label: t("sortQtyLow") },
+                { value: "recent", label: t("sortRecentlyAdded") },
+              ],
+            },
+          ] as MailChip[]}
         />
         <FilterBar
           tabsOnPhone={false}
@@ -524,7 +586,7 @@ export default function InventoryView() {
               onChange={(k) => setInvTab(k as InvTab)}
               tabs={([
                 ["all", false], ["on-loan", false], ["low", true], ["attention", true],
-              ] as [InvTab, boolean][]).map(([k, alert]) => ({ key: k, label: tabLabels[k], count: tabCount(k), alert, icon: k === "all" ? <Package /> : k === "on-loan" ? <RefreshCw /> : k === "low" ? <TrendingDown /> : <AlertTriangle /> }))}
+              ] as [InvTab, boolean][]).map(([k, alert]) => ({ key: k, label: tabLabels[k], count: listLoadedOnce ? tabCount(k) : undefined, alert, icon: k === "all" ? <Package /> : k === "on-loan" ? <RefreshCw /> : k === "low" ? <TrendingDown /> : <AlertTriangle /> }))}
             />
           }
           search={{ value: search, onChange: setSearch, placeholder: t("searchInventoryPlaceholder") }}
@@ -545,16 +607,29 @@ export default function InventoryView() {
               { value: "recent", label: t("sortRecentlyAdded") },
             ],
           }}
-          count={{ shown: meta.total, total: allItems.length || meta.total }}
+          count={listLoadedOnce ? { shown: meta.total, total: allItems.length || meta.total } : undefined}
           extraChips={invTabChips}
           onClearExtras={() => setInvTab("all")}
         />
       </div>
 
+      {/* Phones: how many items, and the box / row switch (no pager). */}
+      <div className="res-nogap flex items-center justify-between gap-3 sm:hidden">
+        <p className="text-[12px] text-white/50">{t("fltResults").replace("{n}", String(listLoadedOnce ? meta.total : 0))}</p>
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={() => pickView(true)} aria-label="Row view" aria-pressed={rowView} className={`flex h-10 w-12 items-center justify-center rounded-full transition ${rowView ? "bg-[#3B5B8F] text-white" : "bg-white/10 text-white/75"}`}>
+            <ListIcon className="h-5 w-5" />
+          </button>
+          <button type="button" onClick={() => pickView(false)} aria-label="Box view" aria-pressed={!rowView} className={`flex h-10 w-12 items-center justify-center rounded-full transition ${!rowView ? "bg-[#3B5B8F] text-white" : "bg-white/10 text-white/75"}`}>
+            <LayoutGrid className="h-5 w-5" />
+          </button>
+        </div>
+      </div>
+
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
       <div className="min-w-0 space-y-5">
       <span ref={listTopRef} className="block h-0 w-0 !m-0 scroll-mt-24" />
-      {loading || pageSwitching ? (
+      {loading || pageSwitching || !listLoadedOnce ? (
         <div className="dash-card overflow-hidden rounded-[32px]">
           <div className="border-b border-white/10 px-4 py-3">
             <Skeleton className="h-3 w-24" />
@@ -579,7 +654,25 @@ export default function InventoryView() {
         </div>
       ) : (
         <>
-        <div className="dash-card overflow-hidden rounded-[32px]">
+        {rowView && (
+          <ul className="space-y-3 sm:hidden">
+            {paginatedItems.map((item) => (
+              <li key={item.id} className="dash-card flex items-center gap-3 rounded-[24px] p-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/10 bg-[#123A38] text-[#7DD8CB]">
+                  {item.photo_url ? <img src={item.photo_url} alt="" className="h-full w-full object-cover" /> : <Package className="h-5 w-5" />}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[14px] font-semibold text-white">{highlightMatches(tc(item.name, language as any), search)}</p>
+                  <p className="truncate text-[12px] text-white/50">{item.quantity} {t("inStock")}{item.storage_location ? ` · ${tc(item.storage_location, language as any)}` : ""}</p>
+                </div>
+                <button type="button" onClick={() => openEdit(item)} aria-label={t("unitEditBtn")} className="btn-live-navy edit-flat-phone flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#1E3A5F] bg-[#1E3A5F] text-white">
+                  <Pencil className="h-4 w-4" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className={`dash-card inv-cards overflow-hidden rounded-[32px]${rowView ? " max-sm:hidden" : ""}`}>
           <div className="overflow-x-auto">
             <table className="rtable w-full text-sm">
               <thead>
@@ -634,6 +727,7 @@ export default function InventoryView() {
                       </div>
                     </td>
                     <td className="py-3 px-4 text-[15px] font-semibold text-white [font-variant-numeric:tabular-nums]">
+                      <span className="inline-flex flex-wrap items-center justify-end gap-x-1 gap-y-1">
                       {item.quantity} <span className="font-normal text-[13px] text-white/45">{t("inStock")}</span>
                       {item.lost_quantity > 0 && (
                         <span
@@ -647,11 +741,12 @@ export default function InventoryView() {
                           {t("damagedWaitingBadge").replace("{n}", String(item.damaged_quantity))}
                         </span>
                       )}
+                      </span>
                     </td>
                     <td className="py-3 px-4 text-[15px] text-white/50">
                       {item.storage_location ? (
                         <span className="flex items-center gap-1">
-                          <MapPin className="h-4 w-4 shrink-0 text-[#4FBEB0]" /> {tc(item.storage_location, language as any)}
+                          <MapPin className="h-4 w-4 shrink-0 text-white/70" /> {tc(item.storage_location, language as any)}
                         </span>
                       ) : "—"}
                     </td>
@@ -680,18 +775,18 @@ export default function InventoryView() {
                       <div className="flex items-center justify-end gap-1">
                         <button
                           onClick={() => setUnitsItem(item)}
-                          className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-700 shadow-sm transition hover:bg-slate-50 sm:h-9 sm:w-9"
+                          className="mono-phone inline-flex h-10 w-10 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-700 shadow-sm transition hover:bg-slate-50 sm:h-9 sm:w-9"
                           title={t("unitsButtonTitle")}
                         >
                           <Layers className="h-4 w-4" />
                         </button>
-                        <button onClick={() => openEdit(item)} className="btn-live-navy inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#1E3A5F] bg-[#1E3A5F] text-white shadow-sm transition hover:bg-[#274A77] sm:h-9 sm:w-9" title={t("editLabel")}>
+                        <button onClick={() => openEdit(item)} className="btn-live-navy mono-phone inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#1E3A5F] bg-[#1E3A5F] text-white shadow-sm transition hover:bg-[#274A77] sm:h-9 sm:w-9" title={t("editLabel")}>
                           <Pencil className="h-4 w-4" />
                         </button>
                         <button
                           onClick={() => item.borrowed_quantity === 0 && setDeleteId(item.id)}
                           disabled={item.borrowed_quantity > 0}
-                          className={`inline-flex h-10 w-10 items-center justify-center rounded-full transition sm:h-9 sm:w-9 ${
+                          className={`mono-phone inline-flex h-10 w-10 items-center justify-center rounded-full transition sm:h-9 sm:w-9 ${
                             item.borrowed_quantity > 0
                               ? "bg-red-600 text-white cursor-not-allowed opacity-40"
                               : "bg-red-600 text-white shadow-sm hover:bg-red-700"
@@ -709,7 +804,7 @@ export default function InventoryView() {
           </div>
 
           {totalPages > 1 && ((pageSwitching || loading) ? <PagerSkeleton withLabel className="px-4 py-3 border-t border-white/10" /> : (
-            <div className="flex flex-col sm:flex-row gap-3 justify-between items-center px-4 py-3 border-t border-white/10">
+            <div className="flex flex-col sm:flex-row gap-3 justify-between items-center px-4 py-3 border-t border-white/10 max-sm:hidden">
               <p className="text-sm text-white/45 text-center sm:text-left">
                 {t("pageOfLabel")} {currentPage} {t("ofPagesLabel")} {totalPages} • {loading || pageSwitching ? 0 : viewItems.length} {t("recordsShownLabel")}
               </p>

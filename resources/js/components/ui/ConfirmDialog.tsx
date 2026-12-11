@@ -71,19 +71,19 @@ export default function ConfirmDialog({
   const styles = dark ? TONE_STYLES_DARK[tone] : TONE_STYLES[tone];
   return (
     <Portal>
-    <div className={`fixed inset-0 flex items-center justify-center ${size === "xl" ? "px-2 sm:px-4" : "px-4"} bg-black/80 backdrop-blur-sm`} style={{ zIndex: z }}>
-      <div className={`rounded-[30px] w-full ${size === "xl" ? "max-w-5xl p-4 sm:p-8" : size === "lg" ? "max-w-lg p-8" : "max-w-md p-6"} shadow-2xl text-center max-h-[90vh] overflow-y-auto ${dark ? "bg-[#0A0E1A] border border-white/10" : "bg-white"}`}>
-        <div className={`mb-3 flex justify-center ${styles.icon}`}>{icon}</div>
-        <h3 className={`${size !== "md" ? "text-xl mb-2" : "text-lg mb-2"} font-bold ${styles.title}`}>{title}</h3>
-        <div className={`${size !== "md" ? "text-base mb-6" : "text-sm mb-6"} ${dark ? "text-white/50" : "text-[#6B7280]"}`}>{body}</div>
+    <div className={`fixed inset-0 flex items-center justify-center ${size === "xl" ? "px-2 sm:px-4" : size === "md" ? "px-10 sm:px-4" : "px-4"} bg-black/80 backdrop-blur-sm`} style={{ zIndex: z }}>
+      <div className={`rounded-[30px] w-full ${size === "xl" ? "max-w-5xl p-4 sm:p-8" : size === "lg" ? "max-w-lg p-8" : "max-w-md p-6 max-sm:rounded-[24px] max-sm:p-5"} shadow-2xl text-center max-h-[90vh] overflow-y-auto ${dark ? "bg-[#0A0E1A] border border-white/10" : "bg-white"}`}>
+        <div className={`mb-3 flex justify-center ${styles.icon} ${size === "md" ? "max-sm:mb-2 max-sm:[&_svg]:h-7 max-sm:[&_svg]:w-7" : ""}`}>{icon}</div>
+        <h3 className={`${size !== "md" ? "text-xl mb-2" : "text-lg mb-2 max-sm:text-base"} font-bold ${styles.title}`}>{title}</h3>
+        <div className={`${size !== "md" ? "text-base mb-6" : "text-sm mb-6 max-sm:mb-4 max-sm:text-[13px]"} ${dark ? "text-white/50" : "text-[#6B7280]"}`}>{body}</div>
         <div className="flex justify-center gap-3">
           <button
             onClick={onCancel}
-            className={`${size !== "md" ? "px-6 py-3 text-base" : "px-5 py-2"} rounded-full border ${dark ? "border-white/15 text-white hover:bg-white/10" : "border-[#E6E0D3] text-[#1A1A1A] hover:bg-sage-50"}`}
+            className={`${size !== "md" ? "px-6 py-3 text-base" : "px-5 py-2 max-sm:min-h-11 max-sm:px-6 max-sm:text-[14px]"} rounded-full border ${dark ? "border-white/15 text-white hover:bg-white/10" : "border-[#E6E0D3] text-[#1A1A1A] hover:bg-sage-50"}`}
           >
             {cancelLabel ?? t("cancelLabel")}
           </button>
-          <button onClick={onConfirm} disabled={confirmDisabled} className={`${size !== "md" ? "px-6 py-3 text-base" : "px-5 py-2"} rounded-full transition disabled:cursor-not-allowed disabled:opacity-40 ${confirmClassName ?? (dark ? styles.button : `text-white ${styles.button}`)}`}>
+          <button onClick={onConfirm} disabled={confirmDisabled} className={`${size !== "md" ? "px-6 py-3 text-base" : "px-5 py-2 max-sm:min-h-11 max-sm:px-6 max-sm:text-[14px]"} rounded-full transition disabled:cursor-not-allowed disabled:opacity-40 ${confirmClassName ?? (dark ? styles.button : `text-white ${styles.button}`)}`}>
             {confirmLabel ?? t("confirmButtonPrefix")}
           </button>
         </div>

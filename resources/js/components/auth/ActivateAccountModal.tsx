@@ -160,7 +160,7 @@ export default function ActivateAccountModal({ onClose, initialUserCode = "", on
 
   return (
     <Portal>
-      <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/80 px-4 backdrop-blur-sm">
+      <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/80 px-4 max-sm:px-8 backdrop-blur-sm">
         <div
           className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-[30px] border border-white/10 bg-[#0A0E1A] p-7 shadow-2xl sm:p-9"
           

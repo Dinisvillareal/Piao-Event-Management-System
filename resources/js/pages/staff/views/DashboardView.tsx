@@ -10,6 +10,7 @@ import api from "../../../lib/api";
 import { useLanguage } from "../../../i18n/LanguageContext";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog";
 import StatusModal from "../../../components/ui/StatusModal";
+import { PhoneOverviewHeader } from "../../../components/layout/PhoneChrome";
 import Skeleton from "../../../components/ui/Skeleton";
 
 import { tc } from "../../../lib/contentTranslations";
@@ -354,8 +355,11 @@ export default function DashboardView({
     // Skeleton that mirrors the real "bento" page below, block for block: row 1 (greeting + quick-action pill),
     // row 2 (attention card + clock panel | upcoming events + stat cards + live pill), row 3 (QR poster ticket + budget card).
     return (
-      <div className="dash-canvas dash-flat -m-3 sm:-m-6 min-h-[calc(100dvh-73px)]" aria-busy="true">
-        <div className="mx-auto w-full max-w-[1600px] space-y-5 px-4 max-sm:px-2.5 py-6 max-sm:pt-0 sm:px-8 sm:py-8">
+      <div className="overview-phone-root dash-canvas dash-flat -m-3 sm:-m-6 min-h-[calc(100dvh-73px)]" aria-busy="true">
+        <div className="px-4 pt-1 sm:hidden">
+          <PhoneOverviewHeader />
+        </div>
+        <div className="mx-auto w-full max-w-[1600px] space-y-5 px-4 py-6 max-sm:pt-0 sm:px-8 sm:py-8">
           {/* Row 1 */}
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
             <div className="flex min-w-0 flex-col justify-center gap-2.5 px-2 max-sm:hidden">
@@ -476,8 +480,12 @@ export default function DashboardView({
   return (
     // Full-bleed "bento" page: pill bars on top, then cards of different weights (dark pill, white cards,
     // a live-gradient panel, a ticket-style QR card and one deep-green card).
-    <div className="dash-canvas dash-flat -m-3 sm:-m-6 min-h-[calc(100dvh-73px)]">
-      <div className="phone-reorder mx-auto w-full max-w-[1600px] space-y-5 px-4 max-sm:px-2.5 py-6 max-sm:pt-0 sm:px-8 sm:py-8 max-sm:flex max-sm:flex-col max-sm:gap-6">
+    <div className="overview-phone-root dash-canvas dash-flat -m-3 sm:-m-6 min-h-[calc(100dvh-73px)]">
+      {/* Phones: Facebook-style header (menu, PiaoConnect, search). It lives in the page, so it scrolls away. */}
+      <div className="px-4 pt-1 sm:hidden">
+        <PhoneOverviewHeader />
+      </div>
+      <div className="phone-reorder mx-auto w-full max-w-[1600px] space-y-5 px-4 py-6 max-sm:pt-0 sm:px-8 sm:py-8 max-sm:flex max-sm:flex-col max-sm:gap-6">
         {/* Row 1: dark brand pill + white action pill */}
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
           <div className="flex min-w-0 flex-col justify-center px-2 max-sm:hidden">
@@ -544,15 +552,15 @@ export default function DashboardView({
 
         {/* Row 2: attention card + live clock panel (left), greeting + events + stat cards (right) */}
         <div className="grid grid-cols-1 gap-5 max-sm:contents lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
-          {/* Phones only: the four headline numbers as ONE compact card (2x2, label over figure), first on the page. */}
-          <div className="dash-card rounded-[28px] p-4 sm:hidden max-sm:order-1">
-            <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+          {/* Phones only: the four headline numbers as four separate boxes in a 2x2 grid (two left, two right), first on the page. */}
+          <div className="sm:hidden max-sm:order-1">
+            <div className="grid grid-cols-2 gap-3">
               {statsCards.map((item, idx) => (
                 <button
                   key={idx}
                   type="button"
                   onClick={() => setActive(item.route)}
-                  className={`min-w-0 text-left ${idx % 2 === 1 ? "border-l border-white/10 pl-4" : ""} ${idx > 1 ? "border-t border-white/10 pt-4" : ""}`}
+                  className="dash-card min-w-0 rounded-[22px] p-4 text-left"
                 >
                   <div className="flex items-center gap-1.5 text-white/50">
                     <item.icon className="h-3.5 w-3.5 shrink-0 text-[#2E8E82]" />
@@ -657,7 +665,7 @@ export default function DashboardView({
                 )}
 
                 <div className="mt-5 flex items-center gap-3">
-                  <button onClick={() => setActive("events")} className="inline-flex min-h-11 items-center rounded-full bg-[#2E8E82] px-6 text-sm font-bold text-white shadow-sm transition hover:bg-[#267a70] active:scale-[0.98]">
+                  <button onClick={() => setActive("events")} className="inline-flex min-h-11 items-center rounded-full bg-[#3B5B8F] px-6 text-sm font-bold text-white shadow-sm transition hover:bg-[#46689F] active:scale-[0.98]">
                     {t("dashCreateEvent")}
                   </button>
                   <button onClick={() => setActive("events")} className="inline-flex min-h-11 items-center gap-1.5 px-3 text-sm font-bold text-white/75 transition hover:text-white">

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import SaveButton from "../../../components/ui/SaveButton";
 import { Users2, Heart, Tag, Plus, Pencil, Trash2, AlertTriangle } from "lucide-react";
-import SpeedDial from "../../../components/ui/SpeedDial";
+import { MailBottomNav } from "../../../components/ui/MailUI";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog";
 import ArchiveReasonDialog from "../../../components/ui/ArchiveReasonDialog";
 import StatusModal from "../../../components/ui/StatusModal";
@@ -102,7 +102,7 @@ export default function ProfilingSettingsView() {
   // Pagination -- each list shows PER_PAGE rows, with its own page number so
   // flipping between tabs keeps your place. A page change flashes the same
   // skeleton the tab switch does.
-  const PER_PAGE = 6;
+  const PER_PAGE = typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches ? 1000 : 6;
   const [pages, setPages] = useState({ brackets: 1, civil: 1, current: 1 });
   type ListTab = "brackets" | "civil" | "current";
   const pageCountOf = (n: number) => Math.max(1, Math.ceil(n / PER_PAGE));
@@ -489,8 +489,19 @@ export default function ProfilingSettingsView() {
        vertically, so this reads as one more module of the same system
        instead of a leftover light-themed settings screen. */
     <div className="-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas p-4 sm:p-8">
+      {/* Phones: the three lists as a tab row at the top (like Events and Reports). */}
+      <MailBottomNav
+        ariaLabel="Profiling"
+        value={activeTab}
+        items={[
+            { key: "brackets", label: t("ageBracketsTitle"), icon: Users2, count: ageBrackets.length, tone: "quiet" as const, onSelect: () => switchTab("brackets") },
+            { key: "civil", label: t("civilStatusesTitle"), icon: Heart, count: civilStatuses.length, tone: "quiet" as const, onSelect: () => switchTab("civil") },
+            { key: "current", label: t("currentStatusesTitle"), icon: Tag, count: currentStatuses.length, tone: "quiet" as const, onSelect: () => switchTab("current") },
+          ]}
+
+      />
       <div className="space-y-6">
-        <div className="dash-card rounded-[32px] p-5 sm:p-6">
+        <div className="dash-card rounded-[32px] p-5 sm:p-6 max-sm:hidden">
           <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl page-title-gradient page-title-fit">{t("profilingSettingsTitle")}</h1>
           <p className="mt-1.5 text-sm text-white/55 max-w-xl">{t("profilingSettingsSubtitle")}</p>
         </div>
@@ -500,14 +511,6 @@ export default function ProfilingSettingsView() {
             one card is rendered at a time, so each taxonomy gets its own
             focused screen instead of competing for space with the other
             two. */}
-        <SpeedDial
-          value={activeTab}
-          items={[
-            { key: "brackets", label: t("ageBracketsTitle"), icon: Users2, count: ageBrackets.length, onSelect: () => switchTab("brackets") },
-            { key: "civil", label: t("civilStatusesTitle"), icon: Heart, count: civilStatuses.length, onSelect: () => switchTab("civil") },
-            { key: "current", label: t("currentStatusesTitle"), icon: Tag, count: currentStatuses.length, onSelect: () => switchTab("current") },
-          ]}
-        />
         <div className="flex flex-wrap gap-2.5 max-sm:hidden">
           <button
             type="button"
@@ -572,16 +575,17 @@ export default function ProfilingSettingsView() {
             (icon + title + hint), only rendered while its pill above is
             active. Teal accent, matching the app's primary brand accent. */}
         {activeTab === "brackets" && (
-        <div className="dash-card rounded-[32px] overflow-hidden">
-          <div className="px-5 sm:px-6 py-4 border-b border-white/10 flex flex-wrap items-center gap-x-3.5 gap-y-4">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#2E8E82] text-white">
+        <div className="dash-card phone-flat rounded-[32px] overflow-hidden">
+          <div className="px-5 sm:px-6 py-4 border-b border-white/10 flex flex-wrap items-center gap-x-3.5 gap-y-4 max-sm:border-b-0 max-sm:px-0 max-sm:pb-3 max-sm:pt-0">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#2E8E82] text-white max-sm:hidden">
               <Users2 className="h-4 w-4" />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="font-display text-lg font-extrabold text-white">{t("ageBracketsTitle")}</p>
+              <p className="font-display font-extrabold text-white text-[22px] sm:text-[1.125rem]">{t("ageBracketsTitle")}</p>
               <p className="text-[13px] text-white/45">{t("ageBracketsDesc")}</p>
             </div>
-            <button type="button" disabled={loading || tabSwitching} onClick={() => { resetBracketForm(); setFormTab("brackets"); }} className="ml-auto inline-flex h-12 shrink-0 items-center gap-2.5 max-sm:ml-0 max-sm:w-full max-sm:basis-full max-sm:flex-row-reverse max-sm:justify-between rounded-full border border-slate-200 bg-white px-6 text-[15px] font-semibold text-slate-700 shadow-[0_10px_24px_rgba(15,23,42,0.18)] transition hover:-translate-y-0.5 hover:bg-slate-50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:bg-white disabled:active:scale-100"><Plus className="h-5 w-5" />{t("addAgeBracketLabel")}</button>
+            <button type="button" disabled={loading || tabSwitching} onClick={() => { resetBracketForm(); setFormTab("brackets"); }} className="max-sm:hidden ml-auto inline-flex h-12 shrink-0 items-center gap-2.5 max-sm:ml-0 max-sm:w-full max-sm:basis-full max-sm:flex-row-reverse max-sm:justify-between rounded-full border border-slate-200 bg-white px-6 text-[15px] font-semibold text-slate-700 shadow-[0_10px_24px_rgba(15,23,42,0.18)] transition hover:-translate-y-0.5 hover:bg-slate-50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:bg-white disabled:active:scale-100"><Plus className="h-5 w-5" />{t("addAgeBracketLabel")}</button>
+            <button type="button" disabled={loading || tabSwitching} onClick={() => { resetBracketForm(); setFormTab("brackets"); }} aria-label={t("addAgeBracketLabel")} className="fab-phone btn-live-navy sm:hidden print:hidden"><Plus className="h-6 w-6" /><span className="fab-label">{t("fabAdd")}</span></button>
           </div>
 
           {loading || tabSwitching ? (
@@ -600,11 +604,11 @@ export default function ProfilingSettingsView() {
             <div className="p-4 sm:p-5">
               <div className="min-w-0">
               {ageBrackets.length > 0 && (
-                <ul className="space-y-3">
+                <ul className="space-y-3 max-sm:space-y-0 group-outline-phone">
                   {pageSlice("brackets", ageBrackets).map((b) => (
-                    <li key={b.id} className="dash-card !shadow-[0_8px_22px_rgba(15,23,42,0.09)] flex items-center justify-between gap-3.5 rounded-[22px] px-4 sm:px-5 py-3">
+                    <li key={b.id} className="plain-row-phone dash-card !shadow-[0_8px_22px_rgba(15,23,42,0.09)] flex items-center justify-between gap-3.5 rounded-[22px] px-4 sm:px-5 py-3">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="shrink-0 h-10 w-10 rounded-full bg-[#2E8E82]/12 text-[#2E8E82] flex items-center justify-center">
+                        <div className="shrink-0 h-10 w-10 rounded-full bg-[#2E8E82]/12 text-[#2E8E82] flex items-center justify-center max-sm:bg-white/10 max-sm:text-white">
                           <Users2 className="h-4 w-4" />
                         </div>
                         <div className="min-w-0">
@@ -621,7 +625,7 @@ export default function ProfilingSettingsView() {
                             setFormTab("brackets");
                             setOriginalBracketForm(initial);
                           }}
-                          className="btn-live-navy inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#1E3A5F] bg-[#1E3A5F] text-white shadow-sm transition hover:bg-[#274A77] active:scale-95"
+                          className="mono-phone btn-live-navy inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#1E3A5F] bg-[#1E3A5F] text-white shadow-sm transition hover:bg-[#274A77] active:scale-95"
                           title={t("editLabel")}
                         >
                           <Pencil className="h-4 w-4" />
@@ -629,7 +633,7 @@ export default function ProfilingSettingsView() {
                         <button
                           type="button"
                           onClick={() => setPendingDelete({ type: "bracket", id: b.id, label: b.label })}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-red-600 bg-red-600 text-white shadow-sm transition hover:bg-red-700 active:scale-95"
+                          className="mono-phone inline-flex h-9 w-9 items-center justify-center rounded-full border border-red-600 bg-red-600 text-white shadow-sm transition hover:bg-red-700 active:scale-95"
                           title={t("deleteTitle")}
                         >
                           <Trash2 className="h-4 w-4" />
@@ -705,16 +709,17 @@ export default function ProfilingSettingsView() {
         {/* Civil Status -- same card/list/form pattern, gold accent to tell
             it apart from Age Brackets at a glance. */}
         {activeTab === "civil" && (
-        <div className="dash-card rounded-[32px] overflow-hidden">
-          <div className="px-5 sm:px-6 py-4 border-b border-white/10 flex flex-wrap items-center gap-x-3.5 gap-y-4">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#2E8E82] text-white">
+        <div className="dash-card phone-flat rounded-[32px] overflow-hidden">
+          <div className="px-5 sm:px-6 py-4 border-b border-white/10 flex flex-wrap items-center gap-x-3.5 gap-y-4 max-sm:border-b-0 max-sm:px-0 max-sm:pb-3 max-sm:pt-0">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#2E8E82] text-white max-sm:hidden">
               <Heart className="h-4 w-4" />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="font-display text-lg font-extrabold text-white">{t("civilStatusesTitle")}</p>
+              <p className="font-display font-extrabold text-white text-[22px] sm:text-[1.125rem]">{t("civilStatusesTitle")}</p>
               <p className="text-[13px] text-white/45">{t("civilStatusesDesc")}</p>
             </div>
-            <button type="button" disabled={loading || tabSwitching} onClick={() => { resetStatusForm(); setFormTab("civil"); }} className="ml-auto inline-flex h-12 shrink-0 items-center gap-2.5 max-sm:ml-0 max-sm:w-full max-sm:basis-full max-sm:flex-row-reverse max-sm:justify-between rounded-full border border-slate-200 bg-white px-6 text-[15px] font-semibold text-slate-700 shadow-[0_10px_24px_rgba(15,23,42,0.18)] transition hover:-translate-y-0.5 hover:bg-slate-50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:bg-white disabled:active:scale-100"><Plus className="h-5 w-5" />{t("addCivilStatusLabel")}</button>
+            <button type="button" disabled={loading || tabSwitching} onClick={() => { resetStatusForm(); setFormTab("civil"); }} className="max-sm:hidden ml-auto inline-flex h-12 shrink-0 items-center gap-2.5 max-sm:ml-0 max-sm:w-full max-sm:basis-full max-sm:flex-row-reverse max-sm:justify-between rounded-full border border-slate-200 bg-white px-6 text-[15px] font-semibold text-slate-700 shadow-[0_10px_24px_rgba(15,23,42,0.18)] transition hover:-translate-y-0.5 hover:bg-slate-50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:bg-white disabled:active:scale-100"><Plus className="h-5 w-5" />{t("addCivilStatusLabel")}</button>
+            <button type="button" disabled={loading || tabSwitching} onClick={() => { resetStatusForm(); setFormTab("civil"); }} aria-label={t("addCivilStatusLabel")} className="fab-phone btn-live-navy sm:hidden print:hidden"><Plus className="h-6 w-6" /><span className="fab-label">{t("fabAdd")}</span></button>
           </div>
 
           {loading || tabSwitching ? (
@@ -730,11 +735,11 @@ export default function ProfilingSettingsView() {
             <div className="p-4 sm:p-5">
               <div className="min-w-0">
               {civilStatuses.length > 0 && (
-                <ul className="space-y-3">
+                <ul className="space-y-3 max-sm:space-y-0 group-outline-phone">
                   {pageSlice("civil", civilStatuses).map((s) => (
-                    <li key={s.id} className="dash-card !shadow-[0_8px_22px_rgba(15,23,42,0.09)] flex items-center justify-between gap-3.5 rounded-[22px] px-4 sm:px-5 py-3">
+                    <li key={s.id} className="plain-row-phone dash-card !shadow-[0_8px_22px_rgba(15,23,42,0.09)] flex items-center justify-between gap-3.5 rounded-[22px] px-4 sm:px-5 py-3">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="shrink-0 h-10 w-10 rounded-full bg-[#2E8E82]/12 text-[#2E8E82] flex items-center justify-center">
+                        <div className="shrink-0 h-10 w-10 rounded-full bg-[#2E8E82]/12 text-[#2E8E82] flex items-center justify-center max-sm:bg-white/10 max-sm:text-white">
                           <Heart className="h-4 w-4" />
                         </div>
                         <p className="text-[15px] font-semibold text-white truncate">{tc(s.label, language as any)}</p>
@@ -748,7 +753,7 @@ export default function ProfilingSettingsView() {
                             setFormTab("civil");
                             setOriginalStatusForm(initial);
                           }}
-                          className="btn-live-navy inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#1E3A5F] bg-[#1E3A5F] text-white shadow-sm transition hover:bg-[#274A77] active:scale-95"
+                          className="mono-phone btn-live-navy inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#1E3A5F] bg-[#1E3A5F] text-white shadow-sm transition hover:bg-[#274A77] active:scale-95"
                           title={t("editLabel")}
                         >
                           <Pencil className="h-4 w-4" />
@@ -756,7 +761,7 @@ export default function ProfilingSettingsView() {
                         <button
                           type="button"
                           onClick={() => setPendingDelete({ type: "civilStatus", id: s.id, label: s.label })}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-red-600 bg-red-600 text-white shadow-sm transition hover:bg-red-700 active:scale-95"
+                          className="mono-phone inline-flex h-9 w-9 items-center justify-center rounded-full border border-red-600 bg-red-600 text-white shadow-sm transition hover:bg-red-700 active:scale-95"
                           title={t("deleteTitle")}
                         >
                           <Trash2 className="h-4 w-4" />
@@ -804,16 +809,17 @@ export default function ProfilingSettingsView() {
         {/* Current Status -- same pattern again, sage accent (the app's
             third brand color) so all three tabs are visually distinct. */}
         {activeTab === "current" && (
-        <div className="dash-card rounded-[32px] overflow-hidden">
-          <div className="px-5 sm:px-6 py-4 border-b border-white/10 flex flex-wrap items-center gap-x-3.5 gap-y-4">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#2E8E82] text-white">
+        <div className="dash-card phone-flat rounded-[32px] overflow-hidden">
+          <div className="px-5 sm:px-6 py-4 border-b border-white/10 flex flex-wrap items-center gap-x-3.5 gap-y-4 max-sm:border-b-0 max-sm:px-0 max-sm:pb-3 max-sm:pt-0">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#2E8E82] text-white max-sm:hidden">
               <Tag className="h-4 w-4" />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="font-display text-lg font-extrabold text-white">{t("currentStatusesTitle")}</p>
+              <p className="font-display font-extrabold text-white text-[22px] sm:text-[1.125rem]">{t("currentStatusesTitle")}</p>
               <p className="text-[13px] text-white/45">{t("currentStatusesDesc")}</p>
             </div>
-            <button type="button" disabled={loading || tabSwitching} onClick={() => { resetCurrentStatusForm(); setFormTab("current"); }} className="ml-auto inline-flex h-12 shrink-0 items-center gap-2.5 max-sm:ml-0 max-sm:w-full max-sm:basis-full max-sm:flex-row-reverse max-sm:justify-between rounded-full border border-slate-200 bg-white px-6 text-[15px] font-semibold text-slate-700 shadow-[0_10px_24px_rgba(15,23,42,0.18)] transition hover:-translate-y-0.5 hover:bg-slate-50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:bg-white disabled:active:scale-100"><Plus className="h-5 w-5" />{t("addCurrentStatusLabel")}</button>
+            <button type="button" disabled={loading || tabSwitching} onClick={() => { resetCurrentStatusForm(); setFormTab("current"); }} className="max-sm:hidden ml-auto inline-flex h-12 shrink-0 items-center gap-2.5 max-sm:ml-0 max-sm:w-full max-sm:basis-full max-sm:flex-row-reverse max-sm:justify-between rounded-full border border-slate-200 bg-white px-6 text-[15px] font-semibold text-slate-700 shadow-[0_10px_24px_rgba(15,23,42,0.18)] transition hover:-translate-y-0.5 hover:bg-slate-50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:bg-white disabled:active:scale-100"><Plus className="h-5 w-5" />{t("addCurrentStatusLabel")}</button>
+            <button type="button" disabled={loading || tabSwitching} onClick={() => { resetCurrentStatusForm(); setFormTab("current"); }} aria-label={t("addCurrentStatusLabel")} className="fab-phone btn-live-navy sm:hidden print:hidden"><Plus className="h-6 w-6" /><span className="fab-label">{t("fabAdd")}</span></button>
           </div>
 
           {loading || tabSwitching ? (
@@ -829,11 +835,11 @@ export default function ProfilingSettingsView() {
             <div className="p-4 sm:p-5">
               <div className="min-w-0">
               {currentStatuses.length > 0 && (
-                <ul className="space-y-3">
+                <ul className="space-y-3 max-sm:space-y-0 group-outline-phone">
                   {pageSlice("current", currentStatuses).map((s) => (
-                    <li key={s.id} className="dash-card !shadow-[0_8px_22px_rgba(15,23,42,0.09)] flex items-center justify-between gap-3.5 rounded-[22px] px-4 sm:px-5 py-3">
+                    <li key={s.id} className="plain-row-phone dash-card !shadow-[0_8px_22px_rgba(15,23,42,0.09)] flex items-center justify-between gap-3.5 rounded-[22px] px-4 sm:px-5 py-3">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="shrink-0 h-10 w-10 rounded-full bg-[#2E8E82]/12 text-[#2E8E82] flex items-center justify-center">
+                        <div className="shrink-0 h-10 w-10 rounded-full bg-[#2E8E82]/12 text-[#2E8E82] flex items-center justify-center max-sm:bg-white/10 max-sm:text-white">
                           <Tag className="h-4 w-4" />
                         </div>
                         <div className="min-w-0">
@@ -850,7 +856,7 @@ export default function ProfilingSettingsView() {
                             setFormTab("current");
                             setOriginalCurrentStatusForm(initial);
                           }}
-                          className="btn-live-navy inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#1E3A5F] bg-[#1E3A5F] text-white shadow-sm transition hover:bg-[#274A77] active:scale-95"
+                          className="mono-phone btn-live-navy inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#1E3A5F] bg-[#1E3A5F] text-white shadow-sm transition hover:bg-[#274A77] active:scale-95"
                           title={t("editLabel")}
                         >
                           <Pencil className="h-4 w-4" />
@@ -858,7 +864,7 @@ export default function ProfilingSettingsView() {
                         <button
                           type="button"
                           onClick={() => setPendingDelete({ type: "currentStatus", id: s.id, label: s.label })}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-red-600 bg-red-600 text-white shadow-sm transition hover:bg-red-700 active:scale-95"
+                          className="mono-phone inline-flex h-9 w-9 items-center justify-center rounded-full border border-red-600 bg-red-600 text-white shadow-sm transition hover:bg-red-700 active:scale-95"
                           title={t("deleteTitle")}
                         >
                           <Trash2 className="h-4 w-4" />

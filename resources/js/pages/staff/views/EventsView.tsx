@@ -11,8 +11,7 @@ import type { ResponseFields } from "../../../components/ui/FeedbackComment";
 import {
   Filter, X, LogIn, LogOut, ChevronLeft, Archive, CalendarX, History,
   Package, Trash2, Star, Plus, Pencil, Calendar, MapPin, Clock, Search, ChevronDown,
-  Megaphone, ClipboardList, Users, Wallet, AlertTriangle, ArrowLeft, Save, Download, Printer, CheckCircle2, ChevronRight, Eye, LayoutList, CalendarCheck, CalendarRange, MessageSquareWarning, Lock, PackageX,
-} from "lucide-react";
+  Megaphone, ClipboardList, Users, Wallet, AlertTriangle, ArrowLeft, Save, Download, Printer, CheckCircle2, ChevronRight, Eye, LayoutList, CalendarCheck, CalendarRange, MessageSquareWarning, Lock, PackageX, LayoutGrid, List as ListIcon } from "lucide-react";
 import SearchableSelect from "../../../components/ui/SearchableSelect";
 import FormDrawer from "../../../components/ui/FormDrawer";
 import ActivityLog, { type ActivityEntry } from "../../../components/ui/ActivityLog";
@@ -21,6 +20,9 @@ import FilterDropdown from "../../../components/ui/FilterDropdown";
 import FilterBar, { type ExtraChip } from "../../../components/ui/FilterBar";
 import QuickTabs from "../../../components/ui/QuickTabs";
 import SpeedDial from "../../../components/ui/SpeedDial";
+import { MailBottomNav, MailSearchSheet, type MailChip } from "../../../components/ui/MailUI";
+import PhonePageSearch from "../../../components/ui/PhonePageSearch";
+import { OPEN_PAGE_SEARCH_EVENT, HEADER_BACK_EVENT } from "../../../components/layout/PhoneChrome";
 import KpiCard from "../../../components/ui/KpiCard";
 import DatePicker from "../../../components/ui/DatePicker";
 import TimePicker from "../../../components/ui/TimePicker";
@@ -30,7 +32,7 @@ import StatusModal from "../../../components/ui/StatusModal";
 import AnnouncementPreviewModal, { type AnnouncementPreviewData } from "../../../components/ui/AnnouncementPreviewModal";
 import NumberStepper from "../../../components/ui/NumberStepper";
 import EventBudgetWorkspace from "../../../components/budget/EventBudgetWorkspace";
-import Skeleton from "../../../components/ui/Skeleton";
+import Skeleton, { EventCardsSkeleton } from "../../../components/ui/Skeleton";
 import { usePageOpenSkeleton } from "../../../components/ui/StatCardSkeleton";
 import SlideOutGhost from "../../../components/ui/SlideOutGhost";
 import ReportGenerateDrawer, { type ReportFormat } from "./reports/ReportGenerateDrawer";
@@ -262,6 +264,11 @@ export function EventsView({
   const [eventSort, setEventSort] = useState("default");
   const [pageLoading, setPageLoading] = useCappedLoading(true); // the server page of cards is loading
   const [viewEv, setViewEv] = useState<MyEvent | null>(null);
+  // Phones: while one event is open, the top bar shows a back arrow (instead of the menu button).
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent(HEADER_BACK_EVENT, { detail: { onBack: viewEv ? () => setViewEv(null) : null } }));
+    return () => { window.dispatchEvent(new CustomEvent(HEADER_BACK_EVENT, { detail: { onBack: null } })); };
+  }, [viewEv]);
   // Tab to land on when the detail view opens (set by a bell notification).
   const pendingSubRef = useRef<"ratings" | "reasons" | null>(null);
   const pendingTabRef = useRef<"overview" | "attendance" | "inventory" | "budget" | "feedback" | null>(null);
@@ -426,10 +433,27 @@ export function EventsView({
   const [showSaveConfirm, setShowSaveConfirm] = useState(false);
   const [showErrorModal, setShowErrorModal] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
-  const itemsPerPage = 6;
+  // Phones show the whole list (one request, no pager); bigger screens page by 6.
+  const [itemsPerPage] = useState(() => (typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches ? 100 : 6));
+  const [phoneSearchOpen, setPhoneSearchOpen] = useState(false);
+  const viewEvOpenRef = useRef(false);
+  viewEvOpenRef.current = !!viewEv;
+  useEffect(() => {
+    const open = () => { if (!viewEvOpenRef.current) setPhoneSearchOpen(true); };
+    window.addEventListener(OPEN_PAGE_SEARCH_EVENT, open);
+    return () => window.removeEventListener(OPEN_PAGE_SEARCH_EVENT, open);
+  }, []);
+  // Phones: boxes (cards) or rows, remembered on the phone.
+  const [eventRowView, setEventRowView] = useState<boolean>(() => {
+    try { return window.localStorage.getItem("piao-events-view") === "row"; } catch { return false; }
+  });
+  const pickEventView = (row: boolean) => {
+    setEventRowView(row);
+    try { window.localStorage.setItem("piao-events-view", row ? "row" : "box"); } catch { /* ignore */ }
+  };
 
   const [attendanceCurrentPage, setAttendanceCurrentPage] = useState(1);
-  const attendanceItemsPerPage = 10;
+  const [attendanceItemsPerPage] = useState(() => (typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches ? 100 : 10));
 
   const initialLoadDone = useRef(false);
   const [localEvents, setLocalEvents] = useState<MyEvent[]>([]);
@@ -1873,7 +1897,7 @@ useEffect(() => {
 
           const tabs: { key: typeof detailTab; label: string; count?: number; Icon: any }[] = [
             { key: "overview", label: t("overviewTabLabel"), Icon: ClipboardList },
-            { key: "attendance", label: t("attendanceTabLabel"), Icon: Users, count: fullAttendanceCountForTab },
+            { key: "attendance", label: t("attendanceTabLabel"), Icon: Users, count: status.label === "Upcoming" || signedInCount === 0 ? undefined : signedInCount },
             { key: "inventory", label: t("inventoryTabLabel"), Icon: Package, count: eventInventoryLoading ? (viewEv.inventoryCount ?? 0) : (eventInventory.items.length || viewEv.inventoryCount || 0) },
             { key: "budget", label: t("budgetTabLabel"), Icon: Wallet },
             { key: "feedback", label: t("feedbackTabLabel"), Icon: Star, count: eventFeedback.length },
@@ -1896,7 +1920,7 @@ useEffect(() => {
                     }}
                     title="Announcement Preview"
                     aria-label="Announcement Preview"
-                    className="inline-flex shrink-0 whitespace-nowrap items-center justify-center max-sm:h-11 max-sm:w-11 max-sm:p-0 gap-2 rounded-full border border-[#4FBEB0]/40 bg-[#4FBEB0]/15 px-5 py-2.5 text-[15px] font-semibold text-[#7DD8CB] shadow-sm transition hover:bg-[#4FBEB0]/25 active:scale-95"
+                    className="inline-flex shrink-0 whitespace-nowrap items-center justify-center max-sm:h-11 max-sm:w-11 max-sm:p-0 gap-2 rounded-full border border-[#4FBEB0]/40 mono-phone bg-[#4FBEB0]/15 px-5 py-2.5 text-[15px] font-semibold text-[#7DD8CB] shadow-sm transition hover:bg-[#4FBEB0]/25 active:scale-95"
                   >
                     <Megaphone className="h-4 w-4 shrink-0" /> <span className="max-sm:hidden">Announcement</span>
                   </button>
@@ -1905,7 +1929,7 @@ useEffect(() => {
                     disabled={isSubmitting || status.label === "Past"}
                     title={status.label === "Past" ? t("pastEventLockedHint") : status.label === "Ongoing" ? t("editEquipmentHint") : t("editTitle")}
                     aria-label={t("editTitle")}
-                    className="btn-live-navy inline-flex shrink-0 whitespace-nowrap items-center justify-center max-sm:h-11 max-sm:w-11 max-sm:p-0 gap-2 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] px-5 py-2.5 text-[15px] font-semibold text-white shadow-sm transition hover:border-[#274A77] active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="btn-live-navy inline-flex shrink-0 whitespace-nowrap items-center justify-center max-sm:h-11 max-sm:w-11 max-sm:p-0 gap-2 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] px-5 py-2.5 text-[15px] font-semibold text-white shadow-sm transition mono-phone hover:border-[#274A77] active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <Pencil className="h-4 w-4 shrink-0" /> <span className="max-sm:hidden">{t("editTitle")}</span>
                   </button>
@@ -1914,7 +1938,7 @@ useEffect(() => {
                     disabled={status.label === "Past"}
                     title={status.label === "Past" ? t("pastEventLockedHint") : status.label === "Ongoing" ? t("cancelRunningEventHint") : t("cancelEventTitle")}
                     aria-label={t("cancelEventTitle")}
-                    className="inline-flex shrink-0 whitespace-nowrap items-center justify-center max-sm:h-11 max-sm:w-11 max-sm:p-0 gap-2 rounded-full border border-red-600 bg-red-600 px-5 py-2.5 text-[15px] font-semibold text-white shadow-sm transition hover:border-red-700 hover:bg-red-700 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="inline-flex shrink-0 whitespace-nowrap items-center justify-center max-sm:h-11 max-sm:w-11 max-sm:p-0 gap-2 rounded-full border border-red-600 bg-red-600 px-5 py-2.5 text-[15px] font-semibold text-white shadow-sm transition mono-phone hover:border-red-700 hover:bg-red-700 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <CalendarX className="h-4 w-4 shrink-0" /> <span className="max-sm:hidden">{t("cancelEventTitle")}</span>
                   </button>
@@ -1926,53 +1950,54 @@ useEffect(() => {
             // the list view right below this (and the Dashboard/Residents/
             // Households pages), so the event detail reads as part of the
             // same system instead of the light page it used to be.
-            <div className="-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas p-4 sm:p-8">
+            <div className="-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas tight-top p-4 sm:p-8">
             <div className="space-y-6">
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center justify-between gap-3 max-sm:hidden">
                 <button
                   onClick={() => setViewEv(null)}
-                  className="dash-tile inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-white/80 hover:text-white transition"
+                  aria-label={t("backToEventsLabel")}
+                  className="dash-tile inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-white/80 hover:text-white transition max-sm:hidden"
                 >
-                  <ChevronLeft className="h-4 w-4" /> {t("backToEventsLabel")}
+                  <ChevronLeft className="h-4 w-4 max-sm:hidden" /><ArrowLeft className="hidden h-6 w-6 max-sm:block" aria-hidden="true" /><span className="max-sm:hidden">{t("backToEventsLabel")}</span>
                 </button>
                 <div className="sm:hidden">{eventActions}</div>
               </div>
 
-              <div className="dash-card flex flex-col gap-4 rounded-[32px] p-5 sm:flex-row sm:items-start sm:justify-between sm:p-6">
+              <div className="dash-card res-filter res-nogap max-sm:!mt-0 flex flex-col gap-4 rounded-[32px] p-5 sm:flex-row sm:items-start sm:justify-between sm:p-6">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2.5 flex-wrap">
-                    <h1 className="font-display text-3xl font-extrabold tracking-tight text-white break-words sm:text-4xl">{viewEv.title}</h1>
+                    <h1 className="font-display text-3xl font-extrabold tracking-tight text-white break-words max-sm:font-sans max-sm:text-[18px] max-sm:font-semibold max-sm:tracking-normal sm:text-4xl">{viewEv.title}</h1>
                     <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold shrink-0 ${statusPillClasses(chipKey(viewEv, status.label), true)}`}>
                       <span className={`h-1.5 w-1.5 rounded-full ${statusDotClasses(chipKey(viewEv, status.label), true)}`} />
                       {eventStatusChipLabel(chipKey(viewEv, status.label))}
                     </span>
                   </div>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-white/50">
-                    <span className="inline-flex items-center gap-1.5"><MapPin className="h-4 w-4 text-[#2E8E82] shrink-0" /> {viewEv.location}</span>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-white/50 max-sm:flex-col max-sm:items-start max-sm:text-[12px] max-sm:text-white/60">
+                    <span className="inline-flex items-center gap-1.5"><MapPin className="h-4 w-4 text-[#2E8E82] max-sm:text-white shrink-0" /> {viewEv.location}</span>
                     <span className="inline-flex items-center gap-1.5">
-                      <Clock className="h-4 w-4 text-[#2E8E82] shrink-0" />
+                      <Clock className="h-4 w-4 text-[#2E8E82] max-sm:text-white shrink-0" />
                       {(viewEv.startDate || viewEv.date)} · {formatTime12Hour(viewEv.startTime)}{viewEv.endTime ? ` – ${formatTime12Hour(viewEv.endTime)}` : ""}
                     </span>
                   </div>
                 </div>
                 <div className="max-sm:hidden">{eventActions}</div>
+                <div className="sm:hidden -mt-1">{eventActions}</div><div className="h-3 sm:hidden" aria-hidden="true" />
               </div>
 
-              <div className="dash-tile flex max-w-full items-center gap-1 overflow-x-auto rounded-full p-1 sm:inline-flex">
+              <div className="dash-tile res-filter flex max-w-full items-center gap-1 overflow-x-auto rounded-full p-1 sm:inline-flex max-sm:justify-start max-sm:gap-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {tabs.map((tab) => (
                   <button
                     key={tab.key}
                     title={tab.label}
                     aria-label={tab.label}
                     onClick={() => { if (tab.key !== detailTab) flashDetail(); setDetailTab(tab.key); }}
-                    className={`relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full transition max-sm:h-10 max-sm:flex-1 sm:px-5 sm:py-2 text-[14px] font-semibold ${
-                      detailTab === tab.key ? "bg-gradient-to-r from-[#0B0F14] to-[#18212B] !text-white shadow-sm" : "text-white/60 hover:text-white"
+                    className={`relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full transition max-sm:h-10 max-sm:flex-none max-sm:px-4 max-sm:text-[13px] sm:px-5 sm:py-2 text-[14px] font-semibold ${
+                      detailTab === tab.key ? "flat-gray-phone bg-gradient-to-r from-[#0B0F14] to-[#18212B] !text-white shadow-sm" : "text-white/60 hover:text-white"
                     }`}
                   >
-                    <tab.Icon className="h-[18px] w-[18px] shrink-0 sm:hidden" />
-                    <span className="max-sm:hidden">{tab.label}{tab.count !== undefined ? ` (${tab.count})` : ""}</span>
+                    <span>{tab.label}<span className="max-sm:hidden">{tab.count !== undefined ? ` (${tab.count})` : ""}</span></span>
                     {tab.count !== undefined && tab.count > 0 && (
-                      <span className={`absolute right-1 top-0.5 inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full px-1 text-[9px] font-bold leading-none sm:hidden ${detailTab === tab.key ? "bg-white/25 text-white" : "bg-[#2E8E82] !text-white"}`}>{tab.count > 99 ? "99+" : tab.count}</span>
+                      <span className={`inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full px-1 text-[10px] font-bold leading-none sm:hidden ${detailTab === tab.key ? "bg-white/25 text-white" : "bg-red-500 !text-white"}`}>{tab.count > 99 ? "99+" : tab.count}</span>
                     )}
                   </button>
                 ))}
@@ -2014,43 +2039,57 @@ useEffect(() => {
                       </div>
                     </>
                   )}
-                  <div className={`dash-card rounded-[32px] p-5 sm:p-6 ${detailSwitching ? "hidden" : ""}`}>
-                    <h3 className="text-[13px] font-bold uppercase tracking-wide text-[#2E8E82] mb-2">{t("descriptionLabel")}</h3>
-                    <p className="text-[15px] text-white leading-relaxed whitespace-pre-wrap">{viewEv.description || t("noDescription")}</p>
+                  <div className={`dash-card res-filter rounded-[32px] p-5 sm:p-6 ${detailSwitching ? "hidden" : ""}`}>
+                    <h3 className="text-[13px] font-bold uppercase tracking-wide text-[#2E8E82] max-sm:text-[12px] max-sm:font-semibold max-sm:text-white mb-2">{t("descriptionLabel")}</h3>
+                    <p className="text-[15px] text-white leading-relaxed whitespace-pre-wrap max-sm:text-[13px]">{viewEv.description || t("noDescription")}</p>
                     {viewEv.notificationMessage && (
                       <div className="mt-4 pt-4 border-t border-white/10">
-                        <h4 className="text-[13px] font-bold uppercase tracking-wide text-[#2E8E82] mb-1.5">{t("notificationPreview")}</h4>
-                        <p className="text-[15px] text-[#2E8E82] bg-[#4FBEB0]/10 rounded-xl p-3">{viewEv.notificationMessage}</p>
+                        <h4 className="text-[13px] font-bold uppercase tracking-wide text-[#2E8E82] max-sm:text-[12px] max-sm:font-semibold max-sm:text-white mb-1.5">{t("notificationPreview")}</h4>
+                        <p className="text-[15px] text-[#2E8E82] bg-[#4FBEB0]/10 rounded-xl p-3 max-sm:!bg-transparent max-sm:!p-0 max-sm:text-[13px] max-sm:text-white">{viewEv.notificationMessage}</p>
                       </div>
                     )}
                   </div>
 
-                  <div className={`report-stagger grid grid-cols-1 gap-4 sm:grid-cols-3 ${detailSwitching ? "hidden" : ""}`}>
-                    <KpiCard value={coverageDisplay} label={t("coverageStatLabel")} icon={Users} gradient="" className="!shadow-[0_14px_34px_rgba(15,23,42,0.18)]" />
+                  <div className={`dash-card divide-y divide-white/10 rounded-[24px] px-4 sm:hidden ${detailSwitching ? "hidden" : ""}`}>
+                    {([
+                      { Icon: Users, label: t("coverageStatLabel"), value: coverageDisplay, onClick: undefined as undefined | (() => void) },
+                      { Icon: Wallet, label: t("approvedBudgetStatLabel"), value: viewEv.approvedBudget !== null && viewEv.approvedBudget !== undefined ? `₱${Number(viewEv.approvedBudget).toLocaleString()}` : "—", onClick: () => setDetailTab("budget") },
+                      { Icon: ClipboardList, label: t("attendeesStatLabel"), value: String(signedInCount), onClick: undefined as undefined | (() => void) },
+                    ]).map((row) => (
+                      <button key={row.label} type="button" onClick={row.onClick} disabled={!row.onClick} className="flex w-full items-center gap-3 py-3.5 text-left disabled:cursor-default">
+                        <row.Icon className="h-5 w-5 shrink-0 text-white/70" />
+                        <span className="min-w-0 flex-1 text-[13px] text-white/60">{row.label}</span>
+                        <span className="text-[14px] font-semibold text-white">{row.value}</span>
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className={`report-stagger grid grid-cols-1 gap-4 sm:grid-cols-3 max-sm:hidden ${detailSwitching ? "hidden" : ""}`}>
+                    <KpiCard value={coverageDisplay} label={t("coverageStatLabel")} icon={Users} gradient="" className="!shadow-[0_14px_34px_rgba(15,23,42,0.18)] max-sm:[&_svg]:!text-white" />
                     <KpiCard
                       value={viewEv.approvedBudget !== null && viewEv.approvedBudget !== undefined ? `₱${Number(viewEv.approvedBudget).toLocaleString()}` : "—"}
                       label={t("approvedBudgetStatLabel")}
                       icon={Wallet}
                       gradient=""
-                      className="!shadow-[0_14px_34px_rgba(15,23,42,0.18)]"
+                      className="!shadow-[0_14px_34px_rgba(15,23,42,0.18)] max-sm:[&_svg]:!text-white"
                       onClick={() => setDetailTab("budget")}
                     />
-                    <KpiCard value={signedInCount} label={t("attendeesStatLabel")} icon={ClipboardList} gradient="" className="!shadow-[0_14px_34px_rgba(15,23,42,0.18)]" />
+                    <KpiCard value={signedInCount} label={t("attendeesStatLabel")} icon={ClipboardList} gradient="" className="!shadow-[0_14px_34px_rgba(15,23,42,0.18)] max-sm:[&_svg]:!text-white" />
                   </div>
 
-                  <div className={`flex flex-wrap gap-3 ${detailSwitching ? "hidden" : ""}`}>
+                  <div className={`flex flex-wrap gap-3 max-sm:flex-col ${detailSwitching ? "hidden" : ""}`}>
                     <button
                       type="button"
                       disabled
                       title={t("featureComingSoonHint")}
-                      className="dash-tile inline-flex items-center gap-2 rounded-full text-white/45 px-5 py-2.5 text-[15px] font-semibold opacity-80 cursor-not-allowed"
+                      className="dash-tile inline-flex items-center gap-2 rounded-full text-white/45 px-5 py-2.5 text-[15px] font-semibold opacity-80 cursor-not-allowed max-sm:order-2 max-sm:h-12 max-sm:w-full max-sm:justify-center max-sm:text-[13px]"
                     >
                       <Megaphone className="h-4 w-4" /> {t("broadcastSmsButton")}
                     </button>
                     <button
                       type="button"
                       onClick={openEventReport}
-                      className="btn-live-navy inline-flex items-center gap-2 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] px-5 py-2.5 text-[15px] font-semibold text-white shadow-sm transition hover:border-[#274A77] active:scale-95"
+                      className="btn-live-navy edit-flat-phone inline-flex items-center gap-2 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] px-5 py-2.5 text-[15px] font-semibold text-white shadow-sm transition hover:border-[#274A77] active:scale-95 max-sm:h-12 max-sm:w-full max-sm:justify-center max-sm:text-[14px]"
                     >
                       <ClipboardList className="h-4 w-4" /> {t("generateReportButton")}
                     </button>
@@ -2123,12 +2162,25 @@ useEffect(() => {
                 </div>
               )}
 
-              {detailTab === "attendance" && (
-                <div className="dash-card space-y-5 rounded-[32px] p-4 sm:p-6">
+              {detailTab === "attendance" && status.label === "Upcoming" && (
+                <p className="py-10 text-center text-[13px] leading-relaxed text-white/60 sm:text-[15px]">{t("attendanceNotStartedYet")}</p>
+              )}
+
+              {detailTab === "attendance" && status.label !== "Upcoming" && (
+                <div className="dash-card space-y-5 rounded-2xl p-4 max-sm:space-y-0 max-sm:px-4 max-sm:py-0 sm:rounded-[2rem] sm:p-6">
+                  {/* Phones: the header search icon opens this (search + status filter). */}
+                  <PhonePageSearch
+                    value={attendanceSearch}
+                    onChange={setAttendanceSearch}
+                    placeholder={t("searchResidentNamePlaceholder")}
+                    recentKey="staff-event-attendance"
+                    resultCount={paginatedAttendance.length}
+                    chips={[{ key: "status", label: t("statusColumn"), value: attendanceStatusFilter, defaultValue: "all", onChange: setAttendanceStatusFilter, options: attendanceFilterOptions }] as MailChip[]}
+                  />
                   {/* Same search bar card/input pattern as the Residents,
                       Households, Memberships and main Events search --
                       the status filter sits alongside it, unchanged. */}
-                  <div>
+                  <div className="max-sm:hidden">
                     <div className="flex flex-wrap items-center gap-3">
                       <div className="relative min-w-0 flex-1 basis-[180px] sm:min-w-[220px]">
                         <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" />
@@ -2165,7 +2217,36 @@ useEffect(() => {
                     </div>
                   </div>
 
-                  <div className="w-full overflow-x-auto rounded-2xl border border-white/10">
+                  <div className="sm:hidden">
+                    {(detailSwitching || attendanceFiltering || rosterLoading) ? (
+                      <div className="space-y-4">
+                        {Array.from({ length: 5 }).map((_, i) => (<div key={i} className="space-y-2"><Skeleton className="h-4 w-2/3" /><Skeleton className="h-3 w-1/2" /></div>))}
+                      </div>
+                    ) : paginatedAttendance.length === 0 ? (
+                      <p className="py-4 text-left text-[13px] text-white/60">{t("noMatchingRecords")}</p>
+                    ) : (
+                      <ul className="divide-y divide-white/10">
+                        {paginatedAttendance.map((record: any, i: number) => {
+                          const recStatus = getAttendanceStatus(record);
+                          return (
+                            <li key={i} className="py-2">
+                              <div className="flex items-start justify-between gap-3">
+                                <p className="min-w-0 text-[14px] font-semibold text-white">{highlightAttendanceText(record.residentName, attendanceSearch)}</p>
+                                <span className="shrink-0 rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-medium text-white/80">{attendanceStatusLabel(recStatus.label)}</span>
+                              </div>
+                              <p className="mt-0.5 font-mono text-[12px] text-white/50">{record.userCode ? record.userCode : "—"}</p>
+                              <div className="mt-1 flex gap-5 text-[12px] text-white/70">
+                                <span className="flex items-center gap-1.5"><LogIn className="h-3.5 w-3.5 text-white/60" />{record.timeIn ? formatTime12Hour(record.timeIn) : "—"}</span>
+                                <span className="flex items-center gap-1.5"><LogOut className="h-3.5 w-3.5 text-white/60" />{record.timeOut ? formatTime12Hour(record.timeOut) : "—"}</span>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+
+                  <div className="w-full overflow-x-auto rounded-2xl border border-white/10 max-sm:hidden">
                     <table className="rtable w-full text-base min-w-[680px]">
                       <thead className="bg-white/[0.06] sticky top-0 z-10">
                         <tr>
@@ -2236,12 +2317,12 @@ useEffect(() => {
                     </table>
                   </div>
 
-                  <p className="mt-2 text-xs text-white/40">
+                  <p className="mt-2 text-xs text-white/40 max-sm:hidden">
                     {t("pageOfLabel")} {attendanceCurrentPage} {t("ofPagesLabel")} {Math.max(1, attendanceTotalPages)} • {paginatedAttendance.length} {t("recordsShownLabel")}
                   </p>
 
                   {/* PAGINATION - ← 1 → STYLE (SINGLE NUMBER, RIGHT ALIGNED) */}
-                  <div className="flex justify-end mt-4">
+                  <div className="flex justify-end mt-4 max-sm:hidden">
                     {attendanceTotalPages > 1 && (detailSwitching || attendanceFiltering ? null : (
                         <div className="flex items-center gap-2">
                           <button
@@ -2294,7 +2375,34 @@ useEffect(() => {
                           .sort((x, y) => Number(y.out > 0) - Number(x.out > 0)); // items still out first
                         return (
                           <>
-                            <div className="dash-card rounded-[28px] p-5 sm:rounded-[32px] sm:p-8">
+                            {/* Phones: one simple summary, no ring and no boxes. */}
+                            <div className="pb-6 sm:hidden">
+                              <h2 className="text-[16px] font-semibold text-white">
+                                {outAll === 0 ? t("eventInventoryStatusReturned") : `${outAll} ${t("eventInventoryStillOut")}`}
+                              </h2>
+                              <p className="mt-0.5 text-[12px] text-white/60">
+                                {t("eventInventoryItemsDone").replace("{a}", String(doneItems)).replace("{b}", String(items.length))}
+                                {notBackAll > 0 ? ` · ${t("eventInventoryNotBackShort").replace("{n}", String(notBackAll))}` : ""}
+                              </p>
+                              <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                                <div className="h-full rounded-full bg-white" style={{ width: `${pctOf(backAll, totalAll)}%` }} />
+                              </div>
+                              <p className="mt-1 text-[11px] text-white/50">{pctOf(backAll, totalAll)}% {t("eventInventoryPctReturned")}</p>
+                              <div className="mt-4 grid grid-cols-3 divide-x divide-white/10 text-center">
+                                {([
+                                  [t("eventInventoryBorrowed"), totalAll],
+                                  [t("eventInventoryStillOut"), outAll],
+                                  [t("eventInventoryReturned"), backAll],
+                                ] as const).map(([label, value]) => (
+                                  <div key={label} className="px-1">
+                                    <p className="text-[20px] font-semibold leading-none tabular-nums text-white">{value}</p>
+                                    <p className="mt-1.5 text-[11px] text-white/60">{label}</p>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+
+                            <div className="dash-card rounded-[28px] p-5 max-sm:hidden sm:rounded-[32px] sm:p-8">
                               <div className="flex flex-col items-center gap-5 sm:gap-8 md:flex-row">
                                 <div className="relative flex h-32 w-32 shrink-0 items-center justify-center sm:h-44 sm:w-44">
                                   <svg viewBox="0 0 160 160" className="absolute inset-0 -rotate-90">
@@ -2338,7 +2446,7 @@ useEffect(() => {
                               </div>
                             </div>
 
-                            <div className="flex flex-wrap gap-2" role="group" aria-label={t("inventoryTabLabel")}>
+                            <div className="flex flex-wrap gap-2 max-sm:!mt-14" role="group" aria-label={t("inventoryTabLabel")}>
                               {([
                                 ["all", t("eventInventoryFilterAll"), items.length],
                                 ["out", t("eventInventoryFilterOut"), items.length - doneItems],
@@ -2349,8 +2457,8 @@ useEffect(() => {
                                   type="button"
                                   aria-pressed={invFilter === k}
                                   onClick={() => setInvFilter(k)}
-                                  className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${
-                                    invFilter === k ? "bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm" : "dash-tile text-white/70 hover:text-white"
+                                  className={`rounded-full px-4 py-1.5 text-sm font-semibold transition max-sm:text-[13px] ${
+                                    invFilter === k ? "flat-gray-phone bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm" : "dash-tile text-white/70 hover:text-white"
                                   }`}
                                 >
                                   {label} <span className="ml-1 opacity-70">{n}</span>
@@ -2358,7 +2466,37 @@ useEffect(() => {
                               ))}
                             </div>
 
-                            <div className="grid gap-4 xl:grid-cols-2">
+                            <div className="dash-card divide-y divide-white/10 rounded-2xl px-4 sm:hidden">
+                              {visible.length === 0 && <p className="py-4 text-[13px] text-white/60">{t("eventInventoryFilterEmpty")}</p>}
+                              {visible.map((row) => (
+                                <div key={row.inventory_item_id} className="py-3">
+                                  <div className="flex items-center gap-3">
+                                    {row.photo_url ? (
+                                      <button type="button" onClick={() => setInvPhoto({ url: row.photo_url!, name: tc(row.name, language as any), urls: [row.photo_url!] })} className="h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-white/10">
+                                        <img src={row.photo_url} alt={row.name} className="h-full w-full object-cover" />
+                                      </button>
+                                    ) : (
+                                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/10"><Package className="h-5 w-5 text-white/70" /></span>
+                                    )}
+                                    <div className="min-w-0 flex-1">
+                                      <p className="truncate text-[14px] font-semibold text-white">{tc(row.name, language as any)}</p>
+                                      <p className="text-[12px] text-white/60">{t("eventInventoryReturned")} {row.returned} / {row.total}</p>
+                                    </div>
+                                    <span className="shrink-0 rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-medium text-white/80">
+                                      {row.status === "returned" ? t("eventInventoryStatusReturned") : row.status === "settled" ? t("eventInventoryStatusSettled") : row.status === "partial" ? t("eventInventoryStatusPartial") : t("eventInventoryStatusBorrowed")}
+                                    </span>
+                                  </div>
+                                  <p className="mt-2 text-[12px] text-white/70">
+                                    {t("eventInventoryStillOut")} <span className="font-semibold text-white">{row.out}</span>
+                                    {row.out > 0 ? ` (${BORROW_CONDITIONS.filter((c) => (row.out_units[c.label.replace("condition", "")] ?? 0) > 0).map((c) => `${row.out_units[c.label.replace("condition", "")]} ${t(c.label)}`).join(", ")})` : ""}
+                                    <span className="mx-2 text-white/30">|</span>
+                                    {t("eventInventoryReturned")} <span className="font-semibold text-white">{row.returned}</span>
+                                  </p>
+                                </div>
+                              ))}
+                            </div>
+
+                            <div className="grid gap-4 max-sm:hidden xl:grid-cols-2">
                               {visible.length === 0 && (
                                 <div className="dash-card rounded-[28px] p-6 text-center text-white/50 xl:col-span-2">
                                   {t("eventInventoryFilterEmpty")}
@@ -2440,15 +2578,15 @@ useEffect(() => {
                       })()}
 
                       {eventInventory.returns.length > 0 && (
-                        <div className="dash-card rounded-[28px] p-5 sm:p-6">
-                          <h3 className="mb-4 font-display text-xl font-extrabold text-white">{t("eventInventoryReturnLog")}</h3>
-                          <div className="relative space-y-3 pl-7 before:absolute before:bottom-2 before:left-[9px] before:top-2 before:w-px before:bg-white/15">
+                        <div className="dash-card rounded-[28px] p-5 sm:p-6 max-sm:rounded-2xl max-sm:px-4 max-sm:py-3">
+                          <h3 className="mb-4 font-display text-xl font-extrabold text-white max-sm:mb-1 max-sm:font-sans max-sm:text-[14px] max-sm:font-semibold">{t("eventInventoryReturnLog")}</h3>
+                          <div className="relative space-y-3 pl-7 max-sm:space-y-0 max-sm:divide-y max-sm:divide-white/10 max-sm:pl-0 max-sm:before:hidden before:absolute before:bottom-2 before:left-[9px] before:top-2 before:w-px before:bg-white/15">
                             {eventInventory.returns.map((r) => {
                               const photos = r.evidence_photo_urls ?? [];
                               const itemName = tc(r.name, language as any);
                               return (
-                                <div key={r.id} className="dash-tile relative rounded-2xl p-4 flex items-start gap-4">
-                                  <span className="absolute -left-[26px] top-6 h-3 w-3 rounded-full border-2 border-white bg-[#2E8E82] shadow" />
+                                <div key={r.id} className="dash-tile relative rounded-2xl p-4 flex items-start gap-4 max-sm:!rounded-none max-sm:!border-0 max-sm:!bg-transparent max-sm:!px-0 max-sm:!shadow-none">
+                                  <span className="absolute -left-[26px] top-6 h-3 w-3 rounded-full border-2 border-white bg-[#2E8E82] shadow max-sm:hidden" />
                                   {r.photo_url ? (
                                     <button
                                       type="button"
@@ -2515,10 +2653,11 @@ useEffect(() => {
               )}
 
               {detailTab === "budget" && (
-                <div className="dash-card rounded-3xl p-5 sm:p-8">
+                <div className="dash-card res-filter rounded-3xl p-5 sm:p-8">
                   <EventBudgetWorkspace
                     event={viewEv}
                     showHeader={false}
+                    budgetViewOnly
                     onSummary={handleBudgetSummary}
                     reloadToken={String(viewEv.approvedBudget ?? "")}
                   />
@@ -2537,7 +2676,7 @@ useEffect(() => {
                         type="button"
                         onClick={() => setFeedbackSubTab(tab.key)}
                         className={`inline-flex items-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-bold transition sm:px-5 sm:text-sm ${
-                          feedbackSubTab === tab.key ? "bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm" : "text-white/60 hover:bg-white/[0.08] hover:text-white"
+                          feedbackSubTab === tab.key ? "flat-gray-phone bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm" : "text-white/60 hover:bg-white/[0.08] hover:text-white"
                         }`}
                       >
                         {tab.label}
@@ -2558,8 +2697,8 @@ useEffect(() => {
                       <Skeleton className="mt-2 h-3 w-20" />
                     </div>
                   ) : (
-                    <div className="dash-card rounded-[32px] p-6 sm:p-8">
-                      <div className="flex flex-col items-center gap-8 md:flex-row">
+                    <div className="dash-card res-filter rounded-[32px] p-6 sm:p-8">
+                      <div className="flex flex-col items-center gap-8 md:flex-row max-sm:gap-6">
                         <div className="shrink-0 text-center md:w-56">
                           <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#2E8E82]">{t("averageRatingLabel")}</p>
                           <p className="mt-2 font-display text-6xl font-extrabold leading-none text-white">{averageRating > 0 ? averageRating.toFixed(1) : "—"}</p>
@@ -2613,14 +2752,14 @@ useEffect(() => {
                       ))}
                     </div>
                   ) : eventFeedback.length === 0 ? (
-                    <p className="dash-card rounded-[28px] p-8 text-center text-sm italic text-white/50">{t("noFeedbackYetLabel")}</p>
+                    <p className="dash-card res-filter rounded-[28px] p-8 text-center text-sm italic text-white/50 max-sm:my-8 max-sm:text-[13px]">{t("noFeedbackYetLabel")}</p>
                   ) : (
-                    <div className="space-y-2">
+                    <div className="space-y-2 max-sm:space-y-0 max-sm:divide-y max-sm:divide-white/10">
                       {paginatedFeedback.map((f) => {
                         const name = f.user ? `${f.user.first_name} ${f.user.last_name}` : t("unknownItemLabel");
                         const initials = f.user ? `${f.user.first_name?.charAt(0) ?? ""}${f.user.last_name?.charAt(0) ?? ""}` : "?";
                         return (
-                          <div key={f.id} className="dash-card rounded-[24px] p-4 sm:p-5">
+                          <div key={f.id} className="dash-card res-filter rounded-[24px] p-4 sm:p-5">
                             {/* <FeedbackComment
                               role="staff"
                               kind="rating"
@@ -2636,12 +2775,14 @@ useEffect(() => {
                               }
                               onChange={(patch) => setEventFeedback((prev) => prev.map((x) => (x.id === f.id ? { ...x, ...patch } : x)))}
                             /> */}
+                            <div className="max-sm:py-3">
                             <FeedbackComment
                               entry={f}
                               role="staff"
                               member={f.user ?? null}
                               onChange={(patch) => setEventFeedback((prev) => prev.map((x) => (x.id === f.id ? { ...x, ...patch } : x)))}
                             />
+                            </div>
                           </div>
                         );
                       })}
@@ -2681,7 +2822,7 @@ useEffect(() => {
                   {feedbackSubTab === "reasons" && (
                     <div className="space-y-4">
                       {eventAbsences.length > 0 && (
-                        <div className="dash-card rounded-[28px] p-5 sm:p-6">
+                        <div className="dash-card res-filter rounded-[28px] p-5 sm:p-6">
                           <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#2E8E82]">{t("absSummary")}</p>
                           <div className="mt-3 flex flex-wrap gap-2">
                             {Object.entries(eventAbsences.reduce<Record<string, number>>((acc, r) => { acc[r.reason] = (acc[r.reason] ?? 0) + 1; return acc; }, {}))
@@ -2696,14 +2837,14 @@ useEffect(() => {
                         </div>
                       )}
                       {eventAbsences.length === 0 ? (
-                        <p className="dash-card rounded-[28px] p-8 text-center text-sm italic text-white/50">{t("absNoneYet")}</p>
+                        <p className="dash-card res-filter rounded-[28px] p-8 text-center text-sm italic text-white/50 max-sm:my-8 max-sm:text-[13px]">{t("absNoneYet")}</p>
                       ) : (
-                        <div className="space-y-2">
+                        <div className="space-y-2 max-sm:space-y-0 max-sm:divide-y max-sm:divide-white/10">
                           {eventAbsences.map((r) => {
                             const name = r.user ? `${r.user.first_name} ${r.user.last_name}` : t("unknownItemLabel");
                             const initials = r.user ? `${r.user.first_name?.charAt(0) ?? ""}${r.user.last_name?.charAt(0) ?? ""}` : "?";
                             return (
-                              <div key={r.id} className="dash-card rounded-[24px] p-4 sm:p-5">
+                              <div key={r.id} className="dash-card res-filter rounded-[24px] p-4 sm:p-5">
                                 {/* <FeedbackComment
                                   role="staff"
                                   kind="absence"
@@ -2713,12 +2854,14 @@ useEffect(() => {
                                   header={<span className="inline-block rounded-full border border-gold-400/30 bg-gold-400/10 px-3 py-0.5 text-xs font-semibold text-gold-300">{t(`absReason_${r.reason}`)}</span>}
                                   onChange={(patch) => setEventAbsences((prev) => prev.map((x) => (x.id === r.id ? { ...x, ...patch } : x)))}
                                 /> */}
+                                <div className="max-sm:py-3">
                                 <FeedbackComment
                                   entry={r}
                                   role="staff"
                                   member={r.user ?? null}
                                   onChange={(patch) => setEventAbsences((prev) => prev.map((x) => (x.id === r.id ? { ...x, ...patch } : x)))}
                                 />
+                                </div>
                               </div>
                             );
                           })}
@@ -2739,8 +2882,19 @@ useEffect(() => {
               Event modal further down stays in the original light theme,
               same scoping used on those pages. */}
           <div className="-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas p-4 sm:p-8">
+          {/* Phones: All / Today / Upcoming / Past as a tab row at the top (like Reports). "Has feedback" is in the filter. */}
+          <MailBottomNav
+            ariaLabel="Events"
+            value={eventFilter === "upcoming" ? "upcoming" : eventFilter === "past" ? "past" : eventTab === "today" ? "today" : "all"}
+            items={([
+              { key: "all", label: t("tabAll"), icon: LayoutList, count: countsLoading ? 0 : statusCounts.all, tone: "quiet", tab: "all", status: "all" },
+              { key: "today", label: t("tabToday"), icon: CalendarCheck, count: countsLoading ? 0 : eventTabCounts.today, tone: "quiet", tab: "today", status: "all" },
+              { key: "upcoming", label: eventStatusLabel("Upcoming"), icon: Calendar, count: countsLoading ? 0 : statusCounts.upcoming, tone: "quiet", tab: "all", status: "upcoming" },
+              { key: "past", label: eventStatusLabel("Past"), icon: Archive, count: countsLoading ? 0 : statusCounts.past, tone: "quiet", tab: "all", status: "past" },
+            ] as const).map(({ tab, status: st, ...o }) => ({ ...o, onSelect: () => { setEventTab(tab); setEventFilter(st); setCurrentPage(1); } }))}
+          />
           <div className="space-y-6">
-          <div className="dash-card flex flex-col justify-between gap-4 rounded-[32px] p-5 sm:flex-row sm:items-center sm:p-6">
+          <div className="dash-card flex flex-col justify-between gap-4 rounded-[32px] p-5 max-sm:hidden sm:flex-row sm:items-center sm:p-6">
             <div>
               <h1
                 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl page-title-gradient page-title-short"
@@ -2753,7 +2907,7 @@ useEffect(() => {
               type="button"
               onClick={openAddEventModal}
               disabled={openSkeleton || loading || pageSwitching}
-              className="fab-phone btn-live-navy group inline-flex max-sm:w-full max-sm:justify-between items-center gap-3 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] pl-6 pr-2 py-2 text-base font-semibold text-white shadow-sm transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] hover:shadow-md shrink-0 disabled:pointer-events-none disabled:opacity-50"
+              className="btn-live-navy group inline-flex max-sm:w-full max-sm:justify-between items-center gap-3 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] pl-6 pr-2 py-2 text-base font-semibold text-white shadow-sm transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] hover:shadow-md shrink-0 disabled:pointer-events-none disabled:opacity-50"
             >
               {t("postEvent")}
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15 transition-colors duration-500 ease-out group-hover:bg-white/25">
@@ -2761,6 +2915,18 @@ useEffect(() => {
               </span>
             </button>
           </div>
+
+          {/* Phones: the post button floats (the title card is gone, like Residents). */}
+          <button
+            type="button"
+            onClick={openAddEventModal}
+            disabled={openSkeleton || loading || pageSwitching}
+            aria-label={t("postEvent")}
+            className="fab-phone btn-live-navy sm:hidden"
+          >
+            <Plus className="h-6 w-6 shrink-0 text-white" />
+            <span className="fab-label">{t("fabPost")}</span>
+          </button>
 
           <div className="grid items-stretch gap-5 max-sm:hidden lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
             {(() => {
@@ -2802,8 +2968,8 @@ useEffect(() => {
             </div>
             </div>
           </div>
-          <div className="space-y-6">
-          <div className="dash-card space-y-4 rounded-[32px] p-4 sm:p-6">
+          <div className="space-y-6 res-nogap">
+          <div className="res-filter dash-card space-y-4 rounded-[32px] p-4 max-sm:hidden sm:p-6">
             <SpeedDial
               value={eventTab}
               items={([
@@ -2827,7 +2993,7 @@ useEffect(() => {
                   ]}
                 />
               }
-              search={{ value: eventSearch, onChange: setEventSearch, placeholder: t("searchEventsPlaceholder") }}
+              search={{ value: eventSearch, onChange: setEventSearch, placeholder: (typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches) ? t("searchEventsPlaceholderShort") : t("searchEventsPlaceholder") }}
               filters={[
                 {
                   key: "status", label: t("statusColumn"), value: eventFilter, onChange: setEventFilter,
@@ -2869,7 +3035,20 @@ useEffect(() => {
             </FilterBar>
           </div>
 
-          <div className="flex min-h-8 flex-wrap items-center justify-between gap-3">
+          {/* Phones: how many events, and the box / row switch (no pager). */}
+          <div className="flex items-center justify-between gap-3 sm:hidden">
+            <p className="text-[12px] text-white/50">{t("fltResults").replace("{n}", String(countsLoading ? 0 : eventMeta.total))}</p>
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={() => pickEventView(true)} aria-label="Row view" aria-pressed={eventRowView} className={`flex h-10 w-12 items-center justify-center rounded-full transition ${eventRowView ? "bg-[#3B5B8F] text-white" : "bg-white/10 text-white/75"}`}>
+                <ListIcon className="h-5 w-5" />
+              </button>
+              <button type="button" onClick={() => pickEventView(false)} aria-label="Box view" aria-pressed={!eventRowView} className={`flex h-10 w-12 items-center justify-center rounded-full transition ${!eventRowView ? "bg-[#3B5B8F] text-white" : "bg-white/10 text-white/75"}`}>
+                <LayoutGrid className="h-5 w-5" />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex min-h-8 flex-wrap items-center justify-between gap-3 max-sm:hidden">
             <p className="text-xs text-white/40">
               {t("showingPerPage").replace("{n}", String(itemsPerPage))}
             </p>
@@ -2898,26 +3077,7 @@ useEffect(() => {
 
           <span ref={listTopRef} className="block h-0 w-0 !m-0 scroll-mt-24" />
           {pageLoading || openSkeleton ? (
-            <div className="space-y-3">
-              <Skeleton className="h-4 w-40" />
-              <div className="grid grid-cols-1 gap-4 2xl:grid-cols-2">
-                {Array.from({ length: 6 }).map((_, i) => (
-                  <div key={i} className="dash-card flex gap-5 rounded-[28px] py-5 pl-7 pr-5">
-                    <Skeleton className="h-20 w-20 shrink-0 rounded-2xl" />
-                    <div className="min-w-0 flex-1">
-                      <Skeleton className="h-4 w-2/3" />
-                      <Skeleton className="mt-2 h-3 w-1/3" />
-                      <Skeleton className="mt-3 h-3 w-1/2" />
-                      <Skeleton className="mt-2 h-3 w-3/5" />
-                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/10 pt-3">
-                        <Skeleton className="h-3 w-20" />
-                        <Skeleton className="h-3 w-24" />
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <EventCardsSkeleton count={6} withImage cols="2xl:grid-cols-2" />
           ) : paginatedEvents.length === 0 ? (
             <div className="dash-card rounded-[32px] p-10 text-center text-sm text-white/50">
               {t("noEventsMatchStaff")}
@@ -2932,7 +3092,7 @@ useEffect(() => {
                   <section key={sectionKey}>
                     <div className="mb-3 flex items-center gap-2.5">
                       <span className={`h-2 w-2 rounded-full ${meta.dot} ${sectionKey === "Ongoing" ? "animate-pulse" : ""}`} />
-                      <h3 className={`text-xs font-bold uppercase tracking-wider ${meta.text}`}>{eventStatusLabel(sectionKey)}</h3>
+                      <h3 className={`text-xs font-bold uppercase tracking-wider ${meta.text} max-sm:!text-white`}>{eventStatusLabel(sectionKey)}</h3>
                       <span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-white/70">{statusCounts[sectionKey.toLowerCase() as "ongoing" | "upcoming" | "past"]}</span>
                       <span className="h-px flex-1 bg-white/10" />
                       <span className="text-[11px] text-white/35">{t(meta.hint)}</span>
@@ -2947,38 +3107,76 @@ useEffect(() => {
                         const rel = relativeLabel(e, status.label);
 
                         return (
+                          <React.Fragment key={e.id}>
+                          {eventRowView && (
+                            <div onClick={() => setViewEv(e)} className="dash-card flex cursor-pointer items-center gap-3 rounded-[24px] px-4 py-3 sm:hidden">
+                              <div className="dash-tile flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl">
+                                <span className="text-[9px] font-bold uppercase tracking-wider text-[#2E8E82]">{startDt ? startDt.toLocaleDateString(locale, { month: "short" }) : "—"}</span>
+                                <span className="mt-0.5 text-[16px] font-bold leading-none text-white">{startDt ? startDt.getDate() : "—"}</span>
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-[14px] font-semibold text-white">{highlightText(tc(e.title, language as any), eventSearch)}</p>
+                                <p className="truncate text-[12px] text-white/50">{formatTime12Hour(e.startTime)} · {tc(e.location, language as any)}</p>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={async (ev) => {
+                                  ev.stopPropagation();
+                                  try {
+                                    const res = await api.get(`/events/${e.id}/announcement-preview`);
+                                    if (res.data?.announcement_preview) setAnnouncementPreview(res.data.announcement_preview);
+                                  } catch (err) {
+                                    setErrorMessage(apiErrorMessage(err, "Failed to load announcement preview."));
+                                    setShowErrorModal(true);
+                                  }
+                                }}
+                                aria-label="Announcement Preview"
+                                className="dash-tile inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white/70"
+                              >
+                                <Megaphone className="h-[18px] w-[18px]" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(ev) => { ev.stopPropagation(); startEditEvent(e); }}
+                                disabled={isSubmitting || status.label === "Past"}
+                                aria-label={t("editTitle")}
+                                className="btn-live-navy edit-flat-phone inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white disabled:opacity-40"
+                              >
+                                <Pencil className="h-[18px] w-[18px]" />
+                              </button>
+                            </div>
+                          )}
                           <div
-                            key={e.id}
                             onClick={() => setViewEv(e)}
-                            className="dash-card group relative flex cursor-pointer flex-col gap-4 overflow-hidden rounded-[28px] py-5 pl-8 pr-5 transition-all duration-300 hover:border-[#4FBEB0]/50 hover:shadow-md sm:flex-row sm:items-center sm:gap-5"
+                            className={`${eventRowView ? "max-sm:hidden " : ""}dash-card group relative flex cursor-pointer flex-col gap-4 overflow-hidden rounded-[28px] py-5 pl-8 pr-5 max-sm:py-4 max-sm:pl-4 max-sm:pr-4 max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:items-start max-sm:gap-x-3 max-sm:gap-y-3 transition-all duration-300 hover:border-[#4FBEB0]/50 hover:shadow-md sm:flex-row sm:items-center sm:gap-5`}
                           >
-                            <span className={`absolute inset-y-0 left-0 w-2 ${meta.accent}`} />
+                            <span className={`absolute inset-y-0 left-0 w-2 max-sm:hidden ${meta.accent}`} />
 
-                            <div className="dash-tile flex h-[76px] w-[76px] shrink-0 flex-col items-center justify-center rounded-2xl">
+                            <div className="dash-tile flex h-[76px] w-[76px] max-sm:h-16 max-sm:w-16 shrink-0 flex-col items-center justify-center rounded-2xl">
                               <span className="text-xs font-bold uppercase tracking-wider text-[#2E8E82]">
                                 {startDt ? startDt.toLocaleDateString(locale, { month: "short" }) : "—"}
                               </span>
-                              <span className="mt-0.5 font-display text-3xl font-extrabold leading-none text-white">{startDt ? startDt.getDate() : "—"}</span>
+                              <span className="mt-0.5 font-display text-3xl max-sm:text-[22px] max-sm:font-bold font-extrabold leading-none text-white">{startDt ? startDt.getDate() : "—"}</span>
                             </div>
 
                             <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <h2 className="min-w-0 break-words font-display text-lg font-extrabold leading-snug text-white">
+                              <div className="flex flex-wrap items-center gap-2 max-sm:flex-nowrap max-sm:justify-between">
+                                <h2 className="min-w-0 break-words font-sans text-[14px] font-semibold leading-snug text-white sm:font-display sm:text-[1.125rem] sm:font-extrabold">
                                   {highlightText(tc(e.title, language as any), eventSearch)}
                                 </h2>
-                                <span className="dash-tile inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold text-white/80">
+                                <span className="dash-tile inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold text-white/80">
                                   <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} />
                                   {eventStatusLabel(chipKey(e, status.label))}
                                 </span>
                               </div>
-                              {rel && <p className={`mt-0.5 text-xs font-semibold ${meta.text}`}>{rel}</p>}
-                              <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm text-white/55">
+                              {rel && <p className={`mt-0.5 text-xs max-sm:text-[11px] font-semibold max-sm:font-normal max-sm:!text-white ${meta.text}`}>{rel}</p>}
+                              <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm max-sm:text-[12px] text-white/55">
                                 <span className="inline-flex min-w-0 items-center gap-2">
-                                  <MapPin className="h-3.5 w-3.5 shrink-0 text-[#2E8E82]" />
+                                  <MapPin className="h-3.5 w-3.5 shrink-0 text-[#2E8E82] max-sm:text-current" />
                                   <span className="truncate">{highlightText(tc(e.location, language as any), eventSearch)}</span>
                                 </span>
                                 <span className="inline-flex min-w-0 items-center gap-2">
-                                  <Clock className="h-3.5 w-3.5 shrink-0 text-[#2E8E82]" />
+                                  <Clock className="h-3.5 w-3.5 shrink-0 text-[#2E8E82] max-sm:text-current" />
                                   <span className="truncate">
                                     {(e.startDate && e.endDate ? (e.startDate === e.endDate ? e.startDate : `${e.startDate} - ${e.endDate}`) : e.date || "")} · {formatTime12Hour(e.startTime)}{e.endTime ? ` – ${formatTime12Hour(e.endTime)}` : ""}
                                   </span>
@@ -2986,9 +3184,9 @@ useEffect(() => {
                               </div>
                             </div>
 
-                            <div className="flex shrink-0 items-center justify-between gap-4 border-t border-white/10 pt-3 sm:flex-col sm:items-end sm:justify-center sm:gap-2 sm:border-0 sm:pt-0">
-                              <div className="flex flex-col items-start gap-1 text-[13px] text-white/55 sm:items-end">
-                                <span className="inline-flex items-center gap-1.5 font-semibold text-white/80"><Users className="h-4 w-4 text-[#2E8E82]" /> {signedIn} {t("attendeesCountLabel")}</span>
+                            <div className="flex shrink-0 items-center justify-between gap-4 border-t border-white/10 pt-3 max-sm:col-span-2 sm:flex-col sm:items-end sm:justify-center sm:gap-2 sm:border-0 sm:pt-0">
+                              <div className="flex flex-col items-start gap-1 text-[13px] max-sm:text-[12px] text-white/55 sm:items-end">
+                                <span className="inline-flex items-center gap-1.5 font-semibold max-sm:font-normal text-white/80"><Users className="h-4 w-4 text-[#2E8E82] max-sm:text-current" /> {signedIn} {t("attendeesCountLabel")}</span>
                                 <span className="max-w-[200px] truncate font-medium" title={getCoverageLabel(e)}>{getCoverageLabel(e)}</span>
                               </div>
                              <div className="flex items-center gap-2">
@@ -3008,7 +3206,7 @@ useEffect(() => {
                                   }}
                                   title="Announcement Preview"
                                   aria-label="Announcement Preview"
-                                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#4FBEB0]/40 bg-[#4FBEB0]/15 text-[#7DD8CB] shadow-sm transition hover:bg-[#4FBEB0]/25 active:scale-95"
+                                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#4FBEB0]/40 bg-[#4FBEB0]/15 text-[#7DD8CB] mono-phone shadow-sm transition hover:bg-[#4FBEB0]/25 active:scale-95"
                                 >
                                   <Megaphone className="h-4 w-4" />
                                 </button>
@@ -3016,7 +3214,7 @@ useEffect(() => {
                                   onClick={(ev) => { ev.stopPropagation(); startEditEvent(e); }}
                                   disabled={isSubmitting || status.label === "Past"}
                                   title={status.label === "Past" ? t("pastEventLockedHint") : status.label === "Ongoing" ? t("editEquipmentHint") : t("editTitle")}
-                                  className="btn-live-navy flex h-10 w-10 items-center justify-center rounded-xl border border-[#1E3A5F] bg-[#1E3A5F] text-white shadow-sm transition hover:border-[#274A77] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+                                  className="btn-live-navy mono-phone flex h-10 w-10 items-center justify-center rounded-xl border border-[#1E3A5F] bg-[#1E3A5F] text-white shadow-sm transition hover:border-[#274A77] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
                                 >
                                   <Pencil className="h-4 w-4 text-white" />
                                 </button>
@@ -3025,13 +3223,14 @@ useEffect(() => {
                                   disabled={status.label === "Past"}
                                   title={status.label === "Past" ? t("pastEventLockedHint") : status.label === "Ongoing" ? t("cancelRunningEventHint") : t("cancelEventTitle")}
                                   aria-label={t("cancelEventTitle")}
-                                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-red-600 bg-red-600 text-white shadow-sm transition hover:border-red-700 hover:bg-red-700 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+                                  className="mono-phone flex h-10 w-10 items-center justify-center rounded-xl border border-red-600 bg-red-600 text-white shadow-sm transition hover:border-red-700 hover:bg-red-700 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
                                 >
                                   <CalendarX className="h-4 w-4 text-white" />
                                 </button>
                               </div>
                             </div>
                           </div>
+                          </React.Fragment>
                         );
                       })}
                     </div>
@@ -3045,6 +3244,48 @@ useEffect(() => {
           </div>
         </>
       )}
+
+      {/* Phones: full-screen search + filters, opened by the header search icon (same sheet as Notifications and Reports). */}
+      <MailSearchSheet
+        open={phoneSearchOpen}
+        onClose={() => setPhoneSearchOpen(false)}
+        value={eventSearch}
+        onChange={setEventSearch}
+        placeholder={t("searchEventsPlaceholderShort")}
+        recentKey="staff-events"
+        chips={[
+          { key: "feedback", label: t("fltFeedback"), value: eventTab === "feedback" ? "feedback" : "all", defaultValue: "all", onChange: (v: string) => setEventTab(v === "feedback" ? "feedback" : "all"), options: [
+            { value: "all", label: t("tabAll") },
+            { value: "feedback", label: t("tabNeedsFeedback") },
+          ] },
+          { key: "membership", label: t("fltMembership"), value: membershipFilter, defaultValue: "all", onChange: setMembershipFilter, options: [
+            { value: "all", label: t("allMembershipsOption") },
+            ...memberships.slice().sort((a: any, b: any) => String(a.name).localeCompare(String(b.name))).map((m: any) => ({ value: String(m.id), label: String(m.name) })),
+          ] },
+          { key: "sort", label: t("fltSortBy"), value: eventSort, defaultValue: "default", onChange: setEventSort, options: [
+            { value: "default", label: t("sortEventDefault") },
+            { value: "soonest", label: t("sortEventSoonest") },
+            { value: "latest", label: t("sortEventLatest") },
+            { value: "name-az", label: t("sortNameAZ") },
+          ] },
+        ] as MailChip[]}
+        extra={(
+          <div className="flex flex-col gap-4 pt-1">
+            <div className="flex items-center gap-3">
+              <span className="w-[5.5rem] shrink-0 text-[13px] font-semibold text-white/60">{t("fltDateChip")}</span>
+              <div className="min-w-0 flex-1 [&>*]:w-full">
+                <DatePicker value={selectedDate} onChange={setSelectedDate} className="h-11 pl-4 pr-4 py-2.5" dark />
+              </div>
+            </div>
+            <span className="text-sm font-semibold text-white/70">{t("fltResults").replace("{n}", String(countsLoading ? 0 : eventMeta.total))}</span>
+          </div>
+        )}
+        footer={(
+          <button type="button" onClick={() => setPhoneSearchOpen(false)} className="flex h-12 w-full items-center justify-center rounded-full bg-[#2E8E82] text-base font-semibold !text-white active:brightness-95">
+            {t("fltResults").replace("{n}", String(countsLoading ? 0 : eventMeta.total))}
+          </button>
+        )}
+      />
 
       {/* Add / Edit Event Page -- right-anchored slide-over drawer, same
           mechanic as the Residents Profile slide-over (dimmed backdrop,
@@ -3077,9 +3318,10 @@ useEffect(() => {
               type="button"
               onClick={requestCloseEvent}
               disabled={isSubmitting}
-              className="dash-tile inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-white/80 hover:text-white transition mb-8 disabled:opacity-50"
+              className="dash-tile inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-white/80 hover:text-white transition mb-8 disabled:opacity-50 max-sm:mb-5 max-sm:h-10 max-sm:w-10 max-sm:min-h-0 max-sm:justify-center max-sm:gap-0 max-sm:!p-0"
+              aria-label={t("cancelLabel")}
             >
-              <ChevronLeft className="h-4 w-4" /> {t("cancelLabel")}
+              <ChevronLeft className="h-4 w-4 max-sm:hidden" /><ArrowLeft className="hidden h-6 w-6 max-sm:block" aria-hidden="true" /><span className="max-sm:hidden">{t("cancelLabel")}</span>
             </button>
 
             <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-white text-center tracking-tight">
@@ -3477,7 +3719,7 @@ useEffect(() => {
           onClose={() => setPhotoHistoryItem(null)}
           footer={<button type="button" onClick={() => setPhotoHistoryItem(null)} className="w-full rounded-full border border-white/15 bg-white/[0.06] px-6 py-3 text-[15px] font-semibold text-white transition hover:bg-white/10">{t("closeLabel")}</button>}
         >
-          <p className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-white/60">{t("photoHistoryHint")}</p>
+          <p className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-white/60 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:px-0 max-sm:py-0">{t("photoHistoryHint")}</p>
           <ActivityLog
             defaultOpen
             entries={(photoLog ?? [])

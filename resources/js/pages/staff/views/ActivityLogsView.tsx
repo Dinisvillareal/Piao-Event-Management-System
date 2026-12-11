@@ -22,6 +22,7 @@ import { useLanguage } from "../../../i18n/LanguageContext";
 import StatCardSkeleton, { usePageOpenSkeleton } from "../../../components/ui/StatCardSkeleton";
 import DateRangePicker from "../../../components/ui/DateRangePicker";
 import FilterDropdown from "../../../components/ui/FilterDropdown";
+import PhonePageSearch from "../../../components/ui/PhonePageSearch";
 import FilterBar, { type ExtraChip } from "../../../components/ui/FilterBar";
 import PagerSkeleton from "../../../components/ui/PagerSkeleton";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog";
@@ -301,6 +302,7 @@ export default function ActivityLogsView() {
         ...dateQuery(),
         sort: sortOrder,
       });
+      if (typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches) params.set("per_page", "100");
 
       const res = await fetch(`/activity-logs?${params.toString()}`);
       const json = await res.json();
@@ -529,7 +531,16 @@ export default function ActivityLogsView() {
         its own, just the feed below. */}
     <div ref={topRef} className="-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas p-4 sm:p-8">
     <div className="space-y-6">
-      <div className="dash-card flex flex-wrap items-center justify-between gap-3 rounded-[32px] p-5 sm:p-6">
+      <div className="flex items-center justify-end gap-2 sm:hidden">
+        <button type="button" onClick={() => openExportDialog("excel")} disabled={loading || totalRecords === 0} className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border !border-[#2E8E60]/60 !bg-[#2E8E60]/15 px-3.5 text-[13px] font-semibold !text-white disabled:opacity-40">
+          <FileSpreadsheet className="h-3.5 w-3.5" /> {t("resExportExcel")}
+        </button>
+        <button type="button" onClick={() => openExportDialog("pdf")} disabled={loading || totalRecords === 0} className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border !border-[#C0392B]/60 !bg-[#C0392B]/15 px-3.5 text-[13px] font-semibold !text-white disabled:opacity-40">
+          <FileText className="h-3.5 w-3.5" /> {t("resExportPdf")}
+        </button>
+      </div>
+
+      <div className="dash-card flex flex-wrap items-center justify-between gap-3 rounded-[32px] p-5 sm:p-6 max-sm:hidden">
         <div>
           <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl page-title-gradient page-title-fit">{t("activitylogs")}</h1>
           <p className="mt-1.5 text-sm text-white/50 max-w-xl">{t("activityLogsSubtitle")}</p>
@@ -578,7 +589,35 @@ export default function ActivityLogsView() {
         )}
       </div>
 
-      <div className="dash-card rounded-[32px] p-4 sm:p-5">
+      <PhonePageSearch
+        value={searchQuery}
+        onChange={setSearchQuery}
+        placeholder={t("searchActivitiesPlaceholder")}
+        recentKey="staff-activity"
+        resultCount={loading ? undefined : totalRecords}
+        chips={[
+          { key: "type", label: t("typeColumn"), value: filterType, defaultValue: "all", onChange: setFilterType, options: typeOptions },
+          { key: "sort", label: t("fltSortBy"), value: sortOrder, defaultValue: "desc", onChange: (v: string) => setSortOrder(v as "desc" | "asc"), options: sortOptions },
+        ]}
+        extra={(
+          <DateRangePicker
+            from={selectedDate}
+            to={dateTo}
+            onChange={(f, to) => { setSelectedDate(f); setDateTo(to); }}
+            fromLabel={t("fromLabel")}
+            toLabel={t("toLabel")}
+            allDatesLabel={t("allDatesLabel")}
+            todayLabel={t("todayLabel")}
+            thisWeekLabel={t("dateRangeThisWeek")}
+            thisMonthLabel={t("thisMonthLabel")}
+            thisYearLabel={t("thisYearLabel")}
+            clearLabel={t("clearLabel")}
+            applyLabel={t("applyLabel")}
+            dark
+          />
+        )}
+      />
+      <div className="dash-card rounded-[32px] p-4 sm:p-5 max-sm:hidden">
         <FilterBar
           search={{ value: searchQuery, onChange: setSearchQuery, placeholder: t("searchActivitiesPlaceholder") }}
           filters={[{ key: "type", label: t("typeColumn"), value: filterType, onChange: setFilterType, options: typeOptions, searchable: true }]}
@@ -607,7 +646,7 @@ export default function ActivityLogsView() {
         </FilterBar>
       </div>
 
-      <p className="text-xs text-white/45">{t("showingPerPage").replace("{n}", String(itemsPerPage))}</p>
+      <p className="text-xs text-white/45 max-sm:hidden">{t("showingPerPage").replace("{n}", String(itemsPerPage))}</p>
 
       <div className="p-1 sm:p-2">
         <span ref={listTopRef} className="block h-0 w-0 !m-0 scroll-mt-24" />
@@ -622,10 +661,10 @@ export default function ActivityLogsView() {
           groupedActivities.map((group) => (
             <div key={group.key} className="mb-6 last:mb-0">
               <div className="flex items-center gap-3 mb-4">
-                <span className="text-xs font-bold uppercase tracking-wide text-white bg-gradient-to-r from-[#0B0F14] to-[#18212B] rounded-full px-3.5 py-1.5 shrink-0 shadow-sm">
+                <span className="text-xs font-bold uppercase tracking-wide text-white bg-gradient-to-r from-[#0B0F14] to-[#18212B] rounded-full px-3.5 py-1.5 shrink-0 shadow-sm date-plain-phone max-sm:px-0 max-sm:text-[13px] max-sm:normal-case max-sm:text-white/60 max-sm:shadow-none">
                   {group.label}
                 </span>
-                <span className="h-px flex-1 bg-white/10" />
+                <span className="h-px flex-1 bg-white/10 max-sm:hidden" />
               </div>
 
               <div>
@@ -645,12 +684,12 @@ export default function ActivityLogsView() {
 
                   return (
                     <div key={act.id} className={`relative pl-11 ${isLast ? "" : "pb-6"} group`}>
-                      {!isLast && <span className="absolute left-[15px] top-9 bottom-0 w-px bg-white/10" />}
-                      <span className={`absolute left-0 top-0 flex h-8 w-8 items-center justify-center rounded-full ${iconWrap}`}>
+                      {!isLast && <span className="absolute left-[15px] top-9 bottom-0 w-px bg-white/10 max-sm:left-[14px] max-sm:top-10 max-sm:-bottom-1 max-sm:w-[2px] max-sm:bg-white/30" />}
+                      <span className={`absolute left-0 top-0 flex h-8 w-8 items-center justify-center rounded-full ${iconWrap} max-sm:!bg-white/10 max-sm:!text-white`}>
                         <Icon className="h-4 w-4" />
                       </span>
 
-                      <div className="dash-card !shadow-[0_8px_22px_rgba(15,23,42,0.09)] rounded-[22px] px-4 py-3.5 transition group-hover:-translate-y-0.5 group-hover:!border-[#4FBEB0]/50">
+                      <div className="dash-card phone-flat !shadow-[0_8px_22px_rgba(15,23,42,0.09)] rounded-[22px] px-4 py-3.5 transition group-hover:-translate-y-0.5 group-hover:!border-[#4FBEB0]/50 max-sm:!py-0">
                         <div className="flex items-start justify-between gap-3 flex-wrap">
                           <div className="min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
@@ -668,15 +707,15 @@ export default function ActivityLogsView() {
                               return <p className="text-sm text-white/50 mt-0.5">{highlightMatches(plain(act.description), searchQuery)}</p>;
                             })()}
                             <div className="mt-1.5 flex items-center gap-2 flex-wrap">
-                              <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold ${MODULE_BADGE_STYLES[act.type ?? ""] ?? DEFAULT_MODULE_BADGE}`}>
+                              <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold ${MODULE_BADGE_STYLES[act.type ?? ""] ?? DEFAULT_MODULE_BADGE} max-sm:!bg-white/10 max-sm:!text-white/70`}>
                                 {highlightMatches(logLabel("logMod_", act.module), searchQuery)}
                               </span>
                               <span className="text-xs text-white/40">{t("staffColon")} {highlightMatches(act.user_code, searchQuery)}</span>
                             </div>
                           </div>
-                          <div className="shrink-0 text-right">
+                          <div className="shrink-0 text-right max-sm:flex max-sm:items-center max-sm:gap-2 max-sm:text-left">
                             <p className="text-xs font-semibold text-white/70 whitespace-nowrap">{timeOfDay}</p>
-                            <p className="text-[11px] text-white/40 mt-0.5 whitespace-nowrap">{relativeTimeLabel(act.created_at)}</p>
+                            <p className="text-[11px] text-white/40 mt-0.5 whitespace-nowrap max-sm:mt-0">&bull; {relativeTimeLabel(act.created_at)}</p>
                           </div>
                         </div>
                       </div>
@@ -690,7 +729,7 @@ export default function ActivityLogsView() {
       </div>
 
       {totalPages > 1 && ((loading) ? <PagerSkeleton withLabel /> : (
-        <div className="flex flex-col sm:flex-row gap-3 justify-between items-center">
+        <div className="flex flex-col sm:flex-row gap-3 justify-between items-center max-sm:hidden">
           <p className="text-sm text-white/45 text-center sm:text-left">
             {t("pageOfLabel")} {currentPage} {t("ofPagesLabel")} {totalPages}
           </p>

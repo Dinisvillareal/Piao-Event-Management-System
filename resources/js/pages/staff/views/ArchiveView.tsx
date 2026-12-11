@@ -4,6 +4,8 @@ import { matchesSearch } from "../../../lib/search";
 import { highlightMatches } from "../../../lib/highlight";
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { RefreshCw, Filter, Search, Trash2, Layers, Clock, AlertTriangle, ChevronLeft, ChevronRight, Calendar, Users, Award, Bell, Heart, Briefcase, Package, Wallet, Home, MapPin } from 'lucide-react';
+import PhonePageSearch from "../../../components/ui/PhonePageSearch";
+import { HEADER_BACK_EVENT } from "../../../components/layout/PhoneChrome";
 import FilterBar from '../../../components/ui/FilterBar';
 import StatusModal from '../../../components/ui/StatusModal';
 import AnnouncementPreviewModal, { type AnnouncementPreviewData } from '../../../components/ui/AnnouncementPreviewModal';
@@ -119,7 +121,7 @@ export default function ArchiveView() {
     topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
   useEffect(() => () => { if (pageSwitchTimer.current) clearTimeout(pageSwitchTimer.current); }, []);
-  const itemsPerPage = 20;
+  const itemsPerPage = isPhone ? 100 : 20;
 
   //LAST WORKING IMPLEMENTATION DEC 2, 2026
   // // State for modals
@@ -469,6 +471,12 @@ export default function ArchiveView() {
   };
 
   const showCategories = isPhone && typeFilter === 'all' && !searchQuery.trim();
+  // Phones: inside one type, the top bar shows a back arrow that returns to the list of types.
+  const inTypeView = isPhone && typeFilter !== 'all';
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent(HEADER_BACK_EVENT, { detail: { onBack: inTypeView ? () => setTypeFilter('all') : null } }));
+    return () => { window.dispatchEvent(new CustomEvent(HEADER_BACK_EVENT, { detail: { onBack: null, onSearch: null } })); };
+  }, [inTypeView]);
   useEffect(() => {
     if (!showCategories) return;
     let cancelled = false;
@@ -620,9 +628,9 @@ export default function ArchiveView() {
         modals further below stay on their original light theme, same
         scoping used everywhere else -- there's no core edit form on this
         page to darken along with it. */}
-    <div ref={topRef} className="-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas p-4 sm:p-8">
+    <div ref={topRef} className="-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas p-4 max-sm:pt-2 sm:p-8">
     <div className="space-y-6">
-      <div className="dash-card flex flex-wrap items-center justify-between gap-3 rounded-[32px] p-5 sm:p-6">
+      <div className="dash-card flex flex-wrap items-center justify-between gap-3 rounded-[32px] p-5 sm:p-6 max-sm:hidden">
         <div>
           <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl page-title-gradient page-title-fit">{t("archive")}</h1>
           <p className="mt-1.5 text-sm text-white/55 max-w-xl">{t("archiveSubtitle")}</p>
@@ -647,7 +655,22 @@ export default function ArchiveView() {
         )}
       </div>
 
-      <div className="dash-card rounded-[32px] p-4 sm:p-5">
+      <PhonePageSearch
+        value={searchQuery}
+        onChange={setSearchQuery}
+        placeholder={t("searchArchivePlaceholder")}
+        recentKey="staff-archive"
+        resultCount={loading ? undefined : archiveMeta.total}
+        chips={[
+          { key: "type", label: t("typeColumn"), value: typeFilter, defaultValue: "all", onChange: setTypeFilter, options: typeOptions },
+          { key: "sort", label: t("fltSortBy"), value: archiveSort, defaultValue: "recent", onChange: setArchiveSort, options: [
+            { value: 'recent', label: t("sortRecentlyDeleted") },
+            { value: 'oldest', label: t("sortOldest") },
+            { value: 'name-az', label: t("sortNameAZ") },
+          ] },
+        ]}
+      />
+      <div className="dash-card rounded-[32px] p-4 sm:p-5 max-sm:hidden">
         <FilterBar
           search={{ value: searchQuery, onChange: setSearchQuery, placeholder: t("searchArchivePlaceholder") }}
           filters={[{ key: "type", label: t("typeColumn"), value: typeFilter, onChange: setTypeFilter, options: typeOptions, searchable: true }]}
@@ -663,8 +686,11 @@ export default function ArchiveView() {
         />
       </div>
 
+      {showCategories && (
+        <p className="res-nogap text-[13px] leading-snug text-white/55 sm:hidden">{t("archiveSubtitle")}</p>
+      )}
       {showCategories ? (
-        <div className="dash-card overflow-hidden rounded-[28px]">
+        <div className="dash-card group-outline-phone overflow-hidden rounded-[28px]">
           {typeCounts === null ? (
             Array.from({ length: 4 }).map((_, i) => (
               <div key={i} className="flex items-center gap-4 border-b border-white/10 px-5 py-4 last:border-0">
@@ -685,11 +711,11 @@ export default function ArchiveView() {
                   onClick={() => setTypeFilter(k)}
                   className="flex w-full items-center gap-4 border-b border-white/10 px-5 py-4 text-left transition last:border-0 active:bg-white/[0.05]"
                 >
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#2E8E82]/15 text-[#2E8E82]">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#2E8E82]/15 text-[#2E8E82] max-sm:bg-white/10 max-sm:text-white">
                     <Icon className="h-5 w-5" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[17px] font-semibold text-white">{t(TYPE_LABEL_KEYS[k])}</span>
+                    <span className="block truncate text-[17px] font-semibold text-white max-sm:text-[15px] max-sm:font-medium">{t(TYPE_LABEL_KEYS[k])}</span>
                     <span className="block text-sm text-white/55">{n === 1 ? t("archiveOneItem") : t("archiveNItems").replace("{n}", String(n))}</span>
                   </span>
                   <ChevronRight className="h-5 w-5 shrink-0 text-white/35" />
@@ -704,19 +730,18 @@ export default function ArchiveView() {
         <button
           type="button"
           onClick={() => setTypeFilter('all')}
-          className="flex items-center gap-2 text-left"
+          className="res-nogap flex items-center gap-2 text-left"
           aria-label={t("archiveBackToTypes")}
         >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-white"><ChevronLeft className="h-5 w-5" /></span>
-          <span className="font-display text-xl font-extrabold text-white">{t(TYPE_LABEL_KEYS[typeFilter as TrashedItem["type"]] ?? "allTypes")}</span>
-          <span className="rounded-full bg-gradient-to-r from-[#0B0F14] to-[#18212B] px-2.5 py-0.5 text-xs font-bold !text-white">{archiveMeta.total}</span>
+          <span className="text-xl font-semibold text-white">{t(TYPE_LABEL_KEYS[typeFilter as TrashedItem["type"]] ?? "allTypes")}</span>
+          <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-bold !text-white">{archiveMeta.total}</span>
         </button>
       )}
-      <p className="text-xs text-white/45">{t("showingPerPage").replace("{n}", String(itemsPerPage))}</p>
+      <p className="text-xs text-white/45 max-sm:hidden">{t("showingPerPage").replace("{n}", String(itemsPerPage))}</p>
 
       {allTrashedItems.length === 0 && !loading ? (
-        <div className="dash-card rounded-[32px] p-12 text-center text-white/45">
-          <svg className="w-16 h-16 mx-auto mb-4 text-white/20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <div className="dash-card phone-flat rounded-[32px] p-12 text-center text-white/45 max-sm:!py-10">
+          <svg className="max-sm:hidden w-16 h-16 mx-auto mb-4 text-white/20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
           </svg>
           <p>{t("noDeletedItems")}</p>
@@ -724,7 +749,7 @@ export default function ArchiveView() {
       ) : (
         <>
         {isPhone && (
-          <div className="space-y-4">
+          <div className="group-outline-phone space-y-4 max-sm:space-y-0">
             {loading || pageSwitching ? (
               Array.from({ length: 3 }).map((_, i) => <div key={i} className="dash-card h-40 animate-pulse rounded-[28px]" />)
             ) : paginatedItems.map((item, index) => {
@@ -733,59 +758,36 @@ export default function ArchiveView() {
               const end = d?.event_end ? new Date(d.event_end) : null;
               const hm = (x: Date) => x.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
               const Icon = TYPE_ICONS[item.type] ?? Layers;
-              const footer = (
-                <div className="mt-4 flex items-center justify-between gap-3 border-t border-white/10 pt-3">
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-bold uppercase tracking-wide text-white/45">{t("deletedAtColumn")}</p>
-                    <p className="text-sm font-semibold text-white">{item.deletedAt}</p>
-                    <p className="truncate text-xs text-white/45">{t("deletedByColumn")}: {item.deletedBy}</p>
-                    {item.reason && <p className="line-clamp-2 text-xs text-white/45">{t("arcReasonColumn")}: {item.reason}</p>}
+              return (
+                <div key={`${item.type}-${item.id}-${index}`} className="plain-row-phone dash-card flex items-start gap-3 rounded-[28px] p-5">
+                  <span className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/10 text-white"><Icon className="h-5 w-5" /></span>
+                  <div className="min-w-0 flex-1">
+                    <p className="break-words text-[15px] font-medium text-white">{highlightMatches(item.name, searchQuery)}</p>
+                    <p className="text-[13px] text-white/55">{t(TYPE_LABEL_KEYS[item.type])}</p>
+                    {item.type === 'event' && d?.location && (
+                      <p className="mt-1 flex items-center gap-1.5 text-[13px] text-white/55"><MapPin className="h-3.5 w-3.5 shrink-0" />{d.location}</p>
+                    )}
+                    {item.type === 'event' && start && (
+                      <p className="mt-0.5 flex items-center gap-1.5 text-[13px] text-white/55"><Clock className="h-3.5 w-3.5 shrink-0" />{start.toLocaleDateString(undefined, { year: 'numeric', month: '2-digit', day: '2-digit' })} &middot; {hm(start)}{end ? ` \u2013 ${hm(end)}` : ''}</p>
+                    )}
+                    {item.type === 'event' && d && (
+                      <p className="mt-0.5 flex items-center gap-1.5 text-[13px] text-white/55"><Users className="h-3.5 w-3.5 shrink-0" />{d.coverage && d.coverage.length > 0 ? d.coverage.join(', ') : t("allResidentsCoverageLabel")}</p>
+                    )}
+                    <div className="mt-2 space-y-0.5 border-t border-white/10 pt-2 text-[13px] text-white/55">
+                      <p><span className="text-white/40">{t("deletedAtColumn")}:</span> <span className="text-white/80">{item.deletedAt}</span></p>
+                      <p className="truncate"><span className="text-white/40">{t("deletedByColumn")}:</span> <span className="text-white/80">{item.deletedBy}</span></p>
+                      {item.reason && <p className="line-clamp-2"><span className="text-white/40">{t("arcReasonColumn")}:</span> {item.reason}</p>}
+                    </div>
                   </div>
                   <button
                     onClick={() => setRestoreItem(item)}
                     disabled={restoringId === item.id}
                     title={t("restoreTitle")}
                     aria-label={t("restoreTitle")}
-                    className="btn-live-navy inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#1E3A5F] bg-[#1E3A5F] !text-white shadow-sm transition hover:bg-[#274A77] disabled:opacity-60"
+                    className="btn-live-navy edit-flat-phone inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#1E3A5F] bg-[#1E3A5F] !text-white shadow-sm transition hover:bg-[#274A77] disabled:opacity-60"
                   >
                     {restoringId === item.id ? <div className="h-4 w-4 animate-spin rounded-full border-b-2 border-[#4FBEB0]" /> : <RefreshCw size={18} />}
                   </button>
-                </div>
-              );
-              if (item.type === 'event') {
-                return (
-                  <div key={`${item.type}-${item.id}-${index}`} className="dash-card relative overflow-hidden rounded-[28px] p-5 pl-7">
-                    <span className="absolute inset-y-0 left-0 w-2 bg-[#4FBEB0]" />
-                    {start && (
-                      <div className="flex h-20 w-20 flex-col items-center justify-center rounded-3xl bg-white/[0.06]">
-                        <span className="text-[11px] font-bold uppercase tracking-wide text-[#2E8E82]">{start.toLocaleDateString(undefined, { month: 'short' })}</span>
-                        <span className="font-display text-3xl font-extrabold leading-none text-white">{start.getDate()}</span>
-                      </div>
-                    )}
-                    <p className={`${start ? 'mt-4' : ''} font-display text-xl font-extrabold text-white`}>{highlightMatches(item.name, searchQuery)}</p>
-                    {d?.location && (
-                      <p className="mt-2 flex items-center gap-2 text-[15px] text-white/65"><MapPin className="h-4 w-4 shrink-0 text-[#2E8E82]" />{d.location}</p>
-                    )}
-                    {start && (
-                      <p className="mt-1.5 flex items-center gap-2 text-[15px] text-white/65"><Clock className="h-4 w-4 shrink-0 text-[#2E8E82]" />{start.toLocaleDateString(undefined, { year: 'numeric', month: '2-digit', day: '2-digit' })} · {hm(start)}{end ? ` – ${hm(end)}` : ''}</p>
-                    )}
-                    {d && (
-                      <p className="mt-3 flex items-center gap-2 text-sm text-white/55"><Users className="h-4 w-4 shrink-0 text-[#2E8E82]" />{d.coverage && d.coverage.length > 0 ? d.coverage.join(', ') : t("allResidentsCoverageLabel")}</p>
-                    )}
-                    {footer}
-                  </div>
-                );
-              }
-              return (
-                <div key={`${item.type}-${item.id}-${index}`} className="dash-card rounded-[28px] p-5">
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#2E8E82]/15 text-[#2E8E82]"><Icon className="h-5 w-5" /></span>
-                    <div className="min-w-0">
-                      <p className="break-words text-[17px] font-bold text-white">{highlightMatches(item.name, searchQuery)}</p>
-                      <p className="text-xs font-semibold text-white/50">{t(TYPE_LABEL_KEYS[item.type])}</p>
-                    </div>
-                  </div>
-                  {footer}
                 </div>
               );
             })}
@@ -844,7 +846,7 @@ export default function ArchiveView() {
       )}
 
       {totalPages > 1 && ((pageSwitching || loading) ? <PagerSkeleton withLabel /> : (
-        <div className="flex flex-col sm:flex-row gap-3 justify-between items-center">
+        <div className="flex flex-col sm:flex-row gap-3 justify-between items-center max-sm:hidden">
           <p className="text-sm text-white/45 text-center sm:text-left">
             {t("pageOfLabel")} {currentPage} {t("ofPagesLabel")} {totalPages}
           </p>
