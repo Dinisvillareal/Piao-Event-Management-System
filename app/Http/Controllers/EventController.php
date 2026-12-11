@@ -664,7 +664,7 @@ class EventController extends Controller
             $this->sendEventNotifications($event, false);
             
             //LAST WORKING IMPLEMENTATION
-            // Adviser recommendation: "2 in 1 — Facebook Page" second announcement channel
+            // Adviser recommendation: "2 in 1 - Facebook Page" second announcement channel
             // if (filter_var($request->post_to_facebook, FILTER_VALIDATE_BOOLEAN)) {
             //     // Build the Facebook post body: Description first (the "what is
             //     // this event" context), then the short Message reminder underneath
@@ -697,24 +697,7 @@ class EventController extends Controller
             //     }
             // }
 
-            // Automatically publish every new event announcement to the Facebook Page.
-            $facebookBody = trim(
-                ($event->description ? $event->description : '') .
-                ($event->notification_message ? "\n\n" . $event->notification_message : '') .
-                "\n\n" . $this->eventScheduleLine($event, 'facebook')
-            );
-
-            [$fbOk, $fbMessage] = app(FacebookService::class)->postEvent(
-                'New Event: ' . $event->name,
-                $facebookBody
-            );
-
-            if ($fbOk) {
-                $event->posted_to_facebook = true;
-                $event->save();
-            } else {
-                \Illuminate\Support\Facades\Log::warning('Facebook post failed: ' . $fbMessage, ['event' => $event->name]);
-            }
+            $announcementPreview = $this->buildAnnouncementPreview($event, 'create');
 
             DB::commit();
 
@@ -727,7 +710,7 @@ class EventController extends Controller
             return response()->json([
                 'message' => 'Event created successfully',
                 'event'   => $event->load('borrowedItems.inventoryItem'),
-                'facebook' => isset($fbOk) ? ['posted' => $fbOk, 'message' => $fbMessage] : null,
+                'announcement_preview' => $announcementPreview,
             ], 201);
 
         } catch (\Exception $e) {
@@ -941,7 +924,7 @@ class EventController extends Controller
                 $notificationUpdated = true;
             }
 
-            // Adviser recommendation: "2 in 1 — Facebook Page" -- re-post a
+            // Adviser recommendation: "2 in 1 - Facebook Page" -- re-post a
             // correction to the Page whenever a resident-visible detail
             // actually changed (schedule, venue, or the notification
             // message) AND the event was originally announced on Facebook
@@ -950,22 +933,8 @@ class EventController extends Controller
             // different from the create-time post ("Event Updated:" instead
             // of "New Event:"), so followers immediately understand this
             // is a correction/reminder, not a duplicate announcement.
-            if ($event->posted_to_facebook && ($scheduleOrVenueChanged || $messageChanged)) {
-                $facebookBody = trim(
-                    ($changeNote !== '' ? $changeNote . "\n\n" : '') .
-                    ($event->description ?: '') .
-                    ($event->notification_message ? "\n\n" . $event->notification_message : '') .
-                    "\n\n" . $this->eventScheduleLine($event, 'facebook')
-                );
-
-                [$fbOk, $fbMessage] = app(FacebookService::class)->postEvent(
-                    ($wasMoved ? 'Event Rescheduled: ' : 'Event Updated: ') . $event->name,
-                    $facebookBody
-                );
-                if (!$fbOk) {
-                    \Illuminate\Support\Facades\Log::warning('Facebook update post failed: ' . $fbMessage, ['event' => $event->name]);
-                }
-            }
+            
+            $announcementPreview = $this->buildAnnouncementPreview($event, $wasMoved ? 'reschedule' : 'update', $changeNote);
 
             DB::commit();
 
@@ -978,6 +947,7 @@ class EventController extends Controller
             return response()->json([
                 'message' => 'Event updated successfully',
                 'event'   => $event->load('borrowedItems.inventoryItem'),
+                'announcement_preview' => $announcementPreview,
             ]);
 
         } catch (\Exception $e) {
@@ -1056,7 +1026,7 @@ class EventController extends Controller
             //LAST WORKING IMPLEMENTATION DEC 2, 2026
             //  [$fbOk, $fbMessage] = app(FacebookService::class)->postEvent(
             //     '❌ Event Cancelled: ' . $eventName,
-            //     //'Staff: ' . $user->last_name . ' • ' . $eventName . ' — Event cancelled. We apologize for the inconvenience.'
+            //     //'Staff: ' . $user->last_name . ' • ' . $eventName . ' - Event cancelled. We apologize for the inconvenience.'
             //     'We apologize for the inconvenience.'
             // );
             // if (!$fbOk) {
@@ -1074,31 +1044,18 @@ class EventController extends Controller
             //     \Illuminate\Support\Facades\Log::warning('SMS cancel broadcast failed: ' . $e->getMessage(), ['event' => $eventName]);
             // }
 
-            [$fbOk, $fbMessage] = app(FacebookService::class)->postEvent(
-                '❌ Event Cancelled: ' . $eventName,
-                "Reason: {$reason}\n\nWe apologize for the inconvenience."
-            );
-            if (!$fbOk) {
-                \Illuminate\Support\Facades\Log::warning('Facebook cancel post failed: ' . $fbMessage, ['event' => $eventName]);
-            }
-
-
-            // Same SMS parity as FB: blast the cancellation (with archive reason) to household heads.
-            try {
-                app(SmsService::class)->broadcastToAllHouseholdHeads(
-                    $event->id,
-                    "CANCELLED: {$eventName} - Event cancelled. Reason: {$reason}. We apologize for the inconvenience."
-                );
-            } catch (\Throwable $e) {
-                \Illuminate\Support\Facades\Log::warning('SMS cancel broadcast failed: ' . $e->getMessage(), ['event' => $eventName]);
-            }
+            $announcementPreview = $this->buildAnnouncementPreview($event, 'cancel', $reason);
 
             // ✅ Step 3: Log the archive action
-            $this->createLog('Archive', 'Archive', "Archived event '{$eventName}' — Reason: {$reason}" . ($itemsStillOut ? " — {$itemsStillOut} borrowed item(s) still out, to be returned from Returns" : ''));
+            $this->createLog('Archive', 'Archive', "Archived event '{$eventName}' - Reason: {$reason}" . ($itemsStillOut ? " - {$itemsStillOut} borrowed item(s) still out, to be returned from Returns" : ''));
 
             DB::commit();
 
-            return response()->json(['message' => 'Event archived successfully', 'items_still_out' => $itemsStillOut]);
+            return response()->json([
+                'message' => 'Event archived successfully',
+                'items_still_out' => $itemsStillOut,
+                'announcement_preview' => $announcementPreview,
+            ]);
 
         } catch (\Exception $e) {
             DB::rollBack();
@@ -1131,7 +1088,7 @@ class EventController extends Controller
 
     //         $event->restore();
 
-    //         $this->createLog('Unarchive', 'Archive', "Restored event '{$eventName}' from the archive — Reason: {$reason}");
+    //         $this->createLog('Unarchive', 'Archive', "Restored event '{$eventName}' from the archive - Reason: {$reason}");
 
     //         return response()->json([
     //             'message' => 'Event restored successfully',
@@ -1256,13 +1213,7 @@ class EventController extends Controller
             . ' - ' . $this->eventScheduleLine($event, 'sms')
         );
 
-        // Broadcast the SMS to EVERY household head in the barangay, not
-        // just heads of households that matched this event's membership
-        // targeting. The in-app notifications further below still only go
-        // to the eligible residents -- this SMS blast is intentionally
-        // broader than that, so a head with no personal stake in the event
-        // still gets it and can relay the info to neighbors.
-        app(SmsService::class)->broadcastToAllHouseholdHeads($event->id, $smsMessage);
+       // SMS is now previewed & dispatched manually via AnnouncementPreviewModal (POST /events/{id}/dispatch-sms).
 
         // --- In-app notifications (unchanged) ---
         $staff = auth()->user();
@@ -2337,6 +2288,114 @@ class EventController extends Controller
             'quantity' => $newQty,
             'moved_back_to_pending' => $delta < 0 ? -$delta : 0,
         ]);
+    }
+
+    public function buildAnnouncementPreview(Event $event, string $action = 'create', string $changeNote = ''): array
+    {
+        $fbTitle = match ($action) {
+            'update'     => 'Event Updated: ' . $event->name,
+            'reschedule' => 'Event Rescheduled: ' . $event->name,
+            'cancel'     => '❌ Event Cancelled: ' . $event->name,
+            'reopen'     => '✅ Event Re-opened: ' . $event->name,
+            default      => 'New Event: ' . $event->name,
+        };
+
+        if ($action === 'cancel') {
+            $fbBody = "Reason: {$changeNote}\n\nWe apologize for the inconvenience.";
+            $smsText = "CANCELLED: {$event->name} - Event cancelled. Reason: {$changeNote}. We apologize for the inconvenience.";
+        } else {
+            $fbBody = trim(
+                ($changeNote !== '' ? $changeNote . "\n\n" : '') .
+                ($event->description ?: '') .
+                ($event->notification_message ? "\n\n" . $event->notification_message : '') .
+                "\n\n" . $this->eventScheduleLine($event, 'facebook')
+            );
+
+            $smsPrefix = in_array($action, ['update', 'reschedule'], true) ? 'UPDATED: ' : ($action === 'reopen' ? 'RE-OPENED: ' : '');
+            $smsText = $smsPrefix . trim(
+                $event->name .
+                ' - ' . ($changeNote !== '' ? $changeNote . ' ' : '') .
+                ($event->notification_message ?? 'New event announced by Barangay Piao.') .
+                ' - ' . $this->eventScheduleLine($event, 'sms')
+            );
+        }
+
+        $numbers = User::where('role', 'Resident')
+            ->where('is_household_head', true)
+            ->whereNull('deleted_at')
+            ->with('household:id,contact_number')
+            ->get()
+            ->map(fn ($u) => $u->household?->contact_number ?: $u->household_contact_number ?: $u->contact_number)
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        return [
+            'event_id'          => $event->id,
+            'facebook_title'    => $fbTitle,
+            'facebook_body'     => $fbBody,
+            'sms_text'          => $smsText,
+            'recipient_numbers' => $numbers,
+            'recipient_count'   => count($numbers),
+        ];
+    }
+
+    public function announcementPreview($id)
+    {
+        if (!$this->isStaff()) {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
+
+        $event = Event::withTrashed()->findOrFail($id);
+        $mode = $event->trashed() ? 'cancel' : 'create';
+        $reason = $event->trashed() ? (string) ($event->archive_reason ?? '') : '';
+
+        return response()->json([
+            'announcement_preview' => $this->buildAnnouncementPreview($event, $mode, $reason),
+        ]);
+    }
+
+    public function dispatchSms(Request $request, $id, SmsService $sms)
+    {
+        if (!$this->isStaff()) {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
+
+        $data = $request->validate([
+            'message' => 'required|string|max:640',
+        ]);
+
+        $event = Event::withTrashed()->findOrFail($id);
+        $logs = $sms->broadcastToAllHouseholdHeads($event->id, $data['message']);
+        $this->createLog('Create', 'Notifications', "Dispatched SMS broadcast for event: {$event->name}");
+
+        return response()->json([
+            'message' => 'SMS broadcast processed for ' . count($logs) . ' household(s).',
+            'count'   => count($logs),
+        ]);
+    }
+
+    public function dispatchFacebook(Request $request, $id, FacebookService $fb)
+    {
+        if (!$this->isStaff()) {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
+
+        $data = $request->validate([
+            'title'   => 'required|string|max:200',
+            'message' => 'required|string|max:5000',
+        ]);
+
+        $event = Event::withTrashed()->findOrFail($id);
+        [$ok, $msg] = $fb->postEvent($data['title'], $data['message']);
+
+        if ($ok && !$event->trashed()) {
+            $event->posted_to_facebook = true;
+            $event->save();
+        }
+
+        return response()->json(['posted' => $ok, 'message' => $msg], $ok ? 200 : 422);
     }
 }
 
