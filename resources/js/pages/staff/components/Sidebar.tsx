@@ -284,11 +284,11 @@ export default function Sidebar({ active, setActive, mobileOpen = false, onClose
   return (
     <>
       {mobileOpen && (
-        <div className="print:hidden fixed inset-0 bg-black/55 z-30 xl:hidden" />
+        <div className="print:hidden fixed inset-0 bg-black/55 z-[96] xl:hidden" onClick={onCloseMobile} aria-hidden="true" />
       )}
 
       <aside
-        className={`print:hidden w-[300px] sm:w-[320px] xl:w-[300px] 2xl:w-[340px] max-w-[88vw] flex-col transition-transform duration-300 ease-out overscroll-contain bg-[#0A0E1A] h-[100dvh] fixed xl:sticky top-0 z-40 flex overflow-hidden ${
+        className={`print:hidden w-[300px] sm:w-[320px] xl:w-[300px] 2xl:w-[340px] max-w-[88vw] flex-col transition-transform duration-300 ease-out overscroll-contain bg-[#0A0E1A] h-[100dvh] fixed xl:sticky top-0 z-[97] xl:z-40 flex overflow-hidden ${
           mobileOpen ? "translate-x-0" : "-translate-x-full xl:translate-x-0"
         }`}
       >
@@ -531,7 +531,7 @@ export default function Sidebar({ active, setActive, mobileOpen = false, onClose
             <p className="text-[15px] text-white/55 mb-5">{t("confirmLogoutMessage")}</p>
             <div className="flex justify-center gap-4">
               <button onClick={() => setShowLogoutConfirm(false)} disabled={loggingOut} className="px-5 py-2.5 rounded-full border border-white/15 text-white/70 hover:bg-white/5 transition disabled:opacity-60">{t("cancel")}</button>
-              <button onClick={doLogout} disabled={loggingOut} className="px-5 py-2.5 rounded-full bg-gradient-to-r from-gold-400 to-[#4FBEB0] text-[#08130F] font-bold hover:opacity-90 transition disabled:opacity-60">{t("yesLogoutButton")}</button>
+              <button onClick={doLogout} disabled={loggingOut} className="px-5 py-2.5 rounded-full btn-live-navy border border-[#1E3A5F] !text-white font-bold hover:opacity-90 transition disabled:opacity-60">{t("yesLogoutButton")}</button>
             </div>
           </div>
         </div>

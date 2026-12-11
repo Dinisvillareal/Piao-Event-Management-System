@@ -416,8 +416,10 @@ export default function StaffDashboard() {
           userCode={currentUser?.user_code}
           isHeadStaff={!!currentUser?.is_head_staff}
           onNavigate={(k) => setActive(k as any)}
+          inMemberArea={active in STAFF_TO_MEMBER_TAB}
         />
-        <MobileBrandBanner />
+        {/* The brand card shows for a few seconds on every page (again each time you open a page), then fades away and the page moves up. */}
+        <MobileBrandBanner key={String(active)} autoHideMs={1000} />
         <OfflineBanner />
 
         <div id="staff-content-scroll" className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-6 smooth-scroll print:!h-auto print:!overflow-visible print:!p-0">

@@ -235,13 +235,13 @@ export default function MemberModules({
       data-theme={embedded ? "dark" : undefined}
       className={
         embedded
-          ? "embedded-member-area -m-3 sm:-m-6 min-h-[calc(100%+1.5rem)] sm:min-h-[calc(100%+3rem)] bg-[#0A0E1A] p-4 sm:p-6 text-white"
+          ? `embedded-member-area -m-3 sm:-m-6 min-h-[calc(100%+1.5rem)] sm:min-h-[calc(100%+3rem)] bg-[#0A0E1A] p-4 sm:p-6 text-white${active === "notify" ? " max-sm:!p-0" : ""}`
           : ""
       }
     >
       {embedded && (
         <style>{`
-          .embedded-member-area .dash-canvas {
+          .embedded-member-area .dash-canvas:where(:not(nav)) {
             background-color: #0A0E1A !important;
             height: auto !important;
             min-height: calc(100dvh - 73px);

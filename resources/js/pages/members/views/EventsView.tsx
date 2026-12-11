@@ -1364,6 +1364,7 @@ import api, { apiErrorMessage } from "../../../lib/api";
 import { matchesSearch } from "../../../lib/search";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog";
 import StatusModal from "../../../components/ui/StatusModal";
+import { useCappedLoading } from "../../../hooks/useCappedLoading";
 
 interface Event {
   id: number;
@@ -1716,7 +1717,7 @@ export default function EventsView({
   const [pageEvents, setPageEvents] = useState<Event[]>([]);
   const [eventMeta, setEventMeta] = useState({ total: 0, last_page: 1 });
   const [visibleTotal, setVisibleTotal] = useState(0);
-  const [pageLoading, setPageLoading] = useState(true);
+  const [pageLoading, setPageLoading] = useCappedLoading(true);
   const pageSeq = useRef(0);
   const fetchPage = async (silent = false) => {
     const seq = ++pageSeq.current;

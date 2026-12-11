@@ -9,11 +9,14 @@ import { createPortal } from "react-dom";
 import FeedbackComment from "../../../components/ui/FeedbackComment";
 import type { ResponseFields } from "../../../components/ui/FeedbackComment";
 import {
-  Filter, X, LogIn, LogOut, ChevronLeft, Archive, CalendarX,
+  Filter, X, LogIn, LogOut, ChevronLeft, Archive, CalendarX, History,
   Package, Trash2, Star, Plus, Pencil, Calendar, MapPin, Clock, Search, ChevronDown,
-  Megaphone, ClipboardList, Users, Wallet, AlertTriangle, ArrowLeft, Save, Download, Printer, CheckCircle2, ChevronRight, Eye, LayoutList, CalendarCheck, CalendarRange, MessageSquareWarning,
+  Megaphone, ClipboardList, Users, Wallet, AlertTriangle, ArrowLeft, Save, Download, Printer, CheckCircle2, ChevronRight, Eye, LayoutList, CalendarCheck, CalendarRange, MessageSquareWarning, Lock, PackageX,
 } from "lucide-react";
 import SearchableSelect from "../../../components/ui/SearchableSelect";
+import FormDrawer from "../../../components/ui/FormDrawer";
+import ActivityLog, { type ActivityEntry } from "../../../components/ui/ActivityLog";
+import PhotoGallery, { PhotoItem } from "../../../components/ui/PhotoGallery";
 import FilterDropdown from "../../../components/ui/FilterDropdown";
 import FilterBar, { type ExtraChip } from "../../../components/ui/FilterBar";
 import QuickTabs from "../../../components/ui/QuickTabs";
@@ -35,6 +38,7 @@ import api, { apiErrorMessage } from "../../../lib/api";
 import { useLanguage } from "../../../i18n/LanguageContext";
 
 import { tc } from "../../../lib/contentTranslations";
+import { useCappedLoading } from "../../../hooks/useCappedLoading";
 // What can go on one event's printout / PDF / Word file. Keys must match the
 // backend's allowed attendance sections (ReportController::buildExportPayload).
 const EVENT_REPORT_SECTIONS: SectionDef[] = [
@@ -71,7 +75,7 @@ interface MyEvent {
   feedbackCount?: number;
   // How many attendance rows the event has -- known as soon as the events load.
   attendanceCount?: number;
-  borrowedItems?: { inventoryItemId: string; name: string; quantity: number; units: Record<string, number> }[];
+  borrowedItems?: { inventoryItemId: string; name: string; quantity: number; units: Record<string, number>; photos?: BorrowPhoto[] }[];
 }
 
 interface BorrowableInventoryItem {
@@ -90,7 +94,11 @@ interface BorrowableInventoryItem {
 // One borrowed item in the Create/Edit Event form. `units` is how many of each
 // condition staff picked (kept as strings, like the other form fields);
 // `quantity` is always their sum.
-type BorrowRow = { inventoryItemId: string; quantity: string; units: Record<string, string> };
+// A photo of a borrowed item as it leaves. `path` is where the server saved it; it stays empty while the file is still uploading.
+type BorrowPhoto = PhotoItem & { path: string };
+type BorrowRow = { inventoryItemId: string; quantity: string; units: Record<string, string>; photos: BorrowPhoto[] };
+
+let borrowPhotoUid = 0;
 
 const BORROW_CONDITIONS = [
   { key: "new_quantity", label: "conditionNew", chip: "bg-[#4FBEB0]/20 text-[#7DD8CB]" },
@@ -240,7 +248,7 @@ export function EventsView({
     if (label === "Ongoing") return t("ongoingBadge");
     return t("statusMissed");
   };
-  const { relativeLabel } = makeEventTiming(t);
+  const { relativeLabel, programEnded } = makeEventTiming(t);
   const [eventSearch, setEventSearch] = useState("");
   const [eventFilter, setEventFilter] = useState("all");
   const [membershipFilter, setMembershipFilter] = useState("all");
@@ -248,7 +256,7 @@ export function EventsView({
   // Quick tabs (Today / This week / Has feedback) and sort, on top of the status + membership + date filters.
   const [eventTab, setEventTab] = useState<"all" | "today" | "week" | "feedback">("all");
   const [eventSort, setEventSort] = useState("default");
-  const [pageLoading, setPageLoading] = useState(true); // the server page of cards is loading
+  const [pageLoading, setPageLoading] = useCappedLoading(true); // the server page of cards is loading
   const [viewEv, setViewEv] = useState<MyEvent | null>(null);
   // Tab to land on when the detail view opens (set by a bell notification).
   const pendingSubRef = useRef<"ratings" | "reasons" | null>(null);
@@ -345,6 +353,26 @@ export function EventsView({
   const [editingEvent, setEditingEvent] = useState<MyEvent | null>(null);
   // A running event only lets staff change its borrowed equipment (until 11:59 PM of its last day); every other field stays locked.
   const [equipmentOnly, setEquipmentOnly] = useState(false);
+  // What the equipment edit may do right now (asked from the server when it opens): whether the program is over
+  // (nothing new may leave) and which items are locked because units were already given back, lost or damaged.
+  const [borrowRules, setBorrowRules] = useState<{ program_ended: boolean; locked: Record<string, string>; reasons: Record<string, string[]> } | null>(null);
+  // The history of the photos of the borrowed items (who added what, when), loaded when staff open it.
+  type PhotoLogRow = { id: number; inventory_item_id: number; item: string; action: string; url: string; by: string | null; at: string };
+  // The item whose photo history is open (the small clock button on each borrowed item).
+  const [photoHistoryItem, setPhotoHistoryItem] = useState<{ id: string; name: string } | null>(null);
+  const [photoLog, setPhotoLog] = useState<PhotoLogRow[] | null>(null);
+  const [photoLogLoading, setPhotoLogLoading] = useState(false);
+  const loadPhotoLog = async (eventId: number | string) => {
+    setPhotoLogLoading(true);
+    try {
+      const res = await api.get(`/events/${eventId}/borrowed-items/photo-log`);
+      setPhotoLog(Array.isArray(res.data) ? res.data : []);
+    } catch {
+      setPhotoLog([]);
+    } finally {
+      setPhotoLogLoading(false);
+    }
+  };
   const [originalEventForm, setOriginalEventForm] = useState<string>("");
   // Whether the Add/Edit Event modal is open (renamed in spirit from the old
   // "formOpen" toggle for the persistent side panel this replaced).
@@ -539,6 +567,13 @@ export function EventsView({
               name: bi.inventory_item?.name ?? "",
               quantity: Number(bi.quantity) || 0,
               units,
+              photos: (Array.isArray(bi.lend_photo_paths) ? bi.lend_photo_paths : []).map((path: string, i: number) => ({
+                id: `lend-${bi.id ?? bi.inventory_item_id}-${i}`,
+                url: bi.lend_photo_urls?.[i] ?? "",
+                file: null,
+                existingIndex: i,
+                path,
+              })),
             };
           })
         : [],
@@ -729,7 +764,7 @@ export function EventsView({
   // borrowable()) and reused for both Create and Edit, since they share
   // one form.
   const [borrowableItems, setBorrowableItems] = useState<BorrowableInventoryItem[]>([]);
-  const [borrowableItemsLoading, setBorrowableItemsLoading] = useState(true);
+  const [borrowableItemsLoading, setBorrowableItemsLoading] = useCappedLoading(true);
   const [borrowItemToAdd, setBorrowItemToAdd] = useState("");
 
   useEffect(() => {
@@ -776,13 +811,19 @@ export function EventsView({
     );
     const units: Record<string, string> = { New: "0", Good: "0", Fair: "0", Poor: "0" };
     units[best] = "1";
-    setNewEvent((prev) => ({ ...prev, borrowedItems: [...prev.borrowedItems, { inventoryItemId: itemId, quantity: "1", units }] }));
+    setNewEvent((prev) => ({ ...prev, borrowedItems: [...prev.borrowedItems, { inventoryItemId: itemId, quantity: "1", units, photos: [] }] }));
     setBorrowItemToAdd("");
   };
 
+  // Units this event already holds of an item, per condition (what an item with reports can never go below).
+  const ownUnitsFor = (itemId: string, label: string): number =>
+    Number((editingEvent?.borrowedItems ?? []).find((bi) => String(bi.inventoryItemId) === String(itemId))?.units?.[label] ?? 0);
+
   const updateBorrowUnits = (itemId: string, label: string, raw: string) => {
     const max = availableUnitsFor(itemId, label);
-    const value = raw === "" ? 0 : Math.max(0, Math.min(max, Math.round(Number(raw)) || 0));
+    // An item already given back, lost or damaged can get more units, never fewer than what is recorded.
+    const floor = equipmentOnly && borrowRules?.locked?.[itemId] ? Math.min(max, ownUnitsFor(itemId, label)) : 0;
+    const value = raw === "" ? floor : Math.max(floor, Math.min(max, Math.round(Number(raw)) || 0));
     setNewEvent((prev) => ({
       ...prev,
       borrowedItems: prev.borrowedItems.map((r) => {
@@ -797,6 +838,62 @@ export function EventsView({
   const removeBorrowRow = (itemId: string) => {
     setNewEvent((prev) => ({ ...prev, borrowedItems: prev.borrowedItems.filter((r) => r.inventoryItemId !== itemId) }));
   };
+
+  // ---- photos of each borrowed item (uploaded the moment they are picked) ----
+  const [borrowUploads, setBorrowUploads] = useState(0);
+  const borrowUploading = useRef<Set<string>>(new Set());
+
+  const patchBorrowPhotos = (itemId: string, fn: (photos: BorrowPhoto[]) => BorrowPhoto[]) =>
+    setNewEvent((prev) => ({ ...prev, borrowedItems: prev.borrowedItems.map((r) => (r.inventoryItemId === itemId ? { ...r, photos: fn(r.photos) } : r)) }));
+
+  const uploadBorrowPhoto = async (itemId: string, photo: BorrowPhoto) => {
+    if (!photo.file || borrowUploading.current.has(photo.id)) return;
+    borrowUploading.current.add(photo.id);
+    setBorrowUploads((n) => n + 1);
+    try {
+      const fd = new FormData();
+      fd.append("photo", photo.file);
+      const res = await api.post("/events/borrowed-items/photo", fd);
+      URL.revokeObjectURL(photo.url);
+      patchBorrowPhotos(itemId, (list) => list.map((p) => (p.id === photo.id ? { ...p, file: null, url: res.data.url, path: res.data.path } : p)));
+    } catch (e) {
+      patchBorrowPhotos(itemId, (list) => list.filter((p) => p.id !== photo.id));
+      setErrorMessage(apiErrorMessage(e, t("borrowPhotoUploadFailed")));
+      setShowErrorModal(true);
+    } finally {
+      borrowUploading.current.delete(photo.id);
+      setBorrowUploads((n) => Math.max(0, n - 1));
+    }
+  };
+
+  const changeBorrowPhotos = (itemId: string, next: PhotoItem[]) => {
+    const withPath: BorrowPhoto[] = next.map((p) => ({ ...p, path: (p as Partial<BorrowPhoto>).path ?? "", id: p.id || `lend-new-${++borrowPhotoUid}` }));
+    patchBorrowPhotos(itemId, () => withPath);
+    withPath.filter((p) => p.file).forEach((p) => uploadBorrowPhoto(itemId, p));
+  };
+
+  // A borrowed item needs a photo, except an item lent before photos existed that is saved again with the same units.
+  const borrowRowNeedsPhotos = (row: BorrowRow): boolean => {
+    // More units added to an item that already has reports need a new photo of them.
+    if (equipmentOnly && borrowRules?.locked?.[row.inventoryItemId] && originalEventForm) {
+      try {
+        const before = (JSON.parse(originalEventForm).borrowedItems ?? []).find((r: BorrowRow) => r.inventoryItemId === row.inventoryItemId);
+        const raised = before && Number(row.quantity) > Number(before.quantity);
+        const known = new Set<string>((before?.photos ?? []).map((p: BorrowPhoto) => p.path));
+        if (raised && !row.photos.some((p) => p.path && !known.has(p.path))) return true;
+      } catch { /* fall through to the normal rule */ }
+    }
+    if (Number(row.quantity) <= 0 || row.photos.length > 0) return false;
+    if (editingEvent && originalEventForm) {
+      try {
+        const before = (JSON.parse(originalEventForm).borrowedItems ?? []).find((r: BorrowRow) => r.inventoryItemId === row.inventoryItemId);
+        // Lent before photos existed: it may stay without photos as long as nothing is added (same units or fewer).
+        if (before && (before.photos ?? []).length === 0 && Object.keys(row.units).every((k) => (Number(row.units[k]) || 0) <= (Number(before.units?.[k]) || 0))) return false;
+      } catch { /* judge it as a new row */ }
+    }
+    return true;
+  };
+  const someBorrowRowNeedsPhotos = newEvent.borrowedItems.some(borrowRowNeedsPhotos);
 
   const getBorrowItemName = (itemId: string): string => {
     const fromList = borrowableItems.find((it) => String(it.id) === itemId);
@@ -1008,6 +1105,12 @@ export function EventsView({
   const handleSaveEvent = (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
+    if (borrowUploads > 0) return;
+    if (someBorrowRowNeedsPhotos) {
+      setErrorMessage(t("borrowPhotosRequiredError"));
+      setShowErrorModal(true);
+      return;
+    }
     if (equipmentOnly) { setShowSaveConfirm(true); return; }
 
     if (!newEvent.date) {
@@ -1204,6 +1307,8 @@ useEffect(() => {
           quantity: Number(r.quantity),
           // Exactly the units staff picked, per condition.
           conditions: Object.fromEntries(Object.entries(r.units).map(([k, v]) => [k, Number(v) || 0])),
+          // The photos taken as the item leaves (already uploaded; only their paths are sent).
+          photo_paths: r.photos.map((p) => p.path).filter(Boolean),
         })),
     };
     // Adviser recommendation: "2 in 1 — Facebook Page" (only relevant on create)
@@ -1213,14 +1318,41 @@ useEffect(() => {
 
     try {
       let response: any;
+      // What a running event's save actually changed, so the confirmation names only that.
+      let budgetChanged = false;
+      let equipmentChanged = false;
+      let photosOnlyChanged = false;
       if (equipmentOnly && editingEvent) {
         // A running event: only the budget and the borrowed equipment can change, each through its own route.
         const before = originalEventForm ? JSON.parse(originalEventForm) : null;
         if (!before || before.approvedBudget !== newEvent.approvedBudget) {
+          budgetChanged = true;
           await api.put(`/events/${editingEvent.id}/budget`, { approved_budget: newEvent.approvedBudget !== "" ? newEvent.approvedBudget : null });
         }
         if (!before || JSON.stringify(before.borrowedItems) !== JSON.stringify(newEvent.borrowedItems)) {
-          response = await api.put(`/events/${editingEvent.id}/borrowed-items`, { borrowed_items: payload.borrowed_items });
+          const beforeRows: BorrowRow[] = before?.borrowedItems ?? [];
+          const pathsOf = (r?: BorrowRow) => (r?.photos ?? []).map((p) => p.path).filter(Boolean);
+          const unitsKey = (r?: BorrowRow) => JSON.stringify(Object.keys(r?.units ?? {}).sort().map((k) => [k, Number(r!.units[k]) || 0]));
+          // Photos that are new on a row, and whether anything else changed (units, rows, or a photo taken off).
+          const added = newEvent.borrowedItems
+            .map((r) => ({ inventory_item_id: Number(r.inventoryItemId), photo_paths: pathsOf(r).filter((p) => !pathsOf(beforeRows.find((b) => b.inventoryItemId === r.inventoryItemId)).includes(p)) }))
+            .filter((r) => r.photo_paths.length > 0);
+          const rowsChanged = newEvent.borrowedItems.length !== beforeRows.length
+            || newEvent.borrowedItems.some((r) => {
+              const b = beforeRows.find((x) => x.inventoryItemId === r.inventoryItemId);
+              return !b || unitsKey(b) !== unitsKey(r) || pathsOf(b).some((p) => !pathsOf(r).includes(p));
+            });
+          if (rowsChanged) {
+            // Units, rows or a removed photo changed: the server applies it all and writes the photo history.
+            equipmentChanged = true;
+            response = await api.put(`/events/${editingEvent.id}/borrowed-items`, { borrowed_items: payload.borrowed_items });
+          } else if (added.length) {
+            // Photos only: nothing about the list or the stock changes.
+            photosOnlyChanged = true;
+            response = await api.post(`/events/${editingEvent.id}/borrowed-items/photos`, { items: added });
+          } else {
+            response = await api.get(`/events/${editingEvent.id}`);
+          }
         } else {
           response = await api.get(`/events/${editingEvent.id}`);
         }
@@ -1256,7 +1388,19 @@ useEffect(() => {
         setViewEv(formatDbEvent(savedEvent));
       }
 
-      setSuccessMessage(wasEditing ? (equipmentOnly ? t("equipmentUpdatedSuccess") : t("eventUpdatedSuccess")) : t("eventCreatedSuccess"));
+      setSuccessMessage(
+        !wasEditing
+          ? t("eventCreatedSuccess")
+          : !equipmentOnly
+          ? t("eventUpdatedSuccess")
+          : budgetChanged && (equipmentChanged || photosOnlyChanged)
+          ? t("budgetAndEquipmentUpdatedSuccess")
+          : budgetChanged
+          ? t("budgetUpdatedSuccess")
+          : photosOnlyChanged
+          ? t("borrowPhotosSavedSuccess")
+          : t("equipmentUpdatedSuccess")
+      );
       setShowSuccessModal(true);
 
     } catch (error: any) {
@@ -1288,6 +1432,15 @@ useEffect(() => {
     const status = getEventStatus(event);
     if (status.label === "Past") return;
     setEquipmentOnly(status.label === "Ongoing");
+    setBorrowRules(null);
+    setPhotoLog(null);
+    setPhotoHistoryItem(null);
+    if (status.label === "Ongoing") {
+      api.get(`/events/${event.id}/borrowed-items/rules`)
+        .then((res) => setBorrowRules({ program_ended: !!res.data?.program_ended, locked: res.data?.locked ?? {}, reasons: res.data?.reasons ?? {} }))
+        .catch(() => setBorrowRules(null));   // the server still enforces every rule; this only explains them up front
+      loadPhotoLog(event.id);
+    }
     let eventDate = "";
     let eventTime = "";
 
@@ -1332,6 +1485,7 @@ useEffect(() => {
         inventoryItemId: bi.inventoryItemId,
         quantity: String(bi.quantity),
         units: Object.fromEntries(Object.entries(bi.units ?? {}).map(([k, v]) => [k, String(v)])) as Record<string, string>,
+        photos: (bi.photos ?? []).map((p) => ({ ...p })),
       })),
     };
     setNewEvent(initialForm);
@@ -1358,6 +1512,9 @@ useEffect(() => {
     setFormOpen(false);
     setEditingEvent(null);
     setEquipmentOnly(false);
+    setBorrowRules(null);
+    setPhotoLog(null);
+    setPhotoHistoryItem(null);
     setNewEvent(blankEventForm);
     setTimeFieldErrors({});
   };
@@ -2562,7 +2719,7 @@ useEffect(() => {
               type="button"
               onClick={openAddEventModal}
               disabled={openSkeleton || loading || pageSwitching}
-              className="btn-live-navy group inline-flex max-sm:w-full max-sm:justify-between items-center gap-3 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] pl-6 pr-2 py-2 text-base font-semibold text-white shadow-sm transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] hover:shadow-md shrink-0 disabled:pointer-events-none disabled:opacity-50"
+              className="fab-phone btn-live-navy group inline-flex max-sm:w-full max-sm:justify-between items-center gap-3 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] pl-6 pr-2 py-2 text-base font-semibold text-white shadow-sm transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] hover:shadow-md shrink-0 disabled:pointer-events-none disabled:opacity-50"
             >
               {t("postEvent")}
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15 transition-colors duration-500 ease-out group-hover:bg-white/25">
@@ -3031,27 +3188,74 @@ useEffect(() => {
                       <p className="text-xs font-bold uppercase tracking-wide text-white/50">{t("borrowedItemsSectionTitle")}</p>
                     </div>
 
+                    {equipmentOnly && (
+                      <div className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-[13px] font-medium ${borrowRules?.program_ended ? "border-gold-400/50 bg-gold-400/10 text-gold-300" : "border-[#4FBEB0]/40 bg-[#4FBEB0]/10 text-[#7DD8CB]"}`}>
+                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                        <span>
+                          {borrowRules?.program_ended ? t("borrowRuleProgramEnded") : t("borrowRuleRunning")}
+                          {Object.keys(borrowRules?.locked ?? {}).length > 0 && <> {t("borrowRuleLockedNote")}</>}
+                          {" "}{t("borrowRulePhotosNote")}
+                        </span>
+                      </div>
+                    )}
+
+
                     {newEvent.borrowedItems.length > 0 && (
                       <div className="space-y-2">
                         {newEvent.borrowedItems.map((row) => {
                           const total = Object.values(row.units).reduce((sum, v) => sum + (Number(v) || 0), 0);
+                          const lockWhy = equipmentOnly ? borrowRules?.locked?.[row.inventoryItemId] : undefined;
                           return (
                             <div key={row.inventoryItemId} className="rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2.5">
-                              <div className="flex items-center gap-2">
-                                <span className="flex-1 min-w-0 truncate text-sm font-semibold text-white">{getBorrowItemName(row.inventoryItemId)}</span>
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                                <span className="min-w-[8rem] flex-1 truncate text-sm font-semibold text-white">{getBorrowItemName(row.inventoryItemId)}</span>
+                                {lockWhy && (() => {
+                                  const TONES: Record<string, { box: string; Icon: typeof Lock; key: string }> = {
+                                    returned: { box: "bg-[#4FBEB0]/15 text-[#7DD8CB]", Icon: CheckCircle2, key: "borrowLockedStatusReturned" },
+                                    lost: { box: "bg-red-500/15 text-red-300", Icon: PackageX, key: "borrowLockedStatusLost" },
+                                    damaged: { box: "bg-amber-500/15 text-amber-300", Icon: AlertTriangle, key: "borrowLockedStatusDamaged" },
+                                  };
+                                  const why = (borrowRules?.reasons?.[row.inventoryItemId]?.length ? borrowRules.reasons[row.inventoryItemId] : [lockWhy]).filter((r) => TONES[r]);
+                                  return (
+                                    <span title={t("borrowLockedHint")} className="inline-flex shrink-0 flex-wrap items-center overflow-hidden rounded-full border border-white/15 text-[11px] font-semibold">
+                                      <span className="inline-flex items-center gap-1 bg-white/10 py-0.5 pl-2 pr-1.5 text-white/70"><Lock className="h-3 w-3" aria-hidden="true" />{t("borrowLockedLabel")}</span>
+                                      {why.map((r) => {
+                                        const tone = TONES[r];
+                                        return <span key={r} className={`inline-flex items-center gap-1 px-2 py-0.5 ${tone.box}`}><tone.Icon className="h-3 w-3" aria-hidden="true" />{t(tone.key)}</span>;
+                                      })}
+                                    </span>
+                                  );
+                                })()}
+                                {equipmentOnly && (() => {
+                                  const n = (photoLog ?? []).filter((l) => String(l.inventory_item_id) === row.inventoryItemId).length;
+                                  return n > 0 ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => setPhotoHistoryItem({ id: row.inventoryItemId, name: getBorrowItemName(row.inventoryItemId) })}
+                                      title={t("expenseHistoryButton").replace("{n}", String(n))}
+                                      aria-label={t("expenseHistoryButton").replace("{n}", String(n))}
+                                      className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-white/60 transition hover:bg-white/10 hover:text-[#7DD8CB]"
+                                    >
+                                      <History className="h-3.5 w-3.5" />
+                                      <span className="text-[11px] font-semibold">{n}</span>
+                                    </button>
+                                  ) : null;
+                                })()}
                                 <span className="shrink-0 text-xs text-white/60 [font-variant-numeric:tabular-nums]">
                                   {t("borrowTotalLabel")}: <span className="font-bold text-white">{total}</span>
                                 </span>
                                 <button
                                   type="button"
                                   onClick={() => removeBorrowRow(row.inventoryItemId)}
-                                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-red-500/40 bg-red-500/15 !text-red-500 transition hover:bg-red-500 hover:!text-white"
+                                  disabled={!!lockWhy}
+                                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-red-500/40 bg-red-500/15 !text-red-500 transition hover:bg-red-500 hover:!text-white disabled:cursor-not-allowed disabled:opacity-30"
                                   title={t("removeLabel")}
                                   aria-label={t("removeLabel")}
                                 >
                                   <Trash2 className="h-4 w-4" />
                                 </button>
                               </div>
+                              {lockWhy && <p className="mt-2 flex items-start gap-1.5 text-[12px] text-white/55"><Lock className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />{t("borrowLockedRowNote")}</p>}
                               <div className="mt-2 grid grid-cols-2 xl:grid-cols-4 gap-2">
                                 {BORROW_CONDITIONS.map((c) => {
                                   const label = c.label.replace("condition", "");
@@ -3062,7 +3266,7 @@ useEffect(() => {
                                       <span className={`mb-1 inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${c.chip}`}>{t(c.label)}</span>
                                       <div className="flex items-center gap-1.5">
                                         <NumberStepper
-                                          min={0}
+                                          min={lockWhy ? Math.min(max, ownUnitsFor(row.inventoryItemId, label)) : 0}
                                           max={max}
                                           value={row.units[label] ?? "0"}
                                           onChange={(raw) => updateBorrowUnits(row.inventoryItemId, label, raw)}
@@ -3073,6 +3277,21 @@ useEffect(() => {
                                     </div>
                                   );
                                 })}
+                              </div>
+                              <div className="mt-3 border-t border-white/10 pt-2.5">
+                                <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-white/50">
+                                  {t("borrowPhotosLabel")}
+                                  {borrowRowNeedsPhotos(row) && <span className="ml-1 text-red-400" aria-hidden="true">*</span>}
+                                </p>
+                                <PhotoGallery
+                                  compact
+                                  items={row.photos}
+                                  onChange={(next) => changeBorrowPhotos(row.inventoryItemId, next)}
+                                  onPreview={(it) => setInvPhoto({ url: it.url, name: getBorrowItemName(row.inventoryItemId), urls: row.photos.map((p) => p.url).filter(Boolean) })}
+                                  onError={(msg) => { setErrorMessage(msg); setShowErrorModal(true); }}
+                                  emptyLabel={t("borrowPhotosEmpty")}
+                                />
+                                <p className="mt-1.5 text-xs text-white/40">{t("borrowPhotosHint")}</p>
                               </div>
                             </div>
                           );
@@ -3124,15 +3343,15 @@ useEffect(() => {
               <div className="sticky bottom-0 z-10 -mx-6 border-t border-white/10 bg-[#0A0E1A] px-6 py-4 sm:-mx-12 sm:px-12">
                 <button
                   type="submit"
-                  disabled={isSubmitting || isEventFormUnchanged || (!!venueConflict && !equipmentOnly)}
+                  disabled={isSubmitting || borrowUploads > 0 || isEventFormUnchanged || (!!venueConflict && !equipmentOnly)}
                   title={venueConflict && !equipmentOnly ? t("venueBookedTitle") : isEventFormUnchanged ? t("noChangesToSaveHint") : undefined}
                   className={`group w-full inline-flex items-center justify-center gap-3 rounded-full border pl-6 pr-2 py-2 text-base font-semibold uppercase tracking-wide shadow-sm transition-all duration-500 ease-out ${
-                    !isSubmitting && !isEventFormUnchanged && (!venueConflict || equipmentOnly)
+                    !isSubmitting && borrowUploads === 0 && !isEventFormUnchanged && (!venueConflict || equipmentOnly)
                       ? "form-glass-btn text-white"
                       : "border-white/10 bg-white/[0.02] text-white/30 cursor-not-allowed"
                   }`}
                 >
-                  {isSubmitting ? t("savingLabel") : (editingEvent ? t("updateEvent") : t("postEvent"))}
+                  {isSubmitting ? t("savingLabel") : borrowUploads > 0 ? t("borrowPhotosUploading") : (editingEvent ? t("updateEvent") : t("postEvent"))}
                   <span
                     className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors duration-500 ease-out ${
                       !isSubmitting && !isEventFormUnchanged ? "bg-white/20 group-hover:bg-white/30" : "bg-white/5"
@@ -3166,6 +3385,17 @@ useEffect(() => {
         module="event"
         busy={archivingEvent}
         subject={localEvents.find((e: any) => String(e.id) === String(eventToDelete))?.title}
+        extra={(() => {
+          // The program already finished (printed end time passed) but the event is still open until 11:59 PM:
+          // cancelling now would tell members the event was cancelled, so say so before they do it.
+          const target = [...localEvents, ...pageEvents, ...(viewEv ? [viewEv] : [])].find((e: any) => String(e.id) === String(eventToDelete));
+          return target && programEnded(target) ? (
+            <div className="mb-3 flex items-start gap-2 rounded-xl border border-gold-400/60 bg-gold-50 px-3 py-2 text-[13px] font-medium text-gold-700">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{t("cancelAfterProgramWarning")}</span>
+            </div>
+          ) : null;
+        })()}
         z={10000}
         onCancel={cancelDelete}
         onConfirm={confirmDelete}
@@ -3184,6 +3414,32 @@ useEffect(() => {
         onConfirm={() => { setConfirmDiscardEvent(false); closeEventModal(); }}
         z={10000}
       />
+
+      {photoHistoryItem && (
+        <FormDrawer
+          z="z-[10001]"
+          title={t("photoHistoryTitle")}
+          subtitle={photoHistoryItem.name}
+          onClose={() => setPhotoHistoryItem(null)}
+          footer={<button type="button" onClick={() => setPhotoHistoryItem(null)} className="w-full rounded-full border border-white/15 bg-white/[0.06] px-6 py-3 text-[15px] font-semibold text-white transition hover:bg-white/10">{t("closeLabel")}</button>}
+        >
+          <p className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-white/60">{t("photoHistoryHint")}</p>
+          <ActivityLog
+            defaultOpen
+            entries={(photoLog ?? [])
+              .filter((l) => String(l.inventory_item_id) === photoHistoryItem.id)
+              .map((l): ActivityEntry => ({
+                changes: [{ field: l.item, from: l.action === "added" || l.action === "original" ? null : t("photoHistoryPhoto"), to: t(l.action === "original" ? "photoHistoryOriginal" : l.action === "added" ? "photoHistoryAdded" : l.action === "removed" ? "photoHistoryRemoved" : "photoHistoryItemRemoved") }],
+                photo_urls: l.action === "removed" || l.action === "item_removed" ? [l.url] : [],
+                added_urls: l.action === "added" || l.action === "original" ? [l.url] : [],
+                by: l.action === "original" ? null : l.by,
+                at: l.at,
+              }))
+              .reverse()}
+            onOpen={(url, urls) => setInvPhoto({ url, name: photoHistoryItem.name, urls })}
+          />
+        </FormDrawer>
+      )}
 
       <StatusModal
         open={showSuccessModal}

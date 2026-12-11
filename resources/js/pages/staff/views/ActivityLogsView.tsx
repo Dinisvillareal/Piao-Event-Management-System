@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "../../../i18n/LanguageContext";
 import StatCardSkeleton, { usePageOpenSkeleton } from "../../../components/ui/StatCardSkeleton";
-import DatePicker from "../../../components/ui/DatePicker";
+import DateRangePicker from "../../../components/ui/DateRangePicker";
 import FilterDropdown from "../../../components/ui/FilterDropdown";
 import FilterBar, { type ExtraChip } from "../../../components/ui/FilterBar";
 import PagerSkeleton from "../../../components/ui/PagerSkeleton";
@@ -30,6 +30,7 @@ import ExportReportDialog, { ExportBox, type ExportColumnOption } from "../../..
 import api, { apiErrorMessage } from "../../../lib/api";
 import { ACTIVITY_EXPORT_COLUMNS, EXCEL_MAX_ROWS, pdfMaxRows, type ActivityExportColumnKey } from "../../../lib/activityLogExport";
 import { MIN_EXPORT_COLUMNS } from "../../../lib/tableExport";
+import { useCappedLoading } from "../../../hooks/useCappedLoading";
 
 type Activity = {
   id: number;
@@ -89,8 +90,18 @@ export default function ActivityLogsView() {
   const [searchQuery, setSearchQuery] = useState("");
   const [filterType, setFilterType] = useState("all");
   const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
+  // The date filter is a from / to range ("from" alone = that day onward, the same day twice = one day).
   const [selectedDate, setSelectedDate] = useState<string>("");
-  const [loading, setLoading] = useState(true);
+  const [dateTo, setDateTo] = useState<string>("");
+  const dateQuery = (): Record<string, string> => {
+    if (selectedDate && selectedDate === dateTo) return { date: selectedDate };
+    const q: Record<string, string> = {};
+    if (selectedDate) q.date_from = selectedDate;
+    if (dateTo) q.date_to = dateTo;
+    return q;
+  };
+  const clearDates = () => { setSelectedDate(""); setDateTo(""); };
+  const [loading, setLoading] = useCappedLoading(true);
   // Page-open skeleton for the KPI strip (first load only -- never returns on polls).
   const statsLoading = usePageOpenSkeleton(loading);
   const [currentPage, setCurrentPage] = useState(1);
@@ -133,13 +144,13 @@ export default function ActivityLogsView() {
   const [exportError, setExportError] = useState("");
   const [exportCount, setExportCount] = useState<number | null>(null);
 
-  const hasScreenFilters = searchQuery.trim() !== "" || filterType !== "all" || selectedDate !== "";
+  const hasScreenFilters = searchQuery.trim() !== "" || filterType !== "all" || selectedDate !== "" || dateTo !== "";
   // A PDF holds fewer entries than an Excel file (limited by rows x columns); say so before downloading, not after.
   const pdfLimit = pdfMaxRows(exportCols.length);
   const pdfTooMany = exportDialog === "pdf" && exportCount !== null && exportCount > pdfLimit;
   const excelTooMany = exportDialog === "excel" && exportCount !== null && exportCount > EXCEL_MAX_ROWS;
   // A day chosen on the screen wins over the quick period (the server does the same).
-  const periodLocked = exportApply && selectedDate !== "";
+  const periodLocked = exportApply && (selectedDate !== "" || dateTo !== "");
 
   /** The filters the report is built from: the screen's (when ticked) plus the quick period. */
   const exportParams = () => {
@@ -147,7 +158,7 @@ export default function ActivityLogsView() {
     if (exportApply) {
       if (searchQuery.trim()) params.search = searchQuery.trim();
       if (filterType !== "all") params.type = filterType;
-      if (selectedDate) params.date = selectedDate;
+      Object.assign(params, dateQuery());
     }
     if (!periodLocked && exportPeriod !== "all") params.period = exportPeriod;
     return params;
@@ -179,7 +190,7 @@ export default function ActivityLogsView() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [exportDialog, exportApply, exportPeriod, searchQuery, filterType, selectedDate, sortOrder]);
+  }, [exportDialog, exportApply, exportPeriod, searchQuery, filterType, selectedDate, dateTo, sortOrder]);
 
   /** A failed download comes back as a Blob when a PDF was asked for -- read the server's message out of it. */
   const exportFailureText = async (e: unknown) => {
@@ -287,7 +298,7 @@ export default function ActivityLogsView() {
         page: String(page),
         search: searchQuery,
         type: filterType !== "all" ? filterType : "",
-        date: selectedDate,
+        ...dateQuery(),
         sort: sortOrder,
       });
 
@@ -329,7 +340,7 @@ export default function ActivityLogsView() {
   // Fetch when page, search, filter, or date changes
   useEffect(() => {
     fetchActivities(currentPage);
-  }, [currentPage, searchQuery, filterType, selectedDate, sortOrder]);
+  }, [currentPage, searchQuery, filterType, selectedDate, dateTo, sortOrder]);
 
   // The server writes each sentence in the chosen language, so a language switch needs a fresh copy of the list.
   const firstLanguageRun = useRef(true);
@@ -342,7 +353,7 @@ export default function ActivityLogsView() {
   // Reset to page 1 when any filter changes
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, filterType, selectedDate, sortOrder]);
+  }, [searchQuery, filterType, selectedDate, dateTo, sortOrder]);
 
   // Quiet background poll -- keeps the log fresh without disturbing
   // whatever the staff member is currently reading or typing.
@@ -350,7 +361,7 @@ export default function ActivityLogsView() {
     const poll = setInterval(() => fetchActivities(currentPage, true), 20000);
     return () => clearInterval(poll);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentPage, searchQuery, filterType, selectedDate, sortOrder]);
+  }, [currentPage, searchQuery, filterType, selectedDate, dateTo, sortOrder]);
 
   useEffect(() => {
     const tick = setInterval(() => setNowTick(Date.now()), 1000);
@@ -573,11 +584,25 @@ export default function ActivityLogsView() {
           filters={[{ key: "type", label: t("typeColumn"), value: filterType, onChange: setFilterType, options: typeOptions, searchable: true }]}
           sort={{ value: sortOrder, onChange: (v) => setSortOrder(v as "desc" | "asc"), options: sortOptions }}
           count={loading ? undefined : { shown: totalRecords }}
-          extraChips={(selectedDate ? [{ key: "date", label: `${t("fltDateChip")}: ${new Date(selectedDate).toLocaleDateString(locale, { year: "numeric", month: "short", day: "numeric" })}`, onRemove: () => setSelectedDate("") }] : []) as ExtraChip[]}
-          onClearExtras={() => setSelectedDate("")}
+          extraChips={((selectedDate || dateTo) ? [{ key: "date", label: `${t("fltDateChip")}: ${[selectedDate, dateTo].filter(Boolean).filter((d, i, a) => a.indexOf(d) === i).map((d) => new Date(d).toLocaleDateString(locale, { year: "numeric", month: "short", day: "numeric" })).join(" – ")}`, onRemove: clearDates }] : []) as ExtraChip[]}
+          onClearExtras={clearDates}
         >
           <div className="h-11 w-full shrink-0 sm:w-auto">
-            <DatePicker value={selectedDate} onChange={setSelectedDate} className="h-11 px-4" dark />
+            <DateRangePicker
+              from={selectedDate}
+              to={dateTo}
+              onChange={(f, to) => { setSelectedDate(f); setDateTo(to); }}
+              fromLabel={t("fromLabel")}
+              toLabel={t("toLabel")}
+              allDatesLabel={t("allDatesLabel")}
+              todayLabel={t("todayLabel")}
+              thisWeekLabel={t("dateRangeThisWeek")}
+              thisMonthLabel={t("thisMonthLabel")}
+              thisYearLabel={t("thisYearLabel")}
+              clearLabel={t("clearLabel")}
+              applyLabel={t("applyLabel")}
+              dark
+            />
           </div>
         </FilterBar>
       </div>

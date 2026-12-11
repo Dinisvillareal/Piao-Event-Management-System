@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Download, FileSpreadsheet, FileText, FileType, ListChecks, Printer, Search, Users } from "lucide-react";
+import { Check, Download, FileSpreadsheet, FileText, FileType, ListChecks, Printer, Search, SlidersHorizontal, Users } from "lucide-react";
 import api from "../../../../lib/api";
 import useServerMatchIds from "../../../../hooks/useServerMatchIds";
 import FormDrawer, { FormSection } from "../../../../components/ui/FormDrawer";
@@ -61,6 +61,7 @@ export default function ReportGenerateDrawer({
 }: Props) {
   const [format, setFormat] = useState<ReportFormat>(initialFormat);
   const [search, setSearch] = useState("");
+  const [presetsOpen, setPresetsOpen] = useState(false);
 
   const isCsv = format === "csv";
   const mainSections = sections.filter((s) => s.group !== "other");
@@ -121,6 +122,8 @@ export default function ReportGenerateDrawer({
 
   return (
     <FormDrawer
+      noLogoOnPhone
+      flatOnPhone
       z="z-[9990]"
       title={t("rpDrawerTitle")}
       subtitle={`${reportLabel} · ${t("rpDrawerSub")}`}
@@ -144,7 +147,7 @@ export default function ReportGenerateDrawer({
       }
     >
       <FormSection title={t("rpCoversHeading")} className="space-y-0">
-        <p className="rounded-2xl border border-[#4FBEB0]/25 bg-[#4FBEB0]/[0.07] px-4 py-3 text-[15px] font-semibold text-[#7DD8CB]">
+        <p className="rounded-2xl border border-[#4FBEB0]/25 bg-[#4FBEB0]/[0.07] px-4 py-3 text-[15px] font-semibold text-[#7DD8CB] max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:px-0 max-sm:py-0 rp-scope">
           {reportLabel} · {scopeText}
         </p>
       </FormSection>
@@ -180,7 +183,24 @@ export default function ReportGenerateDrawer({
           <FormSection title={t("rptIncludeHeading")} className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-[13px] text-white/45">{mainSelectedCount} / {mainSections.length} {t("rptSectionsSelected")}</p>
-              <div className="flex flex-wrap gap-2">
+              {/* Phones: one filter icon instead of a row of chips; it opens the same four choices. */}
+              <div className="relative sm:hidden">
+                <button type="button" onClick={() => setPresetsOpen((v) => !v)} aria-label={t("mailFilters")} aria-expanded={presetsOpen} className="flex h-10 w-10 items-center justify-center rounded-full border border-white/12 bg-white/[0.04] text-white/70 active:bg-white/10">
+                  <SlidersHorizontal className="h-[18px] w-[18px]" />
+                </button>
+                {presetsOpen && (
+                  <>
+                    <div className="fixed inset-0 z-10" onClick={() => setPresetsOpen(false)} />
+                    <div className="absolute right-0 top-12 z-20 flex w-44 flex-col gap-1 rounded-2xl border border-white/12 bg-[#0A0E1A] p-1.5">
+                      <button type="button" className="rounded-xl px-3 py-2.5 text-left text-[14px] font-semibold text-white/80 active:bg-white/10" onClick={() => { onSelectedChange([...mainSections.map((s) => s.key), ...keptOther]); setPresetsOpen(false); }}>{t("rptPresetAll")}</button>
+                      <button type="button" className="rounded-xl px-3 py-2.5 text-left text-[14px] font-semibold text-white/80 active:bg-white/10" onClick={() => { onSelectedChange([...mainSections.filter((s) => s.key === "summary").map((s) => s.key), ...keptOther]); setPresetsOpen(false); }}>{t("rptPresetSummary")}</button>
+                      {hasRecordsSection && <button type="button" className="rounded-xl px-3 py-2.5 text-left text-[14px] font-semibold text-white/80 active:bg-white/10" onClick={() => { onSelectedChange(["records", ...keptOther]); setPresetsOpen(false); }}>{t("rptPresetLists")}</button>}
+                      <button type="button" className="rounded-xl px-3 py-2.5 text-left text-[14px] font-semibold text-white/80 active:bg-white/10" onClick={() => { onSelectedChange([...keptOther]); setPresetsOpen(false); }}>{t("rptPresetNone")}</button>
+                    </div>
+                  </>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2 max-sm:hidden">
                 <button type="button" className={presetBtn} onClick={() => onSelectedChange([...mainSections.map((s) => s.key), ...keptOther])}>{t("rptPresetAll")}</button>
                 <button type="button" className={presetBtn} onClick={() => onSelectedChange([...mainSections.filter((s) => s.key === "summary").map((s) => s.key), ...keptOther])}>{t("rptPresetSummary")}</button>
                 {hasRecordsSection && <button type="button" className={presetBtn} onClick={() => onSelectedChange(["records", ...keptOther])}>{t("rptPresetLists")}</button>}

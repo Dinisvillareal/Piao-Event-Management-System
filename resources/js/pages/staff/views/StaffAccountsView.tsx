@@ -13,11 +13,12 @@ import SimplePager from "../../../components/ui/SimplePager";
 import useFilterSwitching from "../../../hooks/useFilterSwitching";
 import FilterBar, { type ExtraChip } from "../../../components/ui/FilterBar";
 import QuickTabs from "../../../components/ui/QuickTabs";
-import SpeedDial from "../../../components/ui/SpeedDial";
+import { MailBottomNav } from "../../../components/ui/MailUI";
 import Portal from "../../../components/ui/Portal";
 import AnchoredMenu from "../../../components/ui/AnchoredMenu";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog";
 import ActivationSlipModal, { type ActivationSlip } from "../../../components/auth/ActivationSlipModal";
+import { useCappedLoading } from "../../../hooks/useCappedLoading";
 
 type Staff = {
   id: number;
@@ -45,7 +46,7 @@ type Action =
   | { kind: "codes" };
 
 const chip = "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold";
-const actBtn = "inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50";
+const actBtn = "inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-4 py-2 max-sm:px-3.5 max-sm:py-1.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50";
 const actNavy = "btn-live-navy inline-flex items-center gap-1.5 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#274A77]";
 
 // "⋯" menu for the less-used actions on a staff row, so each row stays calm.
@@ -77,7 +78,7 @@ const menuDanger = "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-l
 export default function StaffAccountsView() {
   const { t, locale } = useLanguage();
   const [data, setData] = useState<Overview | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useCappedLoading(true);
   const [forbidden, setForbidden] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -301,7 +302,7 @@ export default function StaffAccountsView() {
   const [teamMeta, setTeamMeta] = useState({ total: 0, last_page: 1 });
   const [tabCounts, setTabCounts] = useState({ all: 0, active: 0, suspended: 0, no2fa: 0 });
   const [teamPage, setTeamPage] = useState(1);
-  const [teamLoading, setTeamLoading] = useState(true);
+  const [teamLoading, setTeamLoading] = useCappedLoading(true);
   const [teamTick, setTeamTick] = useState(0);
   const teamSeq = useRef(0);
   const teamKey = `${teamTab}|${teamSearch}|${teamSort}`;
@@ -356,9 +357,9 @@ export default function StaffAccountsView() {
   }
 
   return (
-    <div className="-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas p-4 sm:p-8">
+    <div className="-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas p-4 max-sm:pb-24 sm:p-8">
     <div className="space-y-6">
-      <div className="dash-card rounded-[32px] p-5 sm:p-6">
+      <div className="dash-card rounded-[32px] p-5 max-sm:hidden sm:p-6">
         <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl page-title-gradient page-title-fit">{t("staffaccounts")}</h1>
         <p className="mt-1.5 max-w-2xl text-sm text-white/55">{t("secStaffAccountsSubtitle")}</p>
       </div>
@@ -387,20 +388,11 @@ export default function StaffAccountsView() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(380px,1fr)] lg:items-start">
+      <div className="res-nogap grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(380px,1fr)] lg:items-start">
         {/* ── Left: the team ── */}
         <SectionCard icon={<Users className="h-5 w-5" />} title={t("secStaffTeam")} badge={loading ? undefined : (data?.staff.length ?? 0)} desc={t("secStaffTeamDesc")}>
           {!loading && (
             <div className="mb-4 space-y-3">
-              <SpeedDial
-                value={teamTab}
-                items={([
-                  { key: "all", label: t("tabAll"), icon: Users, count: tabCounts.all },
-                  { key: "active", label: t("tabActive"), icon: ShieldCheck, count: tabCounts.active },
-                  { key: "suspended", label: t("tabSuspended"), icon: Ban, count: tabCounts.suspended },
-                  { key: "no-2fa", label: t("tabNoTwoStep"), icon: KeyRound, count: tabCounts.no2fa },
-                ] as const).map((o) => ({ ...o, onSelect: () => setTeamTab(o.key) }))}
-              />
               <QuickTabs
                 className="max-sm:!hidden"
                 value={teamTab}
@@ -435,11 +427,11 @@ export default function StaffAccountsView() {
             <ul className="space-y-3">
               {team.shown.length === 0 && <li className="dash-tile rounded-[24px] border border-dashed border-white/15 px-4 py-8 text-center text-sm text-white/55">{t("fltNoMatches")}</li>}
               {team.shown.map((s) => (
-                <li key={s.id} className={`rounded-[24px] border p-4 sm:p-5 ${s.suspended_at ? "border-red-500/25 bg-red-500/[0.06]" : "dash-card !shadow-[0_8px_22px_rgba(15,23,42,0.09)]"}`}>
+                <li key={s.id} className={`rounded-[24px] border p-4 max-sm:p-3.5 sm:p-5 ${s.suspended_at ? "border-red-500/25 bg-red-500/[0.06]" : "dash-card !shadow-[0_8px_22px_rgba(15,23,42,0.09)]"}`}>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gold-400 text-sm font-bold text-[#08130F] ring-2 ring-white shadow-sm">{initials(s.name)}</div>
+                    <div className="flex h-12 w-12 max-sm:h-11 max-sm:w-11 shrink-0 items-center justify-center rounded-full bg-gold-400 text-sm font-bold text-[#08130F] ring-2 ring-white shadow-sm">{initials(s.name)}</div>
                     <div className="min-w-0 flex-1 basis-56">
-                      <p className="flex flex-wrap items-center gap-2 text-[17px] font-bold text-white">
+                      <p className="flex flex-wrap items-center gap-2 text-[17px] max-sm:gap-1.5 max-sm:text-[15px] font-bold text-white">
                         {s.name}
                         {s.is_head_staff && <span className={`${chip} bg-gold-400/20 text-gold-300`}><Crown className="h-3 w-3" /> {t("secHeadStaff")}</span>}
                         {s.suspended_at && <span className={`${chip} bg-red-500/20 text-red-300`}>{t("secSuspendedBadge")}</span>}
@@ -550,6 +542,20 @@ export default function StaffAccountsView() {
           </SectionCard>
         </div>
       </div>
+
+      {/* Phones: Gmail-style bottom bar for All / Active / Suspended / No two-step. */}
+      {!loading && (
+        <MailBottomNav
+          ariaLabel="Staff accounts"
+          value={teamTab}
+          items={([
+            { key: "all" as const, label: t("tabAll"), icon: Users, count: tabCounts.all, tone: "quiet" as const },
+            { key: "active" as const, label: t("tabActive"), icon: ShieldCheck, count: tabCounts.active, tone: "quiet" as const },
+            { key: "suspended" as const, label: t("tabSuspended"), icon: Ban, count: tabCounts.suspended, tone: "alert" as const },
+            { key: "no-2fa" as const, label: t("tabNoTwoStep"), icon: KeyRound, count: tabCounts.no2fa, tone: "alert" as const },
+          ]).map((o) => ({ ...o, onSelect: () => setTeamTab(o.key) }))}
+        />
+      )}
 
       {dialogProps && (
         <PasswordConfirmDialog

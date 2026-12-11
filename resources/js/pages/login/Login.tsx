@@ -117,7 +117,7 @@ function PortalSelectionModal({
                 </p>
                 <button
                   onClick={onSelectStaff}
-                  className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-gold-400 to-[#4FBEB0] py-3.5 text-[15px] font-bold text-[#08130F] transition hover:opacity-90"
+                  className="mt-6 flex w-full items-center justify-center gap-2 rounded-full btn-live-navy border border-[#1E3A5F] py-3.5 text-[15px] font-bold !text-white transition hover:opacity-90"
                 >
                   {t("loginContinueStaff")} <ArrowRight className="h-4 w-4" />
                 </button>
@@ -138,7 +138,7 @@ function PortalSelectionModal({
                 </p>
                 <button
                   onClick={onSelectMember}
-                  className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-gold-400 to-[#4FBEB0] py-3.5 text-[15px] font-bold text-[#08130F] transition hover:opacity-90"
+                  className="mt-6 flex w-full items-center justify-center gap-2 rounded-full btn-live-navy border border-[#1E3A5F] py-3.5 text-[15px] font-bold !text-white transition hover:opacity-90"
                 >
                   {t("loginContinueMember")} <ArrowRight className="h-4 w-4" />
                 </button>
@@ -597,7 +597,7 @@ export default function LoginPage() {
                       {helpCta.kind === "pending" ? t("loginHelpPending") : helpCta.kind === "noaccount" ? t("loginHelpNoAccount") : t("loginHelpNotFound")}
                     </p>
                     {helpCta.kind === "pending" && (
-                      <button type="button" onClick={() => setShowActivate(true)} className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-gold-400 to-[#4FBEB0] px-5 py-2.5 text-[14px] font-bold text-[#08130F] transition hover:opacity-90">
+                      <button type="button" onClick={() => setShowActivate(true)} className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full btn-live-navy border border-[#1E3A5F] px-5 py-2.5 text-[14px] font-bold !text-white transition hover:opacity-90">
                         {t("loginHelpActivateBtn")} <ArrowRight className="h-4 w-4" />
                       </button>
                     )}
@@ -713,7 +713,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full py-3 sm:py-3.5 rounded-full font-bold text-[15px] sm:text-[16px] shadow-sm transition text-[#08130F] flex items-center justify-center gap-2 bg-gradient-to-r from-gold-400 to-[#4FBEB0] hover:opacity-90 disabled:opacity-50"
+                className="w-full py-3 sm:py-3.5 rounded-full font-bold text-[15px] sm:text-[16px] shadow-sm transition !text-white flex items-center justify-center gap-2 btn-live-navy border border-[#1E3A5F] hover:opacity-90 disabled:opacity-50"
               >
                 {isLoading ? t("loginSigningIn") : t("signInWord")}
                 {!isLoading && <ArrowRight className="h-4 w-4" />}

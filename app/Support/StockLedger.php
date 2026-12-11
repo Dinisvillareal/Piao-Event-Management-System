@@ -37,7 +37,7 @@ class StockLedger
                         'adjusted' => $adjusted[$i] = ($adjusted[$i] ?? 0) + array_sum(array_map('intval', (array) json_decode((string) $l->units, true))),
                         'lost' => $lost[$i] = ($lost[$i] ?? 0) + $q,
                         'found' => $l->undone_at === null ? $found[$i] = ($found[$i] ?? 0) + $q : null,
-                        'damaged' => $damaged[$i] = ($damaged[$i] ?? 0) + $q,
+                        'damaged' => $l->undone_at === null ? $damaged[$i] = ($damaged[$i] ?? 0) + $q : null,
                         'repaired' => $repaired[$i] = ($repaired[$i] ?? 0) + $q,
                         default => null,
                     };

@@ -26,6 +26,7 @@ import { tc } from "../../../lib/contentTranslations";
 import PagerSkeleton from "../../../components/ui/PagerSkeleton";
 import Portal from "../../../components/ui/Portal";
 import UnitsModal from "../../../components/inventory/UnitsModal";
+import { useCappedLoading } from "../../../hooks/useCappedLoading";
 // An item's condition covers the units still in use. Lost units are a separate
 // counter on the item, so "Lost" is only a *filter*, not a condition.
 type Condition = "New" | "Good" | "Fair" | "Poor";
@@ -125,7 +126,7 @@ export default function InventoryView() {
   const [meta, setMeta] = useState({ total: 0, last_page: 1 });
   const [tabCounts, setTabCounts] = useState<Record<string, number>>({});
   const fetchSeq = useRef(0);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useCappedLoading(true);
   // Page-open skeleton for the KPI strip (first load only -- never returns on polls).
   const statsLoading = usePageOpenSkeleton(loading);
   const [search, setSearch] = useState("");
@@ -481,7 +482,7 @@ export default function InventoryView() {
           <button
             onClick={openAdd}
             disabled={loading || pageSwitching}
-            className="btn-live-navy group inline-flex max-sm:w-full max-sm:justify-between items-center gap-3 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] pl-6 pr-2 py-2 text-base font-semibold text-white shadow-sm transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] hover:shadow-md shrink-0 disabled:pointer-events-none disabled:opacity-50"
+            className="fab-phone btn-live-navy group inline-flex max-sm:w-full max-sm:justify-between items-center gap-3 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] pl-6 pr-2 py-2 text-base font-semibold text-white shadow-sm transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] hover:shadow-md shrink-0 disabled:pointer-events-none disabled:opacity-50"
           >
             {t("addItem")}
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15 transition-colors duration-500 ease-out group-hover:bg-white/25">

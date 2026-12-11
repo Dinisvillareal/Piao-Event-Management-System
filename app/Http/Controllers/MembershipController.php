@@ -39,7 +39,10 @@ class MembershipController extends Controller
             // A to Z by name (id breaks ties) so the cards always come in the same, predictable order.
             $paginator = $query->orderByRaw('LOWER(name) asc')->orderBy('id')->paginate(Paged::perPage($request, 6), ['*'], 'page', Paged::page($request));
 
-            return response()->json(Paged::body($paginator, $paginator->getCollection()->values(), [
+            $cards = $paginator->getCollection()->values();
+            $this->attachLaunchedEventCount($cards);
+
+            return response()->json(Paged::body($paginator, $cards, [
                 'all_total' => Membership::withoutTrashed()->where('is_active', true)->count(),
             ]));
         }
@@ -48,6 +51,71 @@ class MembershipController extends Controller
         // eligible_gender is a plain enum column (no relation to eager-load)
         
         return response()->json($memberships);
+    }
+
+    /**
+     * Every event launched for one group, newest first: only events that list the
+     * group as a target. An event with no target group (open to everyone) belongs to
+     * no single group, and deleted (archived) events are not counted.
+     */
+    private function launchedEventsFor(array $groupIds): array
+    {
+        $events = \App\Models\Event::query()
+            ->whereNotNull('membership_ids')
+            ->orderByDesc('event_start')->orderByDesc('id')
+            ->get(['id', 'name', 'location', 'event_start', 'event_end', 'membership_ids']);
+
+        $now = now();
+        $byGroup = [];
+        foreach ($events as $event) {
+            $end = ($event->event_end ?? $event->event_start)->copy()->endOfDay();
+            $over = $end < $now;
+            $row = [
+                'id' => $event->id,
+                'name' => $event->name,
+                'location' => $event->location,
+                'event_start' => $event->event_start?->toIso8601String(),
+                'status' => $event->event_start > $now ? 'upcoming' : ($over ? 'ended' : 'ongoing'),
+            ];
+            foreach (array_unique(array_map('intval', (array) $event->membership_ids)) as $gid) {
+                if (in_array($gid, $groupIds, true)) $byGroup[$gid][] = $row;
+            }
+        }
+        return $byGroup;
+    }
+
+    /** Put the number of launched events on each membership card. */
+    private function attachLaunchedEventCount($memberships): void
+    {
+        $ids = $memberships->pluck('id')->map(fn ($v) => (int) $v)->all();
+        if (empty($ids)) return;
+
+        $byGroup = $this->launchedEventsFor($ids);
+        foreach ($memberships as $m) {
+            $m->setAttribute('events_count', count($byGroup[(int) $m->id] ?? []));
+        }
+    }
+
+    /** GET /memberships/{id}/events: the paged list behind the card's "View events" button. */
+    public function launchedEvents(Request $request, $id)
+    {
+        if (!$this->isStaff()) {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
+
+        $membership = Membership::withoutTrashed()->findOrFail($id);
+
+        // Paged like every other list: ?page=&per_page= (5 a page by default, the modal is small).
+        $rows = collect($this->launchedEventsFor([(int) $membership->id])[(int) $membership->id] ?? []);
+        $perPage = Paged::perPage($request, 5, 50);
+        $paginator = new \Illuminate\Pagination\LengthAwarePaginator(
+            $rows->forPage(Paged::page($request), $perPage)->values(),
+            $rows->count(),
+            $perPage,
+            Paged::page($request)
+        );
+
+        return response()->json(Paged::body($paginator, $paginator->getCollection()));
     }
 
     // =========================

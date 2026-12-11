@@ -87,7 +87,7 @@ class ErrorTextHidingTest extends TestCase
         $chairs = InventoryItem::create(['name' => 'Chairs', 'quantity' => 12, 'new_quantity' => 0, 'good_quantity' => 12, 'fair_quantity' => 0, 'poor_quantity' => 0]);
 
         $res = $this->actingAs($this->staff())->postJson('/events', $this->eventPayload([
-            'borrowed_items' => [['inventory_item_id' => $chairs->id, 'quantity' => 20]],
+            'borrowed_items' => [['inventory_item_id' => $chairs->id, 'quantity' => 20, 'photo_paths' => [$this->lendPhotoPath()]]],
         ]))->assertStatus(500);
 
         $this->assertStringContainsString('Not enough stock for "Chairs" (available: 12, requested: 20)', $res->json('message'));

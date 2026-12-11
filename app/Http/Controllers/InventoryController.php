@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\InventoryItem;
 use App\Models\InventoryUnitLog;
 use App\Support\PhotoSet;
+use App\Support\Paged;
+use Illuminate\Support\Carbon;
 use App\Models\ActivityLog;
 use App\Support\ArchiveReason;
 use Illuminate\Http\Request;
@@ -697,6 +699,88 @@ class InventoryController extends Controller
     }
 
     /**
+     * Voids a damage report that was entered by mistake (wrong item, wrong count). Staff only, no time limit, and
+     * only with a written reason (at least 5 characters). The event must still exist, and the units must still be
+     * waiting for repair: units that were already repaired can't be taken back.
+     * The report is never changed or deleted: it is marked voided (who, when, why) and stays in the ledger.
+     * The units go back onto the event's loan, exactly as they were reported, so the event is back to owing them.
+     */
+    public function voidDamaged(Request $request, $id, $logId)
+    {
+        if (!$this->isStaff()) {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
+
+        $data = $request->validate(['reason' => 'required|string|min:5|max:255']);
+        $reason = trim($data['reason']);
+        if (mb_strlen($reason) < 5) {
+            return response()->json(['message' => 'Write why this damage report is being voided (at least 5 characters).'], 422);
+        }
+
+        $fail = fn (string $message) => throw new \Illuminate\Http\Exceptions\HttpResponseException(
+            response()->json(['message' => $message], 422)
+        );
+
+        $item = null;
+        $log = null;
+        \DB::transaction(function () use ($id, $logId, $reason, &$item, &$log, $fail) {
+            $item = InventoryItem::withTrashed()->lockForUpdate()->findOrFail($id);
+            $log = InventoryUnitLog::where('inventory_item_id', $item->id)->lockForUpdate()->findOrFail($logId);
+
+            if ($log->action !== 'damaged' || !$log->event_id) {
+                return $fail('Only a damage report from an event can be voided.');
+            }
+            if ($log->undone_at) {
+                return $fail('This damage report has already been voided.');
+            }
+
+            $event = \App\Models\Event::withTrashed()->find($log->event_id);
+            if (!$event) {
+                return $fail('That event no longer exists, so this damage report can\'t be voided.');
+            }
+
+            $units = [];
+            foreach (array_keys(InventoryItem::CONDITION_COLUMNS) as $label) {
+                $units[$label] = max(0, (int) ($log->units[$label] ?? 0));
+            }
+            $qty = array_sum($units);
+
+            if ((int) $item->damaged_quantity < $qty) {
+                return $fail('Can\'t void: some of these units were already repaired. Only units still waiting for repair can be taken back.');
+            }
+
+            // Back onto the event's loan. The units are not in stock, and a loan may not take more than the stock
+            // holds, so they pass through stock inside this one transaction: in, onto the loan, out again.
+            $main = $item->condition ?? 'Good';
+            $borrow = $event->borrowedItems()->where('inventory_item_id', $item->id)->lockForUpdate()->first();
+            if (!$borrow) {
+                $borrow = new \App\Models\EventInventoryItem([
+                    'event_id' => $event->id,
+                    'inventory_item_id' => $item->id,
+                    'quantity' => 0,
+                ]);
+            }
+            $item->giveUnits($units);
+            $borrow->addUnits($units, $main);
+            $borrow->save();
+            $item->takeUnits($units);
+
+            $item->refresh();
+            $item->damaged_quantity = max(0, (int) $item->damaged_quantity - $qty);
+            $item->save();
+
+            $log->undone_at = now();
+            $log->undone_by = auth()->user()?->user_code;
+            $log->undo_reason = $reason;
+            $log->save();
+        });
+
+        $this->createLog('Void Damaged', 'Inventory', "Voided a damage report of {$log->quantity}x {$item->name}; the units are back on the event's loan -- reason: {$reason}");
+
+        return response()->json(['message' => 'Damage report voided.', 'item' => $item->refresh()]);
+    }
+
+    /**
      * Corrects how many units a found report covered, per condition (for example 1
      * found instead of 2), and optionally its evidence photos (kept unless replaced,
      * 1-5 required, same as on Returns). The old entry is marked undone and a
@@ -837,7 +921,7 @@ class InventoryController extends Controller
     }
 
     /** The recent lost / found reports (lost ones come from event loans) and stock adjustments for one item, newest first. */
-    public function unitLogs($id)
+    public function unitLogs(Request $request, $id)
     {
         if (!$this->isStaff()) {
             return response()->json(['message' => 'Unauthorized'], 403);
@@ -845,13 +929,61 @@ class InventoryController extends Controller
 
         $item = InventoryItem::withTrashed()->findOrFail($id);
         // Older write-off entries (disposed / restored) are kept in the table but no longer shown.
-        $logs = InventoryUnitLog::where('inventory_item_id', $item->id)
-            ->whereNotIn('action', ['disposed', 'restored'])->latest('id')->limit(100)->get();
+        $base = InventoryUnitLog::where('inventory_item_id', $item->id)->whereNotIn('action', ['disposed', 'restored']);
+        $allTotal = (clone $base)->count();
+
+        // Optional filters for the activity list: a word, one kind of activity, and a from/to day.
+        $request->validate([
+            'search' => 'nullable|string|max:100',
+            'action' => 'nullable|string|in:added,adjusted,lost,found,damaged,repaired',
+            'from'   => 'nullable|date',
+            'to'     => 'nullable|date',
+        ]);
+        $filtered = clone $base;
+        $search = trim((string) $request->input('search', ''));
+        if ($search !== '') {
+            $filtered->where(function ($q) use ($search) {
+                $like = Paged::like(mb_strtolower($search));
+                $esc = $q->getConnection()->getDriverName() === 'sqlite' ? " ESCAPE '\\'" : '';
+                foreach (['reason', 'statement', 'undo_reason', 'user_code', 'action'] as $i => $column) {
+                    $q->{$i === 0 ? 'whereRaw' : 'orWhereRaw'}("LOWER({$column}) LIKE ?{$esc}", [$like]);
+                }
+                // The person's name (who did it / who voided it) and the event's name.
+                $sqlite = $q->getConnection()->getDriverName() === 'sqlite';
+                $first = $sqlite ? "LOWER(first_name || ' ' || last_name)" : "LOWER(CONCAT(first_name, ' ', last_name))";
+                $last = $sqlite ? "LOWER(last_name || ' ' || first_name)" : "LOWER(CONCAT(last_name, ' ', first_name))";
+                $codes = \App\Models\User::whereRaw("{$first} LIKE ?{$esc}", [$like])
+                    ->orWhereRaw("{$last} LIKE ?{$esc}", [$like])
+                    ->pluck('user_code');
+                if ($codes->isNotEmpty()) {
+                    $q->orWhereIn('user_code', $codes)->orWhereIn('undone_by', $codes);
+                }
+                $eventIds = \App\Models\Event::withTrashed()->whereRaw("LOWER(name) LIKE ?{$esc}", [$like])->pluck('id');
+                if ($eventIds->isNotEmpty()) {
+                    $q->orWhereIn('event_id', $eventIds);
+                }
+            });
+        }
+        if ($request->filled('action')) {
+            $filtered->where('action', $request->input('action'));
+        }
+        // A day runs from 00:00 up to (not including) the next 00:00, in the barangay's time zone.
+        if ($request->filled('from')) {
+            $filtered->where('created_at', '>=', Carbon::parse($request->input('from'), 'Asia/Manila')->startOfDay());
+        }
+        if ($request->filled('to')) {
+            $filtered->where('created_at', '<', Carbon::parse($request->input('to'), 'Asia/Manila')->startOfDay()->addDay());
+        }
+        $matching = (clone $filtered)->count();
+        $logs = $filtered->latest('id')->limit(100)->get();
         $people = \App\Models\User::whereIn('user_code', $logs->pluck('user_code')->merge($logs->pluck('undone_by'))->filter()->unique())
             ->get(['user_code', 'first_name', 'last_name'])->keyBy('user_code');
         $events = \App\Models\Event::withTrashed()->whereIn('id', $logs->pluck('event_id')->filter()->unique())->pluck('name', 'id');
 
         return response()->json([
+            // How many entries the item has in all, and how many match the filters above.
+            'total' => $allTotal,
+            'matching' => $matching,
             // Lost units still outstanding, per condition -- what the Found form offers.
             'lost_by' => $item->lostByCondition(),
             // The whole picture for this item. Recoveries are never tied to an event, so the
@@ -875,7 +1007,7 @@ class InventoryController extends Controller
                 'reason' => $l->reason,
                 'statement' => $l->statement,
                 'undo_reason' => $l->undo_reason,
-                'can_void' => $l->action === 'lost' && $l->event_id && !$l->undone_at,
+                'can_void' => in_array($l->action, ['lost', 'damaged'], true) && $l->event_id && !$l->undone_at,
                 'undone_at' => $l->undone_at?->toIso8601String(),
                 'undone_by' => $l->undone_by ? (($p = $people->get($l->undone_by)) ? trim($p->first_name . ' ' . $p->last_name) : $l->undone_by) : null,
                 'event_id' => $l->event_id,

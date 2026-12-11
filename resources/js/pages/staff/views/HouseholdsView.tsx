@@ -12,6 +12,7 @@ import PagerSkeleton from "../../../components/ui/PagerSkeleton";
 import FilterBar from "../../../components/ui/FilterBar";
 import Portal from "../../../components/ui/Portal";
 import PurokSelect from "../../../components/ui/PurokSelect";
+import { useCappedLoading } from "../../../hooks/useCappedLoading";
 
 /**
  * Real Household module -- staff pick an existing household (or create one)
@@ -109,7 +110,7 @@ export default function HouseholdsView() {
   const [households, setHouseholds] = useState<Household[]>([]);
   const [loadTick, setLoadTick] = useState(0); // bumps after every reload so the pickers refetch
   const [addHeadPicked, setAddHeadPicked] = useState<Member | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useCappedLoading(true);
   const [search, setSearch] = useState("");
   // Server-side size filter + sort (the list is paginated by the API).
   const [sizeFilter, setSizeFilter] = useState("all");
@@ -414,7 +415,7 @@ export default function HouseholdsView() {
           type="button"
           onClick={openAdd}
           disabled={loading}
-          className="btn-live-navy group inline-flex max-sm:w-full max-sm:justify-between items-center gap-3 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] pl-6 pr-2 py-2 text-base font-semibold text-white shadow-sm transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] hover:shadow-md shrink-0 disabled:pointer-events-none disabled:opacity-50"
+          className="fab-phone btn-live-navy group inline-flex max-sm:w-full max-sm:justify-between items-center gap-3 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] pl-6 pr-2 py-2 text-base font-semibold text-white shadow-sm transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] hover:shadow-md shrink-0 disabled:pointer-events-none disabled:opacity-50"
         >
           {t("addHouseholdLabel")}
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15 transition-colors duration-500 ease-out group-hover:bg-white/25">

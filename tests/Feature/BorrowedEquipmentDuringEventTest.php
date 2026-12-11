@@ -34,7 +34,7 @@ class BorrowedEquipmentDuringEventTest extends TestCase
 
     private function body(int $item, int $qty): array
     {
-        return ['borrowed_items' => [['inventory_item_id' => $item, 'quantity' => $qty, 'conditions' => ['Good' => $qty]]]];
+        return ['borrowed_items' => [['inventory_item_id' => $item, 'quantity' => $qty, 'conditions' => ['Good' => $qty], 'photo_paths' => [$this->lendPhotoPath()]]]];
     }
 
     public function test_the_list_can_be_changed_while_the_event_is_running(): void
@@ -57,6 +57,7 @@ class BorrowedEquipmentDuringEventTest extends TestCase
         $event = $this->event(now()->startOfDay()->toDateTimeString(), now()->startOfDay()->addSecond()->toDateTimeString());
         $item = $this->item(5);
 
+        // The program is over (printed end passed) but the day is not: staff can still add equipment (an urgent need).
         $this->actingAs($staff)->putJson("/events/{$event}/borrowed-items", $this->body($item, 2))->assertOk();
         $this->assertSame(3, (int) DB::table('inventory_items')->where('id', $item)->value('quantity'));
     }
@@ -72,16 +73,28 @@ class BorrowedEquipmentDuringEventTest extends TestCase
         $this->assertSame(0, DB::table('event_inventory_items')->where('event_id', $event)->count());
     }
 
-    public function test_items_already_given_back_are_not_rebuilt(): void
+    public function test_an_item_already_given_back_is_not_rebuilt_but_the_others_still_are(): void
     {
         $staff = $this->staff();
         $event = $this->event(now()->subHour()->toDateTimeString(), now()->addHours(2)->toDateTimeString());
         $item = $this->item(5);
+        $other = $this->item(5);
         $this->loanRow($event, $item, 3);
+        $this->loanRow($event, $other, 2);
         DB::table('event_inventory_releases')->insert(['event_id' => $event, 'inventory_item_id' => $item, 'quantity' => 1, 'good_quantity' => 1]);
 
+        // Changing the item that was already given back is refused...
         $this->actingAs($staff)->putJson("/events/{$event}/borrowed-items", $this->body($item, 2))->assertStatus(409);
-        $this->assertSame(3, (int) DB::table('event_inventory_items')->where('event_id', $event)->value('quantity'));
+        $this->assertSame(3, (int) DB::table('event_inventory_items')->where(['event_id' => $event, 'inventory_item_id' => $item])->value('quantity'));
+
+        // ...but the other item of the same event can still be changed, and the locked one is left exactly as it was.
+        $body = ['borrowed_items' => [
+            ['inventory_item_id' => $item, 'quantity' => 3, 'conditions' => ['Good' => 3]],
+            ['inventory_item_id' => $other, 'quantity' => 1, 'conditions' => ['Good' => 1]],
+        ]];
+        $this->actingAs($staff)->putJson("/events/{$event}/borrowed-items", $body)->assertOk();
+        $this->assertSame(3, (int) DB::table('event_inventory_items')->where(['event_id' => $event, 'inventory_item_id' => $item])->value('quantity'));
+        $this->assertSame(1, (int) DB::table('event_inventory_items')->where(['event_id' => $event, 'inventory_item_id' => $other])->value('quantity'));
     }
 
     public function test_it_cannot_take_more_than_the_stock_and_residents_cannot_use_it(): void

@@ -35,7 +35,7 @@ export default function PasswordField({
         autoComplete={autoComplete}
         disabled={disabled}
         maxLength={PASSWORD_MAX}
-        className={`w-full rounded-full border bg-white/10 py-3.5 pl-5 pr-14 text-base text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20 focus:border-[#4FBEB0]/50 disabled:opacity-50 ${
+        className={`w-full rounded-full border bg-white/10 py-3.5 max-sm:py-2.5 pl-5 pr-14 text-base max-sm:text-[14px] text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20 focus:border-[#4FBEB0]/50 disabled:opacity-50 ${
           invalid ? "border-red-400" : "border-white/25"
         }`}
       />

@@ -482,6 +482,7 @@ import { memberKeyFromPath, memberUrlFor } from "../../lib/memberRoutes";
 import { attendanceStatus } from "../../lib/attendanceStatus";
 import { useThemeScope } from "../../lib/theme";
 import { useFeedHealth, useVisiblePoll } from "../../hooks/useLiveFeeds";
+import { useCappedLoading } from "../../hooks/useCappedLoading";
 
 export default function MemberDashboard() {
   const { t } = useLanguage();
@@ -519,8 +520,8 @@ export default function MemberDashboard() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   // First-load flags for the data-driven pages, so each page can show its own
   // skeleton (like the staff pages) instead of flashing empty states / zeros.
-  const [eventsLoading, setEventsLoading] = useState(true);
-  const [attendanceLoading, setAttendanceLoading] = useState(true);
+  const [eventsLoading, setEventsLoading] = useCappedLoading(true);
+  const [attendanceLoading, setAttendanceLoading] = useCappedLoading(true);
 
   const parseApiDate = (value: string) => {
     if (!value) return new Date(0);
@@ -829,7 +830,7 @@ export default function MemberDashboard() {
 
         <main className="flex-1 min-w-0 flex flex-col">
           <TopHeader memberName={member.name} onMenuClick={() => setMobileSidebarOpen(true)} userId={member.id} userCode={member.user_code} onNavigate={setActive} />
-          <MobileBrandBanner />
+          <MobileBrandBanner key={String(active)} autoHideMs={1000} />
           <OfflineBanner />
           <FeedbackPrompt />
           <MemberReplyAlerts active={active} onOpenEvents={(eventId) => { if (typeof eventId === "number") setFocusEventId(eventId); setActive("events"); }} onOpenNotifications={() => setActive("notify")} onUnreadChange={setReplyUnread} />

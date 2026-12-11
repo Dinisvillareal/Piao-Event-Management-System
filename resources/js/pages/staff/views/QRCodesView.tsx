@@ -4,7 +4,7 @@ import FormDrawer, { FormSection } from "../../../components/ui/FormDrawer";
 import useFilterSwitching from "../../../hooks/useFilterSwitching";
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { Users, Plus, Pencil, Trash2, Search, CheckCircle, AlertCircle, AlertTriangle, Layers, ChevronRight, ChevronDown, X, Save } from "lucide-react";
+import { CalendarDays, Users, Plus, Pencil, Trash2, Search, CheckCircle, AlertCircle, AlertTriangle, Layers, ChevronRight, ChevronDown, X, Save } from "lucide-react";
 import FormSelect from "../../../components/ui/FormSelect";
 import AnchoredMenu from "../../../components/ui/AnchoredMenu";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog";
@@ -13,6 +13,7 @@ import { useLanguage } from "../../../i18n/LanguageContext";
 import { tc } from "../../../lib/contentTranslations";
 import ArchiveReasonDialog from "../../../components/ui/ArchiveReasonDialog";
 import PagerSkeleton from "../../../components/ui/PagerSkeleton";
+import { useCappedLoading } from "../../../hooks/useCappedLoading";
 
 
 export interface Membership {
@@ -221,7 +222,7 @@ function EligibilityPreview({ form, membershipId, ageBrackets, civilStatuses, cu
 // template -- so this screen reads as part of the same product instead of
 // an older, differently-themed page bolted on.
 export default function QRCodesView({ highlightText }: QRCodesViewProps) {
-  const { t, language } = useLanguage();
+  const { t, language, locale } = useLanguage();
   const itemsPerPage = 6;
   const [memberships, setMemberships] = useState<any[]>([]);
   const [allResidents, setAllResidents] = useState<any[]>([]);
@@ -243,7 +244,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
     pageSwitchTimer.current = setTimeout(() => setPageSwitching(false), 0);
   };
   useEffect(() => () => { if (pageSwitchTimer.current) clearTimeout(pageSwitchTimer.current); }, []);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useCappedLoading(true);
   const [selectedMembership, setSelectedMembership] = useState<any>(null);
   // Eligibility is only enforced when a resident is first assigned to a
   // gated membership -- nothing re-checks it afterward, so residents can
@@ -252,6 +253,13 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
   const [eligibilityCheck, setEligibilityCheck] = useState<{ membershipId: number; membershipName: string; ineligible: any[] } | null>(null);
   const [checkingEligibilityId, setCheckingEligibilityId] = useState<number | null>(null);
   const [showModal, setShowModal] = useState(false);
+  // "View events" modal: every event launched for one group (loaded when it opens).
+  const [eventsGroup, setEventsGroup] = useState<any>(null);
+  const [groupEvents, setGroupEvents] = useState<any[]>([]);
+  const [groupEventsLoading, setGroupEventsLoading] = useState(false);
+  const [groupEventsFailed, setGroupEventsFailed] = useState(false);
+  const [groupEventsPage, setGroupEventsPage] = useState(1);
+  const [groupEventsMeta, setGroupEventsMeta] = useState({ total: 0, last_page: 1 });
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [editingMembership, setEditingMembership] = useState<any>(null);
@@ -331,7 +339,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
 
   // Prevent body scroll when modal is open
   useEffect(() => {
-    if (showModal || showAddModal || showEditModal || showDeleteConfirm || showDeleteFailed || showDeleteSuccess || showUpdateSuccess || showAddSuccess || genericError) {
+    if (showModal || eventsGroup || showAddModal || showEditModal || showDeleteConfirm || showDeleteFailed || showDeleteSuccess || showUpdateSuccess || showAddSuccess || genericError) {
       document.body.style.overflow = 'hidden';
     } else {
       document.body.style.overflow = 'unset';
@@ -339,7 +347,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
     return () => {
       document.body.style.overflow = 'unset';
     };
-  }, [showModal, showAddModal, showEditModal, showDeleteConfirm, showDeleteFailed, showAddSuccess, showDeleteSuccess, showUpdateSuccess, genericError]);
+  }, [showModal, eventsGroup, showAddModal, showEditModal, showDeleteConfirm, showDeleteFailed, showAddSuccess, showDeleteSuccess, showUpdateSuccess, genericError]);
 
   // Search and paging are done by the server (MembershipController::index, paged=1).
   const [membershipMeta, setMembershipMeta] = useState({ total: 0, last_page: 1 });
@@ -656,7 +664,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
   // becomes visible again -- instead of only updating on this tab's own
   // actions. A modal open pauses the poll so it never yanks a card out
   // from under an in-progress edit.
-  const anyModalOpen = showModal || showAddModal || showEditModal || showDeleteConfirm;
+  const anyModalOpen = showModal || !!eventsGroup || showAddModal || showEditModal || showDeleteConfirm;
   const anyModalOpenRef = useRef(anyModalOpen);
   anyModalOpenRef.current = anyModalOpen;
 
@@ -740,6 +748,44 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
     setShowModal(false);
     setSelectedMembership(null);
   };
+
+  const openEventsModal = (membership: any) => {
+    setGroupEvents([]);
+    setGroupEventsMeta({ total: 0, last_page: 1 });
+    setGroupEventsFailed(false);
+    setGroupEventsPage(1);
+    setEventsGroup(membership);
+  };
+
+  const closeEventsModal = () => {
+    setEventsGroup(null);
+    setGroupEvents([]);
+  };
+
+  // One page of the open group's events from the server; runs on open and on every page change.
+  useEffect(() => {
+    if (!eventsGroup) return;
+    let cancelled = false;
+    setGroupEventsLoading(true);
+    setGroupEventsFailed(false);
+    fetch(`/memberships/${eventsGroup.id}/events?page=${groupEventsPage}&per_page=5`, { headers: { Accept: "application/json" } })
+      .then((res) => {
+        if (!res.ok) throw new Error(String(res.status));
+        return res.json();
+      })
+      .then((body) => {
+        if (cancelled) return;
+        setGroupEvents(Array.isArray(body?.data) ? body.data : []);
+        setGroupEventsMeta({ total: body?.meta?.total ?? 0, last_page: Math.max(1, body?.meta?.last_page ?? 1) });
+      })
+      .catch((e) => {
+        if (cancelled) return;
+        console.error("group events load:", e);
+        setGroupEventsFailed(true);
+      })
+      .finally(() => { if (!cancelled) setGroupEventsLoading(false); });
+    return () => { cancelled = true; };
+  }, [eventsGroup, groupEventsPage]);
 
   const closeAddModal = () => {
     setShowAddModal(false);
@@ -876,7 +922,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
           type="button"
           onClick={() => setShowAddModal(true)}
           disabled={loading || pageSwitching}
-          className="btn-live-navy group inline-flex max-sm:w-full max-sm:justify-between items-center gap-3 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] pl-6 pr-2 py-2 text-base font-semibold text-white shadow-sm transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] hover:shadow-md shrink-0 disabled:pointer-events-none disabled:opacity-50"
+          className="fab-phone btn-live-navy group inline-flex max-sm:w-full max-sm:justify-between items-center gap-3 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] pl-6 pr-2 py-2 text-base font-semibold text-white shadow-sm transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] hover:shadow-md shrink-0 disabled:pointer-events-none disabled:opacity-50"
         >
           {t("newMembershipGroupButton")}
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15 transition-colors duration-500 ease-out group-hover:bg-white/25">
@@ -1001,13 +1047,21 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
                     </p>
                   )}
 
-                  <div className="mt-auto flex items-center justify-between gap-2 pt-5">
+                  <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-5">
+                    <div className="flex flex-wrap items-center gap-2">
                     <button
                       onClick={() => handleViewMembers(m)}
                       className="dash-tile inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-white/85 transition hover:text-white"
                     >
                       {t("viewRosterLabel")} <ChevronRight className="h-4 w-4 text-[#2E8E82]" />
                     </button>
+                    <button
+                      onClick={() => openEventsModal(m)}
+                      className="dash-tile inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-white/85 transition hover:text-white"
+                    >
+                      {t("viewEventsLabel")} <ChevronRight className="h-4 w-4 text-[#2E8E82]" />
+                    </button>
+                    </div>
                     {hasEligibility && (
                       <button
                         onClick={() => checkEligibility(m)}
@@ -1092,6 +1146,116 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
 
             <div className="bg-[#0A0E1A] px-5 sm:px-7 py-5 flex justify-end">
               <button onClick={closeModal} className="bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white px-6 py-2.5 rounded-full text-sm font-bold shadow-sm transition hover:brightness-125 active:scale-95">
+                {t("closeLabel")}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* View Events Modal */}
+      {eventsGroup && createPortal(
+        <div
+          className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 sm:p-0"
+          style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}
+          onClick={(e) => { if (e.target === e.currentTarget) closeEventsModal(); }}
+          role="dialog"
+          aria-modal="true"
+          aria-label={t("groupEventsLabel")}
+        >
+          <div className="bg-[#0A0E1A] border border-white/10 rounded-[32px] w-full max-w-2xl max-h-[85vh] overflow-hidden shadow-2xl relative mx-4 sm:mx-auto">
+            <div className="bg-[#0A0E1A] px-5 sm:px-7 pt-6 pb-5 flex items-start gap-4">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#2E8E82] text-white shadow-sm">
+                <CalendarDays className="h-5 w-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h2 className="font-display text-xl sm:text-2xl font-extrabold tracking-tight text-white">{tc(eventsGroup.name, language as any)}</h2>
+                <p className="text-xs sm:text-sm text-white/50 mt-1">{t("groupEventsLabel")}</p>
+              </div>
+              <button onClick={closeEventsModal} aria-label={t("closeLabel")} className="dash-tile flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white/60 hover:text-white"><X size={20} /></button>
+            </div>
+
+            <div className="px-5 pb-5 sm:px-7 overflow-y-auto max-h-[55vh]">
+              {!groupEventsLoading && !groupEventsFailed && (
+                <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-[#4FBEB0]/10 px-3.5 py-1.5">
+                  <CalendarDays className="h-4 w-4 text-[#2E8E82]" />
+                  <span className="text-sm font-semibold text-[#2E8E82]">{groupEventsMeta.total} {t("eventsLaunchedSuffix")}</span>
+                </div>
+              )}
+
+              {groupEventsLoading ? (
+                <div className="space-y-2">
+                  {[0, 1, 2].map((i) => <Skeleton key={i} className="h-16 w-full rounded-2xl" />)}
+                </div>
+              ) : groupEventsFailed ? (
+                <div className="text-center py-8 sm:py-12">
+                  <AlertCircle className="h-12 w-12 mx-auto text-white/40 opacity-60" />
+                  <p className="mt-2 text-white/50 text-sm sm:text-base">{t("groupEventsLoadFailed")}</p>
+                </div>
+              ) : groupEvents.length === 0 ? (
+                <div className="text-center py-8 sm:py-12">
+                  <CalendarDays className="h-12 w-12 mx-auto text-white/40 opacity-50" />
+                  <p className="mt-2 text-white/50 text-sm sm:text-base">{t("groupNoEventsLabel")}</p>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {groupEvents.map((ev: any) => {
+                    const start = ev.event_start ? new Date(ev.event_start) : null;
+                    return (
+                      <div key={ev.id} className="dash-tile flex items-center justify-between gap-3 rounded-2xl p-3 sm:p-4">
+                        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+                          <div className="flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 flex-col items-center justify-center rounded-xl border border-[#4FBEB0]/20 bg-[#4FBEB0]/10 text-[#4FBEB0]">
+                            <span className="text-[10px] font-bold uppercase leading-none">{start ? start.toLocaleDateString(locale, { month: "short" }) : ""}</span>
+                            <span className="text-sm sm:text-base font-extrabold leading-tight">{start ? start.getDate() : ""}</span>
+                          </div>
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold text-white text-sm sm:text-base" title={ev.name}>{ev.name}</p>
+                            <p className="truncate text-xs text-white/40">
+                              {[start ? start.toLocaleDateString(locale, { year: "numeric", month: "long", day: "numeric" }) : "", ev.location].filter(Boolean).join(" • ")}
+                            </p>
+                          </div>
+                        </div>
+                        <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${ev.status === "ended" ? "bg-white/10 text-white/50" : ev.status === "ongoing" ? "bg-[#4FBEB0]/15 text-[#7DD8CB]" : "bg-gold-400/15 text-gold-300"}`}>
+                          {ev.status === "ended" ? t("groupEventEndedBadge") : ev.status === "ongoing" ? t("ongoingBadge") : t("upcomingBadge")}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div className="bg-[#0A0E1A] px-5 sm:px-7 py-5 flex items-center justify-between gap-3">
+              {groupEventsMeta.last_page > 1 ? (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setGroupEventsPage((p) => Math.max(1, p - 1))}
+                    disabled={groupEventsPage === 1 || groupEventsLoading}
+                    aria-label={t("previousPageLabel")}
+                    className="h-9 w-9 rounded-full border border-white/10 bg-white/[0.04] text-white/70 text-sm font-medium transition hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed active:scale-95"
+                  >
+                    &larr;
+                  </button>
+                  <span
+                    title={`${t("pageOfLabel")} ${groupEventsPage} ${t("ofPagesLabel")} ${groupEventsMeta.last_page}`}
+                    className="h-9 w-9 rounded-full bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm flex items-center justify-center text-sm font-bold"
+                  >
+                    {groupEventsPage}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setGroupEventsPage((p) => Math.min(groupEventsMeta.last_page, p + 1))}
+                    disabled={groupEventsPage >= groupEventsMeta.last_page || groupEventsLoading}
+                    aria-label={t("nextPageLabel")}
+                    className="h-9 w-9 rounded-full border border-white/10 bg-white/[0.04] text-white/70 text-sm font-medium transition hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed active:scale-95"
+                  >
+                    &rarr;
+                  </button>
+                </div>
+              ) : <span />}
+              <button onClick={closeEventsModal} className="bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white px-6 py-2.5 rounded-full text-sm font-bold shadow-sm transition hover:brightness-125 active:scale-95">
                 {t("closeLabel")}
               </button>
             </div>

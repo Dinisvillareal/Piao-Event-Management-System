@@ -8,6 +8,7 @@ import ConfirmDialog from "../../../components/ui/ConfirmDialog";
 import StatusModal from "../../../components/ui/StatusModal";
 import Skeleton from "../../../components/ui/Skeleton";
 import { useLanguage } from "../../../i18n/LanguageContext";
+import { useCappedLoading } from "../../../hooks/useCappedLoading";
 
 /**
  * Adviser recommendation: "2 in 1 — Facebook Page (Developer Portal / API)
@@ -21,7 +22,7 @@ export default function IntegrationsView() {
   const [status, setStatus] = useState<{ connected: boolean; page_id: string | null; connected_at: string | null } | null>(null);
   const [pageId, setPageId] = useState("");
   const [accessToken, setAccessToken] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useCappedLoading(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);

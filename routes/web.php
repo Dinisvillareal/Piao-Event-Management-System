@@ -194,6 +194,7 @@ Route::middleware(['auth', SessionGuard::class, SecurityHeaders::class, 'throttl
     Route::post('/memberships/eligibility-preview', [MembershipController::class, 'eligibilityPreview']);
     Route::resource('api/memberships', MembershipController::class)->except(['create', 'edit']);   // no HTML form pages in a JSON API
     Route::get('/memberships/{id}/ineligible-members', [MembershipController::class, 'ineligibleMembers']);
+    Route::get('/memberships/{id}/events', [MembershipController::class, 'launchedEvents']);
     Route::post('/memberships/{id}/restore', [MembershipController::class, 'restore']);
 
     /*
@@ -222,6 +223,7 @@ Route::middleware(['auth', SessionGuard::class, SecurityHeaders::class, 'throttl
     Route::get('/events/borrowed-items/releases/recent', [EventController::class, 'recentReleases']);
     Route::post('/events/borrowed-items/releases/{releaseId}/undo', [EventController::class, 'undoRelease']);
     Route::post('/events/borrowed-items/releases/{releaseId}/update', [EventController::class, 'updateRelease']);
+    Route::post('/events/borrowed-items/photo', [EventController::class, 'uploadBorrowPhoto']);
     Route::post('/events', [EventController::class, 'store']);
     Route::put('/events/{id}', [EventController::class, 'update']);
     Route::delete('/events/{id}', [EventController::class, 'destroy']);  // Now soft deletes
@@ -229,6 +231,9 @@ Route::middleware(['auth', SessionGuard::class, SecurityHeaders::class, 'throttl
     Route::get('/events/{id}/inventory', [EventController::class, 'eventInventory']);
     // Borrowed equipment only: open until 11:59:59 PM of the event's last day (the event itself is locked once it starts).
     Route::put('/events/{id}/borrowed-items', [EventController::class, 'updateBorrowedItems']);
+    Route::get('/events/{id}/borrowed-items/rules', [EventController::class, 'borrowRules']);
+    Route::post('/events/{id}/borrowed-items/photos', [EventController::class, 'addBorrowPhotos']);
+    Route::get('/events/{id}/borrowed-items/photo-log', [EventController::class, 'borrowPhotoLog']);
 
     // 🆕 SOFT DELETE ROUTES (ADDED)
     Route::post('/events/{id}/restore', [EventController::class, 'restore']);        // Restore soft-deleted event
@@ -394,6 +399,7 @@ Route::put('/feedback/{kind}/{id}/reply', [FeedbackController::class, 'reply'])
     Route::post('/inventory/{id}/unit-logs/{logId}/undo', [InventoryController::class, 'undoFound'])->middleware(EnsureStaff::class);
     Route::post('/inventory/{id}/unit-logs/{logId}/edit', [InventoryController::class, 'editFound'])->middleware(EnsureStaff::class);
     Route::post('/inventory/{id}/unit-logs/{logId}/void', [InventoryController::class, 'voidLost'])->middleware(EnsureStaff::class);
+    Route::post('/inventory/{id}/unit-logs/{logId}/void-damaged', [InventoryController::class, 'voidDamaged'])->middleware(EnsureStaff::class);
     Route::delete('/inventory/{id}', [InventoryController::class, 'destroy'])->middleware(EnsureStaff::class);
 
     /*

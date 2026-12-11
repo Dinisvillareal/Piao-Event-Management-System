@@ -66,18 +66,18 @@ export default function PasswordConfirmDialog({
   return (
     <Portal>
     <div className="fixed inset-0 flex items-center justify-center bg-black/80 px-4 backdrop-blur-sm" style={{ zIndex: z }}>
-      <form onSubmit={submit} onClick={(e) => e.stopPropagation()} className="w-full max-w-lg rounded-[30px] border border-white/10 bg-[#0A0E1A] p-8 text-center shadow-2xl">
-        <div className={`mb-3 flex justify-center ${tone === "danger" ? "text-red-400" : "text-[#4FBEB0]"}`}><ShieldCheck size={44} /></div>
-        <h3 className="mb-2 text-xl font-bold text-white">{title}</h3>
-        {body && <div className="mb-5 text-base text-white/55">{body}</div>}
+      <form onSubmit={submit} onClick={(e) => e.stopPropagation()} className="w-full max-w-lg rounded-[30px] border border-white/10 bg-[#0A0E1A] p-8 text-center shadow-2xl max-sm:max-w-[21rem] max-sm:rounded-[24px] max-sm:p-5">
+        <div className={`mb-3 flex justify-center ${tone === "danger" ? "text-red-400" : "text-[#4FBEB0]"}`}><ShieldCheck className="h-11 w-11 max-sm:h-8 max-sm:w-8" /></div>
+        <h3 className="mb-2 text-xl font-bold text-white max-sm:text-lg">{title}</h3>
+        {body && <div className="mb-5 text-base text-white/55 max-sm:mb-4 max-sm:text-[14px] max-sm:leading-snug">{body}</div>}
         <div className="text-left">
-          <label className="mb-1.5 block text-base font-semibold text-white/80">{t("secYourPassword")}</label>
+          <label className="mb-1.5 block text-base font-semibold text-white/80 max-sm:text-[14px]">{t("secYourPassword")}</label>
           <PasswordField value={password} onChange={setPassword} placeholder={t("secEnterYourPassword")} autoComplete="current-password" disabled={busy} invalid={!!error} />
           {error && <p className="mt-2 px-2 text-base text-red-400">{error}</p>}
         </div>
         {requireOtp && (twoFactorOn ? (
-          <div className="mt-5 text-left">
-            <label className="mb-1.5 block text-base font-semibold text-white/80">{t("secOtpLabel")}</label>
+          <div className="mt-5 text-left max-sm:mt-4">
+            <label className="mb-1.5 block text-base font-semibold text-white/80 max-sm:text-[14px]">{t("secOtpLabel")}</label>
             <input
               value={otp}
               onChange={(e) => setOtp(e.target.value.replace(/[^\d\s]/g, "").slice(0, 7))}
@@ -85,7 +85,7 @@ export default function PasswordConfirmDialog({
               autoComplete="one-time-code"
               placeholder={t("secOtpPlaceholder")}
               disabled={busy}
-              className="w-full rounded-full border border-white/20 bg-white/10 px-5 py-3.5 text-center font-mono text-lg tracking-[0.4em] text-white placeholder:font-sans placeholder:text-base placeholder:tracking-normal placeholder:text-white/35 focus:border-[#4FBEB0]/60 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20"
+              className="w-full rounded-full border border-white/20 bg-white/10 px-5 py-3.5 max-sm:py-2.5 text-center font-mono text-lg tracking-[0.4em] text-white placeholder:font-sans placeholder:text-base placeholder:tracking-normal placeholder:text-white/35 focus:border-[#4FBEB0]/60 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20"
             />
             <p className="mt-2 px-2 text-sm text-white/45">{t("secOtpHint")}</p>
           </div>
@@ -94,9 +94,9 @@ export default function PasswordConfirmDialog({
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> {t("secOtpSetupFirst")}
           </p>
         ))}
-        <div className="mt-7 flex justify-center gap-3">
-          <button type="button" onClick={onClose} disabled={busy} className="rounded-full border border-white/15 px-6 py-3 text-base text-white transition hover:bg-white/10 disabled:opacity-50">{t("cancel")}</button>
-          <button type="submit" disabled={!password || busy || (requireOtp && (!twoFactorOn || otp.replace(/\s/g, "").length < 6))} className={`rounded-full px-7 py-3 text-base font-semibold text-white shadow-sm transition disabled:cursor-not-allowed disabled:opacity-40 ${btn}`}>
+        <div className="mt-7 flex justify-center gap-3 max-sm:mt-5 max-sm:gap-2">
+          <button type="button" onClick={onClose} disabled={busy} className="rounded-full border border-white/15 px-6 py-3 text-base max-sm:px-5 max-sm:py-2.5 max-sm:text-[14px] text-white transition hover:bg-white/10 disabled:opacity-50">{t("cancel")}</button>
+          <button type="submit" disabled={!password || busy || (requireOtp && (!twoFactorOn || otp.replace(/\s/g, "").length < 6))} className={`rounded-full px-7 py-3 text-base max-sm:px-5 max-sm:py-2.5 max-sm:text-[14px] font-semibold text-white shadow-sm transition disabled:cursor-not-allowed disabled:opacity-40 ${btn}`}>
             {busy ? t("savingLabel") : confirmLabel}
           </button>
         </div>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { SquareMenu, Menu, Settings, LogOut, ChevronDown, Volume2, VolumeX } from "lucide-react";
 import { getSoundPref, setSoundPref, MEMBER_SOUND_KEY, SOUND_CHANGED_EVENT } from "../../lib/alertSound";
 import AnchoredMenu from "../ui/AnchoredMenu";
+import MobileAccountScreen from "../ui/MobileAccountScreen";
 import HeaderPreferences from "../ui/HeaderPreferences";
 import UserAvatar from "../ui/UserAvatar";
 import useMyPhoto from "../../hooks/useMyPhoto";
@@ -23,6 +24,8 @@ export default function TopHeader({ memberName, onMenuClick, userId, userCode, o
   const { t } = useLanguage();
   const photo = useMyPhoto();
   const [open, setOpen] = useState(false);
+  // Phones get a full account screen (like Gmail's); tablet and desktop keep the dropdown.
+  const [screen, setScreen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const [soundOn, setSoundOn] = useState(() => getSoundPref(MEMBER_SOUND_KEY));
   useEffect(() => {
@@ -33,7 +36,7 @@ export default function TopHeader({ memberName, onMenuClick, userId, userCode, o
 
 
   return (
-    <div className="flex items-center justify-between border-b border-white/10 bg-[#0A0E1A] px-3 sm:px-6 h-[73px] box-border gap-2">
+    <div className="staff-top-header flex items-center justify-between border-b border-white/10 bg-[#0A0E1A] px-3 sm:px-6 h-[73px] box-border gap-2">
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <button onClick={onMenuClick} className="xl:hidden shrink-0 -ml-2 inline-flex h-10 w-10 items-center justify-center rounded-full text-white/60 hover:bg-white/10">
           <Menu className="h-5 w-5" />
@@ -49,7 +52,7 @@ export default function TopHeader({ memberName, onMenuClick, userId, userCode, o
         <div ref={ref} className="relative">
           <button
             type="button"
-            onClick={() => setOpen((v) => !v)}
+            onClick={() => { if (window.matchMedia("(max-width: 639px)").matches) setScreen(true); else setOpen((v) => !v); }}
             aria-haspopup="menu"
             aria-expanded={open}
             className="flex items-center gap-2.5 rounded-full py-1 pl-1 pr-1.5 transition hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40 sm:pr-3"
@@ -91,6 +94,28 @@ export default function TopHeader({ memberName, onMenuClick, userId, userCode, o
                 <span className="flex-1">{t("signOut")}</span>
               </button>
           </AnchoredMenu>
+
+          <MobileAccountScreen
+            open={screen}
+            onClose={() => setScreen(false)}
+            photo={photo}
+            name={memberName}
+            subtitle={(
+              <>
+                {userCode && <p className="font-semibold text-[#2E8E82]">{userCode}</p>}
+                <p>{t("memberRole")}</p>
+              </>
+            )}
+            onManage={() => { setScreen(false); onNavigate?.("settings"); }}
+            items={[
+              {
+                key: "sound", label: t("memSoundLabel"), icon: soundOn ? Volume2 : VolumeX,
+                trailing: <span className={`text-xs font-bold ${soundOn ? "text-[#2E8E82]" : "text-white/50"}`}>{soundOn ? t("memSoundOn") : t("memSoundOff")}</span>,
+                onClick: () => setSoundPref(MEMBER_SOUND_KEY, !soundOn),
+              },
+              { key: "logout", label: t("signOut"), icon: LogOut, danger: true, onClick: () => { setScreen(false); window.dispatchEvent(new Event("member:request-logout")); } },
+            ]}
+          />
         </div>
         <div className="hidden min-[420px]:block rounded-full bg-gold-400 px-2.5 sm:px-4 py-1.5 sm:py-2 text-[9px] sm:text-xs font-black uppercase tracking-wide text-[#08130F] shadow-sm whitespace-nowrap">
           {t("memberRole")}

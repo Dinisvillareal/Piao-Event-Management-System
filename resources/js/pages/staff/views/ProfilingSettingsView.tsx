@@ -12,6 +12,7 @@ import { useLanguage } from "../../../i18n/LanguageContext";
 
 import { tc } from "../../../lib/contentTranslations";
 import Portal from "../../../components/ui/Portal";
+import { useCappedLoading } from "../../../hooks/useCappedLoading";
 /**
  * Adviser example (Senior Citizen eligibility) — extended to Youth and
  * Solo Parent: this screen lets Staff manage the age brackets, civil
@@ -58,7 +59,7 @@ export default function ProfilingSettingsView() {
   const [ageBrackets, setAgeBrackets] = useState<AgeBracket[]>([]);
   const [civilStatuses, setCivilStatuses] = useState<CivilStatus[]>([]);
   const [currentStatuses, setCurrentStatuses] = useState<CurrentStatus[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useCappedLoading(true);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 

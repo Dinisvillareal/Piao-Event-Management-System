@@ -107,6 +107,13 @@ export function makeEventTiming(t: (key: string) => string) {
     return { start, end };
   };
 
+  // True while the event still counts as running but the end time printed on it has already passed
+  // (it stays open until 11:59 PM).
+  const programEnded = (event: EventTimingInput): boolean => {
+    const printedEnd = parseEventDateTime(event.event_end);
+    return !!printedEnd && Date.now() > printedEnd.getTime();
+  };
+
   // "3 days", "5 hr", "12 min" -- rounded down, never "0".
   const durationLabel = (ms: number) => {
     const mins = Math.max(1, Math.floor(ms / 60000));
@@ -125,10 +132,14 @@ export function makeEventTiming(t: (key: string) => string) {
     if (!start || !end) return "";
     const now = Date.now();
     if (status === "Upcoming") return t("relStartsIn").replace("{t}", durationLabel(start.getTime() - now));
-    if (status === "Ongoing") return `${t("relHappeningNow")} · ${t("relEndsIn").replace("{t}", durationLabel(end.getTime() - now))}`;
+    if (status === "Ongoing") {
+      // Past the printed end time but still open until 11:59 PM: say so instead of "happening now".
+      if (programEnded(event)) return t("relEndedOpenUntil").replace("{end}", formatTimeFriendly(event.event_end));
+      return `${t("relHappeningNow")} · ${t("relEndsIn").replace("{t}", durationLabel(end.getTime() - now))}`;
+    }
     return t("relEndedAgo").replace("{t}", durationLabel(now - end.getTime()));
   };
 
 
-  return { formatTimeFriendly, parseEventDateTime, getEventStatus, eventStatusLabel, eventWindow, durationLabel, relativeLabel };
+  return { formatTimeFriendly, parseEventDateTime, getEventStatus, eventStatusLabel, eventWindow, durationLabel, relativeLabel, programEnded };
 }

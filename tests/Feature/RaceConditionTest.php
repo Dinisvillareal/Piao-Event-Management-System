@@ -188,7 +188,7 @@ class RaceConditionTest extends TestCase
             'name' => 'Clean-up', 'description' => 'Drive', 'location' => 'Plaza',
             'event_start' => now()->addHours(4)->toDateTimeString(), 'event_end' => now()->addHours(6)->toDateTimeString(),
             'call_time_start' => now()->addHour()->toDateTimeString(), 'call_time_end' => now()->addHours(7)->toDateTimeString(),
-            'borrowed_items' => [['inventory_item_id' => $chairs->id, 'quantity' => 8]],
+            'borrowed_items' => [['inventory_item_id' => $chairs->id, 'quantity' => 8, 'photo_paths' => [$this->lendPhotoPath()]]],
         ]);
 
         $this->assertGreaterThanOrEqual(400, $res->getStatusCode(), 'the borrow of 8 must be refused: only 2 are really left');

@@ -24,6 +24,7 @@ import { tc } from "../../../lib/contentTranslations";
 import PagerSkeleton from "../../../components/ui/PagerSkeleton";
 import PhotoViewer from "../../../components/ui/PhotoViewer";
 import ActivityLog, { type ActivityEntry } from "../../../components/ui/ActivityLog";
+import { useCappedLoading } from "../../../hooks/useCappedLoading";
 interface OverdueEventItem {
   id: number;
   name: string;
@@ -32,6 +33,9 @@ interface OverdueEventItem {
   lost_quantity?: number;
   // Units that came back broken and are waiting for a repair in Inventory.
   damaged_quantity?: number;
+  damaged_elsewhere?: number;
+  // Photos taken when the item was handed out, to compare with how it comes back.
+  lend_photo_urls?: string[];
   // Units still out, per condition (New / Good / Fair / Poor).
   units?: Record<string, number>;
 }
@@ -110,7 +114,7 @@ export default function ReturnsView() {
   const [events, setEvents] = useState<OverdueEvent[]>([]);
   const [overdueMeta, setOverdueMeta] = useState({ total: 0, last_page: 1 });
   const [queueStats, setQueueStats] = useState({ totalEvents: 0, totalUnits: 0, distinctItems: 0, oldestDays: 0 });
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useCappedLoading(true);
   // Page-open skeleton for the KPI strip (first load only -- never returns on polls).
   const statsLoading = usePageOpenSkeleton(loading);
   const [error, setError] = useState<string | null>(null);
@@ -204,6 +208,8 @@ export default function ReturnsView() {
   const [damagedDraft, setDamagedDraft] = useState<Record<number, Record<string, number>>>({});
   const [confirmDamaged, setConfirmDamaged] = useState<{ eventId: number; item: OverdueEventItem } | null>(null);
   const [reportingDamagedId, setReportingDamagedId] = useState<number | null>(null);
+  // Which problem form is open per item (null = collapsed, undefined = open on its own once a draft exists).
+  const [problemKind, setProblemKind] = useState<Record<number, "damaged" | "lost" | null>>({});
   const [damagedInfo, setDamagedInfo] = useState<Record<number, { statement: string; photos: PhotoItem[] }>>({});
   const damagedInfoFor = (item: OverdueEventItem) => damagedInfo[item.id] ?? { statement: "", photos: [] };
   const setDamagedInfoField = (item: OverdueEventItem, patch: Partial<{ statement: string; photos: PhotoItem[] }>) =>
@@ -228,7 +234,7 @@ export default function ReturnsView() {
   // ("I meant to release 2, not 3") without touching Inventory's raw
   // stock count by hand. See EventController::recentReleases()/undoRelease().
   const [recentReleases, setRecentReleases] = useState<RecentRelease[]>([]);
-  const [recentReleasesLoading, setRecentReleasesLoading] = useState(true);
+  const [recentReleasesLoading, setRecentReleasesLoading] = useCappedLoading(true);
   const [recentReleasesPage, setRecentReleasesPage] = useState(1);
   const [recentReleasesTotalPages, setRecentReleasesTotalPages] = useState(1);
   const [recentReleasesTotal, setRecentReleasesTotal] = useState(0);
@@ -1174,8 +1180,8 @@ export default function ReturnsView() {
                                 {(it.lost_quantity ?? 0) > 0 && (
                                   <span className="ml-1.5 rounded-full bg-red-500/15 px-2 py-0.5 text-[11px] font-semibold text-red-300">{t("lostSoFarChip").replace("{n}", String(it.lost_quantity))}</span>
                                 )}
-                                {(it.damaged_quantity ?? 0) > 0 && (
-                                  <span className="ml-1.5 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-300">{t("damagedSoFarChip").replace("{n}", String(it.damaged_quantity))}</span>
+                                {((it.damaged_quantity ?? 0) + (it.damaged_elsewhere ?? 0)) > 0 && (
+                                  <span className="ml-1.5 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-300">{t("damagedSoFarChip").replace("{n}", String((it.damaged_quantity ?? 0) + (it.damaged_elsewhere ?? 0)))}</span>
                                 )}
                               </li>
                             ))}
@@ -1479,8 +1485,25 @@ export default function ReturnsView() {
                       <p className="text-sm text-white/60">
                         {t("borrowTotalLabel")}: <span className="font-bold text-white [font-variant-numeric:tabular-nums]">{qtyFor(it)}</span> / {it.quantity}
                         {(it.lost_quantity ?? 0) > 0 && <span className="ml-2 rounded-full bg-red-500/15 px-2 py-0.5 text-[11px] font-semibold text-red-500">{t("lostSoFarChip").replace("{n}", String(it.lost_quantity))}</span>}
-                        {(it.damaged_quantity ?? 0) > 0 && <span className="ml-2 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-600">{t("damagedSoFarChip").replace("{n}", String(it.damaged_quantity))}</span>}
+                        {((it.damaged_quantity ?? 0) + (it.damaged_elsewhere ?? 0)) > 0 && <span className="ml-2 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-600">{t("damagedSoFarChip").replace("{n}", String((it.damaged_quantity ?? 0) + (it.damaged_elsewhere ?? 0)))}</span>}
                       </p>
+                      {(it.lend_photo_urls ?? []).length > 0 && (
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                          <span className="mr-1 text-[11px] font-bold uppercase tracking-wide text-white/45">{t("returnLentPhotosLabel")}</span>
+                          {(it.lend_photo_urls ?? []).map((u) => (
+                            <button
+                              key={u}
+                              type="button"
+                              onClick={() => setViewingPhoto({ url: u, name: `${it.name} \u00b7 ${t("returnLentPhotosLabel")}`, urls: it.lend_photo_urls })}
+                              className="group relative h-10 w-10 overflow-hidden rounded-lg border border-white/15"
+                              aria-label={t("viewPhotoLabel")}
+                            >
+                              <img src={u} alt="" className="h-full w-full object-cover" />
+                              <span className="absolute bottom-0.5 right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur"><Eye className="h-2.5 w-2.5" /></span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
                     <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${ready ? "bg-[#4FBEB0]/20 text-[#2E8E82]" : "bg-[#F5C451]/25 text-[#9A6B00]"}`}>
                       {ready ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Camera className="h-3.5 w-3.5" />}
@@ -1520,36 +1543,64 @@ export default function ReturnsView() {
                     </div>
                   </div>
 
-                  <details className="group mt-5 rounded-2xl border border-amber-400/30 bg-amber-500/[0.05]" open={damagedTotalFor(it) > 0 ? true : undefined}>
-                    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3">
-                      <span className="flex items-center gap-2 text-sm font-bold text-white"><AlertTriangle className="h-4 w-4 text-amber-500" />{t("returnDamagedLabel")}</span>
-                      <ChevronRight className="h-4 w-4 text-white/50 transition-transform group-open:rotate-90" />
-                    </summary>
-                    <div className="px-4 pb-4">
-                      <p className="mb-3 text-sm text-white/60">{t("returnDamagedHint")}</p>
-                      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                        {RETURN_CONDITIONS.map((c) => {
-                          const outHere = defaultUnits(it)[c.label] ?? 0;
-                          return (
-                            <div key={c.label} className={`dash-card !shadow-none min-w-0 rounded-2xl p-3 ${outHere === 0 ? "opacity-60" : ""}`}>
-                              <span className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                                <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${c.chip}`}>{t(c.key)}</span>
-                                <span className="whitespace-nowrap text-xs text-white/60">{t("lostOutOfN").replace("{n}", String(outHere))}</span>
-                              </span>
-                              <NumberStepper
-                                min={0}
-                                max={outHere}
-                                disabled={outHere === 0}
-                                fullWidth
-                                value={String(damagedDraftFor(it)[c.label] ?? 0)}
-                                onChange={(v) => setDamagedDraftUnit(it, c.label, Number(v))}
-                                className="dash-card !shadow-[0_8px_20px_rgba(15,23,42,0.16)] w-full rounded-full pl-4 pr-7 py-2.5 text-base font-sans text-white [font-variant-numeric:tabular-nums] focus:border-amber-400/60 focus:outline-none focus:ring-2 focus:ring-amber-400/20"
-                              />
+<div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03]">
+                    {(() => {
+                      const dTotal = damagedTotalFor(it);
+                      const lTotal = lostTotalFor(it);
+                      const kind: "damaged" | "lost" | null = problemKind[it.id] !== undefined ? problemKind[it.id] : dTotal > 0 ? "damaged" : lTotal > 0 ? "lost" : null;
+                      const tabs = [
+                        { id: "damaged" as const, label: t("problemTabDamaged"), total: dTotal, Icon: AlertTriangle, on: "border-amber-400/60 bg-amber-500/15 text-white", dot: "bg-amber-500", ico: "text-amber-500" },
+                        { id: "lost" as const, label: t("problemTabLost"), total: lTotal, Icon: PackageX, on: "border-red-400/60 bg-red-500/15 text-white", dot: "bg-red-500", ico: "text-red-500" },
+                      ];
+                      return (
+                        <>
+                          <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                            <p className="text-sm font-bold text-white">{t("reportProblemTitle")}</p>
+                            <div role="tablist" aria-label={t("reportProblemTitle")} className="grid grid-cols-2 gap-2 sm:w-[26rem]">
+                              {tabs.map((tab) => (
+                                <button
+                                  key={tab.id}
+                                  type="button"
+                                  role="tab"
+                                  aria-selected={kind === tab.id}
+                                  onClick={() => setProblemKind((s) => ({ ...s, [it.id]: kind === tab.id ? null : tab.id }))}
+                                  className={`inline-flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold transition ${kind === tab.id ? tab.on : "border-white/10 text-white/70 hover:border-white/25 hover:text-white"}`}
+                                >
+                                  <tab.Icon className={`h-4 w-4 ${tab.ico}`} />
+                                  {tab.label}
+                                  {tab.total > 0 && <span className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold text-white ${tab.dot}`}>{tab.total}</span>}
+                                </button>
+                              ))}
                             </div>
-                          );
-                        })}
-                      </div>
-                      {damagedTotalFor(it) > 0 && (
+                          </div>
+                          {kind && (
+                            <div className="border-t border-white/10 px-4 pb-4 pt-3">
+                              <p className="mb-3 text-sm text-white/60">{kind === "damaged" ? t("returnDamagedHint") : t("returnLostHint")}</p>
+                              <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                                {RETURN_CONDITIONS.map((c) => {
+                                  const outHere = defaultUnits(it)[c.label] ?? 0;
+                                  return (
+                                    <div key={c.label} className={`dash-card !shadow-none min-w-0 rounded-2xl p-3 ${outHere === 0 ? "opacity-60" : ""}`}>
+                                      <span className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                                        <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${c.chip}`}>{t(c.key)}</span>
+                                        <span className="whitespace-nowrap text-xs text-white/60">{t("lostOutOfN").replace("{n}", String(outHere))}</span>
+                                      </span>
+                                      <NumberStepper
+                                        min={0}
+                                        max={outHere}
+                                        disabled={outHere === 0}
+                                        fullWidth
+                                        value={String((kind === "damaged" ? damagedDraftFor(it) : lostDraftFor(it))[c.label] ?? 0)}
+                                        onChange={(v) => (kind === "damaged" ? setDamagedDraftUnit(it, c.label, Number(v)) : setLostDraftUnit(it, c.label, Number(v)))}
+                                        className={`dash-card !shadow-[0_8px_20px_rgba(15,23,42,0.16)] w-full rounded-full pl-4 pr-7 py-2.5 text-base font-sans text-white [font-variant-numeric:tabular-nums] ${kind === "damaged" ? "focus:border-amber-400/60 focus:outline-none focus:ring-2 focus:ring-amber-400/20" : "focus:border-red-400/60 focus:outline-none focus:ring-2 focus:ring-red-400/20"}`}
+                                      />
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                              {kind === "damaged" ? (
+                                <>
+                                  {damagedTotalFor(it) > 0 && (
                         <div className="mt-4 space-y-3 rounded-2xl border border-amber-400/25 p-3">
                           <div>
                             <label className="mb-1 block text-xs font-semibold text-white/70">{t("damagedStatementLabel")} *</label>
@@ -1576,7 +1627,7 @@ export default function ReturnsView() {
                           </div>
                         </div>
                       )}
-                      <button
+                                  <button
                         type="button"
                         onClick={() => setConfirmDamaged({ eventId: modalEvent.id, item: it })}
                         disabled={!damagedReady(it) || reportingDamagedId === it.id}
@@ -1585,39 +1636,10 @@ export default function ReturnsView() {
                         <AlertTriangle className="h-4 w-4" />
                         {reportingDamagedId === it.id ? t("savingLabel") : damagedTotalFor(it) > 0 ? t("reportDamagedN").replace("{n}", String(damagedTotalFor(it))) : t("reportDamagedButton")}
                       </button>
-                    </div>
-                  </details>
-
-                  <details className="group mt-5 rounded-2xl border border-red-400/30 bg-red-500/[0.05]" open={lostTotalFor(it) > 0 ? true : undefined}>
-                    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3">
-                      <span className="flex items-center gap-2 text-sm font-bold text-white"><PackageX className="h-4 w-4 text-red-500" />{t("returnLostLabel")}</span>
-                      <ChevronRight className="h-4 w-4 text-white/50 transition-transform group-open:rotate-90" />
-                    </summary>
-                    <div className="px-4 pb-4">
-                      <p className="mb-3 text-sm text-white/60">{t("returnLostHint")}</p>
-                      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                        {RETURN_CONDITIONS.map((c) => {
-                          const outHere = defaultUnits(it)[c.label] ?? 0;
-                          return (
-                            <div key={c.label} className={`dash-card !shadow-none min-w-0 rounded-2xl p-3 ${outHere === 0 ? "opacity-60" : ""}`}>
-                              <span className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                                <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${c.chip}`}>{t(c.key)}</span>
-                                <span className="whitespace-nowrap text-xs text-white/60">{t("lostOutOfN").replace("{n}", String(outHere))}</span>
-                              </span>
-                              <NumberStepper
-                                min={0}
-                                max={outHere}
-                                disabled={outHere === 0}
-                                fullWidth
-                                value={String(lostDraftFor(it)[c.label] ?? 0)}
-                                onChange={(v) => setLostDraftUnit(it, c.label, Number(v))}
-                                className="dash-card !shadow-[0_8px_20px_rgba(15,23,42,0.16)] w-full rounded-full pl-4 pr-7 py-2.5 text-base font-sans text-white [font-variant-numeric:tabular-nums] focus:border-red-400/60 focus:outline-none focus:ring-2 focus:ring-red-400/20"
-                              />
-                            </div>
-                          );
-                        })}
-                      </div>
-                      {lostTotalFor(it) > 0 && (
+                                </>
+                              ) : (
+                                <>
+                                  {lostTotalFor(it) > 0 && (
                         <div className="mt-4 space-y-3 rounded-2xl border border-red-400/25 p-3">
                           <div>
                             <label className="mb-1 block text-xs font-semibold text-white/70">{t("lostReasonLabel")} *</label>
@@ -1656,7 +1678,7 @@ export default function ReturnsView() {
                           </div>
                         </div>
                       )}
-                      <button
+                                  <button
                         type="button"
                         onClick={() => setConfirmLost({ eventId: modalEvent.id, item: it })}
                         disabled={!lostReady(it) || reportingLostId === it.id}
@@ -1665,8 +1687,14 @@ export default function ReturnsView() {
                         <PackageX className="h-4 w-4" />
                         {reportingLostId === it.id ? t("savingLabel") : lostTotalFor(it) > 0 ? t("reportLostN").replace("{n}", String(lostTotalFor(it))) : t("reportLostButton")}
                       </button>
-                    </div>
-                  </details>
+                                </>
+                              )}
+                            </div>
+                          )}
+                        </>
+                      );
+                    })()}
+                  </div>
                 </div>
                 );
               })}

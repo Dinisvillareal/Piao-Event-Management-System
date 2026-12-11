@@ -20,7 +20,7 @@ export default function SplashScreen({ visible, variant = "wordmark" }: { visibl
   // invisible at rest and only show where the highlight passes over them.
   return (
       <div
-        className={`fixed inset-0 z-[200] flex flex-col items-center justify-center gap-6 bg-[#0A0E1A] transition-opacity duration-700 sm:gap-8 ${
+        className={`fixed inset-0 z-[200] flex flex-col items-center justify-center gap-6 bg-[#0A0E1A] transition-opacity duration-500 sm:gap-8 ${
           visible ? "opacity-100" : "opacity-0 pointer-events-none"
         }`}
         role="status"
@@ -50,7 +50,7 @@ export default function SplashScreen({ visible, variant = "wordmark" }: { visibl
             background-clip: text;
             color: transparent;
             -webkit-text-fill-color: transparent;
-            animation: wordmarkSlide 6.5s linear 1 forwards;
+            animation: wordmarkSlide 4s linear 1 forwards;
           }
           html[data-theme="light"] .wordmark-shine {
             --wm-base: rgba(15,23,42,0);
@@ -70,7 +70,7 @@ export default function SplashScreen({ visible, variant = "wordmark" }: { visibl
             mask-repeat: no-repeat;
             -webkit-mask-position: 140% 0;
             mask-position: 140% 0;
-            animation: wordmarkLogoSlide 6.5s linear 1 forwards;
+            animation: wordmarkLogoSlide 4s linear 1 forwards;
           }
           /* Light mode: the drop shadow follows the image's square box and shows
              as a grey rectangle on white, so drop it and clip the seal to a circle. */

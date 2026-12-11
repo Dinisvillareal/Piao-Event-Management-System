@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowUpDown, ChevronDown, Filter, Search, SlidersHorizontal, X } from "lucide-react";
+import { ArrowUpDown, ChevronDown, Filter, X } from "lucide-react";
 import FilterDropdown, { type FilterDropdownOption } from "./FilterDropdown";
 import SearchBar from "./SearchBar";
+import { MailSearchPill, MailSearchSheet, type MailChip } from "./MailUI";
 import { useLanguage } from "../../i18n/LanguageContext";
 
 export interface FilterDef {
@@ -190,129 +191,63 @@ export default function FilterBar({ search, filters = [], sort, count, extraChip
     );
   }
 
+  // Phones: the same search pill + filter icon + full-screen filter sheet the Notifications page uses.
   if (isPhone && search && (hasDropdowns || !!children)) {
-    const rowLabel = "w-[5.5rem] shrink-0 text-[13px] font-semibold text-white/60";
+    const mailChips: MailChip[] = [
+      ...filters.map((f) => ({
+        key: f.key, label: f.label, value: f.value, defaultValue: f.defaultValue ?? "all", onChange: f.onChange,
+        options: f.options.map((o) => ({ value: o.value, label: cleanLabel(o.label) })),
+      })),
+      ...(sort ? [{ key: "__sort", label: t("fltSortBy"), value: sort.value, defaultValue: sort.options[0]?.value ?? "", onChange: sort.onChange, options: sort.options.map((o) => ({ value: o.value, label: cleanLabel(o.label) })) }] : []),
+    ];
+    const countText = count
+      ? count.total === undefined
+        ? t("fltResults").replace("{n}", String(count.shown))
+        : t("fltShowing").replace("{shown}", String(count.shown)).replace("{total}", String(count.total))
+      : "";
     return (
-      <div data-phone-filterbar className={`space-y-3 ${className}`}>
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-white/50" />
-          <input
-            type="text"
-            value={search.value}
-            onChange={(e) => search.onChange(e.target.value)}
-            placeholder={search.placeholder}
-            className="phone-search h-12 w-full rounded-full pl-12 pr-24 text-[15px] text-white placeholder:text-white/45 focus:outline-none"
-          />
-          <div className="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-0.5">
-            {search.value && (
-              <button type="button" onClick={() => search.onChange("")} aria-label={t("clearSearchAria")} className="flex h-9 w-9 items-center justify-center rounded-full text-white/60 transition active:bg-white/10">
-                <X className="h-4 w-4" />
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setOpen((v) => !v)}
-              aria-expanded={open}
-              aria-label={t("rpFiltersLabel")}
-              className={`relative flex h-9 w-9 items-center justify-center rounded-full transition active:scale-95 ${open ? "bg-[#2E8E82] !text-white" : "text-white/70 active:bg-white/10"}`}
-            >
-              <SlidersHorizontal className="h-5 w-5" />
-              {chips.length > 0 && (
-                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-[#F5C451] px-1 text-[10px] font-bold !text-[#0B0F14]">{chips.length}</span>
+      <div data-phone-filterbar className={className}>
+        <MailSearchPill flush withIcon chips={mailChips} value={search.value} placeholder={search.placeholder} onOpen={() => setOpen(true)} onClear={() => search.onChange("")} />
+        {(countText || extraChips.length > 0) && (
+          <p className={`mt-2 px-2 text-[11px] ${anyActive ? "font-semibold text-[#2E8E82]" : "text-white/60"}`} aria-live="polite">{countText}{extraChips.length > 0 ? ` · ${extraChips.map((c) => c.label).join(", ")}` : ""}</p>
+        )}
+        <MailSearchSheet
+          open={open}
+          onClose={() => setOpen(false)}
+          value={search.value}
+          onChange={search.onChange}
+          placeholder={search.placeholder}
+          chips={mailChips}
+          recentKey={`list-${search.placeholder}`}
+          extra={(panelExtra || (tabs && tabsOnPhone) || children || extraChips.length > 0) ? (
+            <div className="space-y-3">
+              {panelExtra}
+              {tabs && tabsOnPhone && <div>{tabs}</div>}
+              {children && (
+                <div className="flex items-center gap-3">
+                  <span className="w-[5.5rem] shrink-0 text-[13px] font-semibold text-white/60">{childrenLabel ?? t("fltDateChip")}</span>
+                  <div className="min-w-0 flex-1 [&>*]:w-full">{children}</div>
+                </div>
               )}
-            </button>
-          </div>
-        </div>
-
-        {open && (
-          <div className="dash-card space-y-3 rounded-2xl p-4">
-            {panelExtra && <div className="border-b border-white/10 pb-4">{panelExtra}</div>}
-            {tabs && tabsOnPhone && <div className="border-b border-white/10 pb-4">{tabs}</div>}
-            {filters.map((f) => {
-              const searchable = f.searchable ?? f.options.length > 7;
-              return (
-                <div key={f.key} className="flex items-center gap-3">
-                  <span className={rowLabel}>{f.label}</span>
-                  <div className="min-w-0 flex-1">
-                    <FilterDropdown
-                      value={f.value}
-                      onChange={f.onChange}
-                      options={f.options}
-                      className="h-11 w-full pl-10 pr-8 !text-[14px]"
-                      wrapperClassName="min-w-0"
-                      icon={f.icon ?? <Filter className={iconCls} />}
-                      searchable={searchable}
-                      searchPlaceholder={t("search")}
-                      noResultsLabel={t("noMatchesFoundLabel")}
-                      fullWidth
-                      dark
-                    />
-                  </div>
+              {extraChips.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {extraChips.map((c) => (
+                    <span key={c.key} className="inline-flex items-center gap-1 rounded-lg border border-[#2E8E82] bg-[#2E8E82]/15 py-1 pl-3 pr-1.5 text-sm font-medium text-white">
+                      {c.label}
+                      <button type="button" onClick={c.onRemove} aria-label={`${t("fltRemove")}: ${c.label}`} className="flex h-5 w-5 items-center justify-center rounded-full active:bg-white/15"><X className="h-3.5 w-3.5" /></button>
+                    </span>
+                  ))}
                 </div>
-              );
-            })}
-            {sort && (
-              <div className="flex items-center gap-3">
-                <span className={rowLabel}>{t("fltSortBy")}</span>
-                <div className="min-w-0 flex-1">
-                  <FilterDropdown
-                    value={sort.value}
-                    onChange={sort.onChange}
-                    options={sort.options}
-                    className="h-11 w-full pl-10 pr-8 !text-[14px]"
-                    wrapperClassName="min-w-0"
-                    icon={<ArrowUpDown className={iconCls} />}
-                    fullWidth
-                    dark
-                  />
-                </div>
-              </div>
-            )}
-            {children && (
-              <div className="flex items-center gap-3">
-                <span className={rowLabel}>{childrenLabel ?? t("fltDateChip")}</span>
-                <div className="min-w-0 flex-1 [&>*]:w-full">{children}</div>
-              </div>
-            )}
-            <div className="flex items-center justify-between gap-3 border-t border-white/10 pt-3">
-              <button
-                type="button"
-                onClick={clearAll}
-                disabled={!anyActive}
-                className="px-2 text-[13px] font-bold text-white/60 transition disabled:opacity-40"
-              >
-                {t("fltClearAll")}
-              </button>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="h-10 rounded-full bg-[#2E8E82] px-6 text-sm font-bold !text-white shadow-sm transition active:scale-95"
-              >
-                {t("doneLabel")}
-              </button>
+              )}
             </div>
-          </div>
-        )}
-
-        {(count || chips.length > 0) && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2" aria-live="polite">
-            {count && (
-              <p className={`text-[13px] ${anyActive ? "font-semibold text-[#7DD8CB]" : "text-white/45"}`}>
-                {count.total === undefined
-                  ? t("fltResults").replace("{n}", String(count.shown))
-                  : t("fltShowing").replace("{shown}", String(count.shown)).replace("{total}", String(count.total))}
-              </p>
-            )}
-            {chips.map((c) => (
-              <span key={c.key} className="inline-flex items-center gap-1 rounded-full border border-[#4FBEB0]/30 bg-[#4FBEB0]/10 py-1 pl-3 pr-1.5 text-xs font-semibold text-[#7DD8CB]">
-                {c.label}
-                <button type="button" onClick={c.onRemove} aria-label={`${t("fltRemove")}: ${c.label}`} className="flex h-5 w-5 items-center justify-center rounded-full transition hover:bg-white/15 hover:text-white">
-                  <X className="h-3 w-3" />
-                </button>
-              </span>
-            ))}
-          </div>
-        )}
+          ) : undefined}
+          footer={(
+            <div className="flex items-center justify-between gap-3">
+              <button type="button" onClick={clearAll} disabled={!anyActive} className="px-2 text-sm font-semibold text-[#2E8E82] disabled:opacity-40">{t("fltClearAll")}</button>
+              <button type="button" onClick={() => setOpen(false)} className="h-11 rounded-full bg-[#2E8E82] px-7 text-sm font-bold !text-white active:scale-95">{countText || t("doneLabel")}</button>
+            </div>
+          )}
+        />
       </div>
     );
   }

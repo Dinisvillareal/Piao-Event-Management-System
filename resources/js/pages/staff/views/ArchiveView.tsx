@@ -14,6 +14,7 @@ import LockableField from "../../../components/ui/LockableField";
 import { ARCHIVE_MODULES, archiveModuleOf } from "../../../lib/archiveModules";
 import DatePicker from "../../../components/ui/DatePicker";
 import TimePicker from "../../../components/ui/TimePicker";
+import { useCappedLoading } from "../../../hooks/useCappedLoading";
 
 interface TrashedItem {
   id: string | number;
@@ -80,7 +81,7 @@ export default function ArchiveView() {
   const [allTrashedItems, setAllTrashedItems] = useState<TrashedItem[]>([]);
   const [archiveMeta, setArchiveMeta] = useState({ total: 0, last_page: 1 });
   const [archiveStats, setArchiveStats] = useState({ total: 0, distinct_types: 0, newest_at: null as string | null, oldest_days: 0 });
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useCappedLoading(true);
   // Page-open skeleton for the KPI strip (first load only -- never returns on polls).
   const statsLoading = usePageOpenSkeleton(loading);
   const [restoringId, setRestoringId] = useState<string | number | null>(null);

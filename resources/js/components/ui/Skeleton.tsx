@@ -24,3 +24,24 @@ export default function Skeleton({
     />
   );
 }
+
+/**
+ * Placeholder rows for every history / activity log (inventory units, expense
+ * and return edit trails). Same card shape as a real log entry -- a pill on the
+ * left, two lines of text on the right -- so nothing jumps when data lands.
+ */
+export function LogRowsSkeleton({ rows = 3, dark = true }: { rows?: number; dark?: boolean }) {
+  return (
+    <ul className="space-y-3" role="status" aria-busy="true">
+      {Array.from({ length: rows }).map((_, i) => (
+        <li key={i} className={`flex items-start gap-3 rounded-2xl border px-4 py-3 ${dark ? "border-white/10 bg-white/[0.03]" : "border-gray-200 bg-white"}`}>
+          <Skeleton dark={dark} className="mt-0.5 h-6 w-20 shrink-0 rounded-full" />
+          <div className="min-w-0 flex-1 space-y-2 pt-0.5">
+            <Skeleton dark={dark} className="h-3.5 w-2/3" />
+            <Skeleton dark={dark} className="h-3 w-1/2" />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}

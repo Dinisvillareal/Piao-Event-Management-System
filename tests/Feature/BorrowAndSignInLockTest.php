@@ -145,7 +145,7 @@ class BorrowAndSignInLockTest extends TestCase
             'name' => $name, 'description' => 'x', 'location' => 'Hall ' . $name,
             'event_start' => now()->addMonth()->toDateTimeString(), 'event_end' => now()->addMonth()->addHours(3)->toDateTimeString(),
             'call_time_start' => now()->addMonth()->subHour()->toDateTimeString(), 'call_time_end' => now()->addMonth()->addHours(4)->toDateTimeString(),
-            'borrowed_items' => [['inventory_item_id' => $item, 'quantity' => $qty]],
+            'borrowed_items' => [['inventory_item_id' => $item, 'quantity' => $qty, 'photo_paths' => [$this->lendPhotoPath()]]],
         ];
 
         $first = $this->actingAs($staff)->postJson('/events', $form('First', 3));

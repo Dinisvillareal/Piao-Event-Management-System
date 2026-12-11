@@ -19,6 +19,7 @@ import { ChartCard } from "./reports/ReportCharts";
 import { LineChart, CHART_COLORS } from "../../../components/ui/Charts";
 
 import { tc } from "../../../lib/contentTranslations";
+import { useCappedLoading } from "../../../hooks/useCappedLoading";
 /**
  * UC-8: Record Event Budget and Expenses. A portfolio-wide KPI strip (total
  * approved, total spent, remaining, events over budget) sits on top of the
@@ -117,7 +118,7 @@ export default function BudgetView({ allEvents = [] }: { allEvents?: EventOption
   const [pageNo, setPageNo] = useState(1);
   const [meta, setMeta] = useState({ total: 0, last_page: 1 });
   const [counts, setCounts] = useState({ status: { all: 0, ongoing: 0, upcoming: 0, past: 0 }, budget: { all: 0, near: 0, over: 0 } });
-  const [pageLoading, setPageLoading] = useState(true);
+  const [pageLoading, setPageLoading] = useCappedLoading(true);
   // True once the first count has arrived. Until then the tabs show no number at all (never a fake 0),
   // and after that they keep the last real numbers while a new tab / search is loading.
   const [countsReady, setCountsReady] = useState(false);

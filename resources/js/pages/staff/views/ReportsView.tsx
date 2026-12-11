@@ -5,7 +5,7 @@ import { SlidersHorizontal, Filter, FileText, Download, TrendingUp, Users, Calen
 import api, { apiErrorMessage } from "../../../lib/api";
 import DateRangePicker from "../../../components/ui/DateRangePicker";
 import FilterDropdown from "../../../components/ui/FilterDropdown";
-import SpeedDial from "../../../components/ui/SpeedDial";
+import { MailBottomNav, MailSearchSheet, type MailChip } from "../../../components/ui/MailUI";
 import FilterBar, { type FilterDef } from "../../../components/ui/FilterBar";
 import QuickTabs from "../../../components/ui/QuickTabs";
 import StatusModal from "../../../components/ui/StatusModal";
@@ -22,6 +22,7 @@ import KpiDelta from "./reports/KpiDelta";
 import EventBreakdownTable from "./reports/EventBreakdownTable";
 import { AttendanceCharts, BudgetCharts, FollowUpCards, MembershipCharts, InventoryCharts } from "./reports/ReportCharts";
 import AnimatedNumber from "../../../components/ui/AnimatedNumber";
+import { useCappedLoading } from "../../../hooks/useCappedLoading";
 
 interface Membership {
   id: string | number;
@@ -253,7 +254,7 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
     if (eventId && !eventsInRange.some((ev) => String(ev.id) === eventId)) setEventId("");
   }, [eventsInRange, eventId]);
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useCappedLoading(true);
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<any | null>(null);
 
@@ -266,7 +267,7 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
   const [drawerFormat, setDrawerFormat] = useState<ReportFormat>("pdf");
   // "report" = the live report; "history" = every report generated before.
   const [view, setView] = useState<"report" | "history">("report");
-  const [filtersOpen, setFiltersOpen] = useState(false); // phones: the filter panel starts collapsed
+  const [filtersOpen, setFiltersOpen] = useState(false); // phones: the full-screen filter sheet
   const [historyKey, setHistoryKey] = useState(0);
   const [selectedSections, setSelectedSections] = useState<Record<ReportType, string[]>>(ALL_SECTIONS);
   // null = every event in the current list gets an attendee list
@@ -996,6 +997,11 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
             options: [{ value: "", label: tUI("allConditionsOption") }, ...CONDITIONS.map((c) => ({ value: c, label: conditionLabel(c) }))],
           },
         ];
+  // Phones: the same full-screen filter sheet as the Notifications page (chips that each open a list of choices).
+  const reportChips: MailChip[] = [
+    ...(usesDates ? [{ key: "period", label: tUI("rpPeriodLabel"), value: activePreset, defaultValue: "month", onChange: applyPreset, options: presetTabs.map((x) => ({ value: x.key, label: x.label })) }] : []),
+    ...filterDefs.map((d) => ({ key: d.key, label: d.label, value: String(d.value ?? ""), defaultValue: String(d.defaultValue ?? ""), onChange: d.onChange, options: d.options.map((o) => ({ value: o.value, label: o.label })) })),
+  ];
   const rowCount =
     reportType === "attendance" ? perEvent.length
     : reportType === "membership" ? perMembership.length
@@ -1018,7 +1024,7 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
 
   return (
     <>
-      <div className="-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas p-4 sm:p-8 print:!m-0 print:!p-0 print:bg-white print:!min-h-0">
+      <div className="-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas shadow-flat reports-root p-4 max-sm:px-2.5 max-sm:pt-0 max-sm:pb-20 sm:p-8 print:!m-0 print:!p-0 print:bg-white print:!min-h-0">
         <div className="space-y-6 print:space-y-3">
       {/* Not sticky -- matches every other converted page (Inventory, Budget,
           Returns, Activity Logs, Archive), none of which pin their header
@@ -1074,8 +1080,23 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
           )}
         </div>
 
-        <div className="dash-card rounded-[32px] p-5 sm:p-6 print:hidden">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 print:hidden">
+        <div className="reports-outer max-sm:-mb-2 dash-card rounded-[32px] p-5 sm:p-6 print:hidden">
+        {/* Phones: just a "Reports" label with the filter pill (Gmail style) instead of the big title card. */}
+        <div className="flex items-center justify-between gap-3 px-2 sm:hidden">
+          <p className="min-w-0 truncate text-sm text-white/70">{view === "history" ? tUI("rpHistoryTab") : t(REPORT_TYPES.find((r) => r.key === reportType)?.labelKey ?? "reports")}</p>
+          {view === "report" && (
+            <button
+              type="button"
+              onClick={() => setFiltersOpen(true)}
+              aria-label={t("mailFilters")}
+              className={`mail-pill flex h-10 shrink-0 items-center gap-3 rounded-full pl-4 pr-3.5 text-sm active:brightness-95 ${reportChips.some((c) => c.value !== c.defaultValue) ? "!text-[#2E8E82] font-semibold" : "text-white/80"}`}
+            >
+              <span className="max-w-[9rem] truncate">{usesDates ? (presetTabs.find((x) => x.key === activePreset)?.label ?? t("mailFilters")) : t("mailFilters")}</span>
+              <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z" /></svg>
+            </button>
+          )}
+        </div>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 max-sm:hidden print:hidden">
           {/* On-screen page title only -- the letterhead above already
               carries the report's own formal title for print, so this
               stays hidden on the printed page instead of duplicating it. */}
@@ -1088,7 +1109,7 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
             <p className="mt-1.5 text-sm text-white/50 max-w-xl">{t("reportsSubtitle")}</p>
           </div>
           {view === "report" && (
-            <div className="print:hidden flex w-full flex-row items-center justify-between gap-3 sm:w-auto sm:flex-wrap sm:justify-start sm:self-auto">
+            <div className="print:hidden flex w-full flex-row items-center justify-between gap-3 max-sm:hidden sm:w-auto sm:flex-wrap sm:justify-start sm:self-auto">
               <span className="max-sm:hidden"><LiveStatus lastSync={lastSync} refreshing={refreshing} failed={syncFailed} onRefresh={() => { setLoading(true); fetchRef.current(true); }} /></span>
               <button
                 type="button"
@@ -1105,8 +1126,23 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
           )}
         </div>
 
+        {/* Phones: Generate Report floats above the bottom bar as a single icon. */}
+        {view === "report" && (
+          <button
+            type="button"
+            onClick={() => { setDrawerFormat("pdf"); setDrawerOpen(true); }}
+            disabled={loading || isEmpty}
+            aria-label={tUI("rpGenerate")}
+            title={tUI("rpGenerate")}
+            className="fixed bottom-24 right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-[#2E8E82] !text-white transition active:scale-95 disabled:opacity-50 sm:hidden print:hidden"
+          >
+            <FileText className="h-6 w-6 text-white" />
+          </button>
+        )}
+
         {/* Step 1 per UC-10: choose a report type */}
-        <SpeedDial
+        <MailBottomNav
+          ariaLabel="Reports"
           value={view === "history" ? "history" : reportType}
           items={[
             ...REPORT_TYPES.map((rt) => ({ key: rt.key as string, label: t(rt.labelKey), icon: rt.icon, onSelect: () => handleReportTypeChange(rt.key) })),
@@ -1146,72 +1182,8 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
         {/* Step 2 per UC-10: one tidy toolbar -- period on top (quick choices on
             the left, exact dates on the right), the report's own filters below. */}
         {view === "report" && (
-          <div className="mt-5 dash-card rounded-[32px] p-4 sm:p-6 print:hidden">
-            {/* Phones: one tidy summary row; tap to open the filters. */}
-            {(() => {
-              const changed = filterDefs.filter((d) => String(d.value ?? "") !== String(d.defaultValue ?? ""));
-              const bits = [
-                ...(usesDates ? [presetTabs.find((x) => x.key === activePreset)?.label ?? ""] : []),
-                ...changed.map((d) => d.options?.find((o: any) => String(o.value) === String(d.value))?.label ?? ""),
-              ].filter(Boolean);
-              return (
-                <button
-                  type="button"
-                  data-phone-filterbar
-                  onClick={() => setFiltersOpen((v) => !v)}
-                  aria-expanded={filtersOpen}
-                  className="phone-search relative flex h-12 w-full items-center gap-3 rounded-full pl-4 pr-1.5 text-left text-white sm:hidden"
-                >
-                  <Filter className="h-5 w-5 shrink-0 text-white/50" />
-                  <span className="min-w-0 flex-1 truncate text-[15px] text-white/80">{bits.length > 0 ? bits.join(" · ") : tUI("rpFiltersLabel")}</span>
-                  <span className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition ${filtersOpen ? "bg-[#2E8E82] !text-white" : "text-white/70"}`}>
-                    <SlidersHorizontal className="h-5 w-5" />
-                    {changed.length > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-[#F5C451] px-1 text-[10px] font-bold !text-[#0B0F14]">{changed.length}</span>}
-                  </span>
-                </button>
-              );
-            })()}
-            <div className={`${filtersOpen ? "phone-panel mt-3" : "hidden"} sm:mt-0 sm:block`}>
-            {usesDates && (
-              <div className="space-y-3 sm:hidden">
-                <div className="flex items-center gap-3">
-                  <span className="w-[5.5rem] shrink-0 text-[13px] font-semibold text-white/60">{tUI("rpPeriodLabel")}</span>
-                  <div className="min-w-0 flex-1">
-                    <FilterDropdown
-                      value={activePreset}
-                      onChange={applyPreset}
-                      options={presetTabs.map((x) => ({ value: x.key, label: x.label }))}
-                      className="h-11 w-full pl-10 pr-8 !text-[14px]"
-                      wrapperClassName="min-w-0"
-                      icon={<CalendarDays className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4FBEB0] pointer-events-none" />}
-                      fullWidth
-                      dark
-                    />
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="w-[5.5rem] shrink-0 text-[13px] font-semibold text-white/60">{tUI("fltDateChip")}</span>
-                  <div className="min-w-0 flex-1 [&>*]:w-full [&_button]:w-full [&_button]:justify-between">
-                    <DateRangePicker
-                      from={dateFrom}
-                      to={dateTo}
-                      onChange={(f, to) => { setDateFrom(f); setDateTo(to); }}
-                      fromLabel={tUI("fromLabel")}
-                      toLabel={tUI("toLabel")}
-                      allDatesLabel={tUI("allDatesLabel")}
-                      todayLabel={tUI("todayLabel")}
-                      thisWeekLabel={tUI("dateRangeThisWeek")}
-                      thisMonthLabel={tUI("thisMonthLabel")}
-                      thisYearLabel={tUI("thisYearLabel")}
-                      clearLabel={tUI("clearLabel")}
-                      applyLabel={tUI("applyLabel")}
-                      dark
-                    />
-                  </div>
-                </div>
-                <div className="my-1 h-px bg-white/10" />
-              </div>
-            )}
+          <div className="mt-5 dash-card rounded-[32px] p-4 max-sm:hidden sm:p-6 print:hidden">
+            <div className="sm:mt-0 sm:block">
             {usesDates && (
               <div className="max-sm:hidden">
               <>
@@ -1316,7 +1288,7 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
       ) : reportType === "attendance" ? (
         <>
           <div className="min-w-0 space-y-6 print:space-y-3">
-          <div className={`report-stagger grid gap-4 grid-cols-2 xl:grid-cols-4 print:grid-cols-4 print:gap-3 ${ph("summary")}`}>
+          <div className={`kpi-strip report-stagger grid gap-4 grid-cols-2 xl:grid-cols-4 print:grid-cols-4 print:gap-3 ${ph("summary")}`}>
             <div className="print:break-inside-avoid rounded-[30px] print:rounded-2xl print:p-3.5 dash-card !shadow-[0_14px_34px_rgba(15,23,42,0.18)] print:!shadow-none p-5 text-white">
               <Users className="h-5 w-5 text-[#2E8E82]" />
               <h2 className={`mt-2 font-black whitespace-nowrap ${statSize(summary.registered_residents)}`}><AnimatedNumber value={summary.registered_residents} delay={0} /></h2>
@@ -1395,15 +1367,15 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
                 const rows = attendeeCache[cacheKey(id)];
                 return (
                   <div key={id} className="overflow-hidden dash-tile rounded-2xl">
-                    <button type="button" onClick={() => toggleExpanded(id)} className="flex w-full items-center gap-4 px-5 py-4 text-left transition hover:bg-white/[0.04]">
+                    <button type="button" onClick={() => toggleExpanded(id)} className="flex w-full items-center gap-4 px-5 py-4 max-sm:gap-3 max-sm:px-3.5 max-sm:py-3 text-left transition hover:bg-white/[0.04]">
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2.5">
-                          <p className="truncate font-bold text-white">{ev.name}</p>
+                          <p className="truncate font-bold text-white max-sm:text-[14px]">{ev.name}</p>
                           {ev.status && (
-                            <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${EVENT_STATUS_PILL[ev.status] ?? EVENT_STATUS_PILL.Past}`}>{t(`rptStatus${ev.status}`)}</span>
+                            <span className={`rounded-full px-2.5 py-0.5 text-[11px] max-sm:px-2 max-sm:text-[11px] font-semibold ${EVENT_STATUS_PILL[ev.status] ?? EVENT_STATUS_PILL.Past}`}>{t(`rptStatus${ev.status}`)}</span>
                           )}
                         </div>
-                        <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-white/45">
+                        <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs max-sm:mt-1 max-sm:text-[12px] text-white/45 sm:gap-x-4">
                           <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5" />{ev.date}</span>
                           {ev.start_time && (
                             <span className="inline-flex items-center gap-1.5"><Clock className="h-3.5 w-3.5" />{ev.start_time}{ev.end_time ? ` – ${ev.end_time}` : ""}</span>
@@ -1462,7 +1434,7 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
         </>
       ) : reportType === "membership" ? (
         <>
-          <div className={`report-stagger grid gap-4 grid-cols-1 sm:grid-cols-2 print:grid-cols-2 print:gap-3 ${ph("summary")}`}>
+          <div className={`kpi-strip report-stagger grid gap-4 grid-cols-1 sm:grid-cols-2 print:grid-cols-2 print:gap-3 ${ph("summary")}`}>
             <div className="print:break-inside-avoid rounded-[30px] print:rounded-2xl print:p-3.5 dash-card !shadow-[0_14px_34px_rgba(15,23,42,0.18)] print:!shadow-none p-5 text-white">
               <Award className="h-5 w-5 text-[#2E8E82]" />
               <h2 className={`mt-2 font-black whitespace-nowrap ${statSize(membershipSummary.total_memberships)}`}><AnimatedNumber value={membershipSummary.total_memberships} delay={0} /></h2>
@@ -1501,7 +1473,7 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
       ) : reportType === "budget" ? (
         <>
           <div className={`space-y-4 print:space-y-3 ${ph("summary")}`}>
-            <div className="report-stagger grid gap-4 grid-cols-2 lg:grid-cols-4 print:grid-cols-4 print:gap-3">
+            <div className="kpi-strip report-stagger grid gap-4 grid-cols-2 lg:grid-cols-4 print:grid-cols-4 print:gap-3">
               <div className="print:break-inside-avoid rounded-[30px] print:rounded-2xl print:p-3.5 dash-card !shadow-[0_14px_34px_rgba(15,23,42,0.18)] print:!shadow-none p-5 text-white">
                 <Wallet className="h-5 w-5 text-[#2E8E82]" />
                 <h2 className={`mt-2 font-black whitespace-nowrap ${statSize(peso(budgetSummary.total_approved_budget))}`}><AnimatedNumber value={budgetSummary.total_approved_budget} format={peso} decimals={2} delay={0} /></h2>
@@ -1633,17 +1605,17 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
                   const hasBudget = ev.approved_budget !== undefined;
                   return (
                     <div key={id} className={`overflow-hidden rounded-2xl border ${ev.is_over_budget ? "border-red-500/25 bg-red-500/[0.06]" : "border-white/10 bg-white/[0.04]"}`}>
-                      <button type="button" onClick={() => toggleExpanded(id)} className="flex w-full items-center gap-4 px-5 py-4 text-left transition hover:bg-white/[0.04]">
+                      <button type="button" onClick={() => toggleExpanded(id)} className="flex w-full items-center gap-4 px-5 py-4 max-sm:gap-3 max-sm:px-3.5 max-sm:py-3 text-left transition hover:bg-white/[0.04]">
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2.5">
-                            <p className="truncate font-bold text-white">{ev.name}</p>
+                            <p className="truncate font-bold text-white max-sm:text-[14px]">{ev.name}</p>
                             {hasBudget ? (
                               <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${(BUDGET_STATUS_PILL[ev.budget_status] ?? BUDGET_STATUS_PILL["Within budget"]).cls}`}>{t((BUDGET_STATUS_PILL[ev.budget_status] ?? BUDGET_STATUS_PILL["Within budget"]).key)}</span>
                             ) : (
                               <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-white/55">{t("rptNoBudgetSet")}</span>
                             )}
                           </div>
-                          <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-white/45">
+                          <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs max-sm:mt-1 max-sm:text-[12px] text-white/45 sm:gap-x-4">
                             <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5" />{ev.date}</span>
                             <span>{t(`rptStatus${ev.event_status}`)}</span>
                             <span>{ev.expense_count} {ev.expense_count === 1 ? t("rptEntryWord") : t("rptEntriesWord")}</span>
@@ -1730,7 +1702,7 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
         </>
       ) : (
         <>
-          <div className={`report-stagger grid gap-4 grid-cols-2 lg:grid-cols-4 print:grid-cols-4 print:gap-3 ${ph("summary")}`}>
+          <div className={`kpi-strip report-stagger grid gap-4 grid-cols-2 lg:grid-cols-4 print:grid-cols-4 print:gap-3 ${ph("summary")}`}>
             <div className="print:break-inside-avoid rounded-[30px] print:rounded-2xl print:p-3.5 dash-card !shadow-[0_14px_34px_rgba(15,23,42,0.18)] print:!shadow-none p-5 text-white">
               <Package className="h-5 w-5 text-[#2E8E82]" />
               <h2 className={`mt-2 font-black whitespace-nowrap ${statSize(inventorySummary.total_items)}`}><AnimatedNumber value={inventorySummary.total_items} delay={0} /></h2>
@@ -1820,6 +1792,52 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
           other page's success/warning/error popups. Uses tUI, not the
           print-forced t, since this is on-screen UI chrome. */}
       <StatusModal open={!!error} type="error" title={tUI("errorTitle")} message={error || ""} okLabel={tUI("okLabel")} onClose={() => setError(null)} />
+
+      {/* Phones: full-screen filters, the same sheet the Notifications page uses. */}
+      {view === "report" && (
+        <MailSearchSheet
+          searchable={false}
+          open={filtersOpen}
+          onClose={() => setFiltersOpen(false)}
+          value=""
+          onChange={() => {}}
+          placeholder={t("mailFilters")}
+          chips={reportChips}
+          recentKey="staff-reports"
+        >
+          <div className="flex flex-col gap-4 pt-1">
+            {usesDates && (
+              <div className="flex items-center gap-3">
+                <span className="w-[5.5rem] shrink-0 text-[13px] font-semibold text-white/60">{tUI("fltDateChip")}</span>
+                <div className="min-w-0 flex-1 [&>*]:w-full [&_button]:w-full [&_button]:justify-between">
+                  <DateRangePicker
+                    from={dateFrom}
+                    to={dateTo}
+                    onChange={(f, to) => { setDateFrom(f); setDateTo(to); }}
+                    fromLabel={tUI("fromLabel")}
+                    toLabel={tUI("toLabel")}
+                    allDatesLabel={tUI("allDatesLabel")}
+                    todayLabel={tUI("todayLabel")}
+                    thisWeekLabel={tUI("dateRangeThisWeek")}
+                    thisMonthLabel={tUI("thisMonthLabel")}
+                    thisYearLabel={tUI("thisYearLabel")}
+                    clearLabel={tUI("clearLabel")}
+                    applyLabel={tUI("applyLabel")}
+                    dark
+                  />
+                </div>
+              </div>
+            )}
+            <div className="flex flex-col gap-y-1.5 text-sm text-white/60">
+              <span className="font-semibold text-white/70">{loading ? "" : tUI("fltResults").replace("{n}", String(rowCount))}</span>
+              {previous && !loading && <span className="flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5 shrink-0" />{tUI("rpComparedWith").replace("{range}", prevRangeLabel)}</span>}
+            </div>
+            {reportChips.some((c) => c.value !== c.defaultValue) && (
+              <button type="button" onClick={() => reportChips.forEach((c) => c.onChange(c.defaultValue))} className="self-start text-sm font-semibold text-[#2E8E82]">{t("mailClearFilters")}</button>
+            )}
+          </div>
+        </MailSearchSheet>
+      )}
 
       {/* Generate Report -- slides in from the right: pick the format
           (Print, PDF, Word, CSV), choose what to include (and, for the

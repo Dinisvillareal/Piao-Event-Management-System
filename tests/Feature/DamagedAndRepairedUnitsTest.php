@@ -77,6 +77,19 @@ class DamagedAndRepairedUnitsTest extends TestCase
         return $this->actingAs($this->staff())->postJson("/inventory/{$item->id}/repaired", array_merge(['units' => $units, 'photos' => [$this->photo('fixed.jpg')]], $extra));
     }
 
+    public function test_an_item_reported_damaged_from_its_return_is_locked_in_the_equipment_rules(): void
+    {
+        $item = $this->item();
+        $event = $this->loan($item, 5);
+        $borrowId = DB::table('event_inventory_items')->where('event_id', $event->id)->value('id');
+        $this->actingAs($this->staff())->postJson("/events/{$event->id}/borrowed-items/{$borrowId}/damaged", [
+            'damaged_units' => ['Good' => 1], 'statement' => 'Torn canvas after the typhoon', 'photos' => [$this->photo()],
+        ])->assertOk();
+
+        $rules = $this->actingAs($this->staff())->getJson("/events/{$event->id}/borrowed-items/rules")->assertOk();
+        $rules->assertJsonPath("locked.{$item->id}", 'damaged')->assertJsonPath("reasons.{$item->id}", ['damaged']);
+    }
+
     public function test_damaged_units_come_off_the_loan_wait_in_the_damaged_count_and_are_logged(): void
     {
         $item = $this->item();
@@ -249,4 +262,113 @@ class DamagedAndRepairedUnitsTest extends TestCase
         $this->assertMatchesRegularExpression('/Generated on<\/p>\s*<p[^>]*>[^<]+<\/p>\s*<p[^>]*>\d{1,2}:\d{2}:\d{2} (AM|PM)<\/p>/', $html);
         $this->assertStringContainsString('Damaged', $html);
     }
+
+    // ------------------------------------------------------------------ voiding a damage report
+
+    private function damageLog(InventoryItem $item): InventoryUnitLog
+    {
+        return InventoryUnitLog::where('inventory_item_id', $item->id)->where('action', 'damaged')->firstOrFail();
+    }
+
+    private function voidDamage(InventoryItem $item, InventoryUnitLog $log, array $body = ['reason' => 'Counted the wrong tents'])
+    {
+        return $this->actingAs($this->staff())->postJson("/inventory/{$item->id}/unit-logs/{$log->id}/void-damaged", $body);
+    }
+
+    public function test_voiding_a_damage_report_puts_the_units_back_on_the_events_loan_and_keeps_the_entry(): void
+    {
+        $item = $this->item();
+        $this->damage($item, ['Good' => 3])->assertOk();
+        $log = $this->damageLog($item);
+
+        $this->assertTrue($this->actingAs($this->staff())->getJson("/inventory/{$item->id}/unit-logs")->json('logs.0.can_void'));
+
+        $this->voidDamage($item, $log)->assertOk();
+
+        $fresh = $item->fresh();
+        $this->assertSame(0, (int) $fresh->damaged_quantity);
+        $this->assertSame(7, (int) $fresh->quantity);                                   // still out: back on the loan, not in stock
+        $this->assertSame(5, (int) DB::table('event_inventory_items')->where('inventory_item_id', $item->id)->sum('quantity'));
+        $log->refresh();
+        $this->assertNotNull($log->undone_at);
+        $this->assertSame('Counted the wrong tents', $log->undo_reason);
+        $this->assertSame(1, ActivityLog::where('action', 'Void Damaged')->count());
+        $this->assertSame([], StockLedger::check());
+
+        $row = $this->actingAs($this->staff())->getJson("/inventory/{$item->id}/unit-logs")->json('logs.0');
+        $this->assertFalse($row['can_void']);
+        $this->assertNotNull($row['undone_at']);
+    }
+
+    public function test_a_voided_damage_report_no_longer_counts_on_the_events_inventory(): void
+    {
+        $item = $this->item();
+        $this->damage($item, ['Good' => 2])->assertOk();
+        $event = Event::firstOrFail();
+        $row = fn () => collect($this->actingAs($this->staff())->getJson("/events/{$event->id}/inventory")->assertOk()->json('items'))->firstWhere('name', 'Tents');
+
+        $this->assertSame(2, (int) $row()['damaged']);
+        $this->voidDamage($item, $this->damageLog($item))->assertOk();
+        $after = $row();
+        $this->assertSame(0, (int) $after['damaged']);
+        $this->assertSame(5, (int) $after['out']);                                      // back on the loan, owed again
+    }
+
+    public function test_a_damage_report_needs_a_written_reason_to_be_voided(): void
+    {
+        $item = $this->item();
+        $this->damage($item, ['Good' => 1])->assertOk();
+        $log = $this->damageLog($item);
+
+        $this->voidDamage($item, $log, ['reason' => 'no'])->assertStatus(422);
+        $this->voidDamage($item, $log, [])->assertStatus(422);
+        $this->assertNull($log->fresh()->undone_at);
+        $this->assertSame(1, (int) $item->fresh()->damaged_quantity);
+    }
+
+    public function test_a_voided_damage_report_cannot_be_voided_twice(): void
+    {
+        $item = $this->item();
+        $this->damage($item, ['Good' => 1])->assertOk();
+        $log = $this->damageLog($item);
+
+        $this->voidDamage($item, $log)->assertOk();
+        $this->voidDamage($item, $log)->assertStatus(422);
+        $this->assertSame(0, (int) $item->fresh()->damaged_quantity);
+    }
+
+    public function test_units_that_were_already_repaired_cannot_be_taken_back(): void
+    {
+        $item = $this->item();
+        $this->damage($item, ['Good' => 3])->assertOk();
+        $this->repair($item, ['Good' => 2])->assertOk();          // 1 still waiting, 3 reported
+
+        $this->voidDamage($item, $this->damageLog($item))->assertStatus(422);
+        $this->assertNull($this->damageLog($item)->undone_at);
+        $this->assertSame(1, (int) $item->fresh()->damaged_quantity);
+        $this->assertSame([], StockLedger::check());
+    }
+
+    public function test_only_a_damage_report_can_be_voided_through_the_damage_route_and_residents_cannot(): void
+    {
+        $item = $this->item();
+        $this->damage($item, ['Good' => 1])->assertOk();
+        $log = $this->damageLog($item);
+
+        $this->actingAs($this->makeUser('Resident'))->postJson("/inventory/{$item->id}/unit-logs/{$log->id}/void-damaged", ['reason' => 'Counted the wrong tents'])->assertStatus(403);
+
+        $added = InventoryUnitLog::where('inventory_item_id', $item->id)->where('action', 'added')->firstOrFail();
+        $this->voidDamage($item, $added)->assertStatus(422);
+    }
+
+    public function test_the_database_itself_refuses_to_void_a_damage_report_without_a_reason(): void
+    {
+        $item = $this->item();
+        $this->damage($item, ['Good' => 1])->assertOk();
+        $log = $this->damageLog($item);
+
+        $this->expectException(\Illuminate\Database\QueryException::class);
+        DB::table('inventory_unit_logs')->where('id', $log->id)->update(['undone_at' => now(), 'undone_by' => 'X']);
+    }
 }
+

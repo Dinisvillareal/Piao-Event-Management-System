@@ -18,6 +18,8 @@ export default function FormDrawer({
   children,
   z = "z-50",
   wide = false,
+  noLogoOnPhone = false,
+  flatOnPhone = false,
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
@@ -28,16 +30,20 @@ export default function FormDrawer({
   z?: string;
   /** A wider content area (for two-column layouts such as the event budget). */
   wide?: boolean;
+  /** Phones: leave out the faint logo behind the form. */
+  noLogoOnPhone?: boolean;
+  /** Phones: no shadows anywhere in the drawer. */
+  flatOnPhone?: boolean;
 }) {
   const { t } = useLanguage();
-  const panelClass = `resident-form-panel slide-over-in staff-drawer-panel fixed ${z} flex flex-col overflow-hidden bg-[#0A0E1A]`;
+  const panelClass = `resident-form-panel slide-over-in staff-drawer-panel fixed ${z} flex flex-col overflow-hidden bg-[#0A0E1A]${flatOnPhone ? " shadow-flat" : ""}`;
   const inner = (
     <>
       <img
         src="/logo-removebg-preview.png"
         alt=""
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-[-4rem] right-[-4rem] z-0 h-[28rem] w-[28rem] select-none object-contain opacity-[0.06] sm:h-[40rem] sm:w-[40rem]"
+        className={`pointer-events-none absolute bottom-[-4rem] right-[-4rem] z-0 h-[28rem] w-[28rem] select-none object-contain opacity-[0.06] sm:h-[40rem] sm:w-[40rem]${noLogoOnPhone ? " max-sm:hidden" : ""}`}
       />
       <div className="relative z-10 flex-1 overflow-y-auto px-6 py-10 sm:px-12 sm:py-14">
         <div className={`mx-auto w-full ${wide ? "max-w-[1280px]" : "max-w-5xl"}`}>

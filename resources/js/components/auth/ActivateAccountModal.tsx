@@ -231,7 +231,7 @@ export default function ActivateAccountModal({ onClose, initialUserCode = "", on
                   <button
                     type="submit"
                     disabled={!step1Ready}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-gold-400 to-[#4FBEB0] px-6 py-3.5 text-base font-bold text-[#08130F] transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-full btn-live-navy border border-[#1E3A5F] px-6 py-3.5 text-base font-bold !text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     {busy ? t("actChecking") : t("actCheckBtn")} {!busy && <ArrowRight className="h-4 w-4" />}
                   </button>

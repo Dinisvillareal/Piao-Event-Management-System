@@ -318,6 +318,7 @@ import { useLanguage } from "../../../i18n/LanguageContext";
 import { tc } from "../../../lib/contentTranslations";
 import api from "../../../lib/api";
 import { attendanceStatus, weekFirstOrder } from "../../../lib/attendanceStatus";
+import { useCappedLoading } from "../../../hooks/useCappedLoading";
 
 
 export interface AttendanceRecord {
@@ -427,7 +428,7 @@ export default function AttendanceView({ attendanceRecords, highlightText, allEv
   const [pageRecords, setPageRecords] = useState<AttendanceRecord[]>([]);
   const [meta, setMeta] = useState({ total: 0, last_page: 1 });
   const [allTotal, setAllTotal] = useState(0);
-  const [pageLoading, setPageLoading] = useState(true);
+  const [pageLoading, setPageLoading] = useCappedLoading(true);
   const pageSeq = useRef(0);
   const fetchPage = async (silent = false) => {
     if (!memberId) return;

@@ -29,6 +29,9 @@ export default function BarangayPositionField({ value, onChange, officials, self
   const captainHolder = takenBy("captain");
   const secretaryHolder = takenBy("secretary");
 
+  // Both posts filled by other people (and this resident holds neither): nothing to choose, so hide the field.
+  if (captainHolder && secretaryHolder && value === "") return null;
+
   return (
     <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
       <div className="flex items-start gap-3">
@@ -45,13 +48,12 @@ export default function BarangayPositionField({ value, onChange, officials, self
 
       <div className="mt-4 max-w-md">
         <FormSelect
-          disabled={!!captainHolder && !!secretaryHolder && value === ""}
           value={value || "__none"}
           onChange={(e) => onChange((e.target.value === "__none" ? "" : e.target.value) as BarangayPositionValue)}
         >
           <option value="__none">{t("noneOption")}</option>
-          <option value="captain" disabled={!!captainHolder} data-hint={captainHolder ? t("positionTakenTag") : undefined}>{t("positionCaptain")}</option>
-          <option value="secretary" disabled={!!secretaryHolder} data-hint={secretaryHolder ? t("positionTakenTag") : undefined}>{t("positionSecretary")}</option>
+          {!captainHolder && <option value="captain">{t("positionCaptain")}</option>}
+          {!secretaryHolder && <option value="secretary">{t("positionSecretary")}</option>}
         </FormSelect>
       </div>
 

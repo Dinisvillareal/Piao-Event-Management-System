@@ -504,6 +504,13 @@ export default function ScanView({ events, residents, memberships, loading = fal
     return nowDateTimeStr < openTime ? openTime : null;
   }, [selectedEvent, nowDateTimeStr]);
 
+  // Manual / Physical ID lookup follows the same rule as the camera: nothing can be
+  // recorded until an event is picked and its start time has come.
+  const manualLocked = !selectedEvent || !!windowNotYetOpen;
+  const manualLockedText = !selectedEvent
+    ? t("manualPickEventFirst")
+    : `${scanMode === "in" ? t("signInOpensAtBanner") : t("signOutOpensAtBanner")} ${windowNotYetOpen ? (formatEventOptionDateTime(windowNotYetOpen) || windowNotYetOpen) : ""}`.trim();
+
   // Sign-Out officially opens once Sign-Out Time (event_end) is reached.
   const isSignOutOpen = React.useMemo(() => {
     if (!selectedEvent?.event_end) return false;
@@ -724,7 +731,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
   // staff can type a printed ID card's code, or search by resident name.
   const manualResults = React.useMemo(() => {
     const q = manualQuery.trim().toLowerCase();
-    if (!q || !residents) return [];
+    if (!q || !residents || manualLocked) return [];
 
     // IDs are stored zero-padded ("PR-0555") but people type them short ("pr-555",
     // "pr 555", "555"). Compare the digits as numbers so all of these find the same card.
@@ -750,9 +757,10 @@ export default function ScanView({ events, residents, memberships, loading = fal
       if (score) scored.push({ r, score });
     }
     return scored.sort((x, y) => y.score - x.score).map((x) => x.r).slice(0, 8);
-  }, [manualQuery, residents]);
+  }, [manualQuery, residents, manualLocked]);
 
   const handleManualSelect = (resident: any) => {
+    if (manualLocked) return;
     const userId = resident.id ?? resident.user_id ?? resident.real_id;
     const picked = resolveAndSetScan(userId, {
       name: `${resident.first_name ?? ""} ${resident.last_name ?? ""}`.trim(),
@@ -1256,18 +1264,22 @@ export default function ScanView({ events, residents, memberships, loading = fal
                 <div className="relative">
                   <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" />
                   <input
-                    autoFocus
-                    value={manualQuery}
+                    autoFocus={!manualLocked}
+                    value={manualLocked ? "" : manualQuery}
                     onChange={(e: any) => setManualQuery(e.target.value)}
-                    placeholder={t("typeResidentIdPlaceholder")}
-                    className="dash-card h-11 w-full rounded-full pl-11 pr-4 text-[15px] text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-sage-700/20 focus:border-sage-400"
+                    disabled={manualLocked}
+                    placeholder={manualLocked ? manualLockedText : t("typeResidentIdPlaceholder")}
+                    className="dash-card h-11 w-full rounded-full pl-11 pr-4 text-[15px] text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-sage-700/20 focus:border-sage-400 disabled:cursor-not-allowed disabled:opacity-50"
                   />
                 </div>
                 <div className="mt-3 space-y-2 max-h-[270px] overflow-y-auto">
                   {residentsFromCache && (
                     <p className="text-[12px] text-amber-300/80 text-center pb-1">{t("residentsSavedCopyNote")}</p>
                   )}
-                  {manualQuery.trim() && manualResults.length === 0 && (
+                  {manualLocked && (
+                    <p className="text-[15px] text-amber-300/80 text-center py-10">{manualLockedText}</p>
+                  )}
+                  {!manualLocked && manualQuery.trim() && manualResults.length === 0 && (
                     <p className="text-[15px] text-white/40 italic text-center py-6">
                       {residentsReady ? t("noMatchingResidentFound") : t("residentsLoadingHint")}
                     </p>
@@ -1285,7 +1297,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
                       <span className="text-sm font-bold text-[#2E8E82]">{t("selectArrowLabel")}</span>
                     </button>
                   ))}
-                  {!manualQuery.trim() && (
+                  {!manualLocked && !manualQuery.trim() && (
                     <p className="text-[15px] text-white/40 italic text-center py-10">{t("startTypingToFindResident")}</p>
                   )}
                 </div>
