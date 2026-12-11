@@ -227,6 +227,17 @@ Route::middleware(['auth', SessionGuard::class, SecurityHeaders::class, 'throttl
     Route::post('/events', [EventController::class, 'store']);
     Route::put('/events/{id}', [EventController::class, 'update']);
     Route::delete('/events/{id}', [EventController::class, 'destroy']);  // Now soft deletes
+
+
+
+    //START block of newly added as of December 10, 2026
+    Route::get('/events/{id}/announcement-preview', [EventController::class, 'announcementPreview']);
+    Route::post('/events/{id}/dispatch-sms', [EventController::class, 'dispatchSms']);
+    Route::post('/events/{id}/dispatch-facebook', [EventController::class, 'dispatchFacebook']);
+    //END block of newly added as of December 10,2026
+
+
+
     Route::get('/events/{id}', [EventController::class, 'show']);
     Route::get('/events/{id}/inventory', [EventController::class, 'eventInventory']);
     // Borrowed equipment only: open until 11:59:59 PM of the event's last day (the event itself is locked once it starts).
@@ -372,7 +383,7 @@ Route::put('/feedback/{kind}/{id}/reply-like', [FeedbackController::class, 'like
 Route::put('/feedback/{kind}/{id}/reply', [FeedbackController::class, 'reply'])
     ->whereIn('kind', ['rating', 'absence'])
     ->middleware([EnsureStaff::class, 'throttle:60,1']);
-    
+
     /*
     |--------------------------------------------------------------------------
     | BUDGET & EXPENSES (UC-8)

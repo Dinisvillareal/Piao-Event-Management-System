@@ -27,6 +27,7 @@ import TimePicker from "../../../components/ui/TimePicker";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog";
 import ArchiveReasonDialog from "../../../components/ui/ArchiveReasonDialog";
 import StatusModal from "../../../components/ui/StatusModal";
+import AnnouncementPreviewModal, { type AnnouncementPreviewData } from "../../../components/ui/AnnouncementPreviewModal";
 import NumberStepper from "../../../components/ui/NumberStepper";
 import EventBudgetWorkspace from "../../../components/budget/EventBudgetWorkspace";
 import Skeleton from "../../../components/ui/Skeleton";
@@ -109,7 +110,10 @@ const BORROW_CONDITIONS = [
 
 interface EventsViewProps {
   allEvents: MyEvent[];
-  onDeleteEvent: (id: number | string, reason: string) => Promise<number | void>;
+  onDeleteEvent: (
+    id: number | string,
+    reason: string
+  ) => Promise<number | { itemsStillOut?: number; announcementPreview?: AnnouncementPreviewData | null } | void>;
   onCreateEvent?: (event: MyEvent) => void;
   highlightText: (text: string, query: string) => React.ReactNode;
   residents?: any[];
@@ -418,6 +422,7 @@ export function EventsView({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
+  const [announcementPreview, setAnnouncementPreview] = useState<AnnouncementPreviewData | null>(null);
   const [showSaveConfirm, setShowSaveConfirm] = useState(false);
   const [showErrorModal, setShowErrorModal] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -1402,6 +1407,9 @@ useEffect(() => {
           : t("equipmentUpdatedSuccess")
       );
       setShowSuccessModal(true);
+      if (result?.announcement_preview) {
+        setAnnouncementPreview(result.announcement_preview);
+      }
 
     } catch (error: any) {
       console.error("Failed to save event:", error);
@@ -1524,8 +1532,11 @@ useEffect(() => {
     if (eventToDelete === null || archivingEvent) return;   // one archive at a time (a second click must not send it twice)
     const id = eventToDelete;
     setArchivingEvent(true);
+    
     try {
-      const stillOut = Number(await onDeleteEvent(id, reason)) || 0;
+      const delRes = await onDeleteEvent(id, reason);
+      const stillOut = typeof delRes === "number" ? delRes : Number(delRes?.itemsStillOut ?? 0);
+      const preview = typeof delRes === "object" && delRes !== null ? delRes.announcementPreview ?? null : null;
       // Gone from every list right away (the cards, the totals, the calendar), then the page is reloaded
       // from the server so the numbers and the page count are exact.
       setLocalEvents(prev => prev.filter(e => String(e.id) !== String(id)));
@@ -1538,6 +1549,10 @@ useEffect(() => {
       if (viewEv && String(viewEv.id) === String(id)) setViewEv(null);
       setSuccessMessage(stillOut > 0 ? `${t("eventDeletedSuccess")} ${t("cancelItemsStillOutNote").replace("{n}", String(stillOut))}` : t("eventDeletedSuccess"));
       setShowSuccessModal(true);
+      if (preview) {
+        setAnnouncementPreview(preview);
+      }
+
     } catch (error: any) {
       setEventToDelete(null);
       setDeleteErrorMessage(error?.response?.data?.message || t("deleteEventFailed"));
@@ -1867,22 +1882,41 @@ useEffect(() => {
           const eventActions = (
                 <div className="flex shrink-0 items-center gap-2">
                   <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        const res = await api.get(`/events/${viewEv.id}/announcement-preview`);
+                        if (res.data?.announcement_preview) {
+                          setAnnouncementPreview(res.data.announcement_preview);
+                        }
+                      } catch (err) {
+                        setErrorMessage(apiErrorMessage(err, "Failed to load announcement preview."));
+                        setShowErrorModal(true);
+                      }
+                    }}
+                    title="Announcement Preview"
+                    aria-label="Announcement Preview"
+                    className="inline-flex shrink-0 whitespace-nowrap items-center justify-center max-sm:h-11 max-sm:w-11 max-sm:p-0 gap-2 rounded-full border border-[#4FBEB0]/40 bg-[#4FBEB0]/15 px-5 py-2.5 text-[15px] font-semibold text-[#7DD8CB] shadow-sm transition hover:bg-[#4FBEB0]/25 active:scale-95"
+                  >
+                    <Megaphone className="h-4 w-4 shrink-0" /> <span className="max-sm:hidden">Announcement</span>
+                  </button>
+                  <button
                     onClick={() => startEditEvent(viewEv)}
                     disabled={isSubmitting || status.label === "Past"}
                     title={status.label === "Past" ? t("pastEventLockedHint") : status.label === "Ongoing" ? t("editEquipmentHint") : t("editTitle")}
                     aria-label={t("editTitle")}
-                    className="btn-live-navy inline-flex items-center justify-center max-sm:h-11 max-sm:w-11 max-sm:p-0 gap-2 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] px-5 py-2.5 text-[15px] font-semibold text-white shadow-sm transition hover:border-[#274A77] active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="btn-live-navy inline-flex shrink-0 whitespace-nowrap items-center justify-center max-sm:h-11 max-sm:w-11 max-sm:p-0 gap-2 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] px-5 py-2.5 text-[15px] font-semibold text-white shadow-sm transition hover:border-[#274A77] active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
                   >
-                    <Pencil className="h-4 w-4" /> <span className="max-sm:hidden">{t("editTitle")}</span>
+                    <Pencil className="h-4 w-4 shrink-0" /> <span className="max-sm:hidden">{t("editTitle")}</span>
                   </button>
                   <button
                     onClick={() => setEventToDelete(viewEv.id)}
                     disabled={status.label === "Past"}
                     title={status.label === "Past" ? t("pastEventLockedHint") : status.label === "Ongoing" ? t("cancelRunningEventHint") : t("cancelEventTitle")}
                     aria-label={t("cancelEventTitle")}
-                    className="inline-flex items-center justify-center max-sm:h-11 max-sm:w-11 max-sm:p-0 gap-2 rounded-full border border-red-600 bg-red-600 px-5 py-2.5 text-[15px] font-semibold text-white shadow-sm transition hover:border-red-700 hover:bg-red-700 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="inline-flex shrink-0 whitespace-nowrap items-center justify-center max-sm:h-11 max-sm:w-11 max-sm:p-0 gap-2 rounded-full border border-red-600 bg-red-600 px-5 py-2.5 text-[15px] font-semibold text-white shadow-sm transition hover:border-red-700 hover:bg-red-700 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
                   >
-                    <CalendarX className="h-4 w-4" /> <span className="max-sm:hidden">{t("cancelEventTitle")}</span>
+                    <CalendarX className="h-4 w-4 shrink-0" /> <span className="max-sm:hidden">{t("cancelEventTitle")}</span>
                   </button>
                 </div>
           );
@@ -2957,7 +2991,27 @@ useEffect(() => {
                                 <span className="inline-flex items-center gap-1.5 font-semibold text-white/80"><Users className="h-4 w-4 text-[#2E8E82]" /> {signedIn} {t("attendeesCountLabel")}</span>
                                 <span className="max-w-[200px] truncate font-medium" title={getCoverageLabel(e)}>{getCoverageLabel(e)}</span>
                               </div>
-                              <div className="flex items-center gap-2">
+                             <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={async (ev) => {
+                                    ev.stopPropagation();
+                                    try {
+                                      const res = await api.get(`/events/${e.id}/announcement-preview`);
+                                      if (res.data?.announcement_preview) {
+                                        setAnnouncementPreview(res.data.announcement_preview);
+                                      }
+                                    } catch (err) {
+                                      setErrorMessage(apiErrorMessage(err, "Failed to load announcement preview."));
+                                      setShowErrorModal(true);
+                                    }
+                                  }}
+                                  title="Announcement Preview"
+                                  aria-label="Announcement Preview"
+                                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#4FBEB0]/40 bg-[#4FBEB0]/15 text-[#7DD8CB] shadow-sm transition hover:bg-[#4FBEB0]/25 active:scale-95"
+                                >
+                                  <Megaphone className="h-4 w-4" />
+                                </button>
                                 <button
                                   onClick={(ev) => { ev.stopPropagation(); startEditEvent(e); }}
                                   disabled={isSubmitting || status.label === "Past"}
@@ -3475,6 +3529,11 @@ useEffect(() => {
         onSelect={(u) => setInvPhoto((cur) => (cur ? { ...cur, url: u } : cur))}
         onClose={() => setInvPhoto(null)}
         z={10001}
+      />
+      <AnnouncementPreviewModal
+        open={announcementPreview !== null}
+        preview={announcementPreview}
+        onClose={() => setAnnouncementPreview(null)}
       />
     </div>
   );

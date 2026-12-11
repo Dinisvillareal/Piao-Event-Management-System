@@ -6,6 +6,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { RefreshCw, Filter, Search, Trash2, Layers, Clock, AlertTriangle, ChevronLeft, ChevronRight, Calendar, Users, Award, Bell, Heart, Briefcase, Package, Wallet, Home, MapPin } from 'lucide-react';
 import FilterBar from '../../../components/ui/FilterBar';
 import StatusModal from '../../../components/ui/StatusModal';
+import AnnouncementPreviewModal, { type AnnouncementPreviewData } from '../../../components/ui/AnnouncementPreviewModal';
 import { useLanguage } from "../../../i18n/LanguageContext";
 import StatCardSkeleton, { usePageOpenSkeleton } from "../../../components/ui/StatCardSkeleton";
 import PagerSkeleton from "../../../components/ui/PagerSkeleton";
@@ -138,6 +139,7 @@ export default function ArchiveView() {
   const [rescheduleError, setRescheduleError] = useState("");
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
+  const [announcementPreview, setAnnouncementPreview] = useState<AnnouncementPreviewData | null>(null);
   const [showErrorModal, setShowErrorModal] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -449,6 +451,9 @@ export default function ArchiveView() {
               })()
         );
         setShowSuccessModal(true);
+        if (result?.announcement_preview) {
+          setAnnouncementPreview(result.announcement_preview);
+        }
       } else {
         setErrorMessage(result.message || t("restoreItemFailedDefault"));
         setShowErrorModal(true);
@@ -1044,8 +1049,13 @@ export default function ArchiveView() {
         </div>) : undefined}
       />
 
-      <StatusModal open={showSuccessModal} type="success" title={t("successTitle")} message={successMessage || t("itemRestoredSuccess")} okLabel={t("okLabel")} onClose={() => setShowSuccessModal(false)} />
+     <StatusModal open={showSuccessModal} type="success" title={t("successTitle")} message={successMessage || t("itemRestoredSuccess")} okLabel={t("okLabel")} onClose={() => setShowSuccessModal(false)} />
       <StatusModal open={showErrorModal} type="error" title={t("restoreFailedTitle")} message={errorMessage} okLabel={t("okLabel")} onClose={() => setShowErrorModal(false)} />
+      <AnnouncementPreviewModal
+        open={announcementPreview !== null}
+        preview={announcementPreview}
+        onClose={() => setAnnouncementPreview(null)}
+      />
     </>
   );
 }
