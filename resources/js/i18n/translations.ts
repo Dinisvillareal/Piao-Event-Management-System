@@ -164,10 +164,13 @@ export const translations: Dict = {
   memberPortal: { en: "Resident Member Portal", tl: "Portal ng Residenteng Miyembro", ceb: "Portal sa Residente nga Miyembro" },
   staffPortal: { en: "Barangay Staff Portal", tl: "Portal ng Kawani ng Barangay", ceb: "Portal sa Kawani sa Barangay" },
   signOut: { en: "Sign out", tl: "Mag-sign out", ceb: "Mag-sign out" },
+  
   staffConsole: { en: "Staff Console", tl: "Panel ng Kawani", ceb: "Panel sa Kawani" },
+  memberConsole: { en: "Member Console", tl: "Panel ng Miyembro", ceb: "Panel sa Miyembro" },
   memberArea: { en: "Member Area", tl: "Bahagi ng Miyembro", ceb: "Bahin sa Miyembro" },
   eventRemovedLabel: { en: "Event was removed", tl: "Inalis ang kaganapan", ceb: "Gikuha ang kalihokan" },
   headStaffConsole: { en: "Head Staff Console", tl: "Panel ng Head Staff", ceb: "Panel sa Head Staff" },
+
   memberRole: { en: "Member · Resident", tl: "Miyembro · Residente", ceb: "Miyembro · Residente" },
 
   // Member: Dashboard
