@@ -142,6 +142,8 @@ export default function ArchiveView() {
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
   const [announcementPreview, setAnnouncementPreview] = useState<AnnouncementPreviewData | null>(null);
+  const [restoreSendSms, setRestoreSendSms] = useState(false);
+  const [restorePostFb, setRestorePostFb] = useState(false);
   const [showErrorModal, setShowErrorModal] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -370,6 +372,32 @@ export default function ArchiveView() {
   //   }
   // };
 
+  const isEventRestore = restoreItem?.type === "event" || restoreItem?.type === "notification";
+  const isRestoreRescheduled = Boolean(
+    isEventRestore &&
+    (restoreEventDetails?.needsReschedule || scheduleUnlocked) &&
+    rescheduleForm.startDate &&
+    rescheduleForm.startTime
+  );
+  const restoreSubjectName = (restoreItem?.name || "Event").trim();
+  const restoreVenue = (detailValue.location || detailOriginal.location || "Barangay Piao").trim();
+  const restoreNote = (detailValue.notification_message || detailOriginal.notification_message || "").trim();
+  const restoreScheduleText = isRestoreRescheduled
+    ? `${rescheduleForm.startDate} ${rescheduleForm.startTime}${rescheduleForm.endTime ? ` - ${rescheduleForm.endTime}` : ""}`
+    : (restoreEventDetails?.oldStart ? restoreEventDetails.oldStart.toLocaleDateString([], { dateStyle: "medium" }) : "Original schedule");
+
+  const liveRestoreSmsPreview = isRestoreRescheduled
+    ? `RESCHEDULED: ${restoreSubjectName} moved to ${restoreScheduleText} @ ${restoreVenue}.${restoreNote ? ` ${restoreNote}` : ""}`
+    : `RE-OPENED: ${restoreSubjectName} - This event has been re-opened (${restoreScheduleText}).${restoreNote ? ` ${restoreNote}` : ""}`;
+
+  const liveRestoreFbTitle = isRestoreRescheduled
+    ? `Event Rescheduled: ${restoreSubjectName}`
+    : `Event Re-opened: ${restoreSubjectName}`;
+
+  const liveRestoreFbBody = isRestoreRescheduled
+    ? `${restoreNote || "This event has been postponed and rescheduled."}\n\nNew Schedule: ${restoreScheduleText}\nLocation: ${restoreVenue}`
+    : `${restoreNote || "This event has been re-opened and is active again."}\n\nSchedule: ${restoreScheduleText}\nLocation: ${restoreVenue}`;
+
   const handleRestoreConfirm = async (reason: string) => {
     if (!restoreItem || restoringId !== null) return;   // one restore at a time
 
@@ -417,6 +445,9 @@ export default function ArchiveView() {
       });
     }
 
+    const shouldSms = (restoreItem.type === 'event' || restoreItem.type === 'notification') && restoreSendSms;
+    const shouldFb = (restoreItem.type === 'event' || restoreItem.type === 'notification') && restorePostFb;
+
     setRestoringId(restoreItem.id);
     try {
       const token = document.cookie
@@ -440,8 +471,55 @@ export default function ArchiveView() {
       const result = await response.json().catch(() => ({}));
 
       if (response.ok) {
+        const targetEventId = result?.event?.id || result?.announcement_preview?.event_id || restoreItem.id;
+        const confirmedSms = result?.announcement_preview?.sms_text || liveRestoreSmsPreview;
+        const confirmedFbTitle = result?.announcement_preview?.facebook_title || liveRestoreFbTitle;
+        const confirmedFbBody = result?.announcement_preview?.facebook_body || liveRestoreFbBody;
+
+        const channelNotes: string[] = [];
+        if (shouldSms && targetEventId) {
+          try {
+            const smsRes = await fetch(`/api/events/${targetEventId}/dispatch-sms`, {
+              method: 'POST',
+              credentials: 'include',
+              headers: {
+                'Accept': 'application/json',
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-XSRF-TOKEN': decodedToken,
+              },
+              body: JSON.stringify({ message: confirmedSms }),
+            });
+            const smsJson = await smsRes.json().catch(() => ({}));
+            channelNotes.push(smsRes.ok ? (smsJson.message || 'SMS broadcast sent.') : `SMS failed: ${smsJson.message || 'check SMS gateway'}`);
+          } catch {
+            channelNotes.push('SMS failed: check SMS gateway');
+          }
+        }
+        if (shouldFb && targetEventId) {
+          try {
+            const fbRes = await fetch(`/api/events/${targetEventId}/dispatch-facebook`, {
+              method: 'POST',
+              credentials: 'include',
+              headers: {
+                'Accept': 'application/json',
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-XSRF-TOKEN': decodedToken,
+              },
+              body: JSON.stringify({ title: confirmedFbTitle, message: confirmedFbBody }),
+            });
+            const fbJson = await fbRes.json().catch(() => ({}));
+            channelNotes.push(fbRes.ok ? (fbJson.message || 'Posted to Facebook Page.') : `Facebook failed: ${fbJson.message || 'check Page token'}`);
+          } catch {
+            channelNotes.push('Facebook failed: check Page token');
+          }
+        }
+
+        setRestoreSendSms(false);
+        setRestorePostFb(false);
         fetchArchivedItems();
-        setSuccessMessage(
+        const baseRestoreMsg =
           result.duplicated
             ? t("arcEventDuplicated")
             : restoreItem.type === 'event' || restoreItem.type === 'notification'
@@ -450,12 +528,9 @@ export default function ArchiveView() {
                 // "The resident was restored successfully!" -- worded for the module, not a generic "item".
                 const m = archiveModuleOf(restoreItem.type);
                 return m ? t("arcRestoredTpl").replace("{noun}", t(ARCHIVE_MODULES[m].noun)) : t("itemRestoredSuccess");
-              })()
-        );
+              })();
+        setSuccessMessage(channelNotes.length > 0 ? `${baseRestoreMsg} (${channelNotes.join(' · ')})` : baseRestoreMsg);
         setShowSuccessModal(true);
-        if (result?.announcement_preview) {
-          setAnnouncementPreview(result.announcement_preview);
-        }
       } else {
         setErrorMessage(result.message || t("restoreItemFailedDefault"));
         setShowErrorModal(true);
@@ -894,7 +969,11 @@ export default function ArchiveView() {
         subject={restoreItem?.name}
         busy={restoringId !== null}
         z={9000}
-        onCancel={() => setRestoreItem(null)}
+       onCancel={() => {
+          setRestoreSendSms(false);
+          setRestorePostFb(false);
+          setRestoreItem(null);
+        }}
         onConfirm={handleRestoreConfirm}
         size={restoreEventDetails ? "xl" : "lg"}
         extraReady={rescheduleReady && detailsReady}
@@ -902,7 +981,8 @@ export default function ArchiveView() {
           (restoreEventDetails.needsReschedule ? Boolean(rescheduleForm.startDate || rescheduleForm.startTime || rescheduleForm.endTime) : scheduleUnlocked && scheduleChanged)
           || (Object.keys(detailEdit) as DetailKey[]).some((k) => detailEdit[k])
         )}
-        extra={restoreEventDetails ? (<div className="grid items-start gap-4 lg:grid-cols-2">
+        extra={isEventRestore ? (<div className="space-y-4">
+          {restoreEventDetails && (<div className="grid items-start gap-4 lg:grid-cols-2">
           <div className={`space-y-4 rounded-2xl border p-4 ${restoreEventDetails.needsReschedule ? "border-[#4FBEB0]/30 bg-white/[0.04]" : "border-white/10 bg-white/[0.03]"}`}>
             {restoreEventDetails.needsReschedule ? (
             <div className="flex items-start gap-2.5 text-sm text-white/85">
@@ -1044,9 +1124,58 @@ export default function ArchiveView() {
                 lockedLabel={t("arcDetLocked")}
                 onUnlock={() => setDetailEdit((p) => ({ ...p, [f.k]: true }))}
                 onChange={(v) => setDetailValue((p) => ({ ...p, [f.k]: v }))}
-                onReset={() => { setDetailValue((p) => ({ ...p, [f.k]: detailOriginal[f.k] })); setDetailEdit((p) => ({ ...p, [f.k]: false })); }}
+               onReset={() => { setDetailValue((p) => ({ ...p, [f.k]: detailOriginal[f.k] })); setDetailEdit((p) => ({ ...p, [f.k]: false })); }}
               />
             ))}
+          </div>
+        </div>)}
+
+          <div className="space-y-2.5 rounded-2xl border border-white/15 bg-white/[0.03] p-3.5">
+            <p className="text-xs font-bold uppercase tracking-wider text-white/75">
+              Announcement Channels (Optional)
+            </p>
+            <div className="flex flex-wrap gap-2.5">
+              <label className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs cursor-pointer hover:bg-white/10">
+                <input
+                  type="checkbox"
+                  checked={restoreSendSms}
+                  onChange={(e) => setRestoreSendSms(e.target.checked)}
+                  className="h-4 w-4 accent-[#4FBEB0]"
+                />
+                <span className="font-medium text-white">Send SMS Broadcast</span>
+              </label>
+
+              <label className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs cursor-pointer hover:bg-white/10">
+                <input
+                  type="checkbox"
+                  checked={restorePostFb}
+                  onChange={(e) => setRestorePostFb(e.target.checked)}
+                  className="h-4 w-4 accent-[#4FBEB0]"
+                />
+                <span className="font-medium text-white">{t("alsoPostToFacebook")}</span>
+              </label>
+            </div>
+
+            {restoreSendSms && (
+              <div className="space-y-1 rounded-xl border border-[#4FBEB0]/30 bg-[#0B0F14]/80 p-3">
+                <div className="flex items-center justify-between text-[11px] text-[#7DD8CB]">
+                  <span className="font-bold uppercase">Live SMS Preview</span>
+                  <span>{liveRestoreSmsPreview.length} chars</span>
+                </div>
+                <p className="whitespace-pre-wrap text-xs text-white/90">{liveRestoreSmsPreview}</p>
+              </div>
+            )}
+
+            {restorePostFb && (
+              <div className="space-y-1 rounded-xl border border-sky-400/30 bg-[#0B0F14]/80 p-3">
+                <div className="flex items-center justify-between text-[11px] text-sky-300">
+                  <span className="font-bold uppercase">Live Facebook Preview</span>
+                  <span>Barangay Piao Page</span>
+                </div>
+                <p className="text-xs font-bold text-white">{liveRestoreFbTitle}</p>
+                <p className="whitespace-pre-wrap text-xs text-white/85">{liveRestoreFbBody}</p>
+              </div>
+            )}
           </div>
         </div>) : undefined}
       />

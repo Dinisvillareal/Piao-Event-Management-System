@@ -746,13 +746,14 @@ export function EventsView({
     notificationMessage: "",
     targetMembership: "all",
     approvedBudget: "",
+    sendSms: false,
     postToFacebook: false,
     borrowedItems: [] as BorrowRow[],
   });
 
   const blankEventForm = {
     title: "", date: "", time: "", endTime: "", callTimeStart: "", callTimeEnd: "", location: "", description: "",
-    notificationMessage: "", targetMembership: "all", approvedBudget: "", postToFacebook: false, borrowedItems: [] as BorrowRow[],
+    notificationMessage: "", targetMembership: "all", approvedBudget: "", sendSms: false, postToFacebook: false, borrowedItems: [] as BorrowRow[],
   };
 
   // Whether the currently-selected event date is today -- used below to
@@ -1303,6 +1304,64 @@ useEffect(() => {
   }, [formOpen, newEvent.location, newEvent.date, newEvent.time, newEvent.endTime, editingEvent?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
 
+  const formatLivePreviewSchedule = (mode: "sms" | "facebook") => {
+    if (!newEvent.date) return mode === "sms" ? "Date TBA" : "Date & Time TBA";
+    const parsedDate = new Date(`${newEvent.date}T00:00:00`);
+    const dateLabel = Number.isNaN(parsedDate.getTime())
+      ? newEvent.date
+      : parsedDate.toLocaleDateString("en-US", {
+          month: mode === "sms" ? "short" : "long",
+          day: "numeric",
+          ...(mode === "facebook" ? { year: "numeric" } : {}),
+        });
+    const fmtTime = (t: string) => {
+      if (!t) return "";
+      const [hStr, mStr] = t.split(":");
+      const h = Number(hStr);
+      if (Number.isNaN(h)) return t;
+      const suffix = h >= 12 ? "PM" : "AM";
+      const h12 = h % 12 || 12;
+      return `${h12}:${mStr || "00"} ${suffix}`;
+    };
+    const startLabel = fmtTime(newEvent.time);
+    const endLabel = fmtTime(newEvent.endTime);
+    const timeRange = startLabel ? (endLabel ? `${startLabel}-${endLabel}` : startLabel) : "";
+    return timeRange ? `${dateLabel}, ${timeRange}` : dateLabel;
+  };
+
+  const isReschedulingEdit = Boolean(
+    editingEvent &&
+    ((newEvent.date && newEvent.date !== (editingEvent.startDate || editingEvent.date?.split(" ")[0] || "")) ||
+      (newEvent.time && newEvent.time !== (editingEvent.startTime || "")) ||
+      (newEvent.endTime && newEvent.endTime !== (editingEvent.endTime || "")))
+  );
+
+  const previewHeadlinePrefix = !editingEvent
+    ? "New Event"
+    : isReschedulingEdit
+      ? "Event Rescheduled"
+      : "Event Updated";
+
+  const previewFallbackNote = !editingEvent
+    ? "New event announced by Barangay Piao."
+    : isReschedulingEdit
+      ? "Event schedule has been updated."
+      : "Event details have been updated.";
+
+  const liveSmsPreview = [
+    (newEvent.title || "Untitled Event").trim(),
+    (newEvent.notificationMessage || previewFallbackNote).trim(),
+    `${formatLivePreviewSchedule("sms")}${newEvent.location.trim() ? ` @ ${newEvent.location.trim()}` : ""}`,
+  ].join(" - ");
+
+  const liveFbTitle = `${previewHeadlinePrefix}: ${(newEvent.title || "Untitled Event").trim()}`;
+  const liveFbBody = [
+    (newEvent.notificationMessage || newEvent.description || previewFallbackNote).trim(),
+    "",
+    `When: ${formatLivePreviewSchedule("facebook")}`,
+    `Where: ${newEvent.location.trim() || "Barangay Piao"}`,
+  ].join("\n");
+
   const performSaveEvent = async () => {
     setShowSaveConfirm(false);
     if (isSubmitting) return;
@@ -1340,10 +1399,6 @@ useEffect(() => {
           photo_paths: r.photos.map((p) => p.path).filter(Boolean),
         })),
     };
-    // Adviser recommendation: "2 in 1 — Facebook Page" (only relevant on create)
-    if (!editingEvent && newEvent.postToFacebook) {
-      payload.post_to_facebook = true;
-    }
 
     try {
       let response: any;
@@ -1401,6 +1456,35 @@ useEffect(() => {
       }
 
       const wasEditing = !!editingEvent;
+      const shouldSendSms = !equipmentOnly && newEvent.sendSms;
+      const shouldPostFb = !equipmentOnly && newEvent.postToFacebook;
+      const confirmedSmsText = result?.announcement_preview?.sms_text || liveSmsPreview;
+      const confirmedFbTitle = result?.announcement_preview?.facebook_title || liveFbTitle;
+      const confirmedFbBody = result?.announcement_preview?.facebook_body || liveFbBody;
+
+      const channelNotes: string[] = [];
+      if (savedEvent?.id) {
+        if (shouldSendSms) {
+          try {
+            const smsRes = await api.post(`/events/${savedEvent.id}/dispatch-sms`, { message: confirmedSmsText });
+            channelNotes.push(smsRes.data?.message || "SMS broadcast sent.");
+          } catch (smsErr: any) {
+            channelNotes.push(`SMS failed: ${smsErr?.response?.data?.message || "check SMS gateway"}`);
+          }
+        }
+        if (shouldPostFb) {
+          try {
+            const fbRes = await api.post(`/events/${savedEvent.id}/dispatch-facebook`, {
+              title: confirmedFbTitle,
+              message: confirmedFbBody,
+            });
+            channelNotes.push(fbRes.data?.message || "Posted to Facebook Page.");
+          } catch (fbErr: any) {
+            channelNotes.push(`Facebook failed: ${fbErr?.response?.data?.message || "check Page token"}`);
+          }
+        }
+      }
+
       setEditingEvent(null);
       setEquipmentOnly(false);
       setFormOpen(false);
@@ -1417,23 +1501,19 @@ useEffect(() => {
         setViewEv(formatDbEvent(savedEvent));
       }
 
-      setSuccessMessage(
-        !wasEditing
-          ? t("eventCreatedSuccess")
-          : !equipmentOnly
-          ? t("eventUpdatedSuccess")
-          : budgetChanged && (equipmentChanged || photosOnlyChanged)
-          ? t("budgetAndEquipmentUpdatedSuccess")
-          : budgetChanged
-          ? t("budgetUpdatedSuccess")
-          : photosOnlyChanged
-          ? t("borrowPhotosSavedSuccess")
-          : t("equipmentUpdatedSuccess")
-      );
+const baseSuccess = !wasEditing
+        ? t("eventCreatedSuccess")
+        : !equipmentOnly
+        ? t("eventUpdatedSuccess")
+        : budgetChanged && (equipmentChanged || photosOnlyChanged)
+        ? t("budgetAndEquipmentUpdatedSuccess")
+        : budgetChanged
+        ? t("budgetUpdatedSuccess")
+        : photosOnlyChanged
+        ? t("borrowPhotosSavedSuccess")
+        : t("equipmentUpdatedSuccess");
+      setSuccessMessage(channelNotes.length > 0 ? `${baseSuccess} (${channelNotes.join(" · ")})` : baseSuccess);
       setShowSuccessModal(true);
-      if (result?.announcement_preview) {
-        setAnnouncementPreview(result.announcement_preview);
-      }
 
     } catch (error: any) {
       console.error("Failed to save event:", error);
@@ -1512,6 +1592,7 @@ useEffect(() => {
       notificationMessage: event.notificationMessage || "",
       targetMembership: currentMembershipId,
       approvedBudget: event.approvedBudget !== null && event.approvedBudget !== undefined ? String(event.approvedBudget) : "",
+      sendSms: false,
       postToFacebook: false,
       borrowedItems: (event.borrowedItems ?? []).map((bi) => ({
         inventoryItemId: bi.inventoryItemId,
@@ -1552,15 +1633,56 @@ useEffect(() => {
   };
 
   const [archivingEvent, setArchivingEvent] = useState(false);
+  const [archiveSendSms, setArchiveSendSms] = useState(false);
+  const [archivePostFb, setArchivePostFb] = useState(false);
+
+  const eventBeingCancelled = eventToDelete !== null
+    ? localEvents.find((e: any) => String(e.id) === String(eventToDelete))
+      || pageEvents.find((e: any) => String(e.id) === String(eventToDelete))
+      || (viewEv && String(viewEv.id) === String(eventToDelete) ? viewEv : null)
+    : null;
+
+  const archiveSubjectName = (eventBeingCancelled?.title || "Event").trim();
+  const liveArchiveSmsPreview = `CANCELLED: ${archiveSubjectName} - This event has been cancelled. We apologize for the inconvenience.`;
+  const liveArchiveFbTitle = `Event Cancelled: ${archiveSubjectName}`;
+  const liveArchiveFbBody = `${archiveSubjectName} has been cancelled. We apologize for the inconvenience.`;
+
   const confirmDelete = async (reason: string) => {
     if (eventToDelete === null || archivingEvent) return;   // one archive at a time (a second click must not send it twice)
     const id = eventToDelete;
+    const shouldSms = archiveSendSms;
+    const shouldFb = archivePostFb;
     setArchivingEvent(true);
     
     try {
       const delRes = await onDeleteEvent(id, reason);
       const stillOut = typeof delRes === "number" ? delRes : Number(delRes?.itemsStillOut ?? 0);
       const preview = typeof delRes === "object" && delRes !== null ? delRes.announcementPreview ?? null : null;
+      const confirmedSms = preview?.sms_text || liveArchiveSmsPreview;
+      const confirmedFbTitle = preview?.facebook_title || liveArchiveFbTitle;
+      const confirmedFbBody = preview?.facebook_body || liveArchiveFbBody;
+
+      const channelNotes: string[] = [];
+      if (shouldSms) {
+        try {
+          const smsRes = await api.post(`/events/${id}/dispatch-sms`, { message: confirmedSms });
+          channelNotes.push(smsRes.data?.message || "SMS broadcast sent.");
+        } catch (smsErr: any) {
+          channelNotes.push(`SMS failed: ${smsErr?.response?.data?.message || "check SMS gateway"}`);
+        }
+      }
+      if (shouldFb) {
+        try {
+          const fbRes = await api.post(`/events/${id}/dispatch-facebook`, {
+            title: confirmedFbTitle,
+            message: confirmedFbBody,
+          });
+          channelNotes.push(fbRes.data?.message || "Posted to Facebook Page.");
+        } catch (fbErr: any) {
+          channelNotes.push(`Facebook failed: ${fbErr?.response?.data?.message || "check Page token"}`);
+        }
+      }
+
       // Gone from every list right away (the cards, the totals, the calendar), then the page is reloaded
       // from the server so the numbers and the page count are exact.
       setLocalEvents(prev => prev.filter(e => String(e.id) !== String(id)));
@@ -1568,14 +1690,16 @@ useEffect(() => {
       setEventMeta(prev => ({ ...prev, total: Math.max(0, prev.total - 1) }));
       setEventsReloadTick((n) => n + 1);
       setEventToDelete(null);
+      setArchiveSendSms(false);
+      setArchivePostFb(false);
       // If the deleted event was the one open in the detail view, go back
       // to the grid instead of leaving a dead event on screen.
       if (viewEv && String(viewEv.id) === String(id)) setViewEv(null);
-      setSuccessMessage(stillOut > 0 ? `${t("eventDeletedSuccess")} ${t("cancelItemsStillOutNote").replace("{n}", String(stillOut))}` : t("eventDeletedSuccess"));
+      const baseCancelMsg = stillOut > 0
+        ? `${t("eventDeletedSuccess")} ${t("cancelItemsStillOutNote").replace("{n}", String(stillOut))}`
+        : t("eventDeletedSuccess");
+      setSuccessMessage(channelNotes.length > 0 ? `${baseCancelMsg} (${channelNotes.join(" · ")})` : baseCancelMsg);
       setShowSuccessModal(true);
-      if (preview) {
-        setAnnouncementPreview(preview);
-      }
 
     } catch (error: any) {
       setEventToDelete(null);
@@ -3620,18 +3744,67 @@ useEffect(() => {
                     <p className="text-sm text-white/50">{t("borrowedItemsHint")}</p>
                   </div>
 
-                  {/* Adviser recommendation: "2 in 1 — Facebook Page (Developer Portal / API)" */}
-                  {/* {!editingEvent && (
-                    <label className="flex items-center gap-2 cursor-pointer text-base">
-                      <input
-                        type="checkbox"
-                        checked={newEvent.postToFacebook}
-                        onChange={(e) => setNewEvent({ ...newEvent, postToFacebook: e.target.checked })}
-                        className="w-5 h-5 text-[#4FBEB0]"
-                      />
-                      <span className="font-medium text-white">{t("alsoPostToFacebook")}</span>
-                    </label>
-                  )} */}
+                  {!equipmentOnly && (
+                    <div className="space-y-3 rounded-3xl border border-white/15 bg-white/[0.03] p-4 sm:p-5">
+                      <div>
+                        <p className="text-sm font-bold uppercase tracking-wider text-white/80">
+                          Announcement Channels
+                        </p>
+                        <p className="text-xs text-white/50">
+                          Choose where to publish once you save. Checked channels show a live preview below.
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap gap-3">
+                        <label className="inline-flex items-center gap-2.5 rounded-2xl border border-white/15 bg-white/5 px-3.5 py-2 text-sm cursor-pointer hover:bg-white/10">
+                          <input
+                            type="checkbox"
+                            checked={newEvent.sendSms}
+                            onChange={(e) => setNewEvent({ ...newEvent, sendSms: e.target.checked })}
+                            className="h-4 w-4 accent-[#4FBEB0]"
+                          />
+                          <span className="font-medium text-white">Send SMS Broadcast</span>
+                        </label>
+
+                        <label className="inline-flex items-center gap-2.5 rounded-2xl border border-white/15 bg-white/5 px-3.5 py-2 text-sm cursor-pointer hover:bg-white/10">
+                          <input
+                            type="checkbox"
+                            checked={newEvent.postToFacebook}
+                            onChange={(e) => setNewEvent({ ...newEvent, postToFacebook: e.target.checked })}
+                            className="h-4 w-4 accent-[#4FBEB0]"
+                          />
+                          <span className="font-medium text-white">{t("alsoPostToFacebook")}</span>
+                        </label>
+                      </div>
+
+                      {newEvent.sendSms && (
+                        <div className="space-y-1.5 rounded-2xl border border-[#4FBEB0]/30 bg-[#0B0F14]/80 p-3.5">
+                          <div className="flex items-center justify-between text-xs text-[#7DD8CB]">
+                            <span className="font-bold uppercase tracking-wide">Live SMS Preview</span>
+                            <span>
+                              {liveSmsPreview.length} chars · {Math.max(1, Math.ceil(liveSmsPreview.length / 160))} segment(s)
+                            </span>
+                          </div>
+                          <p className="whitespace-pre-wrap text-sm text-white/90 leading-relaxed">
+                            {liveSmsPreview}
+                          </p>
+                        </div>
+                      )}
+
+                      {newEvent.postToFacebook && (
+                        <div className="space-y-1.5 rounded-2xl border border-sky-400/30 bg-[#0B0F14]/80 p-3.5">
+                          <div className="flex items-center justify-between text-xs text-sky-300">
+                            <span className="font-bold uppercase tracking-wide">Live Facebook Post Preview</span>
+                            <span>Barangay Piao Page</span>
+                          </div>
+                          <p className="text-sm font-bold text-white">{liveFbTitle}</p>
+                          <p className="whitespace-pre-wrap text-sm text-white/85 leading-relaxed">
+                            {liveFbBody}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               </section>
 
@@ -3674,27 +3847,77 @@ useEffect(() => {
         onConfirm={performSaveEvent}
       />
 
-      {/* Delete Event Confirm Modal */}
+     {/* Delete Event Confirm Modal */}
       <ArchiveReasonDialog
         open={eventToDelete !== null}
         mode="archive"
         module="event"
         busy={archivingEvent}
-        subject={localEvents.find((e: any) => String(e.id) === String(eventToDelete))?.title}
-        extra={(() => {
-          // The program already finished (printed end time passed) but the event is still open until 11:59 PM:
-          // cancelling now would tell members the event was cancelled, so say so before they do it.
-          const target = [...localEvents, ...pageEvents, ...(viewEv ? [viewEv] : [])].find((e: any) => String(e.id) === String(eventToDelete));
-          return target && programEnded(target) ? (
-            <div className="mb-3 flex items-start gap-2 rounded-xl border border-gold-400/60 bg-gold-50 px-3 py-2 text-[13px] font-medium text-gold-700">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{t("cancelAfterProgramWarning")}</span>
-            </div>
-          ) : null;
-        })()}
+        subject={eventBeingCancelled?.title}
         z={10000}
-        onCancel={cancelDelete}
+        onCancel={() => {
+          setArchiveSendSms(false);
+          setArchivePostFb(false);
+          cancelDelete();
+        }}
         onConfirm={confirmDelete}
+        extra={
+          <div className="space-y-3">
+            {eventBeingCancelled && programEnded(eventBeingCancelled) && (
+              <div className="flex items-start gap-2 rounded-xl border border-gold-400/60 bg-gold-50 px-3 py-2 text-[13px] font-medium text-gold-700">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{t("cancelAfterProgramWarning")}</span>
+              </div>
+            )}
+            <div className="space-y-2.5 rounded-2xl border border-white/15 bg-white/[0.03] p-3.5">
+              <p className="text-xs font-bold uppercase tracking-wider text-white/75">
+                Cancellation Broadcast (Optional)
+              </p>
+              <div className="flex flex-wrap gap-2.5">
+                <label className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs cursor-pointer hover:bg-white/10">
+                  <input
+                    type="checkbox"
+                    checked={archiveSendSms}
+                    onChange={(e) => setArchiveSendSms(e.target.checked)}
+                    className="h-4 w-4 accent-[#4FBEB0]"
+                  />
+                  <span className="font-medium text-white">Send SMS Broadcast</span>
+                </label>
+
+                <label className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs cursor-pointer hover:bg-white/10">
+                  <input
+                    type="checkbox"
+                    checked={archivePostFb}
+                    onChange={(e) => setArchivePostFb(e.target.checked)}
+                    className="h-4 w-4 accent-[#4FBEB0]"
+                  />
+                  <span className="font-medium text-white">{t("alsoPostToFacebook")}</span>
+                </label>
+              </div>
+
+              {archiveSendSms && (
+                <div className="space-y-1 rounded-xl border border-[#4FBEB0]/30 bg-[#0B0F14]/80 p-3">
+                  <div className="flex items-center justify-between text-[11px] text-[#7DD8CB]">
+                    <span className="font-bold uppercase">Live SMS Preview</span>
+                    <span>{liveArchiveSmsPreview.length} chars</span>
+                  </div>
+                  <p className="whitespace-pre-wrap text-xs text-white/90">{liveArchiveSmsPreview}</p>
+                </div>
+              )}
+
+              {archivePostFb && (
+                <div className="space-y-1 rounded-xl border border-sky-400/30 bg-[#0B0F14]/80 p-3">
+                  <div className="flex items-center justify-between text-[11px] text-sky-300">
+                    <span className="font-bold uppercase">Live Facebook Preview</span>
+                    <span>Barangay Piao Page</span>
+                  </div>
+                  <p className="text-xs font-bold text-white">{liveArchiveFbTitle}</p>
+                  <p className="whitespace-pre-wrap text-xs text-white/85">{liveArchiveFbBody}</p>
+                </div>
+              )}
+            </div>
+          </div>
+        }
       />
 
       {/* Result popups -- every Add / Update / Delete lands on one of these. */}

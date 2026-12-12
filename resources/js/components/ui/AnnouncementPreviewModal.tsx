@@ -134,10 +134,10 @@ export default function AnnouncementPreviewModal({ open, preview, onClose }: Pro
             Reminder: Announcements are no longer posted automatically. Review the message below and copy or send it to residents when ready (or close to skip).
           </div>
 
-          <div className="flex flex-wrap gap-2.5">
+<div className="flex flex-wrap gap-2.5">
             <button type="button" onClick={() => { setTab("sms"); setFeedback(null); }} className={tabBtn(tab === "sms")}>
               <Smartphone className="h-4 w-4" />
-              SMS ({preview.recipient_count} households)
+              SMS ({preview.recipient_count} with numbers)
             </button>
             <button type="button" onClick={() => { setTab("facebook"); setFeedback(null); }} className={tabBtn(tab === "facebook")}>
               <MessageCircle className="h-4 w-4" />
@@ -153,7 +153,7 @@ export default function AnnouncementPreviewModal({ open, preview, onClose }: Pro
               </div>
               <div className={`${box} min-h-[7.5rem]`}>{smsText}</div>
 
-              {preview.recipient_count > 0 && (
+{preview.recipient_count > 0 && (
                 <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm max-sm:text-[12px]">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <button
@@ -163,7 +163,7 @@ export default function AnnouncementPreviewModal({ open, preview, onClose }: Pro
                       className="inline-flex items-center gap-2 py-1 font-medium text-white/75 hover:text-white"
                     >
                       <Users className="h-4 w-4 text-[#4FBEB0]" />
-                      {showNumbers ? "Hide" : "View"} {preview.recipient_count} household number(s)
+                      {showNumbers ? "Hide" : "View"} {preview.recipient_count} reachable household number(s)
                     </button>
                     <button
                       type="button"
