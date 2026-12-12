@@ -29,7 +29,7 @@ import TimePicker from "../../../components/ui/TimePicker";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog";
 import ArchiveReasonDialog from "../../../components/ui/ArchiveReasonDialog";
 import StatusModal from "../../../components/ui/StatusModal";
-import AnnouncementPreviewModal, { type AnnouncementPreviewData } from "../../../components/ui/AnnouncementPreviewModal";
+import { type AnnouncementPreviewData } from "../../../components/ui/AnnouncementPreviewModal";
 import NumberStepper from "../../../components/ui/NumberStepper";
 import EventBudgetWorkspace from "../../../components/budget/EventBudgetWorkspace";
 import Skeleton, { EventCardsSkeleton } from "../../../components/ui/Skeleton";
@@ -429,7 +429,6 @@ export function EventsView({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
-  const [announcementPreview, setAnnouncementPreview] = useState<AnnouncementPreviewData | null>(null);
   const [showSaveConfirm, setShowSaveConfirm] = useState(false);
   const [showErrorModal, setShowErrorModal] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -2030,25 +2029,6 @@ const baseSuccess = !wasEditing
           const eventActions = (
                 <div className="flex shrink-0 items-center gap-2">
                   <button
-                    type="button"
-                    onClick={async () => {
-                      try {
-                        const res = await api.get(`/events/${viewEv.id}/announcement-preview`);
-                        if (res.data?.announcement_preview) {
-                          setAnnouncementPreview(res.data.announcement_preview);
-                        }
-                      } catch (err) {
-                        setErrorMessage(apiErrorMessage(err, "Failed to load announcement preview."));
-                        setShowErrorModal(true);
-                      }
-                    }}
-                    title="Announcement Preview"
-                    aria-label="Announcement Preview"
-                    className="inline-flex shrink-0 whitespace-nowrap items-center justify-center max-sm:h-11 max-sm:w-11 max-sm:p-0 gap-2 rounded-full border border-[#4FBEB0]/40 mono-phone bg-[#4FBEB0]/15 px-5 py-2.5 text-[15px] font-semibold text-[#7DD8CB] shadow-sm transition hover:bg-[#4FBEB0]/25 active:scale-95"
-                  >
-                    <Megaphone className="h-4 w-4 shrink-0" /> <span className="max-sm:hidden">Announcement</span>
-                  </button>
-                  <button
                     onClick={() => startEditEvent(viewEv)}
                     disabled={isSubmitting || status.label === "Past"}
                     title={status.label === "Past" ? t("pastEventLockedHint") : status.label === "Ongoing" ? t("editEquipmentHint") : t("editTitle")}
@@ -3244,23 +3224,6 @@ const baseSuccess = !wasEditing
                               </div>
                               <button
                                 type="button"
-                                onClick={async (ev) => {
-                                  ev.stopPropagation();
-                                  try {
-                                    const res = await api.get(`/events/${e.id}/announcement-preview`);
-                                    if (res.data?.announcement_preview) setAnnouncementPreview(res.data.announcement_preview);
-                                  } catch (err) {
-                                    setErrorMessage(apiErrorMessage(err, "Failed to load announcement preview."));
-                                    setShowErrorModal(true);
-                                  }
-                                }}
-                                aria-label="Announcement Preview"
-                                className="dash-tile inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white/70"
-                              >
-                                <Megaphone className="h-[18px] w-[18px]" />
-                              </button>
-                              <button
-                                type="button"
                                 onClick={(ev) => { ev.stopPropagation(); startEditEvent(e); }}
                                 disabled={isSubmitting || status.label === "Past"}
                                 aria-label={t("editTitle")}
@@ -3314,26 +3277,6 @@ const baseSuccess = !wasEditing
                                 <span className="max-w-[200px] truncate font-medium" title={getCoverageLabel(e)}>{getCoverageLabel(e)}</span>
                               </div>
                              <div className="flex items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={async (ev) => {
-                                    ev.stopPropagation();
-                                    try {
-                                      const res = await api.get(`/events/${e.id}/announcement-preview`);
-                                      if (res.data?.announcement_preview) {
-                                        setAnnouncementPreview(res.data.announcement_preview);
-                                      }
-                                    } catch (err) {
-                                      setErrorMessage(apiErrorMessage(err, "Failed to load announcement preview."));
-                                      setShowErrorModal(true);
-                                    }
-                                  }}
-                                  title="Announcement Preview"
-                                  aria-label="Announcement Preview"
-                                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#4FBEB0]/40 bg-[#4FBEB0]/15 text-[#7DD8CB] mono-phone shadow-sm transition hover:bg-[#4FBEB0]/25 active:scale-95"
-                                >
-                                  <Megaphone className="h-4 w-4" />
-                                </button>
                                 <button
                                   onClick={(ev) => { ev.stopPropagation(); startEditEvent(e); }}
                                   disabled={isSubmitting || status.label === "Past"}
@@ -3994,11 +3937,6 @@ const baseSuccess = !wasEditing
         onSelect={(u) => setInvPhoto((cur) => (cur ? { ...cur, url: u } : cur))}
         onClose={() => setInvPhoto(null)}
         z={10001}
-      />
-      <AnnouncementPreviewModal
-        open={announcementPreview !== null}
-        preview={announcementPreview}
-        onClose={() => setAnnouncementPreview(null)}
       />
     </div>
   );
