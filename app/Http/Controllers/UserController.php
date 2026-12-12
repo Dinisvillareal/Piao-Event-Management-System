@@ -162,11 +162,7 @@ class UserController extends Controller
      */
     private function employmentConflict(array $statusIds): ?string
     {
-        if (count($statusIds) < 2) return null;
-        $picked = array_values(array_intersect($statusIds, \App\Models\CurrentStatus::employmentIds()));
-        if (count($picked) <= 1) return null;
-        $labels = \App\Models\CurrentStatus::whereIn('id', $picked)->pluck('label')->implode(', ');
-        return "Choose only one employment / school status (selected: {$labels}).";
+        return \App\Models\CurrentStatus::conflictMessage($statusIds);
     }
 
     private function checkMembershipEligibility(array $membershipIds, ?string $birthDate, ?int $civilStatusId, ?string $gender = null, array $currentStatusIds = []): ?array
@@ -285,9 +281,9 @@ class UserController extends Controller
         $incomingMembershipIds = array_filter((array) $request->membership_ids);
         $incomingCurrentStatusIds = array_map('intval', array_filter((array) $request->current_status_ids));
        
-        // if ($error = $this->employmentConflict($incomingCurrentStatusIds)) {
-        //     return response()->json(['errors' => ['current_status_ids' => [$error]]], 422);
-        // }
+        if ($error = $this->employmentConflict($incomingCurrentStatusIds)) {
+            return response()->json(['errors' => ['current_status_ids' => [$error]]], 422);
+        }
 
         if (!empty($incomingMembershipIds)) {
             $violations = $this->checkMembershipEligibility(
@@ -672,12 +668,12 @@ class UserController extends Controller
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 
-        // if ($request->has('current_status_ids')) {
-        //     $ids = array_map('intval', array_filter((array) $request->current_status_ids));
-        //     if ($error = $this->employmentConflict($ids)) {
-        //         return response()->json(['errors' => ['current_status_ids' => [$error]]], 422);
-        //     }
-        // }
+        if ($request->has('current_status_ids')) {
+            $ids = array_map('intval', array_filter((array) $request->current_status_ids));
+            if ($error = $this->employmentConflict($ids)) {
+                return response()->json(['errors' => ['current_status_ids' => [$error]]], 422);
+            }
+        }
 
         DB::beginTransaction();
 
