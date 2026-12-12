@@ -2847,13 +2847,28 @@ class EventController extends Controller
             );
         }
 
-        $numbers = User::where('role', 'Resident')
+        $headNumbers = User::where('role', 'Resident')
             ->where('is_household_head', true)
             ->whereNull('deleted_at')
+            ->whereHas('household', fn ($q) => $q->whereNull('deleted_at'))
             ->with('household:id,contact_number')
             ->get()
             ->map(fn ($u) => $u->household?->contact_number ?: $u->household_contact_number ?: $u->contact_number)
-            ->filter()
+            ->filter();
+
+        $headlessNumbers = \App\Models\Household::whereDoesntHave('head')
+            ->whereNull('deleted_at')
+            ->with(['members' => function ($q) {
+                $q->whereNull('deleted_at')
+                  ->whereNotNull('contact_number')
+                  ->where('contact_number', '!=', '');
+            }])
+            ->get()
+            ->map(fn ($hh) => $hh->members->first()?->contact_number)
+            ->filter();
+
+        $numbers = $headNumbers
+            ->merge($headlessNumbers)
             ->unique()
             ->values()
             ->all();

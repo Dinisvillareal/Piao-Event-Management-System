@@ -130,6 +130,7 @@ class SmsService
         $heads = User::where('role', 'Resident')
             ->where('is_household_head', true)
             ->whereNull('deleted_at')
+            ->whereHas('household', fn ($q) => $q->whereNull('deleted_at'))
             ->with('household:id,contact_number')
             ->get([
                 'id',
