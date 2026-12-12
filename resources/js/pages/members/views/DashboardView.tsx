@@ -116,12 +116,8 @@ export function MemberDashboardSkeleton({ memberName = "" }: { memberName?: stri
       <div className="mx-auto w-full max-w-[1600px] space-y-5">
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
           <div className="px-2">
-            <p className="text-sm font-semibold text-white/55">{t("welcomeBack")}</p>
-            {memberName ? (
-              <p className="truncate font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">{memberName}</p>
-            ) : (
-              <Skeleton className="mt-2 h-9 w-56 max-w-full" />
-            )}
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="mt-3 h-10 w-72 max-w-full" />
           </div>
           <Skeleton className="h-[72px] rounded-[36px]" />
         </div>
@@ -355,11 +351,15 @@ export default function DashboardView({
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
             <div className="flex min-w-0 flex-col justify-center px-2 max-sm:hidden">
               <p className="text-sm font-semibold text-white/55">{t("welcomeBack")}</p>
-              <p className="truncate font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-                <span>
-                  {fullName || memberName}
-                </span>
-              </p>
+              {fullName || memberName ? (
+                <p className="truncate font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+                  <span>
+                    {fullName || memberName}
+                  </span>
+                </p>
+              ) : (
+                <Skeleton className="mt-1 h-10 w-72 max-w-full" />
+              )}
             </div>
 
             {/* Phones: the five quick actions as one row of icon buttons (QR highlighted), like the staff dashboard. */}

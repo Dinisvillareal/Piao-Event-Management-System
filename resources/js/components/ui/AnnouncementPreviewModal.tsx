@@ -3,6 +3,7 @@ import React, { useState, useEffect } from "react";
 import { Smartphone, MessageCircle, Copy, Check, ExternalLink, Send, X, Users } from "lucide-react";
 import api, { apiErrorMessage } from "../../lib/api";
 import Portal from "./Portal";
+import { useLanguage } from "../../i18n/LanguageContext";
 import StatusModal from "./StatusModal";
 
 export interface AnnouncementPreviewData {
@@ -21,6 +22,7 @@ interface Props {
 }
 
 export default function AnnouncementPreviewModal({ open, preview, onClose }: Props) {
+  const { t } = useLanguage();
   const [tab, setTab] = useState<"sms" | "facebook">("sms");
   const [copied, setCopied] = useState(false);
   const [copiedNumbers, setCopiedNumbers] = useState(false);
@@ -115,18 +117,18 @@ export default function AnnouncementPreviewModal({ open, preview, onClose }: Pro
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Announcement Preview"
+          aria-label={t("announcementPreviewTitle")}
           onClick={(e) => e.stopPropagation()}
           className="max-h-[92vh] w-full max-w-3xl space-y-6 overflow-y-auto rounded-[28px] border border-white/10 bg-[#0A0E1A] p-5 text-white shadow-2xl max-sm:px-6 sm:p-8"
         >
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
-              <h2 className="text-2xl font-extrabold max-sm:text-[18px] max-sm:font-semibold">Announcement Preview</h2>
+              <h2 className="text-2xl font-extrabold max-sm:text-[18px] max-sm:font-semibold">{t("announcementPreviewTitle")}</h2>
               <p className="mt-1 text-sm text-white/60 max-sm:text-[12px] sm:text-base">
                 Preview the generated announcement below, then copy or send it when ready.
               </p>
             </div>
-            <button onClick={onClose} aria-label="Close" className="shrink-0 rounded-full p-2.5 text-white/60 transition hover:bg-white/10 hover:text-white">
+            <button onClick={onClose} aria-label={t("closeBtnLabel")} className="shrink-0 rounded-full p-2.5 text-white/60 transition hover:bg-white/10 hover:text-white">
               <X className="h-6 w-6" />
             </button>
           </div>

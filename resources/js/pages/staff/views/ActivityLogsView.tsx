@@ -270,7 +270,8 @@ export default function ActivityLogsView() {
       case "Membership": return "membership";
       case "Authentication": return "system";
       case "QR": return "scan";
-      case "Notifications": return "notification";
+      case "Notifications":
+      case "Integrations": return "notification";
       default: return "system";
     }
   };

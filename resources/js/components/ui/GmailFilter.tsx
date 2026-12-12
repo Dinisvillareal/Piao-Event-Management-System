@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Search, SlidersHorizontal, X } from "lucide-react";
+import { useLanguage } from "../../i18n/LanguageContext";
 
 export type GmailFilterRow =
   | { key: string; label: string; kind: "select"; value: string; onChange: (v: string) => void; options: { value: string; label: string }[] }
@@ -23,6 +24,7 @@ export default function GmailFilter({
   applyLabel: string;
   ariaLabel: string;
 }) {
+  const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
 
@@ -48,7 +50,7 @@ export default function GmailFilter({
           className="gm-input min-w-0 flex-1 bg-transparent text-[14px] font-normal focus:outline-none"
         />
         {search && (
-          <button type="button" onClick={() => onSearch("")} aria-label="Clear" className="gm-icon-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
+          <button type="button" onClick={() => onSearch("")} aria-label={t("clearBtnLabel")} className="gm-icon-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
             <X className="h-4 w-4" />
           </button>
         )}

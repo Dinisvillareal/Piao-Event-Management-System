@@ -520,11 +520,11 @@ export default function LoginPage() {
         {/* Slim top bar -- logo on the left, the only real-time chrome on the right */}
         <div className="relative z-10 flex items-center justify-between gap-3 border-b border-white/10 px-8 py-3 sm:px-10 sm:py-4">
           <div className="flex shrink-0 items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/20 bg-white/10">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/15 bg-white/10">
               <img src="/logo-removebg-preview.png" alt={t("loginLogoAlt")} className="h-full w-full object-contain" />
             </div>
-            <span className="whitespace-nowrap text-[13px] font-extrabold tracking-wide text-white">
-              PIAO<span className="text-white/40">CONNECT</span>
+            <span className="font-display text-lg font-extrabold leading-tight text-white whitespace-nowrap">
+              Piao<span>Connect</span>
             </span>
           </div>
           <div className="flex shrink-0 items-center gap-3 sm:gap-4">

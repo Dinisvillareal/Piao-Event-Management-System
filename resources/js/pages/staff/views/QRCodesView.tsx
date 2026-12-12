@@ -988,7 +988,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
           <button
             type="button"
             onClick={() => pickView(true)}
-            aria-label="Row view"
+            aria-label={t("rowViewLabel")}
             aria-pressed={rowView}
             className={`flex h-10 w-12 items-center justify-center rounded-full transition ${rowView ? "bg-[#3B5B8F] text-white" : "bg-white/10 text-white/75"}`}
           >
@@ -997,7 +997,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
           <button
             type="button"
             onClick={() => pickView(false)}
-            aria-label="Box view"
+            aria-label={t("boxViewLabel")}
             aria-pressed={!rowView}
             className={`flex h-10 w-12 items-center justify-center rounded-full transition ${!rowView ? "bg-[#3B5B8F] text-white" : "bg-white/10 text-white/75"}`}
           >

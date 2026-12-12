@@ -633,10 +633,10 @@ export default function InventoryView() {
       <div className="res-nogap flex items-center justify-between gap-3 sm:hidden">
         <p className="text-[12px] text-white/50">{t("fltResults").replace("{n}", String(listLoadedOnce ? meta.total : 0))}</p>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={() => pickView(true)} aria-label="Row view" aria-pressed={rowView} className={`flex h-10 w-12 items-center justify-center rounded-full transition ${rowView ? "bg-[#3B5B8F] text-white" : "bg-white/10 text-white/75"}`}>
+          <button type="button" onClick={() => pickView(true)} aria-label={t("rowViewLabel")} aria-pressed={rowView} className={`flex h-10 w-12 items-center justify-center rounded-full transition ${rowView ? "bg-[#3B5B8F] text-white" : "bg-white/10 text-white/75"}`}>
             <ListIcon className="h-5 w-5" />
           </button>
-          <button type="button" onClick={() => pickView(false)} aria-label="Box view" aria-pressed={!rowView} className={`flex h-10 w-12 items-center justify-center rounded-full transition ${!rowView ? "bg-[#3B5B8F] text-white" : "bg-white/10 text-white/75"}`}>
+          <button type="button" onClick={() => pickView(false)} aria-label={t("boxViewLabel")} aria-pressed={!rowView} className={`flex h-10 w-12 items-center justify-center rounded-full transition ${!rowView ? "bg-[#3B5B8F] text-white" : "bg-white/10 text-white/75"}`}>
             <LayoutGrid className="h-5 w-5" />
           </button>
         </div>

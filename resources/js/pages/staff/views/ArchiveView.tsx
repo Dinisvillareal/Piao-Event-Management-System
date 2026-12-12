@@ -1145,7 +1145,7 @@ export default function ArchiveView() {
                   onChange={(e) => setRestoreSendSms(e.target.checked)}
                   className="h-4 w-4 accent-[#A3C0BC]"
                 />
-                <span className="font-medium text-white">Send SMS Broadcast</span>
+                <span className="font-medium text-white">{t("sendSmsBroadcast")}</span>
               </label>
 
               <label className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs cursor-pointer hover:bg-white/10">
@@ -1162,7 +1162,7 @@ export default function ArchiveView() {
             {restoreSendSms && (
               <div className="space-y-1 rounded-xl border dash-tile border-[#A3C0BC]/30 p-3">
                 <div className="flex items-center justify-between text-[11px] text-[#A3C0BC]">
-                  <span className="font-bold uppercase">Live SMS Preview</span>
+                  <span className="font-bold uppercase">{t("liveSmsPreview")}</span>
                   <span>{liveRestoreSmsPreview.length} chars</span>
                 </div>
                 <p className="whitespace-pre-wrap text-xs text-white/90">{liveRestoreSmsPreview}</p>
@@ -1172,7 +1172,7 @@ export default function ArchiveView() {
             {restorePostFb && (
               <div className="space-y-1 rounded-xl border dash-tile border-sky-400/30 p-3">
                 <div className="flex items-center justify-between text-[11px] text-sky-300">
-                  <span className="font-bold uppercase">Live Facebook Preview</span>
+                  <span className="font-bold uppercase">{t("liveFacebookPreview")}</span>
                   <span>Barangay Piao Page</span>
                 </div>
                 <p className="text-xs font-bold text-white">{liveRestoreFbTitle}</p>

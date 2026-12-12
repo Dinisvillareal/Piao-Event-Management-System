@@ -52,7 +52,16 @@ class IntegrationController extends Controller
             }
         }
 
+        $old = $fb->pageUrl();
         $fb->setPageUrl($url !== '' ? $url : null);
+
+        if ($url === '') {
+            if ($old) { $this->createLog('Update', 'Integrations', 'Removed the Facebook link'); }
+        } elseif (!$old) {
+            $this->createLog('Update', 'Integrations', "Set the Facebook link to {$url}");
+        } elseif ($old !== $url) {
+            $this->createLog('Update', 'Integrations', "Changed the Facebook link from {$old} to {$url}");
+        }
 
         return response()->json(['message' => 'Facebook link saved.', 'status' => $fb->status()]);
     }
@@ -69,6 +78,7 @@ class IntegrationController extends Controller
         ]);
 
         $fb->connect($request->page_id, $request->access_token);
+        $this->createLog('Update', 'Integrations', 'Connected the Facebook Page (Page ID ' . $request->page_id . ')');
 
         return response()->json(['message' => 'Facebook Page connected.', 'status' => $fb->status()]);
     }
@@ -80,6 +90,7 @@ class IntegrationController extends Controller
         }
 
         $fb->disconnect();
+        $this->createLog('Update', 'Integrations', 'Disconnected the Facebook Page');
 
         return response()->json(['message' => 'Facebook Page disconnected.']);
     }
