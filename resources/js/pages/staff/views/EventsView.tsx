@@ -1607,9 +1607,15 @@ const baseSuccess = !wasEditing
 
   // Nothing to submit if editing an event and the form still matches what
   // was loaded (title, schedule, borrowed items, everything).
+  // The announcement channel ticks (SMS / Facebook) are not part of the event itself, so ticking them alone
+  // is not a change: Update stays disabled until something about the event really differs.
+  const withoutChannels = (f: any) => {
+    const { sendSms, postToFacebook, ...rest } = f ?? {};
+    return JSON.stringify(rest);
+  };
   const isEventFormUnchanged = editingEvent
-    ? JSON.stringify(newEvent) === originalEventForm
-    : JSON.stringify(newEvent) === JSON.stringify(blankEventForm); // new event: nothing entered yet
+    ? withoutChannels(newEvent) === withoutChannels(originalEventForm ? JSON.parse(originalEventForm) : null)
+    : withoutChannels(newEvent) === withoutChannels(blankEventForm); // new event: nothing entered yet
 
   // Asks first (yellow warning) when the Add/Edit Event form has unsaved changes.
   const [confirmDiscardEvent, setConfirmDiscardEvent] = useState(false);
@@ -3721,7 +3727,7 @@ const baseSuccess = !wasEditing
                       </div>
 
                       {newEvent.sendSms && (
-                        <div className="space-y-1.5 rounded-2xl border border-[#4FBEB0]/30 bg-[#0B0F14]/80 p-3.5">
+                        <div className="space-y-1.5 rounded-2xl border dash-tile border-[#4FBEB0]/30 p-3.5">
                           <div className="flex items-center justify-between text-xs text-[#7DD8CB]">
                             <span className="font-bold uppercase tracking-wide">Live SMS Preview</span>
                             <span>
@@ -3735,7 +3741,7 @@ const baseSuccess = !wasEditing
                       )}
 
                       {newEvent.postToFacebook && (
-                        <div className="space-y-1.5 rounded-2xl border border-sky-400/30 bg-[#0B0F14]/80 p-3.5">
+                        <div className="space-y-1.5 rounded-2xl border dash-tile border-sky-400/30 p-3.5">
                           <div className="flex items-center justify-between text-xs text-sky-300">
                             <span className="font-bold uppercase tracking-wide">Live Facebook Post Preview</span>
                             <span>Barangay Piao Page</span>
@@ -3839,7 +3845,7 @@ const baseSuccess = !wasEditing
               </div>
 
               {archiveSendSms && (
-                <div className="space-y-1 rounded-xl border border-[#4FBEB0]/30 bg-[#0B0F14]/80 p-3">
+                <div className="space-y-1 rounded-xl border dash-tile border-[#4FBEB0]/30 p-3">
                   <div className="flex items-center justify-between text-[11px] text-[#7DD8CB]">
                     <span className="font-bold uppercase">Live SMS Preview</span>
                     <span>{liveArchiveSmsPreview.length} chars</span>
@@ -3849,7 +3855,7 @@ const baseSuccess = !wasEditing
               )}
 
               {archivePostFb && (
-                <div className="space-y-1 rounded-xl border border-sky-400/30 bg-[#0B0F14]/80 p-3">
+                <div className="space-y-1 rounded-xl border dash-tile border-sky-400/30 p-3">
                   <div className="flex items-center justify-between text-[11px] text-sky-300">
                     <span className="font-bold uppercase">Live Facebook Preview</span>
                     <span>Barangay Piao Page</span>

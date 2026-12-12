@@ -479,7 +479,7 @@ export default function ArchiveView() {
         const channelNotes: string[] = [];
         if (shouldSms && targetEventId) {
           try {
-            const smsRes = await fetch(`/api/events/${targetEventId}/dispatch-sms`, {
+            const smsRes = await fetch(`/events/${targetEventId}/dispatch-sms`, {
               method: 'POST',
               credentials: 'include',
               headers: {
@@ -498,7 +498,7 @@ export default function ArchiveView() {
         }
         if (shouldFb && targetEventId) {
           try {
-            const fbRes = await fetch(`/api/events/${targetEventId}/dispatch-facebook`, {
+            const fbRes = await fetch(`/events/${targetEventId}/dispatch-facebook`, {
               method: 'POST',
               credentials: 'include',
               headers: {
@@ -1157,7 +1157,7 @@ export default function ArchiveView() {
             </div>
 
             {restoreSendSms && (
-              <div className="space-y-1 rounded-xl border border-[#4FBEB0]/30 bg-[#0B0F14]/80 p-3">
+              <div className="space-y-1 rounded-xl border dash-tile border-[#4FBEB0]/30 p-3">
                 <div className="flex items-center justify-between text-[11px] text-[#7DD8CB]">
                   <span className="font-bold uppercase">Live SMS Preview</span>
                   <span>{liveRestoreSmsPreview.length} chars</span>
@@ -1167,7 +1167,7 @@ export default function ArchiveView() {
             )}
 
             {restorePostFb && (
-              <div className="space-y-1 rounded-xl border border-sky-400/30 bg-[#0B0F14]/80 p-3">
+              <div className="space-y-1 rounded-xl border dash-tile border-sky-400/30 p-3">
                 <div className="flex items-center justify-between text-[11px] text-sky-300">
                   <span className="font-bold uppercase">Live Facebook Preview</span>
                   <span>Barangay Piao Page</span>
