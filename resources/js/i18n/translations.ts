@@ -1264,7 +1264,7 @@ export const translations: Dict = {
   numberMustStart09Warning: { en: "Number must start with 09", tl: "Dapat magsimula sa 09 ang numero", ceb: "Kinahanglan magsugod sa 09 ang numero" },
   profileHouseholdLabel: { en: "Profile & Household", tl: "Profile at Sambahayan", ceb: "Profile ug Panimalay" },
   birthDateLabel: { en: "Birth Date", tl: "Petsa ng Kapanganakan", ceb: "Petsa sa Pagkatawo" },
-  addressPurokLabel: { en: "Address / Purok", tl: "Tirahan / Purok", ceb: "Puy-anan / Purok" },
+  addressPurokLabel: { en: "Purok", tl: "Purok", ceb: "Purok" },
   purokPlaceholder: { en: "Purok 1, Barangay Piao", tl: "Purok 1, Barangay Piao", ceb: "Purok 1, Barangay Piao" },
   householdCodeLabel: { en: "Household", tl: "Sambahayan", ceb: "Panimalay" },
   householdCodePlaceholder: { en: "Search household code or address...", tl: "Hanapin ang household code o address...", ceb: "Pangitaa ang household code o address..." },

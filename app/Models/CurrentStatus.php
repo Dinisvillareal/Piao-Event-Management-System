@@ -37,13 +37,50 @@ class CurrentStatus extends Model
         self::$cached = null;
     }
 
-    /**
-     * Ids of the "employment" group -- the only category where a resident
-     * can hold just one status (Student and Unemployed together make no sense).
-     */
     public static function employmentIds(): array
     {
         return self::where('category', 'employment')->pluck('id')->map(fn ($v) => (int) $v)->all();
+    }
+
+    /**
+     * Pairs of status labels that cannot be held at the same time.
+     * Allows working students (Employed/Self-employed + Student) and
+     * Unemployed + Out-of-School Youth, while blocking true contradictions.
+     */
+    public static function conflictMessage(array $statusIds): ?string
+    {
+        if (count($statusIds) < 2) {
+            return null;
+        }
+
+        $statuses = static::whereIn('id', $statusIds)->pluck('label', 'id');
+        $byLower = [];
+        foreach ($statuses as $id => $label) {
+            $byLower[mb_strtolower(trim($label))] = $label;
+        }
+
+        $incompatiblePairs = [
+            ['employed', 'self-employed'],
+            ['employed', 'unemployed'],
+            ['employed', 'retired'],
+            ['employed', 'out-of-school youth'],
+            ['self-employed', 'unemployed'],
+            ['self-employed', 'retired'],
+            ['self-employed', 'out-of-school youth'],
+            ['retired', 'unemployed'],
+            ['retired', 'student'],
+            ['retired', 'out-of-school youth'],
+            ['unemployed', 'student'],
+            ['student', 'out-of-school youth'],
+        ];
+
+        foreach ($incompatiblePairs as [$a, $b]) {
+            if (isset($byLower[$a], $byLower[$b])) {
+                return "{$byLower[$a]} and {$byLower[$b]} cannot be selected at the same time.";
+            }
+        }
+
+        return null;
     }
 
     public function users()
