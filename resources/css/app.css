@@ -206,8 +206,8 @@ html[data-theme="light"] .timeline-card .timeline-cell:hover { background-color:
 /* Dashboard shortcut pills: same hover feedback in light mode as in dark
    (teal outline, highlighted fill, stronger label). */
 html[data-theme="light"] .dash-shortcut{transition:border-color .15s,background-color .15s,box-shadow .15s}
-html[data-theme="light"] .dash-shortcut:hover{border-color:rgba(46,142,130,.55) !important;background-color:#E6F5F2 !important;box-shadow:0 2px 10px rgba(46,142,130,.14)}
-html[data-theme="light"] .dash-shortcut:hover .dash-shortcut-icon{background-color:rgba(79,190,176,.28) !important}
+html[data-theme="light"] .dash-shortcut:hover{background-color:#F1F3F5 !important}
+html[data-theme="light"] .dash-shortcut:hover .dash-shortcut-icon{background-color:rgba(15,23,42,.08) !important}
 html[data-theme="light"] .dash-shortcut:hover .dash-shortcut-label{color:#0F172A !important}
 
 
@@ -230,7 +230,7 @@ html[data-theme="light"] .page-title-gradient { color: #0F172A !important; }
 html[data-theme="light"] .dash-canvas { background-color: #ffffff !important; }
 html[data-theme="light"] .dash-card { background-color: #ffffff !important; border-color: #E8EBEF; box-shadow: 0 6px 24px rgba(15,23,42,.06); }
 html[data-theme="light"] .dash-tile { background-color: #F1F3F5 !important; border-color: transparent; }
-html[data-theme="light"] .dash-tile:hover { background-color: #E6F5F2 !important; border-color: rgba(46,142,130,.45); }
+html[data-theme="light"] .dash-tile:hover { background-color: #F1F3F5 !important; }
 /* List rows that keep their own coloured left edge (member attendance / events / notification rows):
    the same surface as .dash-tile, without its border shorthand, so the left accent colour is not overwritten. */
 .dash-row { background-color: rgba(255,255,255,.08); transition: background-color .15s, transform .2s, box-shadow .2s;
@@ -238,7 +238,7 @@ html[data-theme="light"] .dash-tile:hover { background-color: #E6F5F2 !important
 .dash-row:hover { background-color: rgba(255,255,255,.12); }
 html[data-theme="light"] .dash-row { background-color: #F1F3F5 !important;
   box-shadow: 0 0 0 1px rgba(15,23,42,.07), 0 2px 4px rgba(15,23,42,.06), 0 12px 24px -8px rgba(15,23,42,.22); }
-html[data-theme="light"] .dash-row:hover { background-color: #E6F5F2 !important; box-shadow: 0 0 0 1px rgba(46,142,130,.35), 0 2px 4px rgba(15,23,42,.06), 0 16px 28px -8px rgba(15,23,42,.26); }
+html[data-theme="light"] .dash-row:hover { box-shadow: 0 2px 4px rgba(15,23,42,.06), 0 16px 28px -8px rgba(15,23,42,.26); }
 .dash-shadow { box-shadow: 0 0 0 1px rgba(255,255,255,.14), 0 2px 4px rgba(0,0,0,.55), 0 10px 22px rgba(0,0,0,.6), 0 20px 40px -10px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.09); }
 html[data-theme="light"] .dash-shadow { box-shadow: 0 0 0 1px rgba(15,23,42,.07), 0 2px 4px rgba(15,23,42,.06), 0 12px 24px -8px rgba(15,23,42,.22); }
 @media print { .dash-row, .dash-shadow { box-shadow: none !important; } }
@@ -465,12 +465,12 @@ html:not([data-theme="light"]) button[class~="bg-white"][class~="rounded-full"]:
 html:not([data-theme="light"]) button.featured-glass[class~="from-[#0B0F14]"][class~="to-[#18212B]"] {
   background-image: linear-gradient(135deg, #0B0F14 0%, #18212B 100%) !important;
   border: 1px solid rgba(255, 255, 255, .34) !important;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, .10), 0 2px 4px rgba(0, 0, 0, .6), 0 12px 26px rgba(0, 0, 0, .75), 0 28px 56px -8px rgba(0, 0, 0, 1), 0 22px 44px -14px rgba(130, 175, 230, .30), inset 0 1px 0 rgba(255, 255, 255, .10) !important;
+  box-shadow: none !important;
 }
 
 /* Member attendance rows: white card in light mode (same shadow), keeps the dark-mode glass look. */
 html[data-theme="light"] .dash-row.dash-row-white { background-color: #FFFFFF !important; border: 1px solid rgba(46,142,130,.22); }
-html[data-theme="light"] .dash-row.dash-row-white:hover { background-color: #E6F5F2 !important; }
+html[data-theme="light"] .dash-row.dash-row-white:hover { background-color: #ffffff !important; }
 
 /* Read-only "field" rows (member Settings profile): same look as the form inputs -- white pill, thin neutral border, soft shadow. */
 .dash-field { background-color: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.15);
@@ -574,13 +574,13 @@ html[data-theme="light"] .account-pill { background-color: #EEF1F4 !important; }
 .brand-banner-glass {
   background: rgba(28, 34, 46, 0.72) !important;
   border: 0 !important;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  box-shadow: none;
   -webkit-backdrop-filter: blur(14px) saturate(1.2);
   backdrop-filter: blur(14px) saturate(1.2);
 }
 html[data-theme="light"] .brand-banner-glass {
   background: rgba(121, 125, 132, 0.52) !important; /* = #B2B5BA over the light page, same as DOST SEI */
-  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.10);
+  box-shadow: none;
 }
 
 /* Phones: more breathing room and clear boundaries between sections (like the DOST SEI mobile site):
@@ -621,7 +621,7 @@ html[data-theme="light"] .brand-banner-glass {
 /* Phone search bar: plain white (dark: plain tile), no outline until it is tapped, then one thin teal line. */
 @media screen and (max-width: 639px) {
   .phone-search { border: 1px solid transparent !important; box-shadow: none !important; outline: none !important; transition: border-color .15s ease; }
-  .phone-search:focus { border-color: #4FBEB0 !important; box-shadow: none !important; outline: none !important; }
+  .phone-search:focus { border-color: transparent !important; box-shadow: none !important; outline: none !important; }
   html[data-theme="light"] .phone-search, html[data-theme="light"] .phone-search:focus { background-color: #ffffff !important; }
   /* Same size and look as the Notifications search pill: tall, fully round, centred text. */
   .phone-search { height: 3.5rem !important; text-align: center; font-size: 1rem !important; padding-left: 3rem !important; padding-right: 4.75rem !important; }
@@ -687,7 +687,7 @@ html[data-theme="light"] .mail-pill { background: #E4E8EE; color: #3C4655 !impor
 @media screen and (max-width: 639px) {
   :is(#staff-content-scroll, .member-shell) [class~="sm:p-8"][class*="100dvh-73px"] { padding-left: 1.5rem !important; padding-right: 1.5rem !important; }
   /* Notifications, the Overview and Reports keep the slimmer side margin. */
-  :is(#staff-content-scroll, .member-shell) :is(.notify-root, .overview-phone-root, .reports-root)[class~="sm:p-8"][class*="100dvh-73px"] { padding-left: .625rem !important; padding-right: .625rem !important; }
+  :is(#staff-content-scroll, .member-shell) :is(.notify-root, .member-notify-root, .overview-phone-root, .reports-root)[class~="sm:p-8"][class*="100dvh-73px"] { padding-left: .625rem !important; padding-right: .625rem !important; }
 }
 
 /* Phones: a page's main action ("Register resident", "Add item", "Post event"...) floats as one round icon. */
@@ -707,7 +707,7 @@ html[data-theme="light"] .mail-pill { background: #E4E8EE; color: #3C4655 !impor
 }
 
 /* Phones, Generate Report: the "this report covers" line is plain text, not a coloured pill. */
-@media screen and (max-width: 639px) {
+@media screen {
   html .rp-scope, html[data-theme="light"] .rp-scope { color: #ffffff !important; }
   html[data-theme="light"] .rp-scope { color: #0F172A !important; }
 }
@@ -718,7 +718,7 @@ html[data-theme="light"] .mail-pill { background: #E4E8EE; color: #3C4655 !impor
 }
 
 /* Phones, Reports: the outer wrapper is not a card (just a label row, the report cards sit on the page). */
-@media screen and (max-width: 639px) {
+@media screen {
   html .reports-outer, html[data-theme="light"] .reports-outer { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }
 }
 
@@ -797,7 +797,7 @@ html:not([data-theme="light"]) .login-field:not([aria-invalid="true"]):focus {
 
 /* Phones, sidebar menu: Facebook-style rows. Pure white labels and icons (dark text in light mode), 15px text and ~26px icons.
    The little chevrons stay small, the red count badges keep their own colours, the Log Out button keeps its own size. */
-@media screen and (max-width: 639px) {
+@media screen {
   .phone-nav button:not(.nav-keep) {
     font-size: 15px !important;
     color: #ffffff !important;
@@ -923,10 +923,9 @@ html[data-theme="light"] .scan-bottom-bar .mail-tab-on { background-color: rgba(
   html[data-theme="light"] body .mono-phone.mono-phone svg { color: #0F172A !important; stroke: #0F172A !important; }
 }
 
-/* Phones, event Budget tab: the Edit budget button is the same flat blue as the other Edit buttons. */
-@media screen and (max-width: 639px) {
-  html body .budget-edit-flat.budget-edit-flat { background: #3B5B8F !important; background-image: none !important; border-color: #3B5B8F !important; color: #ffffff !important; box-shadow: none !important; animation: none !important; }
-}
+/* Event Budget tab: the Edit budget button is the same flat blue as the other Edit buttons (phone and computer). */
+html body .budget-edit-flat.budget-edit-flat { background: #3B5B8F !important; background-image: none !important; border-color: #3B5B8F !important; color: #ffffff !important; box-shadow: none !important; animation: none !important; }
+html body .budget-edit-flat.budget-edit-flat:hover { background: #324F7E !important; filter: none !important; }
 
 /* Phones: a "plain" block (res-filter) stays plain even when it carries a card shadow class (the dark-theme card rule would turn it into a grey box). */
 @media screen and (max-width: 639px) {
@@ -952,7 +951,7 @@ html[data-theme="light"] .scan-bottom-bar .mail-tab-on { background-color: rgba(
 html[data-theme="light"] .fb-avatar { border-color: #ffffff; }
 
 /* Phones, Register / Edit resident forms: no green or yellow. Both become plain white (dark theme) or dark (light theme). */
-@media screen and (max-width: 639px) {
+@media screen {
   html body .resident-form-panel.staff-drawer-panel [class*="text-[#7DD8CB]"], html body .resident-form-panel.staff-drawer-panel [class*="text-[#4FBEB0]"], html body .resident-form-panel.staff-drawer-panel [class*="text-[#2E8E82]"], html body .resident-form-panel.staff-drawer-panel [class*="text-[#5FC9BC]"], html body .resident-form-panel.staff-drawer-panel [class*="text-gold-"], html body .resident-form-panel.staff-drawer-panel [class*="text-amber-"], html body .resident-form-panel.staff-drawer-panel [class*="text-yellow-"], html body .resident-form-panel.staff-drawer-panel [class*="text-sage-"] { color: #ffffff !important; }
   html body .resident-form-panel.staff-drawer-panel [class*="border-[#4FBEB0]"], html body .resident-form-panel.staff-drawer-panel [class*="border-[#2E8E82]"], html body .resident-form-panel.staff-drawer-panel [class*="border-gold-"], html body .resident-form-panel.staff-drawer-panel [class*="border-amber-"] { border-color: rgba(255,255,255,.55) !important; }
   html body .resident-form-panel.staff-drawer-panel [class*="border-[#4FBEB0]/"], html body .resident-form-panel.staff-drawer-panel [class*="border-[#2E8E82]/"], html body .resident-form-panel.staff-drawer-panel [class*="border-gold-/"], html body .resident-form-panel.staff-drawer-panel [class*="border-amber-/"] { border-color: rgba(255,255,255,.22) !important; }
@@ -963,17 +962,15 @@ html[data-theme="light"] .fb-avatar { border-color: #ffffff; }
   html[data-theme="light"] body .resident-form-panel.staff-drawer-panel [class*="bg-[#4FBEB0]"], html[data-theme="light"] body .resident-form-panel.staff-drawer-panel [class*="bg-gold-"] { background-color: rgba(15,23,42,.08) !important; }
 }
 
-/* Returns -> Release Items on phones: no shadows, items are plain sections divided by a line, fewer boxes. */
-@media screen and (max-width: 639px) {
-  html body .rel-flat .dash-card.dash-card,
-  html body .rel-flat .dash-card.dash-card * { box-shadow: none !important; filter: none !important; }
-  html body .rel-flat .rel-item.rel-item { background: transparent !important; background-image: none !important; border: 0 !important; border-bottom: 1px solid rgba(255,255,255,.12) !important; border-radius: 0 !important; padding: 0 0 20px !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
-  html body .rel-flat .rel-item.rel-item > div:first-child { border-bottom: 0 !important; padding-bottom: 12px !important; }
-  html body .rel-flat .rel-stat.rel-stat { background: transparent !important; border: 0 !important; padding: 2px 0 !important; }
-  html body .rel-flat .rel-plain.rel-plain { background: transparent !important; background-image: none !important; border: 0 !important; padding-left: 0 !important; padding-right: 0 !important; border-radius: 0 !important; justify-content: flex-start !important; }
-  html body .rel-flat .rel-plain.rel-plain > div:first-child { padding-left: 0 !important; padding-right: 0 !important; }
-  html[data-theme="light"] body .rel-flat .rel-item.rel-item { border-bottom-color: #E1E6EB !important; }
-}
+/* Returns -> Release Items (phone and computer): no shadows, items are plain sections divided by a line, fewer boxes. */
+html body .rel-flat .dash-card.dash-card,
+html body .rel-flat .dash-card.dash-card * { box-shadow: none !important; filter: none !important; }
+html body .rel-flat .rel-item.rel-item { background: transparent !important; background-image: none !important; border: 0 !important; border-bottom: 1px solid rgba(255,255,255,.12) !important; border-radius: 0 !important; padding: 0 0 20px !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+html body .rel-flat .rel-item.rel-item > div:first-child { border-bottom: 0 !important; padding-bottom: 12px !important; }
+html body .rel-flat .rel-stat.rel-stat { background: transparent !important; border: 0 !important; padding: 2px 0 !important; }
+html body .rel-flat .rel-plain.rel-plain { background: transparent !important; background-image: none !important; border: 0 !important; padding-left: 0 !important; padding-right: 0 !important; border-radius: 0 !important; justify-content: flex-start !important; }
+html body .rel-flat .rel-plain.rel-plain > div:first-child { padding-left: 0 !important; padding-right: 0 !important; }
+html[data-theme="light"] body .rel-flat .rel-item.rel-item { border-bottom-color: #E1E6EB !important; }
 
 /* Drawers with a small title on phones (Returns -> Release Items). */
 @media screen and (max-width: 639px) {
@@ -983,7 +980,8 @@ html[data-theme="light"] .fb-avatar { border-color: #ffffff; }
 
 /* My Account menu rows on phones: plain (not bold) text. */
 @media screen and (max-width: 639px) {
-  html body button.acct-row.acct-row, html body button.acct-row.acct-row span { font-weight: 400 !important; }
+  html body button.acct-row.acct-row, html body button.acct-row.acct-row span { font-weight: 300 !important; -webkit-font-smoothing: auto; }
+  html:not([data-theme="light"]) body button.acct-row.acct-row span { color: rgba(255,255,255,.88) !important; }
 }
 
 /* Password fields that draw their own eye button: hide the browser's built-in one. */
@@ -1013,3 +1011,452 @@ html[data-theme="light"] .member-shell .dash-card.dash-card,
 html[data-theme="light"] .embedded-member-area .dash-card.dash-card { border: 1px solid #C4CCD6 !important; box-shadow: 0 4px 16px rgba(15, 23, 42, .12) !important; }
 html[data-theme="light"] .member-shell .dash-tile.dash-tile,
 html[data-theme="light"] .embedded-member-area .dash-tile.dash-tile { border: 1px solid #DDE2E8 !important; }
+
+/* Light mode: colours the phone-only classes (max-sm:text-white ...) were missing, so text and icons that are
+   light in dark mode are dark and readable in light mode too. */
+@media screen and (max-width: 639px) {
+  html[data-theme="light"] [class~="max-sm:text-white"]:not([class*="bg-gradient-"]:not([class*="bg-clip-text"]), [class~="bg-[#1E3A5F]"], [class~="bg-[#3B5B8F]"], [class~="max-sm:bg-[#3B5B8F]"], [class~="bg-[#2E8E82]"], [class~="bg-[#4FBEB0]"], [class~="bg-red-500"], [class~="bg-red-600"], [class~="bg-gold-400"], [class*="bg-black/"]) { color: #0F172A !important; }
+  html[data-theme="light"] [class~="max-sm:text-white/50"]:not([class*="bg-gradient-"]:not([class*="bg-clip-text"]), [class~="bg-[#1E3A5F]"], [class~="bg-[#3B5B8F]"], [class~="max-sm:bg-[#3B5B8F]"], [class~="bg-[#2E8E82]"], [class~="bg-[#4FBEB0]"], [class~="bg-red-500"], [class~="bg-red-600"], [class~="bg-gold-400"], [class*="bg-black/"]) { color: #475569 !important; }
+  html[data-theme="light"] [class~="max-sm:text-white/55"]:not([class*="bg-gradient-"]:not([class*="bg-clip-text"]), [class~="bg-[#1E3A5F]"], [class~="bg-[#3B5B8F]"], [class~="max-sm:bg-[#3B5B8F]"], [class~="bg-[#2E8E82]"], [class~="bg-[#4FBEB0]"], [class~="bg-red-500"], [class~="bg-red-600"], [class~="bg-gold-400"], [class*="bg-black/"]) { color: #475569 !important; }
+  html[data-theme="light"] [class~="max-sm:text-white/60"]:not([class*="bg-gradient-"]:not([class*="bg-clip-text"]), [class~="bg-[#1E3A5F]"], [class~="bg-[#3B5B8F]"], [class~="max-sm:bg-[#3B5B8F]"], [class~="bg-[#2E8E82]"], [class~="bg-[#4FBEB0]"], [class~="bg-red-500"], [class~="bg-red-600"], [class~="bg-gold-400"], [class*="bg-black/"]) { color: #475569 !important; }
+  html[data-theme="light"] [class~="max-sm:text-white/70"]:not([class*="bg-gradient-"]:not([class*="bg-clip-text"]), [class~="bg-[#1E3A5F]"], [class~="bg-[#3B5B8F]"], [class~="max-sm:bg-[#3B5B8F]"], [class~="bg-[#2E8E82]"], [class~="bg-[#4FBEB0]"], [class~="bg-red-500"], [class~="bg-red-600"], [class~="bg-gold-400"], [class*="bg-black/"]) { color: #334155 !important; }
+  html[data-theme="light"] [class~="max-sm:text-white/75"]:not([class*="bg-gradient-"]:not([class*="bg-clip-text"]), [class~="bg-[#1E3A5F]"], [class~="bg-[#3B5B8F]"], [class~="max-sm:bg-[#3B5B8F]"], [class~="bg-[#2E8E82]"], [class~="bg-[#4FBEB0]"], [class~="bg-red-500"], [class~="bg-red-600"], [class~="bg-gold-400"], [class*="bg-black/"]) { color: #334155 !important; }
+  html[data-theme="light"] [class~="max-sm:text-white/80"]:not([class*="bg-gradient-"]:not([class*="bg-clip-text"]), [class~="bg-[#1E3A5F]"], [class~="bg-[#3B5B8F]"], [class~="max-sm:bg-[#3B5B8F]"], [class~="bg-[#2E8E82]"], [class~="bg-[#4FBEB0]"], [class~="bg-red-500"], [class~="bg-red-600"], [class~="bg-gold-400"], [class*="bg-black/"]) { color: #334155 !important; }
+  html[data-theme="light"] [class~="max-sm:!text-white"]:not([class*="bg-gradient-"]:not([class*="bg-clip-text"]), [class~="bg-[#1E3A5F]"], [class~="bg-[#3B5B8F]"], [class~="max-sm:bg-[#3B5B8F]"], [class~="bg-[#2E8E82]"], [class~="bg-[#4FBEB0]"], [class~="bg-red-500"], [class~="bg-red-600"], [class~="bg-gold-400"], [class*="bg-black/"]) { color: #0F172A !important; }
+  html[data-theme="light"] [class~="max-sm:!text-white/50"]:not([class*="bg-gradient-"]:not([class*="bg-clip-text"]), [class~="bg-[#1E3A5F]"], [class~="bg-[#3B5B8F]"], [class~="max-sm:bg-[#3B5B8F]"], [class~="bg-[#2E8E82]"], [class~="bg-[#4FBEB0]"], [class~="bg-red-500"], [class~="bg-red-600"], [class~="bg-gold-400"], [class*="bg-black/"]) { color: #475569 !important; }
+  html[data-theme="light"] [class~="max-sm:!text-white/55"]:not([class*="bg-gradient-"]:not([class*="bg-clip-text"]), [class~="bg-[#1E3A5F]"], [class~="bg-[#3B5B8F]"], [class~="max-sm:bg-[#3B5B8F]"], [class~="bg-[#2E8E82]"], [class~="bg-[#4FBEB0]"], [class~="bg-red-500"], [class~="bg-red-600"], [class~="bg-gold-400"], [class*="bg-black/"]) { color: #475569 !important; }
+  html[data-theme="light"] [class~="max-sm:!text-white/60"]:not([class*="bg-gradient-"]:not([class*="bg-clip-text"]), [class~="bg-[#1E3A5F]"], [class~="bg-[#3B5B8F]"], [class~="max-sm:bg-[#3B5B8F]"], [class~="bg-[#2E8E82]"], [class~="bg-[#4FBEB0]"], [class~="bg-red-500"], [class~="bg-red-600"], [class~="bg-gold-400"], [class*="bg-black/"]) { color: #475569 !important; }
+  html[data-theme="light"] [class~="max-sm:!text-white/70"]:not([class*="bg-gradient-"]:not([class*="bg-clip-text"]), [class~="bg-[#1E3A5F]"], [class~="bg-[#3B5B8F]"], [class~="max-sm:bg-[#3B5B8F]"], [class~="bg-[#2E8E82]"], [class~="bg-[#4FBEB0]"], [class~="bg-red-500"], [class~="bg-red-600"], [class~="bg-gold-400"], [class*="bg-black/"]) { color: #334155 !important; }
+  html[data-theme="light"] [class~="max-sm:!text-white/75"]:not([class*="bg-gradient-"]:not([class*="bg-clip-text"]), [class~="bg-[#1E3A5F]"], [class~="bg-[#3B5B8F]"], [class~="max-sm:bg-[#3B5B8F]"], [class~="bg-[#2E8E82]"], [class~="bg-[#4FBEB0]"], [class~="bg-red-500"], [class~="bg-red-600"], [class~="bg-gold-400"], [class*="bg-black/"]) { color: #334155 !important; }
+  html[data-theme="light"] [class~="max-sm:!text-white/80"]:not([class*="bg-gradient-"]:not([class*="bg-clip-text"]), [class~="bg-[#1E3A5F]"], [class~="bg-[#3B5B8F]"], [class~="max-sm:bg-[#3B5B8F]"], [class~="bg-[#2E8E82]"], [class~="bg-[#4FBEB0]"], [class~="bg-red-500"], [class~="bg-red-600"], [class~="bg-gold-400"], [class*="bg-black/"]) { color: #334155 !important; }
+  html[data-theme="light"] [class~="max-sm:!text-[#7DD8CB]"]:not([class*="bg-gradient-"]:not([class*="bg-clip-text"]), [class~="bg-[#1E3A5F]"], [class~="bg-[#3B5B8F]"], [class~="max-sm:bg-[#3B5B8F]"], [class~="bg-[#2E8E82]"], [class~="bg-[#4FBEB0]"], [class~="bg-red-500"], [class~="bg-red-600"], [class~="bg-gold-400"], [class*="bg-black/"]) { color: #0D7D72 !important; }
+  html[data-theme="light"] [class~="max-sm:!text-[#4FBEB0]"]:not([class*="bg-gradient-"]:not([class*="bg-clip-text"]), [class~="bg-[#1E3A5F]"], [class~="bg-[#3B5B8F]"], [class~="max-sm:bg-[#3B5B8F]"], [class~="bg-[#2E8E82]"], [class~="bg-[#4FBEB0]"], [class~="bg-red-500"], [class~="bg-red-600"], [class~="bg-gold-400"], [class*="bg-black/"]) { color: #0D8579 !important; }
+  html[data-theme="light"] [class~="max-sm:bg-white/10"]:not([class*="bg-gradient-"]:not([class*="bg-clip-text"]), [class~="bg-[#1E3A5F]"], [class~="bg-[#3B5B8F]"], [class~="max-sm:bg-[#3B5B8F]"], [class~="bg-[#2E8E82]"], [class~="bg-[#4FBEB0]"], [class~="bg-red-500"], [class~="bg-red-600"], [class~="bg-gold-400"], [class*="bg-black/"]) { background-color: rgba(15,23,42,.07) !important; }
+  html[data-theme="light"] [class~="max-sm:!bg-white/10"]:not([class*="bg-gradient-"]:not([class*="bg-clip-text"]), [class~="bg-[#1E3A5F]"], [class~="bg-[#3B5B8F]"], [class~="max-sm:bg-[#3B5B8F]"], [class~="bg-[#2E8E82]"], [class~="bg-[#4FBEB0]"], [class~="bg-red-500"], [class~="bg-red-600"], [class~="bg-gold-400"], [class*="bg-black/"]) { background-color: rgba(15,23,42,.07) !important; }
+  html[data-theme="light"] [class~="max-sm:bg-white/[0.04]"]:not([class*="bg-gradient-"]:not([class*="bg-clip-text"]), [class~="bg-[#1E3A5F]"], [class~="bg-[#3B5B8F]"], [class~="max-sm:bg-[#3B5B8F]"], [class~="bg-[#2E8E82]"], [class~="bg-[#4FBEB0]"], [class~="bg-red-500"], [class~="bg-red-600"], [class~="bg-gold-400"], [class*="bg-black/"]) { background-color: rgba(15,23,42,.07) !important; }
+  html[data-theme="light"] [class~="max-sm:border-white/10"]:not([class*="bg-gradient-"]:not([class*="bg-clip-text"]), [class~="bg-[#1E3A5F]"], [class~="bg-[#3B5B8F]"], [class~="max-sm:bg-[#3B5B8F]"], [class~="bg-[#2E8E82]"], [class~="bg-[#4FBEB0]"], [class~="bg-red-500"], [class~="bg-red-600"], [class~="bg-gold-400"], [class*="bg-black/"]) { border-color: rgba(15,23,42,.14) !important; }
+  html[data-theme="light"] [class~="max-sm:border-white/20"]:not([class*="bg-gradient-"]:not([class*="bg-clip-text"]), [class~="bg-[#1E3A5F]"], [class~="bg-[#3B5B8F]"], [class~="max-sm:bg-[#3B5B8F]"], [class~="bg-[#2E8E82]"], [class~="bg-[#4FBEB0]"], [class~="bg-red-500"], [class~="bg-red-600"], [class~="bg-gold-400"], [class*="bg-black/"]) { border-color: rgba(15,23,42,.14) !important; }
+  html[data-theme="light"] [class~="max-sm:border-white/25"]:not([class*="bg-gradient-"]:not([class*="bg-clip-text"]), [class~="bg-[#1E3A5F]"], [class~="bg-[#3B5B8F]"], [class~="max-sm:bg-[#3B5B8F]"], [class~="bg-[#2E8E82]"], [class~="bg-[#4FBEB0]"], [class~="bg-red-500"], [class~="bg-red-600"], [class~="bg-gold-400"], [class*="bg-black/"]) { border-color: rgba(15,23,42,.14) !important; }
+  html[data-theme="light"] [class~="max-sm:!border-white/25"]:not([class*="bg-gradient-"]:not([class*="bg-clip-text"]), [class~="bg-[#1E3A5F]"], [class~="bg-[#3B5B8F]"], [class~="max-sm:bg-[#3B5B8F]"], [class~="bg-[#2E8E82]"], [class~="bg-[#4FBEB0]"], [class~="bg-red-500"], [class~="bg-red-600"], [class~="bg-gold-400"], [class*="bg-black/"]) { border-color: rgba(15,23,42,.14) !important; }
+}
+@media screen and (min-width: 640px) {
+  html[data-theme="light"] [class~="sm:text-white/45"]:not([class*="bg-gradient-"]:not([class*="bg-clip-text"]), [class~="bg-[#1E3A5F]"], [class~="bg-[#3B5B8F]"], [class~="max-sm:bg-[#3B5B8F]"], [class~="bg-[#2E8E82]"], [class~="bg-[#4FBEB0]"], [class~="bg-red-500"], [class~="bg-red-600"], [class~="bg-gold-400"], [class*="bg-black/"]) { color: #5B6675 !important; }
+}
+/* Other light-on-dark colours that had no light-mode colour. */
+html[data-theme="light"] [class~="text-[#F5C451]"] { color: #8A6420; }
+html[data-theme="light"] [class~="text-[#F2A99B]"] { color: #B4412B; }
+html[data-theme="light"] [class~="text-rose-300"] { color: #BE123C; }
+html[data-theme="light"] [class~="text-red-100"] { color: #991B1B; }
+html[data-theme="light"] body .neutral-label.neutral-label { color: #0F172A !important; }
+
+/* Light mode: white icon/text on the flat-blue selected buttons (the light theme was turning it dark), and darker tab labels and count chips. */
+html[data-theme="light"] body [class~="bg-[#3B5B8F]"], html[data-theme="light"] body [class~="bg-[#3B5B8F]"] * { color: #ffffff !important; }
+html[data-theme="light"] body .mail-tabs button:not(.mail-tab-on) { color: #0F172A !important; }
+html[data-theme="light"] body .mail-pill { background: #CBD2DB !important; color: #0F172A !important; }
+html[data-theme="light"] body .mail-tab-on { background-color: #D3E3FC !important; color: #0B57D0 !important; }
+html[data-theme="light"] body .mail-tab-on .mail-pill { background: #A9C6F5 !important; color: #0A3F96 !important; }
+.mail-tabs .mail-pill { background: rgba(255, 255, 255, .20); }
+
+/* Phone only: cards/rows below the screen fade in and rise a little when scrolled to (set by lib/scrollReveal.ts). Not used on the sidebar. */
+@media screen and (max-width: 639px) and (prefers-reduced-motion: no-preference) {
+  [data-rv="hide"] { opacity: 0; translate: 0 18px; }
+  [data-rv="in"] { opacity: 1; translate: 0 0; transition: opacity .45s ease-out, translate .45s ease-out !important; }
+}
+/* Selected pill of a small segmented switch: one flat blue, no gradient, no shadow (both themes). */
+html body button.flat-seg.flat-seg.flat-seg[class~="from-[#0B0F14]"] { background-image: none !important; background-color: #3B5B8F !important; box-shadow: none !important; color: #ffffff !important; }
+/* Light mode: the soft sage chart colours are made darker so they stand out on white (dark mode keeps the soft ones). */
+html[data-theme="light"] [stroke="#A3C0BC" i] { stroke: #6E9892; }
+html[data-theme="light"] [fill="#A3C0BC" i] { fill: #6E9892; }
+html[data-theme="light"] [stop-color="#A3C0BC" i] { stop-color: #6E9892; }
+html[data-theme="light"] [style*="background: rgb(163, 192, 188)"], html[data-theme="light"] [style*="background: #A3C0BC" i], html[data-theme="light"] [style*="background-color: rgb(163, 192, 188)"] { background: #6E9892 !important; }
+html[data-theme="light"] [stroke="#C0D2D3" i] { stroke: #8FB0B0; }
+html[data-theme="light"] [fill="#C0D2D3" i] { fill: #8FB0B0; }
+html[data-theme="light"] [stop-color="#C0D2D3" i] { stop-color: #8FB0B0; }
+html[data-theme="light"] [style*="background: rgb(192, 210, 211)"], html[data-theme="light"] [style*="background: #C0D2D3" i], html[data-theme="light"] [style*="background-color: rgb(192, 210, 211)"] { background: #8FB0B0 !important; }
+html[data-theme="light"] [stroke="#BBCFCC" i] { stroke: #86ABA6; }
+html[data-theme="light"] [fill="#BBCFCC" i] { fill: #86ABA6; }
+html[data-theme="light"] [stop-color="#BBCFCC" i] { stop-color: #86ABA6; }
+html[data-theme="light"] [style*="background: rgb(187, 207, 204)"], html[data-theme="light"] [style*="background: #BBCFCC" i], html[data-theme="light"] [style*="background-color: rgb(187, 207, 204)"] { background: #86ABA6 !important; }
+html[data-theme="light"] [stroke="#8BAEAA" i] { stroke: #5F8E88; }
+html[data-theme="light"] [fill="#8BAEAA" i] { fill: #5F8E88; }
+html[data-theme="light"] [stop-color="#8BAEAA" i] { stop-color: #5F8E88; }
+html[data-theme="light"] [style*="background: rgb(139, 174, 170)"], html[data-theme="light"] [style*="background: #8BAEAA" i], html[data-theme="light"] [style*="background-color: rgb(139, 174, 170)"] { background: #5F8E88 !important; }
+html[data-theme="light"] [stroke="#CFDEDB" i] { stroke: #A2C0BC; }
+html[data-theme="light"] [fill="#CFDEDB" i] { fill: #A2C0BC; }
+html[data-theme="light"] [stop-color="#CFDEDB" i] { stop-color: #A2C0BC; }
+html[data-theme="light"] [style*="background: rgb(207, 222, 219)"], html[data-theme="light"] [style*="background: #CFDEDB" i], html[data-theme="light"] [style*="background-color: rgb(207, 222, 219)"] { background: #A2C0BC !important; }
+html[data-theme="light"] [stroke="#7DA19C" i] { stroke: #4F7F79; }
+html[data-theme="light"] [fill="#7DA19C" i] { fill: #4F7F79; }
+html[data-theme="light"] [stop-color="#7DA19C" i] { stop-color: #4F7F79; }
+html[data-theme="light"] [style*="background: rgb(125, 161, 156)"], html[data-theme="light"] [style*="background: #7DA19C" i], html[data-theme="light"] [style*="background-color: rgb(125, 161, 156)"] { background: #4F7F79 !important; }
+html[data-theme="light"] [class~="bg-[#A3C0BC]"] { background-color: #6E9892 !important; }
+html[data-theme="light"] [class~="text-[#A3C0BC]"]:not([class~="max-sm:text-white"]):not([class~="max-sm:!text-white"]) { color: #4F7F79 !important; }
+html[data-theme="light"] [class~="hover:text-[#A3C0BC]"]:hover, html[data-theme="light"] [class~="group-hover:text-[#A3C0BC]"]:hover { color: #4F7F79 !important; }
+/* Phone, light mode: values that are meant to have no box (max-sm:bg-transparent) were still getting the light theme's white box. */
+@media screen and (max-width: 639px) {
+  html[data-theme="light"] body [class~="max-sm:bg-transparent"] { background: transparent !important; box-shadow: none !important; }
+  html[data-theme="light"] body [class~="max-sm:border-0"] { border-width: 0 !important; }
+}
+/* "Good" condition chips and chart slices use the sky blue; in light mode the text/fills are deeper so they stay readable. */
+html[data-theme="light"] [class~="text-[#A5E5FF]"] { color: #1D7FA8 !important; }
+html[data-theme="light"] [class~="bg-[#A5E5FF]/15"] { background-color: rgba(60, 170, 220, .18) !important; }
+html[data-theme="light"] [stroke="#A5E5FF" i] { stroke: #5DB9E3; }
+html[data-theme="light"] [fill="#A5E5FF" i] { fill: #5DB9E3; }
+html[data-theme="light"] [style*="background: rgb(165, 229, 255)"] { background: #5DB9E3 !important; }
+/* "New" condition chips: a little darker in light mode. */
+html[data-theme="light"] [class~="bg-[#A3C0BC]/20"] { background-color: rgba(95, 142, 136, .34) !important; }
+html[data-theme="light"] [class~="bg-[#A3C0BC]/20"][class~="text-[#A3C0BC]"] { color: #3A6661 !important; }
+/* Phone: the Returns cards line up with the stat cards above (no extra side space). */
+@media screen and (max-width: 639px) {
+  html body .rt-edge table.rtable tbody { padding-left: 0 !important; padding-right: 0 !important; }
+}
+/* No coloured flash when something is tapped on a phone. */
+html { -webkit-tap-highlight-color: transparent; }
+/* Manual check-in screen: the search bar stays visible on the white light-mode page. */
+@media screen and (max-width: 639px) {
+  html[data-theme="light"] body .manual-lookup .phone-search { background-color: #F5F6F8 !important; border: 0 !important; }
+  html:not([data-theme="light"]) body .manual-lookup .phone-search { border: 0 !important; }
+}
+/* Scan result pop-up is always a dark card, so its text stays light in light mode too. */
+html[data-theme="light"] body .scan-result-card [class~="text-white"] { color: #ffffff !important; }
+html[data-theme="light"] body .scan-result-card [class*="text-white/"] { color: rgba(255, 255, 255, .68) !important; }
+html[data-theme="light"] body .scan-result-card [class~="text-red-400"] { color: #F87171 !important; }
+html[data-theme="light"] body .scan-result-card [class~="text-[#A3C0BC]"] { color: #A3C0BC !important; }
+/* Condition chips (New / Good / Fair / Poor): strong, readable colours in light mode. */
+html[data-theme="light"] body [class~="bg-[#A3C0BC]/20"][class~="text-[#A3C0BC]"] { background-color: #C9DCD9 !important; color: #274A46 !important; }
+html[data-theme="light"] body [class~="bg-[#A5E5FF]/15"][class~="text-[#A5E5FF]"] { background-color: #C7E8FA !important; color: #0A5A85 !important; }
+html[data-theme="light"] body [class~="bg-gold-400/15"][class~="text-gold-300"] { background-color: #F6E2B0 !important; color: #6F4B0C !important; }
+html[data-theme="light"] body [class~="bg-[#8A3D2C]/25"][class~="text-[#E2A088]"] { background-color: #F3D0C5 !important; color: #8A2A18 !important; }
+/* Attach / Preview / Replace / Delete buttons: one look everywhere (outline pill, drawn with outline so no "flat" rule can hide it). */
+html body .attach-btn.attach-btn, html body .file-btn.file-btn { border: 0 !important; outline-offset: -1.5px; box-shadow: none !important; cursor: pointer; }
+html body .attach-btn.attach-btn { outline: 1.5px solid rgba(255, 255, 255, .7) !important; background-color: transparent !important; color: #ffffff !important; }
+html body .file-btn.file-btn { outline: 1.5px solid rgba(255, 255, 255, .25) !important; background-color: transparent !important; color: #ffffff !important; }
+html body .file-btn.file-btn.file-btn-red { outline: 1.5px solid rgba(248, 113, 113, .5) !important; color: #F87171 !important; }
+html body .attach-btn.attach-btn:hover, html body .file-btn.file-btn:hover { background-color: rgba(255, 255, 255, .08) !important; }
+html body .file-btn.file-btn.file-btn-red:hover { background-color: rgba(248, 113, 113, .1) !important; }
+html[data-theme="light"] body .attach-btn.attach-btn { outline: 1.5px solid #B4BBC6 !important; background-color: #ffffff !important; color: #111827 !important; }
+html[data-theme="light"] body .file-btn.file-btn { outline: 1.5px solid #CDD2DA !important; background-color: #ffffff !important; color: #111827 !important; }
+html[data-theme="light"] body .file-btn.file-btn.file-btn-red { outline: 1.5px solid #F2B8B8 !important; color: #DC2626 !important; }
+html[data-theme="light"] body .attach-btn.attach-btn:hover, html[data-theme="light"] body .file-btn.file-btn:hover { background-color: #F3F4F6 !important; }
+html[data-theme="light"] body .file-btn.file-btn.file-btn-red:hover { background-color: #FEF2F2 !important; }
+/* Required-field asterisk: always red, readable in light and dark mode. */
+html body .req-star { color: #F87171 !important; font-weight: 700; }
+html[data-theme="light"] body .req-star { color: #DC2626 !important; }
+/* Add New Record form: a plain visible outline instead of a glow / shadow ring when typing; same in light and dark mode. */
+html body .add-field.add-field { border-color: transparent !important; box-shadow: none !important; outline: 1.5px solid rgba(255, 255, 255, .25) !important; outline-offset: -1.5px; }
+html body .add-field.add-field:focus { outline-color: rgba(255, 255, 255, .55) !important; }
+html body .add-field.add-field[class~="border-red-500"] { outline-color: #F87171 !important; }
+html[data-theme="light"] body .add-field.add-field { outline: 1.5px solid #B4BBC6 !important; }
+html[data-theme="light"] body .add-field.add-field:focus { outline-color: #8A93A1 !important; }
+html[data-theme="light"] body .add-field.add-field[class~="border-red-500"] { outline-color: #DC2626 !important; }
+/* Three-dots action menu (resident profile): readable in light and dark mode. */
+html[data-theme="light"] body .action-menu { border-color: #D8DCE3 !important; }
+html[data-theme="light"] body .action-menu .am-danger { color: #DC2626 !important; }
+html[data-theme="light"] body .action-menu button:hover { background-color: #F1F3F5 !important; }
+/* Phone menu "Sign out": a slightly darker grey in light mode (dark mode unchanged). */
+html[data-theme="light"] body .logout-btn.logout-btn { background-color: #D9DEE5 !important; }
+/* Login: "Contact the Records Office" is bold grey (readable in light and dark mode). */
+html body .login-contact.login-contact { color: #9CA3AF !important; font-weight: 700 !important; }
+html[data-theme="light"] body .login-contact.login-contact { color: #6B7280 !important; }
+/* Member portal phone menu: let the list fill the screen so "Sign out" sits at the very bottom. */
+@media screen and (max-width: 639px) {
+  aside.phone-aside .phone-nav.nav-fill { flex: 1 0 auto !important; }
+}
+
+/* Profile rows are plain lines, not boxes (every screen size). */
+html body .dash-field.line-row.line-row { background: transparent !important; border: 0 !important; border-bottom: 1px solid rgba(255,255,255,.12) !important; border-radius: 0 !important; box-shadow: none !important; padding-left: 0 !important; padding-right: 0 !important; }
+html[data-theme="light"] body .dash-field.line-row.line-row { border-bottom-color: rgba(15,23,42,.14) !important; }
+
+/* "My Profile" lines on phones (staff My Account): a thin line under each row, no boxes. */
+.profile-line { border-bottom: 1px solid rgba(255,255,255,.12); }
+html[data-theme="light"] .profile-line { border-bottom-color: rgba(15,23,42,.14); }
+
+/* Phones: a "space-y-0" wrapper really means no gap (the page-wide space-y-6 rule above is !important). */
+@media screen and (max-width: 639px) {
+  html body .dash-canvas .space-y-0.space-y-0 > :not([hidden]) ~ :not([hidden]) { margin-top: 0 !important; }
+}
+
+/* Member Settings, Change Password screen (phones): no reserved gap under the header. */
+@media screen and (max-width: 639px) {
+  html body .member-shell div.member-settings-flush.member-settings-flush.member-settings-flush { padding-top: 0 !important; }
+  html body .member-shell div.member-settings-flush.member-settings-flush > div { margin-top: -.5rem; }
+}
+
+/* Pages that want a slimmer side margin on phones (16px instead of the roomy 24px). */
+@media screen and (max-width: 639px) {
+  :is(#staff-content-scroll, .member-shell) .slim-side[class~="sm:p-8"][class*="100dvh-73px"] { padding-left: 1rem !important; padding-right: 1rem !important; }
+  /* Inside the staff "Member Area" the wrapper already pads the sides, so the page itself must not add its own on top. */
+  #staff-content-scroll .embedded-member-area:has(.slim-side) { padding-left: 0 !important; padding-right: 0 !important; }
+}
+
+/* Staff "Member Area", phones: My QR Code and Events use the roomy 24px side margin in the member portal, so the Member Area matches. */
+@media screen and (max-width: 639px) {
+  /* My QR Code: its own padding is cleared in the Member Area, so the wrapper gives the 24px. */
+  #staff-content-scroll .embedded-member-area:has(> .dash-canvas[class~="max-sm:px-6"]:not([class*="100dvh-73px"])) { padding-left: 1.5rem !important; padding-right: 1.5rem !important; }
+  /* Events: the page already adds its own 24px, so the wrapper adds none (otherwise the margin doubles). */
+  #staff-content-scroll .embedded-member-area:has(> .dash-canvas[class~="max-sm:px-6"][class*="100dvh-73px"]) { padding-left: 0 !important; padding-right: 0 !important; }
+}
+
+/* Phones, staff menu: thin full-width lines between the collapsible groups, like the Facebook menu. */
+@media screen {
+  .phone-nav .nav-fold { border-top: 1px solid rgba(255, 255, 255, 0.14); margin: .5rem -.75rem 0; padding: .5rem .75rem 0; }
+  html[data-theme="light"] .phone-nav .nav-fold { border-top-color: rgba(15, 23, 42, 0.14); }
+}
+
+/* Phones, menu: the selected page keeps its soft background but has no outline. */
+@media screen {
+  .phone-nav button:not(.nav-keep) { border-color: transparent !important; }
+}
+
+/* No shadows anywhere inside the pages (all screen sizes, same as phones). Focus rings stay. */
+html #staff-content-scroll,
+html #staff-content-scroll *:not(:focus-visible),
+html .member-shell main,
+html .member-shell main *:not(:focus-visible),
+html .shadow-flat,
+html .shadow-flat *:not(:focus-visible) { box-shadow: none !important; }
+html #staff-content-scroll .dash-shadow, html .member-shell main .dash-shadow { filter: none !important; }
+
+/* Overview: no outlines on the cards and tiles on any screen size (same as phones). */
+html .dash-flat .dash-card,
+html .dash-flat .dash-tile,
+html .dash-flat [class~="border"],
+html .dash-flat.dash-canvas { border-color: transparent !important; }
+
+/* Overview number tiles: the same plain colour and no outline as on phones, on every screen size. */
+html:not([data-theme="light"]) .dash-flat .report-stagger > .dash-card.dash-card { background-color: rgba(255, 255, 255, 0.06) !important; border-color: transparent !important; box-shadow: none !important; }
+html[data-theme="light"] .dash-flat .report-stagger > .dash-card.dash-card { border-color: transparent !important; box-shadow: none !important; }
+
+/* Reports & Analytics on every screen size: same look as phones (plain filter block, phone colours, Generate Report colour). */
+html .rep-plain.dash-card, html[data-theme="light"] .rep-plain.dash-card { background: transparent !important; border: 0 !important; box-shadow: none !important; padding-left: 0 !important; padding-right: 0 !important; }
+@media screen and (max-width: 639px) { html[data-theme="light"] .reports-root { background-color: #F2F4F7 !important; } }
+@media screen and (min-width: 640px) {
+  html[data-theme="light"] .reports-root, html[data-theme="light"] #staff-content-scroll:has(.reports-root) { background-color: #FFFFFF !important; }
+  html[data-theme="light"] .reports-root .dash-card.dash-card:not(.rep-plain), html[data-theme="light"] .reports-root .dash-tile.dash-tile { border-color: #E5E9EE !important; }
+}
+html[data-theme="light"] .reports-root .dash-card { border-color: #E1E6EB; }
+html:not([data-theme="light"]) .reports-root .dash-card { border-color: rgba(255, 255, 255, 0.12); }
+html body .rep-generate.btn-live-navy { background: linear-gradient(135deg, #1E3A5F 0%, #2F6AA8 100%) !important; border-color: #2F6AA8 !important; color: #ffffff !important; animation: none !important; box-shadow: none !important; }
+html body .rep-generate.btn-live-navy:hover { filter: brightness(1.08); }
+
+/* Reports & Analytics: the cards use the same plain card colour as the Overview tiles (the shadow-class "grey box" rule made them lighter). */
+html:not([data-theme="light"]) .reports-root .dash-card[class*="shadow-[0_"] { background-color: rgba(255, 255, 255, 0.06) !important; border-color: transparent !important; box-shadow: none !important; }
+
+/* Reports & Analytics: no outline on any card (same as the Overview tiles). */
+html .reports-root .dash-card.dash-card, html .reports-root .dash-tile.dash-tile { border-color: transparent !important; }
+
+/* Reports: the teal-green status text (Ongoing, Present, Complete) is darker on the light theme. */
+html[data-theme="light"] [class~="text-[#6FBFB5]"] { color: #2F7F76 !important; }
+
+/* Gmail-style filter (Reports on desktop): a wide bar that opens a panel of labelled, underlined fields. */
+.gm-bar { background: rgba(255, 255, 255, 0.07); color: rgba(255, 255, 255, 0.85); }
+.gm-bar:hover { background: rgba(255, 255, 255, 0.10); }
+.gm-panel { background: #1A2133; border: 1px solid rgba(255, 255, 255, 0.12); color: #ffffff; }
+.gm-label { color: rgba(255, 255, 255, 0.60); }
+.gm-field { color: #ffffff; border-bottom: 1px solid rgba(255, 255, 255, 0.35); }
+.gm-field:focus { border-bottom-color: #6EA8F5; }
+.gm-field option { background: #1A2133; color: #ffffff; }
+.gm-clear { color: rgba(255, 255, 255, 0.65); }
+.gm-clear:hover { background: rgba(255, 255, 255, 0.08); color: #ffffff; }
+html[data-theme="light"] .gm-bar { background: #EAF1FB; color: #1F2937; }
+html[data-theme="light"] .gm-bar:hover { background: #E1EAF7; }
+html[data-theme="light"] .gm-panel { background: #ffffff; border-color: #DADCE0; color: #1F2937; }
+html[data-theme="light"] .gm-label { color: #5F6368; }
+html[data-theme="light"] .gm-field { color: #1F2937; border-bottom-color: #80868B; }
+html[data-theme="light"] .gm-field:focus { border-bottom-color: #1A73E8; }
+html[data-theme="light"] .gm-field option { background: #ffffff; color: #1F2937; }
+html[data-theme="light"] .gm-clear { color: #5F6368; }
+html[data-theme="light"] .gm-clear:hover { background: #F1F3F4; color: #1F2937; }
+
+.gm-input { color: #ffffff; }
+.gm-input::placeholder { color: rgba(255, 255, 255, 0.55); }
+.gm-icon-btn:hover { background: rgba(255, 255, 255, 0.10); }
+html[data-theme="light"] .gm-input { color: #1F2937; }
+html[data-theme="light"] .gm-input::placeholder { color: #5F6368; }
+html[data-theme="light"] .gm-icon-btn:hover { background: rgba(15, 23, 42, 0.08); }
+
+/* Generate Report on desktop: the same text look as phones (left title, plain headings, small light text). */
+@media (min-width: 640px) {
+.staff-drawer-panel.drawer-phone-look h1 { text-align: left !important; }
+.staff-drawer-panel.drawer-phone-look h1 + p { text-align: left !important; margin-left: 0 !important; margin-right: 0 !important; font-size: 16px !important; font-weight: 400 !important; }
+.staff-drawer-panel.drawer-phone-look section > h2 { font-size: 17px !important; font-weight: 600 !important; text-transform: none !important; letter-spacing: 0 !important; }
+.staff-drawer-panel.drawer-phone-look label,
+.staff-drawer-panel.drawer-phone-look [class*="text-base"]:not(h1):not(h2):not(h3),
+.staff-drawer-panel.drawer-phone-look [class*="text-[15px]"]:not(h1):not(h2):not(h3) { font-size: 14px !important; line-height: 1.4 !important; }
+.staff-drawer-panel.drawer-phone-look label { font-weight: 300 !important; }
+.staff-drawer-panel.drawer-phone-look :where(input, textarea, select) { font-size: 14px !important; }
+.staff-drawer-panel.drawer-phone-look p[class*="text-xs"], .staff-drawer-panel.drawer-phone-look p[class*="text-[13px]"], .staff-drawer-panel.drawer-phone-look span[class*="text-[13px]"] { font-size: 12px !important; }
+.staff-drawer-panel.drawer-phone-look :where([class*="font-medium"], [class*="font-semibold"], [class*="font-bold"]):not(h1):not(h2):not(h3):not(label):not([class*="uppercase"]) { font-weight: 400 !important; }
+}
+
+/* Phones: the "Add New Record" / "Edit" title is bold. */
+@media screen and (max-width: 639px) {
+  html body .staff-drawer-panel.staff-drawer-panel.resident-form-panel h1 { font-weight: 700 !important; }
+}
+
+/* Resident profile on computer: same flat blue View QR button and avatar ring as the phone. */
+html body .resident-profile-page .budget-edit-flat.budget-edit-flat { background: #3B5B8F !important; background-image: none !important; border-color: #3B5B8F !important; color: #ffffff !important; box-shadow: none !important; animation: none !important; font-weight: 400 !important; }
+html body .resident-profile-page .budget-edit-flat.budget-edit-flat:hover { background: #324F7E !important; }
+
+/* Households on computer: the expanded-row buttons use the same quiet phone colours (neutral, Delete in red text). */
+@media screen and (min-width: 640px) {
+  html body .hh-acts .mono-phone.mono-phone { background: rgba(255,255,255,.1) !important; background-image: none !important; border-color: rgba(255,255,255,.18) !important; color: #ffffff !important; box-shadow: none !important; animation: none !important; font-weight: 400 !important; }
+  html body .hh-acts .mono-phone.mono-phone svg { color: #ffffff !important; stroke: #ffffff !important; }
+  html body .hh-acts .mono-phone.mono-phone span:not(.hh-x) { background: transparent !important; }
+  html body .hh-acts .mono-phone.mono-phone[class*="border-red"] { color: #F87171 !important; }
+  html body .hh-acts .mono-phone.mono-phone[class*="border-red"] svg { color: #F87171 !important; stroke: #F87171 !important; }
+  html[data-theme="light"] body .hh-acts .mono-phone.mono-phone { background: rgba(15,23,42,.06) !important; border-color: rgba(15,23,42,.14) !important; color: #0F172A !important; }
+  html[data-theme="light"] body .hh-acts .mono-phone.mono-phone svg { color: #0F172A !important; stroke: #0F172A !important; }
+  html[data-theme="light"] body .hh-acts .mono-phone.mono-phone[class*="border-red"], html[data-theme="light"] body .hh-acts .mono-phone.mono-phone[class*="border-red"] svg { color: #DC2626 !important; stroke: #DC2626 !important; }
+}
+
+/* Overview tiles on computer in light mode: white tile with the same soft border as Reports & Analytics, so the container shows. */
+@media screen and (min-width: 640px) {
+  html[data-theme="light"] .dash-flat .report-stagger > .dash-card.dash-card.dash-card { background-color: #FFFFFF !important; border: 1px solid #E5E9EE !important; box-shadow: none !important; }
+}
+
+/* Overview, light mode: the View Reports button gets the same soft grey circle as the other quick actions. */
+html[data-theme="light"] body .qa-reports.qa-reports { background-color: #F3F5F7 !important; }
+html[data-theme="light"] body .qa-reports.qa-reports:hover { background-color: #E9EDF1 !important; }
+
+/* Light mode on computer: every card and tile that has a visible container in dark mode keeps a visible (soft) outline,
+   because the page is white there. Plain blocks (rep-plain / phone-flat) stay plain. */
+@media screen and (min-width: 640px) {
+  html[data-theme="light"] .dash-flat .dash-card.dash-card.dash-card:not(.rep-plain):not(.phone-flat),
+  html[data-theme="light"] .dash-flat .dash-tile.dash-tile.dash-tile:not(.rep-plain):not(.phone-flat),
+  html[data-theme="light"] .reports-root .dash-card.dash-card.dash-card:not(.rep-plain):not(.phone-flat),
+  html[data-theme="light"] .reports-root .dash-tile.dash-tile.dash-tile:not(.rep-plain):not(.phone-flat) { border: 1px solid #E5E9EE !important; }
+}
+
+/* Dark theme: every card inside the pages (Events, Budget, Inventory...) is the same plain colour as the Reports & Analytics cards,
+   not the lighter grey box the shadow-class rule above gives to cards that carry a shadow. */
+html:not([data-theme="light"]) :is(#staff-content-scroll, .member-shell main) .dash-card.dash-card[class*="shadow-[0_"] { background-color: rgba(255, 255, 255, 0.06) !important; border-color: transparent !important; box-shadow: none !important; }
+
+/* Event detail on computer: the Generate Report button is the same flat blue as on phones. */
+html body .ev-flat-blue.ev-flat-blue.btn-live-navy { background-image: none !important; background-color: #3B5B8F !important; border-color: #3B5B8F !important; animation: none !important; box-shadow: none !important; }
+html body .ev-flat-blue.ev-flat-blue.btn-live-navy:hover { background-color: #324F7E !important; }
+
+/* Event detail on computer: the three stats (Coverage, Approved Budget, Attendees) are three separate cards. */
+@media screen and (min-width: 640px) {
+  html body .ev-stats.ev-stats.dash-card { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+  html:not([data-theme="light"]) body .ev-stats .ev-stat { background-color: rgba(255, 255, 255, 0.06); }
+  html[data-theme="light"] body .ev-stats .ev-stat { background-color: #FFFFFF; border: 1px solid #E5E9EE; }
+}
+
+/* Event Inventory filter (All / Still out / Done): the selected one is soft gray, not blue, on every screen size. */
+html body .inv-gray-on.inv-gray-on { background-color: rgba(255, 255, 255, 0.14) !important; color: #ffffff !important; }
+html[data-theme="light"] body .inv-gray-on.inv-gray-on { background-color: rgba(15, 23, 42, 0.10) !important; color: #0F172A !important; }
+
+/* Post / Update Event: the save button is flat blue (no gradient), like the other updated pages. */
+html body .event-form-slide-in .form-glass-btn.form-glass-btn { background-image: none !important; background-color: #3B5B8F !important; border-color: #3B5B8F !important; animation: none !important; box-shadow: none !important; }
+html body .event-form-slide-in .form-glass-btn.form-glass-btn:hover { background-color: #324F7E !important; filter: none; }
+html body .event-form-slide-in .form-glass-btn.form-glass-btn:disabled { background-color: rgba(255,255,255,0.04) !important; border-color: rgba(255,255,255,0.10) !important; }
+
+/* QR Scanner on computer: the same look as the phone and the other updated pages -- no big boxes, no shadows,
+   no bold, flat blue main button, gray selected buttons, search / select fields in the Reports search color. */
+.scan-desk [class*="shadow"] { box-shadow: none !important; }
+.scan-desk .dash-card[class*="rounded-[32px]"][class*="max-sm:hidden"], .scan-desk .dash-card[class*="rounded-[28px]"],
+.scan-desk .dash-tile[class*="rounded-[24px]"], .scan-desk .dash-tile[class*="rounded-[28px]"] { background: transparent !important; background-image: none !important; border: 0 !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; padding-left: 0 !important; padding-right: 0 !important; }
+.scan-desk [class*="border-b"][class*="border-white/10"], .scan-desk [class*="border-t"][class*="border-white/10"] { border-color: transparent !important; }
+.scan-desk [class*="border-dashed"] { border: 0 !important; }
+.scan-desk .dash-card[class*="rounded-2xl"], .scan-desk .dash-tile[class*="rounded-2xl"] { background: transparent !important; background-image: none !important; border: 0 !important; border-bottom: 1px solid rgba(255,255,255,.10) !important; border-radius: 0 !important; padding-left: 0 !important; padding-right: 0 !important; }
+html[data-theme="light"] .scan-desk .dash-card[class*="rounded-2xl"], html[data-theme="light"] .scan-desk .dash-tile[class*="rounded-2xl"] { border-bottom-color: #E5E9EE !important; }
+.scan-desk :is(.dash-card, .dash-tile)[class*="rounded-full"]:is(input, div, [class*="h-12"]) { background: rgba(255,255,255,.07) !important; background-image: none !important; border: 0 !important; color: rgba(255,255,255,.85); }
+html[data-theme="light"] .scan-desk :is(.dash-card, .dash-tile)[class*="rounded-full"]:is(input, div, [class*="h-12"]) { background: #EAF1FB !important; color: #1F2937; }
+.scan-desk button.dash-card[class*="rounded-full"]:not([class*="h-12"]) { background: transparent !important; border: 0 !important; }
+.scan-desk button.dash-card[class*="rounded-full"]:not([class*="h-12"]):not(:disabled):hover { background: rgba(255,255,255,.10) !important; }
+html[data-theme="light"] .scan-desk button.dash-card[class*="rounded-full"]:not([class*="h-12"]):not(:disabled):hover { background: rgba(15,23,42,.06) !important; }
+.scan-desk .flat-blue-phone, .scan-desk button.bg-gold-400 { background-image: none !important; background-color: rgba(255,255,255,.14) !important; border: 0 !important; color: #ffffff !important; }
+html[data-theme="light"] .scan-desk .flat-blue-phone, html[data-theme="light"] .scan-desk button.bg-gold-400 { background-color: rgba(15,23,42,.10) !important; color: #0F172A !important; }
+.scan-desk .btn-live-navy { background-image: none !important; background-color: #3B5B8F !important; border-color: #3B5B8F !important; animation: none !important; }
+.scan-desk .btn-live-navy:hover { background-color: #324F7E !important; filter: none; }
+.scan-desk .btn-live-navy:disabled { opacity: .5; }
+.scan-desk label { color: rgba(255,255,255,.7) !important; font-weight: 400 !important; }
+html[data-theme="light"] .scan-desk label { color: #4B5563 !important; }
+.scan-desk :where([class*="font-bold"], [class*="font-semibold"], [class*="font-medium"], [class*="font-extrabold"]):not(h1):not(h2) { font-weight: 400 !important; }
+.scan-desk h2 { font-weight: 600 !important; }
+
+/* QR Scanner on computer: the three cards are outlined only (no fill). */
+html body .scan-desk .dash-card[class*="rounded-[32px]"]:not([class*="max-sm:hidden"]) { background: transparent !important; background-image: none !important; box-shadow: none !important; border: 1px solid rgba(255,255,255,.16) !important; }
+html[data-theme="light"] body .scan-desk .dash-card[class*="rounded-[32px]"]:not([class*="max-sm:hidden"]) { border-color: #E5E9EE !important; }
+
+/* QR Scanner on computer: Camera Scan is the flat blue button; Manual is the outlined (file-btn) one. */
+html body .scan-desk .scan-cam-btn { background: #3B5B8F !important; border: 1px solid #3B5B8F !important; color: #ffffff !important; box-shadow: none !important; }
+html body .scan-desk .scan-cam-btn:not(:disabled):hover { background: #324F7E !important; }
+
+/* Notifications on computer: plain rows with a thin line between them (no cards). */
+html body .notify-root .nt-row.nt-row { border-bottom: 1px solid rgba(255,255,255,.12) !important; box-shadow: none !important; }
+html[data-theme="light"] body .notify-root .nt-row.nt-row { border-bottom-color: #D5DBE3 !important; }
+
+/* Inventory on computer: plain table rows (thin lines, no card) and plain side lists. */
+@media (min-width: 640px) {
+  html body .inv-cards.dash-card table.rtable thead tr, html body .inv-cards.dash-card table.rtable tbody tr { border-bottom: 1px solid rgba(255,255,255,.10) !important; }
+  html[data-theme="light"] body .inv-cards.dash-card table.rtable thead tr, html[data-theme="light"] body .inv-cards.dash-card table.rtable tbody tr { border-bottom-color: #E5E9EE !important; }
+  html body .inv-cards.dash-card table.rtable tbody tr:last-child { border-bottom: 0 !important; }
+}
+
+/* Inventory table on computer: outlined so it reads as a table, with white column titles. */
+@media (min-width: 640px) {
+  html body .inv-cards.dash-card.dash-card { border: 1px solid rgba(255,255,255,.18) !important; border-radius: 24px !important; }
+  html[data-theme="light"] body .inv-cards.dash-card.dash-card { border-color: #D5DBE3 !important; }
+  html body .inv-cards table.rtable thead th { color: #ffffff !important; }
+  html[data-theme="light"] body .inv-cards table.rtable thead th { color: #0F172A !important; }
+}
+
+/* Member dashboard quick actions: same five tiles on every screen size (icon + label on computer, no outer pill). */
+@media screen and (min-width: 640px) {
+  html:not([data-theme="light"]) .quick-actions-row .quick-btn { background-color: rgba(255, 255, 255, 0.07) !important; }
+  html[data-theme="light"] .quick-actions-row .quick-btn { background-color: #ffffff !important; border: 1px solid #E5E9EE; }
+}
+
+/* Member Notifications on computer: the same plain divided rows as the staff page. */
+html body .member-notify-root .nt-row.nt-row { border-bottom: 1px solid rgba(255,255,255,.12) !important; box-shadow: none !important; }
+html[data-theme="light"] body .member-notify-root .nt-row.nt-row { border-bottom-color: #D5DBE3 !important; }
+
+/* Light mode: classes added for the new plain look that the generated theme does not know about.
+   Dividers between list rows, side/vertical divider lines, small dots and bars, the soft blue link colour,
+   and disabled flat-blue buttons -- all drawn dark enough to see on white. */
+@media screen {
+  html[data-theme="light"] :is([class~="divide-white/10"], [class~="max-sm:divide-white/10"], [class~="divide-white/15"]) > :not([hidden]) ~ :not([hidden]) { border-color: #D5DBE3 !important; }
+  html[data-theme="light"] :is([class~="lg:border-white/15"], [class~="xl:border-white/15"], [class~="sm:border-white/15"], [class~="max-lg:border-white/15"], [class~="max-sm:border-white/15"], [class~="max-lg:border-white/10"], [class~="border-white/5"]) { border-color: #D5DBE3 !important; }
+  html[data-theme="light"] [class~="text-[#6EA8FF]"] { color: #0B57D0 !important; }
+  html[data-theme="light"] :is([class~="bg-white/70"], [class~="bg-white/40"]):not(:is([class*="bg-gradient-"], .dash-hero-live, .absolute) *):not(.absolute) { background-color: rgba(15, 23, 42, 0.38) !important; }
+  html[data-theme="light"] :is([class~="disabled:bg-white/10"], [class~="disabled:hover:bg-white/10"]):disabled { background-color: #E4E8EE !important; background-image: none !important; color: #8A94A3 !important; border-color: transparent !important; }
+  html[data-theme="light"] body :is([class~="disabled:bg-white/10"]):disabled, html[data-theme="light"] body :is([class~="disabled:bg-white/10"]):disabled * { color: #8A94A3 !important; }
+  html[data-theme="light"] [class~="active:bg-white/10"]:active { background-color: rgba(15, 23, 42, 0.06); }
+}
+
+/* No grey outline lines: plain blocks (page title, filter bar) stay plain in the member portal and Member Area too, in light mode.
+   The member-shell outline rule above is stronger than rep-plain, so these win by repeating the class. */
+html[data-theme="light"] .member-shell .dash-card.rep-plain.rep-plain.rep-plain,
+html[data-theme="light"] .embedded-member-area .dash-card.rep-plain.rep-plain.rep-plain,
+html[data-theme="light"] .member-shell .dash-card.res-filter.res-filter.res-filter,
+html[data-theme="light"] .embedded-member-area .dash-card.res-filter.res-filter.res-filter,
+html[data-theme="light"] .member-shell .dash-card.phone-flat.phone-flat.phone-flat,
+html[data-theme="light"] .embedded-member-area .dash-card.phone-flat.phone-flat.phone-flat { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+
+/* Number (KPI) tiles on every page: no grey outline and no shadow, dark or light. Light mode uses a soft grey fill so the tile still reads as a box. */
+html body .kpi-plain.kpi-plain.kpi-plain.kpi-plain.kpi-plain.kpi-plain.kpi-plain { border: 0 !important; box-shadow: none !important; }
+html[data-theme="light"] body .kpi-plain.kpi-plain.kpi-plain.kpi-plain.kpi-plain.kpi-plain.kpi-plain { background-color: #FFFFFF !important; }
+html:not([data-theme="light"]) body .kpi-plain.kpi-plain.kpi-plain.kpi-plain.kpi-plain.kpi-plain.kpi-plain { background-color: rgba(255,255,255,.06) !important; }
+
+/* ===== One flat look in light AND dark, on every screen size (Facebook-style): soft grey page, plain cards, no outline lines, no shadows. ===== */
+@media screen {
+  html[data-theme="light"] .dash-canvas,
+  html[data-theme="light"] .staff-shell,
+  html[data-theme="light"] .member-shell,
+  html[data-theme="light"] .embedded-member-area,
+  html[data-theme="light"] #staff-content-scroll { background-color: #F2F4F7 !important; }
+  html[data-theme="light"] body .dash-card.dash-card.dash-card.dash-card.dash-card:not(.rep-plain):not(.phone-flat):not(.res-filter):not([class*="rounded-full"]):not([class*="bg-gradient"]) { border: 0 !important; box-shadow: none !important; background-color: #FFFFFF !important; }
+  html:not([data-theme="light"]) body .dash-card.dash-card.dash-card.dash-card.dash-card:not(.rep-plain):not(.phone-flat):not(.res-filter):not([class*="rounded-full"]):not([class*="bg-gradient"]) { border: 0 !important; box-shadow: none !important; }
+  /* Cards inside pop-ups and side panels sit on white, so they get a soft grey fill instead. */
+  html[data-theme="light"] body :is([role="dialog"], .fixed, .staff-drawer-panel) .dash-card.dash-card.dash-card.dash-card.dash-card:not(.rep-plain):not(.phone-flat):not(.res-filter):not([class*="rounded-full"]):not([class*="bg-gradient"]) { background-color: #F3F5F8 !important; }
+  /* Number tiles: dark text in light mode (the white text was invisible on the light tile). */
+  html[data-theme="light"] body .kpi-plain.kpi-plain.kpi-plain.kpi-plain h2 { color: #0F172A !important; }
+  html[data-theme="light"] body .kpi-plain.kpi-plain.kpi-plain.kpi-plain p { color: #5B6676 !important; }
+}
+
+/* Reports & Analytics on computer: same space above the title as Residents and Inventory (the wrapper rule above removed all its padding). */
+@media screen and (min-width: 640px) {
+  html .reports-outer.reports-outer { padding-top: 1.5rem !important; padding-bottom: 1.5rem !important; }
+}

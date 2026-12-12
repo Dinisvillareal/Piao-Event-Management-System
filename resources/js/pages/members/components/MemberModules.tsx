@@ -249,7 +249,8 @@ export default function MemberModules({
             padding: 0 !important;
           }
           .embedded-member-area .dash-card {
-            background-color: #161F33 !important;
+            /* Same card colour as the member portal (soft white over the dark page). */
+            background-color: rgba(255, 255, 255, 0.06) !important;
             border: 1px solid rgba(255, 255, 255, 0.08) !important;
             box-shadow: none !important;
           }
@@ -355,7 +356,7 @@ export function EmbeddedMemberOverview({
 }) {
   return (
     <div className="space-y-6 p-4 text-white">
-      <div className="rounded-xl border border-white/10 bg-[#0F1629] p-6">
+      <div className="rounded-xl border border-white/10 bg-[#0A0E1A] p-6">
         <p className="text-xs font-semibold uppercase tracking-wider text-blue-400">
           Personal Member Portal
         </p>

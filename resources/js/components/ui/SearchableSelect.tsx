@@ -150,7 +150,7 @@ export default function SearchableSelect({
           aria-expanded={isOpen}
           className={`w-full rounded-full border disabled:opacity-60 focus:outline-none ${
             dark
-              ? "pl-12 pr-10 py-3.5 text-base border-white/25 bg-white/10 text-white placeholder:text-white/50 focus:ring-2 focus:ring-[#4FBEB0]/40 focus:border-[#4FBEB0]/70"
+              ? "pl-12 pr-10 py-3.5 text-base border-white/25 bg-white/10 text-white placeholder:text-white/50 focus:ring-2 focus:ring-[#A3C0BC]/40 focus:border-[#A3C0BC]/70"
               : "pl-10 pr-9 py-2 text-sm border-gray-200 bg-white focus:ring-1 focus:ring-[#005f63]/30 focus:border-[#005f63]/40"
           }`}
         />
@@ -179,7 +179,7 @@ export default function SearchableSelect({
                   className={`block w-full text-left px-4 py-2 text-sm truncate ${
                     dark
                       ? i === highlightedIndex
-                        ? "bg-[#4FBEB0]/10 text-[#7DD8CB]"
+                        ? "bg-[#A3C0BC]/10 text-[#A3C0BC]"
                         : "text-white"
                       : i === highlightedIndex
                         ? "bg-teal-50 text-[#005f63]"
@@ -201,7 +201,7 @@ export default function SearchableSelect({
                   onFooterClick();
                 }}
                 className={`mt-1 flex w-full items-center gap-1.5 border-t px-4 py-2.5 text-left text-sm font-semibold ${
-                  dark ? "border-white/10 text-[#7DD8CB] hover:bg-white/10" : "border-gray-100 text-[#005f63] hover:bg-teal-50"
+                  dark ? "border-white/10 text-[#A3C0BC] hover:bg-white/10" : "border-gray-100 text-[#005f63] hover:bg-teal-50"
                 }`}
               >
                 <Plus className="h-3.5 w-3.5" /> {footerLabel ?? t("uiAddNew")}

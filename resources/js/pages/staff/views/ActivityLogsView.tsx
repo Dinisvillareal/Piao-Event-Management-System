@@ -23,7 +23,7 @@ import StatCardSkeleton, { usePageOpenSkeleton } from "../../../components/ui/St
 import DateRangePicker from "../../../components/ui/DateRangePicker";
 import FilterDropdown from "../../../components/ui/FilterDropdown";
 import PhonePageSearch from "../../../components/ui/PhonePageSearch";
-import FilterBar, { type ExtraChip } from "../../../components/ui/FilterBar";
+import GmailFilter from "../../../components/ui/GmailFilter";
 import PagerSkeleton from "../../../components/ui/PagerSkeleton";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog";
 import StatusModal from "../../../components/ui/StatusModal";
@@ -43,7 +43,7 @@ type Activity = {
   type?: "event" | "resident" | "membership" | "notification" | "scan" | "system";
 };
 
-const itemsPerPage = 20;
+const itemsPerPage = 50;
 
 // Columns ticked by default in the export window: everything but the IP address (a security detail, tick it when needed).
 const DEFAULT_EXPORT_COLUMNS: ActivityExportColumnKey[] = ACTIVITY_EXPORT_COLUMNS.map((c) => c.key).filter((k) => k !== "ip");
@@ -57,9 +57,9 @@ const MODULE_BADGE_STYLES: Record<string, string> = {
   system: "bg-[#8A3D2C]/25 text-[#E2A088] border border-[#8A3D2C]/40",
   scan: "bg-gold-400/15 text-gold-300 border border-gold-400/30",
   notification: "bg-gold-400/15 text-gold-300 border border-gold-400/30",
-  event: "bg-[#4FBEB0]/15 text-[#7DD8CB] border border-[#4FBEB0]/30",
-  resident: "bg-[#4FBEB0]/15 text-[#7DD8CB] border border-[#4FBEB0]/30",
-  membership: "bg-[#4FBEB0]/15 text-[#7DD8CB] border border-[#4FBEB0]/30",
+  event: "bg-[#A3C0BC]/15 text-[#A3C0BC] border border-[#A3C0BC]/30",
+  resident: "bg-[#A3C0BC]/15 text-[#A3C0BC] border border-[#A3C0BC]/30",
+  membership: "bg-[#A3C0BC]/15 text-[#A3C0BC] border border-[#A3C0BC]/30",
 };
 const DEFAULT_MODULE_BADGE = "bg-white/10 text-white/60 border border-white/15";
 
@@ -69,9 +69,9 @@ const MODULE_ICON_WRAP: Record<string, string> = {
   system: "bg-[#8A3D2C]/25 text-[#E2A088]",
   scan: "bg-gold-400/15 text-gold-300",
   notification: "bg-gold-400/15 text-gold-300",
-  event: "bg-[#4FBEB0]/15 text-[#7DD8CB]",
-  resident: "bg-[#4FBEB0]/15 text-[#7DD8CB]",
-  membership: "bg-[#4FBEB0]/15 text-[#7DD8CB]",
+  event: "bg-[#A3C0BC]/15 text-[#A3C0BC]",
+  resident: "bg-[#A3C0BC]/15 text-[#A3C0BC]",
+  membership: "bg-[#A3C0BC]/15 text-[#A3C0BC]",
 };
 const DEFAULT_ICON_WRAP = "bg-white/10 text-white/60";
 
@@ -302,7 +302,7 @@ export default function ActivityLogsView() {
         ...dateQuery(),
         sort: sortOrder,
       });
-      if (typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches) params.set("per_page", "100");
+      params.set("per_page", typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches ? "100" : String(itemsPerPage));
 
       const res = await fetch(`/activity-logs?${params.toString()}`);
       const json = await res.json();
@@ -532,15 +532,15 @@ export default function ActivityLogsView() {
     <div ref={topRef} className="-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas p-4 sm:p-8">
     <div className="space-y-6">
       <div className="flex items-center justify-end gap-2 sm:hidden">
-        <button type="button" onClick={() => openExportDialog("excel")} disabled={loading || totalRecords === 0} className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border !border-[#2E8E60]/60 !bg-[#2E8E60]/15 px-3.5 text-[13px] font-semibold !text-white disabled:opacity-40">
-          <FileSpreadsheet className="h-3.5 w-3.5" /> {t("resExportExcel")}
+        <button type="button" onClick={() => openExportDialog("excel")} disabled={loading || totalRecords === 0} className="inline-flex items-center gap-1.5 rounded-full border border-white/20 px-3.5 py-1.5 text-[13px] font-normal text-white neutral-label disabled:opacity-40">
+          <FileSpreadsheet className="h-3.5 w-3.5 text-[#A3C0BC]" /> {t("resExportExcel")}
         </button>
-        <button type="button" onClick={() => openExportDialog("pdf")} disabled={loading || totalRecords === 0} className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border !border-[#C0392B]/60 !bg-[#C0392B]/15 px-3.5 text-[13px] font-semibold !text-white disabled:opacity-40">
-          <FileText className="h-3.5 w-3.5" /> {t("resExportPdf")}
+        <button type="button" onClick={() => openExportDialog("pdf")} disabled={loading || totalRecords === 0} className="inline-flex items-center gap-1.5 rounded-full border border-white/20 px-3.5 py-1.5 text-[13px] font-normal text-white neutral-label disabled:opacity-40">
+          <FileText className="h-3.5 w-3.5 text-gold-300" /> {t("resExportPdf")}
         </button>
       </div>
 
-      <div className="dash-card flex flex-wrap items-center justify-between gap-3 rounded-[32px] p-5 sm:p-6 max-sm:hidden">
+      <div className="dash-card rep-plain flex flex-wrap items-center justify-between gap-3 rounded-[32px] p-5 sm:p-6 max-sm:hidden">
         <div>
           <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl page-title-gradient page-title-fit">{t("activitylogs")}</h1>
           <p className="mt-1.5 text-sm text-white/50 max-w-xl">{t("activityLogsSubtitle")}</p>
@@ -552,9 +552,9 @@ export default function ActivityLogsView() {
             onClick={() => openExportDialog("excel")}
             disabled={loading || totalRecords === 0}
             title={t("activityExportExcelTitle")}
-            className="btn-live-navy inline-flex h-10 items-center gap-2 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] px-5 text-[13px] font-semibold text-white shadow-sm transition-all duration-300 hover:bg-[#274A77] disabled:cursor-not-allowed disabled:opacity-40"
+            className="file-btn inline-flex h-10 items-center gap-2 rounded-full px-5 text-[13px] font-normal text-white transition disabled:cursor-not-allowed disabled:opacity-40"
           >
-            <FileSpreadsheet className="h-4 w-4 text-white" />
+            <FileSpreadsheet className="h-4 w-4 text-[#A3C0BC]" />
             {t("resExportExcel")}
           </button>
           <button
@@ -562,19 +562,15 @@ export default function ActivityLogsView() {
             onClick={() => openExportDialog("pdf")}
             disabled={loading || totalRecords === 0}
             title={t("activityExportPdfTitle")}
-            className="btn-live-navy inline-flex h-10 items-center gap-2 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] px-5 text-[13px] font-semibold text-white shadow-sm transition-all duration-300 hover:bg-[#274A77] disabled:cursor-not-allowed disabled:opacity-40"
+            className="file-btn inline-flex h-10 items-center gap-2 rounded-full px-5 text-[13px] font-normal text-white transition disabled:cursor-not-allowed disabled:opacity-40"
           >
-            <FileText className="h-4 w-4 text-white" />
+            <FileText className="h-4 w-4 text-gold-300" />
             {t("resExportPdf")}
           </button>
         </div>
-        <div className="dash-tile dash-mint flex items-center gap-2 rounded-full px-3.5 py-2 shrink-0 max-sm:hidden">
-          <span className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#4FBEB0] opacity-75" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-[#4FBEB0]" />
-          </span>
-          <span className="text-xs font-bold uppercase tracking-wide text-[#7DD8CB]">{t("liveLabel")}</span>
-          {lastUpdatedLabel && <span className="text-xs text-white/40">&bull; {lastUpdatedLabel}</span>}
+        <div className="flex items-center gap-2 shrink-0 max-sm:hidden">
+          <span className="text-xs font-normal uppercase tracking-wide text-white/70">{t("liveLabel")}</span>
+          {lastUpdatedLabel && <span className="text-xs text-white/60">&bull; {lastUpdatedLabel}</span>}
         </div>
         </div>
       </div>
@@ -617,43 +613,74 @@ export default function ActivityLogsView() {
           />
         )}
       />
-      <div className="dash-card rounded-[32px] p-4 sm:p-5 max-sm:hidden">
-        <FilterBar
-          search={{ value: searchQuery, onChange: setSearchQuery, placeholder: t("searchActivitiesPlaceholder") }}
-          filters={[{ key: "type", label: t("typeColumn"), value: filterType, onChange: setFilterType, options: typeOptions, searchable: true }]}
-          sort={{ value: sortOrder, onChange: (v) => setSortOrder(v as "desc" | "asc"), options: sortOptions }}
-          count={loading ? undefined : { shown: totalRecords }}
-          extraChips={((selectedDate || dateTo) ? [{ key: "date", label: `${t("fltDateChip")}: ${[selectedDate, dateTo].filter(Boolean).filter((d, i, a) => a.indexOf(d) === i).map((d) => new Date(d).toLocaleDateString(locale, { year: "numeric", month: "short", day: "numeric" })).join(" – ")}`, onRemove: clearDates }] : []) as ExtraChip[]}
-          onClearExtras={clearDates}
-        >
-          <div className="h-11 w-full shrink-0 sm:w-auto">
-            <DateRangePicker
-              from={selectedDate}
-              to={dateTo}
-              onChange={(f, to) => { setSelectedDate(f); setDateTo(to); }}
-              fromLabel={t("fromLabel")}
-              toLabel={t("toLabel")}
-              allDatesLabel={t("allDatesLabel")}
-              todayLabel={t("todayLabel")}
-              thisWeekLabel={t("dateRangeThisWeek")}
-              thisMonthLabel={t("thisMonthLabel")}
-              thisYearLabel={t("thisYearLabel")}
-              clearLabel={t("clearLabel")}
-              applyLabel={t("applyLabel")}
-              dark
-            />
-          </div>
-        </FilterBar>
+      <div className="dash-card rep-plain res-filter space-y-3 rounded-[32px] p-4 sm:p-5 max-sm:hidden">
+        <GmailFilter
+          ariaLabel={t("mailFilters")}
+          search={searchQuery}
+          onSearch={setSearchQuery}
+          placeholder={t("searchActivitiesPlaceholder")}
+          summary={[
+            filterType !== "all" ? String(typeOptions.find((o: any) => o.value === filterType)?.label ?? "") : "",
+            sortOrder !== "desc" ? String(sortOptions.find((o: any) => o.value === sortOrder)?.label ?? "") : "",
+            (selectedDate || dateTo) ? [selectedDate, dateTo].filter(Boolean).filter((d, i, a) => a.indexOf(d) === i).map((d) => new Date(d).toLocaleDateString(locale, { year: "numeric", month: "short", day: "numeric" })).join(" – ") : "",
+          ].filter(Boolean).join(" · ")}
+          clearLabel={t("clearLabel")}
+          applyLabel={t("applyLabel")}
+          onReset={() => { setFilterType("all"); setSortOrder("desc"); clearDates(); }}
+          rows={[
+            { key: "type", label: t("typeColumn"), kind: "select" as const, value: filterType, onChange: setFilterType, options: typeOptions },
+            { key: "sort", label: t("fltSortBy"), kind: "select" as const, value: sortOrder, onChange: (v: string) => setSortOrder(v as "desc" | "asc"), options: sortOptions },
+            { key: "date", label: t("fltDateChip"), kind: "node" as const, node: (
+              <DateRangePicker
+                from={selectedDate}
+                to={dateTo}
+                onChange={(f, to) => { setSelectedDate(f); setDateTo(to); }}
+                fromLabel={t("fromLabel")}
+                toLabel={t("toLabel")}
+                allDatesLabel={t("allDatesLabel")}
+                todayLabel={t("todayLabel")}
+                thisWeekLabel={t("dateRangeThisWeek")}
+                thisMonthLabel={t("thisMonthLabel")}
+                thisYearLabel={t("thisYearLabel")}
+                clearLabel={t("clearLabel")}
+                applyLabel={t("applyLabel")}
+                dark
+              />
+            ) },
+          ]}
+        />
+        {!loading && <p className="px-1 text-xs text-white/60">{t("fltResults").replace("{n}", String(totalRecords))}</p>}
       </div>
 
       <p className="text-xs text-white/45 max-sm:hidden">{t("showingPerPage").replace("{n}", String(itemsPerPage))}</p>
+      {totalPages > 1 && !loading && (
+        <div className="flex items-center justify-end gap-2 max-sm:hidden">
+          <button
+            onClick={() => goToPage((p) => Math.max(1, p - 1))}
+            disabled={currentPage === 1}
+            className="dash-tile h-8 w-8 rounded-full text-white/70 text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed hover:bg-white/[0.08] transition-all active:scale-95"
+          >
+            ←
+          </button>
+          <span className="h-8 w-8 rounded-full bg-[#3B5B8F] text-white flex items-center justify-center text-sm font-normal">
+            {currentPage}
+          </span>
+          <button
+            onClick={() => goToPage((p) => Math.min(totalPages, p + 1))}
+            disabled={currentPage === totalPages}
+            className="dash-tile h-8 w-8 rounded-full text-white/70 text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed hover:bg-white/[0.08] transition-all active:scale-95"
+          >
+            →
+          </button>
+        </div>
+      )}
 
       <div className="p-1 sm:p-2">
         <span ref={listTopRef} className="block h-0 w-0 !m-0 scroll-mt-24" />
         {loading ? (
           <div>{Array(6).fill(0).map((_, i) => <SkeletonItem key={i} />)}</div>
         ) : filteredActivities.length === 0 ? (
-          <div className="py-12 text-center text-white/40">
+          <div className="py-12 text-center text-white/40 italic">
             <Filter size={32} className="mx-auto mb-3 text-white/25" />
             {t("noActivityMatch")}
           </div>
@@ -661,10 +688,10 @@ export default function ActivityLogsView() {
           groupedActivities.map((group) => (
             <div key={group.key} className="mb-6 last:mb-0">
               <div className="flex items-center gap-3 mb-4">
-                <span className="text-xs font-bold uppercase tracking-wide text-white bg-gradient-to-r from-[#0B0F14] to-[#18212B] rounded-full px-3.5 py-1.5 shrink-0 shadow-sm date-plain-phone max-sm:px-0 max-sm:text-[13px] max-sm:normal-case max-sm:text-white/60 max-sm:shadow-none">
+                <span className="shrink-0 px-0 text-[13px] font-normal normal-case text-white/60 date-plain-phone">
                   {group.label}
                 </span>
-                <span className="h-px flex-1 bg-white/10 max-sm:hidden" />
+                
               </div>
 
               <div>
@@ -684,19 +711,19 @@ export default function ActivityLogsView() {
 
                   return (
                     <div key={act.id} className={`relative pl-11 ${isLast ? "" : "pb-6"} group`}>
-                      {!isLast && <span className="absolute left-[15px] top-9 bottom-0 w-px bg-white/10 max-sm:left-[14px] max-sm:top-10 max-sm:-bottom-1 max-sm:w-[2px] max-sm:bg-white/30" />}
-                      <span className={`absolute left-0 top-0 flex h-8 w-8 items-center justify-center rounded-full ${iconWrap} max-sm:!bg-white/10 max-sm:!text-white`}>
+                      {!isLast && <span className="absolute left-[14px] top-10 -bottom-1 w-[2px] bg-white/30" />}
+                      <span className={`absolute left-0 top-0 flex h-8 w-8 items-center justify-center rounded-full ${iconWrap} !bg-white/10 !text-white`}>
                         <Icon className="h-4 w-4" />
                       </span>
 
-                      <div className="dash-card phone-flat !shadow-[0_8px_22px_rgba(15,23,42,0.09)] rounded-[22px] px-4 py-3.5 transition group-hover:-translate-y-0.5 group-hover:!border-[#4FBEB0]/50 max-sm:!py-0">
+                      <div className="dash-card rep-plain phone-flat rounded-[22px] !px-0 !py-0">
                         <div className="flex items-start justify-between gap-3 flex-wrap">
                           <div className="min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <p className="text-sm font-semibold text-white">{highlightMatches(logLabel("logAct_", act.action), searchQuery)}</p>
+                              <p className="text-sm font-normal text-white">{highlightMatches(logLabel("logAct_", act.action), searchQuery)}</p>
                               {isFresh && (
-                                <span className="inline-flex items-center gap-1 rounded-full bg-[#4FBEB0]/15 text-[#7DD8CB] px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide">
-                                  <span className="h-1.5 w-1.5 rounded-full bg-[#4FBEB0] animate-pulse" />
+                                <span className="inline-flex items-center gap-1 rounded-full bg-white/10 text-white px-2 py-0.5 text-[11px] font-normal uppercase tracking-wide">
+                                  <span className="h-1.5 w-1.5 rounded-full bg-white/70 animate-pulse" />
                                   {t("newLabel")}
                                 </span>
                               )}
@@ -707,15 +734,15 @@ export default function ActivityLogsView() {
                               return <p className="text-sm text-white/50 mt-0.5">{highlightMatches(plain(act.description), searchQuery)}</p>;
                             })()}
                             <div className="mt-1.5 flex items-center gap-2 flex-wrap">
-                              <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold ${MODULE_BADGE_STYLES[act.type ?? ""] ?? DEFAULT_MODULE_BADGE} max-sm:!bg-white/10 max-sm:!text-white/70`}>
+                              <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-normal ${MODULE_BADGE_STYLES[act.type ?? ""] ?? DEFAULT_MODULE_BADGE} !bg-white/10 !text-white/70`}>
                                 {highlightMatches(logLabel("logMod_", act.module), searchQuery)}
                               </span>
                               <span className="text-xs text-white/40">{t("staffColon")} {highlightMatches(act.user_code, searchQuery)}</span>
                             </div>
                           </div>
-                          <div className="shrink-0 text-right max-sm:flex max-sm:items-center max-sm:gap-2 max-sm:text-left">
-                            <p className="text-xs font-semibold text-white/70 whitespace-nowrap">{timeOfDay}</p>
-                            <p className="text-[11px] text-white/40 mt-0.5 whitespace-nowrap max-sm:mt-0">&bull; {relativeTimeLabel(act.created_at)}</p>
+                          <div className="flex shrink-0 items-center gap-2 text-left">
+                            <p className="text-xs font-normal text-white/70 whitespace-nowrap">{timeOfDay}</p>
+                            <p className="text-[11px] text-white/40 whitespace-nowrap">&bull; {relativeTimeLabel(act.created_at)}</p>
                           </div>
                         </div>
                       </div>
@@ -728,32 +755,6 @@ export default function ActivityLogsView() {
         )}
       </div>
 
-      {totalPages > 1 && ((loading) ? <PagerSkeleton withLabel /> : (
-        <div className="flex flex-col sm:flex-row gap-3 justify-between items-center max-sm:hidden">
-          <p className="text-sm text-white/45 text-center sm:text-left">
-            {t("pageOfLabel")} {currentPage} {t("ofPagesLabel")} {totalPages}
-          </p>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => goToPage((p) => Math.max(1, p - 1))}
-              disabled={currentPage === 1}
-              className="dash-tile h-8 w-8 rounded-full text-white/70 text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed hover:bg-white/[0.08] transition-all active:scale-95"
-            >
-              ←
-            </button>
-            <span className="h-8 w-8 rounded-full bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm flex items-center justify-center text-sm font-bold">
-              {currentPage}
-            </span>
-            <button
-              onClick={() => goToPage((p) => Math.min(totalPages, p + 1))}
-              disabled={currentPage === totalPages}
-              className="dash-tile h-8 w-8 rounded-full text-white/70 text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed hover:bg-white/[0.08] transition-all active:scale-95"
-            >
-              →
-            </button>
-          </div>
-        </div>
-      ))}
     </div>
     </div>
       <ExportReportDialog
@@ -802,7 +803,7 @@ export default function ActivityLogsView() {
             onClick={() => setExportApply((v) => !v)}
             aria-pressed={exportApply}
             className={`mt-3 flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-colors ${
-              exportApply ? "border-[#4FBEB0]/50 bg-[#4FBEB0]/[0.07]" : "border-white/10 bg-white/[0.03] hover:border-white/25 hover:bg-white/[0.06]"
+              exportApply ? "border-[#A3C0BC]/50 bg-[#A3C0BC]/[0.07]" : "border-white/10 bg-white/[0.03] hover:border-white/25 hover:bg-white/[0.06]"
             }`}
           >
             <ExportBox checked={exportApply} />

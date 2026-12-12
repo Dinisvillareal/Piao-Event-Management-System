@@ -3,6 +3,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { CheckCheck, Filter, MessageSquareText, Star } from "lucide-react";
 import api from "../../../lib/api";
 import FilterBar from "../../../components/ui/FilterBar";
+import GmailFilter from "../../../components/ui/GmailFilter";
 import Skeleton from "../../../components/ui/Skeleton";
 import { useLanguage } from "../../../i18n/LanguageContext";
 import { notifyStaffAlertsChanged, STAFF_ALERTS_CHANGED, useStaffAlertsUnread } from "../../../lib/staffAlertsStore";
@@ -16,7 +17,7 @@ import { useCappedLoading } from "../../../hooks/useCappedLoading";
 // The Notifications page's "Feedback" tab: the full, searchable history of the
 // feedback members sent, next to the live bell. Server-paginated and filtered.
 
-const PER_PAGE = 10;
+const PER_PAGE = 50;
 
 const initialsOf = (title: string) => {
   const parts = title.replace(/\s+(sent feedback|updated their feedback|sent a reason for not attending|liked your reply on their (?:feedback|response))$/i, "").trim().split(/\s+/).filter(Boolean);
@@ -144,8 +145,8 @@ export default function FeedbackAlertsPanel({ forceSkeleton = false, pillSlot = 
       return (
         <div className="mt-6 px-6 py-10 text-center text-white/50">
           <MessageSquareText size={40} className="mx-auto mb-3 text-white/20" />
-          <p className="font-semibold text-white">{t("alertsEmpty")}</p>
-          <p className="mt-1 text-sm">{t("alertsEmptyHint")}</p>
+          <p className="font-normal text-white italic">{t("alertsEmpty")}</p>
+          <p className="mt-1 text-sm italic">{t("alertsEmptyHint")}</p>
         </div>
       );
     }
@@ -184,9 +185,9 @@ export default function FeedbackAlertsPanel({ forceSkeleton = false, pillSlot = 
           action={
             <span className="flex items-center gap-4">
               {mailChips.some((c) => c.value !== c.defaultValue) && (
-                <button type="button" onClick={() => mailChips.forEach((c) => c.onChange(c.defaultValue))} className="text-sm font-semibold text-[#2E8E82]">{t("mailClearFilters")}</button>
+                <button type="button" onClick={() => mailChips.forEach((c) => c.onChange(c.defaultValue))} className="text-sm font-semibold text-[#A3C0BC]">{t("mailClearFilters")}</button>
               )}
-              <button type="button" onClick={markAll} disabled={unread === 0} className="text-sm font-semibold text-[#2E8E82] disabled:opacity-40">{t("alertsMarkAll")}</button>
+              <button type="button" onClick={markAll} disabled={unread === 0} className="text-sm font-semibold text-[#A3C0BC] disabled:opacity-40">{t("alertsMarkAll")}</button>
             </span>
           }
         >
@@ -207,33 +208,32 @@ export default function FeedbackAlertsPanel({ forceSkeleton = false, pillSlot = 
       </div>
 
       <div className="shrink-0 max-sm:hidden">
-      <div className="dash-card tight-after mt-4 rounded-[28px] p-3 sm:p-4">
-        <FilterBar
-          search={{ value: search, onChange: setSearch, placeholder: t("alertsSearchPlaceholder") }}
-          filters={[
-            {
-              key: "kind", label: t("fltFeedbackType"), value: kind, onChange: (v) => setKind(v as "all" | "rating" | "absence"), options: kindOptions,
-              icon: <MessageSquareText className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4FBEB0] pointer-events-none" />,
-            },
-            ...(kind !== "absence" ? [{
-              key: "rating", label: t("fltRating"), value: rating, onChange: setRating, options: ratingOptions,
-              icon: <Star className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4FBEB0] pointer-events-none" />,
-            }] : []),
-            { key: "status", label: t("statusColumn"), value: status, onChange: setStatus, options: statusOptions },
-          ]}
-          childrenLabel={t("alertsMarkAll")}
-          count={loading ? undefined : { shown: total }}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <GmailFilter
+            ariaLabel={t("mailFilters")}
+            search={search}
+            onSearch={setSearch}
+            placeholder={t("alertsSearchPlaceholder")}
+            summary={[kind !== "all" ? String(kindOptions.find((o) => o.value === kind)?.label ?? "") : "", kind !== "absence" && rating !== "all" ? String(ratingOptions.find((o) => o.value === rating)?.label ?? "") : "", status !== "all" ? String(statusOptions.find((o) => o.value === status)?.label ?? "") : ""].filter(Boolean).join(" · ")}
+            clearLabel={t("clearLabel")}
+            applyLabel={t("applyLabel")}
+            onReset={() => { setKind("all"); setRating("all"); setStatus("all"); }}
+            rows={[
+              { key: "kind", label: t("fltFeedbackType"), kind: "select" as const, value: kind, onChange: (v: string) => setKind(v as "all" | "rating" | "absence"), options: kindOptions },
+              ...(kind !== "absence" ? [{ key: "rating", label: t("fltRating"), kind: "select" as const, value: rating, onChange: (v: string) => setRating(v), options: ratingOptions }] : []),
+              { key: "status", label: t("statusColumn"), kind: "select" as const, value: status, onChange: (v: string) => setStatus(v), options: statusOptions },
+            ]}
+          />
+        </div>
+        <button
+          type="button"
+          onClick={markAll}
+          disabled={unread === 0}
+          className="text-[13px] font-normal text-white/70 underline underline-offset-2 transition hover:text-white disabled:cursor-not-allowed disabled:opacity-40 disabled:no-underline"
         >
-          <button
-            type="button"
-            onClick={markAll}
-            disabled={unread === 0}
-            className="dash-tile inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-40 max-sm:w-full"
-          >
-            <CheckCheck className="h-4 w-4 text-[#7DD8CB]" />
-            {t("alertsMarkAll")}
-          </button>
-        </FilterBar>
+          {t("alertsMarkAll")}
+        </button>
       </div>
 
       <p className="mt-2 text-xs text-white/40 max-sm:mt-0">{t("showingPerPage").replace("{n}", String(PER_PAGE))}</p>
@@ -241,21 +241,21 @@ export default function FeedbackAlertsPanel({ forceSkeleton = false, pillSlot = 
         {lastPage > 1 && !loading && (
           <div className="flex items-center gap-2">
             <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1} className="dash-tile h-8 w-8 rounded-full text-white/70 text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed hover:bg-white/[0.08] transition-all active:scale-95">←</button>
-            <span className="h-8 w-8 rounded-full bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm flex items-center justify-center text-sm font-semibold">{page}</span>
+            <span className="h-8 w-8 rounded-full bg-[#3B5B8F] text-white flex items-center justify-center text-sm font-semibold">{page}</span>
             <button onClick={() => setPage((p) => Math.min(lastPage, p + 1))} disabled={page === lastPage} className="dash-tile h-8 w-8 rounded-full text-white/70 text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed hover:bg-white/[0.08] transition-all active:scale-95">→</button>
           </div>
         )}
       </div>
       </div>
 
-      <div className="mt-4 space-y-3 pb-4 max-sm:hidden lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+      <div className="mt-4 pb-4 max-sm:hidden lg:min-h-0 lg:flex-1 lg:overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {loading || forceSkeleton ? (
           Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-24 rounded-2xl" />)
         ) : rows.length === 0 ? (
-          <div className="dash-tile rounded-[28px] border border-dashed border-white/15 p-10 text-center text-white/50">
+          <div className="dash-tile !border-0 !bg-transparent rounded-[28px] p-10 text-center text-white/50">
             <MessageSquareText size={40} className="mx-auto mb-3 text-white/20" />
-            <p className="font-semibold text-white">{t("alertsEmpty")}</p>
-            <p className="mt-1 text-sm">{t("alertsEmptyHint")}</p>
+            <p className="font-normal text-white italic">{t("alertsEmpty")}</p>
+            <p className="mt-1 text-sm italic">{t("alertsEmptyHint")}</p>
           </div>
         ) : (
           rows.map((a) => (
@@ -265,16 +265,16 @@ export default function FeedbackAlertsPanel({ forceSkeleton = false, pillSlot = 
               tabIndex={a.event_id ? 0 : undefined}
               onClick={a.event_id ? () => open(a) : undefined}
               onKeyDown={a.event_id ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(a); } } : undefined}
-              className={`flex flex-col gap-4 rounded-[28px] border p-4 sm:flex-row sm:items-start sm:p-5 ${a.event_id ? "cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40" : ""} transition-all duration-250 ease-out hover:-translate-y-1 active:translate-y-0 active:scale-[0.985] active:shadow-none active:duration-100 ${a.read ? "dash-card" : "dash-card !border-[#4FBEB0]/60"}`}
+              className={`nt-row dash-card rep-plain flex flex-col gap-4 rounded-none py-5 sm:flex-row sm:items-start ${a.event_id ? "cursor-pointer focus:outline-none" : ""} transition hover:bg-white/[0.04]`}
             >
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#4FBEB0]/40 to-gold-400/30 text-base font-bold text-white">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/10 text-base font-normal text-white">
                 {initialsOf(a.title)}
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <p className="text-[15px] text-white">
-                    <span className="font-bold">{subject(a)}</span> {verb(a)}
-                    {a.event_name && <> {t("alertOn")} <span className="font-semibold">{a.event_name}</span></>}
+                    <span className="font-medium">{subject(a)}</span> {verb(a)}
+                    {a.event_name && <> {t("alertOn")} <span className="font-medium">{a.event_name}</span></>}
                   </p>
                   {!a.read && <span className="h-2.5 w-2.5 rounded-full bg-red-500" aria-label={t("alertsTabUnread")} />}
                 </div>
@@ -290,7 +290,7 @@ export default function FeedbackAlertsPanel({ forceSkeleton = false, pillSlot = 
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-col sm:items-stretch">
                 {!a.read && (
-                  <button type="button" onClick={(e) => { e.stopPropagation(); markRead(a); }} className="inline-flex items-center justify-center gap-1.5 dash-tile rounded-full px-4 py-2 text-sm font-semibold text-white/80 transition hover:text-white">
+                  <button type="button" onClick={(e) => { e.stopPropagation(); markRead(a); }} className="file-btn inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-sm font-normal transition">
                     <CheckCheck className="h-4 w-4" />
                     {t("alertsMarkRead")}
                   </button>

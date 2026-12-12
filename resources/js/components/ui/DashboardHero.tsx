@@ -36,7 +36,7 @@ export default function DashboardHero({
         className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-gradient-to-br from-gold-400/20 to-[#4FBEB0]/10 blur-3xl"
         aria-hidden="true"
       />
-      <p className="relative text-[12px] font-bold uppercase tracking-[0.22em] text-[#7DD8CB]">
+      <p className="relative text-[12px] font-bold uppercase tracking-[0.22em] text-[#A3C0BC]">
         {eyebrow}
       </p>
       <h1 className="relative mt-2 font-display text-2xl font-extrabold uppercase tracking-tight text-white sm:text-4xl">

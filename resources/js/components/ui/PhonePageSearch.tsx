@@ -43,7 +43,7 @@ export default function PhonePageSearch({
       chips={chips}
       extra={extra}
       footer={(
-        <button type="button" onClick={() => setOpen(false)} className="flex h-12 w-full items-center justify-center rounded-full bg-[#2E8E82] text-base font-semibold !text-white active:brightness-95">
+        <button type="button" onClick={() => setOpen(false)} className="flex h-12 w-full items-center justify-center rounded-full bg-[#3B5B8F] text-base font-semibold !text-white active:brightness-95">
           {resultCount === undefined ? t("search") : t("fltResults").replace("{n}", String(resultCount))}
         </button>
       )}

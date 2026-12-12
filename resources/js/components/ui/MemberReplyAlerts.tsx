@@ -122,7 +122,7 @@ export default function MemberReplyAlerts({
             onClick={() => { setToasts((prev) => prev.filter((x) => x.id !== a.id)); if (a.kind === "event") onOpenNotifications(); else onOpenEvents(a.event_id); }}
             className="flex w-full items-start gap-3 px-3.5 py-3 pr-9 text-left transition hover:bg-white/[0.05]"
           >
-            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${a.kind === "like" ? "bg-red-500/15 text-red-400" : a.kind === "event" ? "bg-gold-400/15 text-gold-300" : "bg-[#4FBEB0]/15 text-[#7DD8CB]"}`}>
+            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${a.kind === "like" ? "bg-red-500/15 text-red-400" : a.kind === "event" ? "bg-gold-400/15 text-gold-300" : "bg-[#A3C0BC]/15 text-[#A3C0BC]"}`}>
               {a.kind === "like" ? <Heart className="h-4 w-4 fill-red-400" /> : a.kind === "event" ? <Bell className="h-4 w-4" /> : <MessageSquareReply className="h-4 w-4" />}
             </span>
             <span className="min-w-0 flex-1">
@@ -130,7 +130,7 @@ export default function MemberReplyAlerts({
               {a.kind !== "event" && a.event_name && <span className="mt-0.5 block truncate text-xs text-white/55">{t("memToastOn")} {a.event_name}</span>}
               {a.kind === "event" && a.text && <span className="mt-0.5 line-clamp-2 block text-xs text-white/60">{a.text}</span>}
               {a.preview && <span className="mt-1 line-clamp-2 block text-[12.5px] italic text-white/70">&ldquo;{a.preview}&rdquo;</span>}
-              <span className="mt-1 block text-[11px] font-semibold text-[#7DD8CB]">{t("memToastView")}</span>
+              <span className="mt-1 block text-[11px] font-semibold text-[#A3C0BC]">{t("memToastView")}</span>
             </span>
           </button>
           <button

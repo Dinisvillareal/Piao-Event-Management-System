@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import AnchoredMenu from "./AnchoredMenu";
 import { Check, ChevronDown, Languages, Moon, SlidersHorizontal, Sun } from "lucide-react";
 import { useLanguage } from "../../i18n/LanguageContext";
@@ -15,6 +15,14 @@ export default function HeaderPreferences({ userId }: { userId?: string | number
   const toLight = theme === "dark";
   const current = LANGUAGES.find((l) => l.code === language) ?? LANGUAGES[0];
 
+  // A click anywhere (inside the menu or outside it) closes the menu.
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setOpen(false);
+    const timer = window.setTimeout(() => document.addEventListener("click", close), 0);
+    return () => { window.clearTimeout(timer); document.removeEventListener("click", close); };
+  }, [open]);
+
   const choose = (code: LanguageCode) => { setLanguage(code, { userId }); setOpen(false); };
   const row = "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-white/85 transition hover:bg-white/10";
 
@@ -27,7 +35,7 @@ export default function HeaderPreferences({ userId }: { userId?: string | number
         aria-haspopup="menu"
         aria-expanded={open}
         title={t("changeInterfaceLanguage")}
-        className="topbar-group flex h-9 sm:h-10 items-center gap-2 rounded-full pl-1.5 pr-2.5 text-white transition-colors hover:bg-white/10 focus:outline-none focus:ring-1 focus:ring-[#4FBEB0]/60"
+        className="topbar-group flex h-9 sm:h-10 items-center gap-2 rounded-full pl-1.5 pr-2.5 text-white transition-colors hover:bg-white/10 focus:outline-none focus:ring-1 focus:ring-[#A3C0BC]/60"
       >
         <span className="topbar-icon flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-full">
           <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={2.25} />
@@ -56,10 +64,10 @@ export default function HeaderPreferences({ userId }: { userId?: string | number
                   role="option"
                   aria-selected={selected}
                   onClick={() => choose(l.code)}
-                  className={`${row} justify-between ${selected ? "bg-[#4FBEB0]/15 font-semibold" : ""}`}
+                  className={`${row} justify-between ${selected ? "bg-[#A3C0BC]/15 font-semibold" : ""}`}
                 >
                   <span>{l.label}</span>
-                  {selected && <Check className="h-4 w-4 text-[#4FBEB0]" />}
+                  {selected && <Check className="h-4 w-4 text-[#A3C0BC]" />}
                 </button>
               );
             })}

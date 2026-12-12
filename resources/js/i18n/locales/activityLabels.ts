@@ -41,7 +41,7 @@ export const activityLabelTranslations: Dict = {
   logAct_Suspend_Staff: { en: "Suspend Staff", tl: "Pagsuspinde sa Staff", ceb: "Pagsuspinde sa Staff" },
   logAct_Time_In: { en: "Time In", tl: "Pagpasok", ceb: "Pagsulod" },
   logAct_Time_Out: { en: "Time Out", tl: "Paglabas", ceb: "Paggawas" },
-  logAct_Two_Step_Login: { en: "Two-Step Login", tl: "Pag-login na may Dalawang Hakbang", ceb: "Pag-login nga Duha ka Lakang" },
+  logAct_Two_Step_Login: { en: "Two-Factor Authentication", tl: "Two-Factor Authentication", ceb: "Two-Factor Authentication" },
   logAct_Unarchive: { en: "Unarchive", tl: "Pagbalik mula sa Archive", ceb: "Pagbalik gikan sa Archive" },
   logAct_Undo_Return: { en: "Undo Return", tl: "Pagbawi ng Pagbabalik", ceb: "Pagbawi sa Pagbalik" },
   logAct_Unsuspend_Staff: { en: "Unsuspend Staff", tl: "Pag-reactivate ng Staff", ceb: "Pag-reactivate sa Staff" },

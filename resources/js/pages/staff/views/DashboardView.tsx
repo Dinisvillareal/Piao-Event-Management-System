@@ -11,6 +11,7 @@ import { useLanguage } from "../../../i18n/LanguageContext";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog";
 import StatusModal from "../../../components/ui/StatusModal";
 import { PhoneOverviewHeader } from "../../../components/layout/PhoneChrome";
+import { InlineBrandBanner } from "../../../components/layout/MobileBrandBanner";
 import Skeleton from "../../../components/ui/Skeleton";
 
 import { tc } from "../../../lib/contentTranslations";
@@ -358,6 +359,7 @@ export default function DashboardView({
       <div className="overview-phone-root dash-canvas dash-flat -m-3 sm:-m-6 min-h-[calc(100dvh-73px)]" aria-busy="true">
         <div className="px-4 pt-1 sm:hidden">
           <PhoneOverviewHeader />
+          <InlineBrandBanner />
         </div>
         <div className="mx-auto w-full max-w-[1600px] space-y-5 px-4 py-6 max-sm:pt-0 sm:px-8 sm:py-8">
           {/* Row 1 */}
@@ -468,7 +470,7 @@ export default function DashboardView({
     : t("dashSyncedMinutesAgo").replace("{n}", String(Math.floor(secondsSinceSync / 60)));
 
   const liveBadge = (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#4FBEB0]/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-[#7DD8CB]">
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#A3C0BC]/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-[#A3C0BC]">
       <span className="relative flex h-1.5 w-1.5">
         <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#4FBEB0] opacity-75"></span>
         <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#4FBEB0]"></span>
@@ -484,6 +486,7 @@ export default function DashboardView({
       {/* Phones: Facebook-style header (menu, PiaoConnect, search). It lives in the page, so it scrolls away. */}
       <div className="px-4 pt-1 sm:hidden">
         <PhoneOverviewHeader />
+        <InlineBrandBanner />
       </div>
       <div className="phone-reorder mx-auto w-full max-w-[1600px] space-y-5 px-4 py-6 max-sm:pt-0 sm:px-8 sm:py-8 max-sm:flex max-sm:flex-col max-sm:gap-6">
         {/* Row 1: dark brand pill + white action pill */}
@@ -509,7 +512,7 @@ export default function DashboardView({
                   onClick={action.onClick}
                   title={action.label}
                   aria-label={action.label}
-                  className={`flex h-12 items-center justify-center rounded-2xl transition active:scale-95 quick-btn bg-white/[0.04] text-[#2E8E82]`}
+                  className={`flex h-12 items-center justify-center rounded-2xl transition active:scale-95 quick-btn bg-white/[0.04] text-white`}
                 >
                   <action.icon className="h-5 w-5" />
                 </button>
@@ -525,7 +528,7 @@ export default function DashboardView({
                   onClick={action.onClick}
                   className="flex min-h-[76px] min-w-0 flex-1 flex-col items-center justify-center gap-1.5 rounded-2xl bg-white/[0.04] px-1.5 text-center text-xs font-semibold leading-tight text-white/85 transition hover:bg-white/[0.06] sm:min-h-12 sm:flex-row sm:gap-2.5 sm:rounded-full sm:bg-transparent sm:px-4 sm:text-sm"
                 >
-                  <action.icon className="h-5 w-5 shrink-0 text-[#2E8E82]" />
+                  <action.icon className="h-5 w-5 shrink-0 text-white" />
                   <span className="w-full truncate sm:w-auto">{action.label}</span>
                 </button>
               </React.Fragment>
@@ -533,14 +536,14 @@ export default function DashboardView({
             <div className="col-span-3 grid grid-cols-2 gap-2 sm:contents">
             <button
               onClick={quickActions[4].onClick}
-              className="dash-tile flex min-h-12 min-w-0 shrink-0 items-center justify-center gap-2 rounded-full px-4 text-sm font-bold text-white/85 sm:ml-2 sm:px-5"
+              className="qa-reports flex min-h-12 min-w-0 shrink-0 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold text-white/85 transition hover:bg-white/[0.06] sm:ml-2 sm:px-5"
             >
-              {React.createElement(quickActions[4].icon, { className: "h-4 w-4 text-[#2E8E82]" })}
+              {React.createElement(quickActions[4].icon, { className: "h-4 w-4 text-white" })}
               {quickActions[4].label}
             </button>
             <button
               onClick={quickActions[2].onClick}
-              className="flex min-h-12 min-w-0 shrink-0 items-center justify-center gap-2 rounded-full bg-[#2E8E82] px-4 text-sm font-bold !text-white shadow-sm sm:px-6 transition hover:bg-[#267a70] active:scale-[0.98]"
+              className="flex min-h-12 min-w-0 shrink-0 items-center justify-center gap-2 rounded-full bg-[#A3C0BC] px-4 text-sm font-semibold !text-[#0F172A] transition hover:brightness-95 active:scale-[0.98] sm:px-6"
             >
               {quickActions[2].label}
             </button>
@@ -563,7 +566,7 @@ export default function DashboardView({
                   className="dash-card min-w-0 rounded-[22px] p-4 text-left"
                 >
                   <div className="flex items-center gap-1.5 text-white/50">
-                    <item.icon className="h-3.5 w-3.5 shrink-0 text-[#2E8E82]" />
+                    <item.icon className="h-3.5 w-3.5 shrink-0 text-[#A3C0BC]" />
                     <span className="truncate text-[11px] font-bold uppercase tracking-wide">{item.label}</span>
                   </div>
                   <p className="mt-1.5 truncate font-display text-xl font-extrabold tabular-nums text-white">{item.value}</p>
@@ -588,7 +591,7 @@ export default function DashboardView({
                   <ArrowUpRight className="h-5 w-5" />
                 </button>
               </div>
-              <h2 className="mt-8 font-display text-2xl font-extrabold leading-tight text-white">
+              <h2 className="mt-8 font-display text-xl font-extrabold leading-tight text-white">
                 {overdueBorrows.length > 0 ? t("overdueBorrowsTitle") : t("dashAllReturnedOnTime")}
               </h2>
               {overdueBorrows.length > 0 && (
@@ -617,10 +620,10 @@ export default function DashboardView({
             </div>
           </div>
 
-          <div className="dash-card rounded-[32px] p-3 max-sm:contents">
-            <div className="grid grid-cols-1 gap-5 p-3 max-sm:contents xl:grid-cols-2">
+          <div className="max-sm:contents">
+            <div className="grid grid-cols-1 gap-5 max-sm:contents xl:grid-cols-2">
               <div className="upc-phone-card flex min-w-0 flex-col max-sm:order-5">
-                <h2 className="font-display text-2xl font-extrabold leading-tight text-white">{t("dashUpcomingTitle")}</h2>
+                <h2 className="font-display text-lg font-extrabold leading-tight text-white">{t("dashUpcomingTitle")}</h2>
 
                 {upcomingEvents.length === 0 ? (
                   <p className="mt-5 rounded-2xl bg-white/[0.04] px-5 py-6 text-sm text-white/45">{t("dashNoUpcomingEvents")}</p>
@@ -638,7 +641,7 @@ export default function DashboardView({
                           <button
                             onClick={() => setActive("events")}
                             className={`flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left transition active:scale-[0.99] ${
-                              first ? "featured-glass bg-gradient-to-br from-[#0B0F14] to-[#18212B] text-white shadow-[0_14px_30px_-16px_rgba(8,12,20,0.8)] hover:brightness-110" : "dash-tile hover:border-[#4FBEB0]/50"
+                              first ? "featured-glass bg-gradient-to-br from-[#0B0F14] to-[#18212B] text-white hover:brightness-110" : "dash-tile "
                             }`}
                           >
                             <span className="min-w-0 flex-1">
@@ -652,7 +655,7 @@ export default function DashboardView({
                               <span className="relative flex h-12 w-12 shrink-0 items-center justify-center">
                                 <svg viewBox="0 0 52 52" className="absolute inset-0 -rotate-90">
                                   <circle cx="26" cy="26" r="22" fill="none" stroke={first ? "rgba(255,255,255,0.18)" : "rgba(46,142,130,0.18)"} strokeWidth="4" />
-                                  <circle cx="26" cy="26" r="22" fill="none" stroke={first ? "#F5C451" : "#2E8E82"} strokeWidth="4" strokeLinecap="round" strokeDasharray={`${circ * ring} ${circ}`} />
+                                  <circle cx="26" cy="26" r="22" fill="none" stroke={first ? "#F5C451" : "#A3C0BC"} strokeWidth="4" strokeLinecap="round" strokeDasharray={`${circ * ring} ${circ}`} />
                                 </svg>
                                 <span className="relative text-[11px] font-extrabold text-white">{daysLeft}d</span>
                               </span>
@@ -665,7 +668,7 @@ export default function DashboardView({
                 )}
 
                 <div className="mt-5 flex items-center gap-3">
-                  <button onClick={() => setActive("events")} className="inline-flex min-h-11 items-center rounded-full bg-[#3B5B8F] px-6 text-sm font-bold text-white shadow-sm transition hover:bg-[#46689F] active:scale-[0.98]">
+                  <button onClick={() => setActive("events")} className="inline-flex min-h-11 items-center rounded-full bg-[#3B5B8F] px-6 text-sm font-bold !text-white transition hover:bg-[#324F7E] active:scale-[0.98]">
                     {t("dashCreateEvent")}
                   </button>
                   <button onClick={() => setActive("events")} className="inline-flex min-h-11 items-center gap-1.5 px-3 text-sm font-bold text-white/75 transition hover:text-white">
@@ -675,7 +678,7 @@ export default function DashboardView({
                 </div>
               </div>
 
-              <div className="dash-card flex min-w-0 flex-col gap-3 rounded-[26px] p-3 max-sm:hidden">
+              <div className="flex min-w-0 flex-col gap-3 max-sm:hidden">
                 <div className="report-stagger grid grid-cols-2 gap-3">
                   {statsCards.map((item, idx) => (
                     <KpiCard key={idx} value={item.value} label={item.label} description={item.description} icon={item.icon} gradient={item.gradient} plain delay={idx * 70} className="!shadow-[0_14px_34px_rgba(15,23,42,0.18)]" onClick={() => setActive(item.route)} />
@@ -685,7 +688,7 @@ export default function DashboardView({
             </div>
 
             {/* Legend-style pill: today's live numbers */}
-            <div className="dash-tile dash-mint mx-3 mb-3 max-sm:hidden flex flex-wrap items-center gap-x-5 gap-y-3 rounded-3xl px-4 py-3.5 sm:rounded-full sm:px-5 sm:py-3">
+            <div className="dash-tile dash-mint mt-5 max-sm:hidden flex flex-wrap items-center gap-x-5 gap-y-3 rounded-3xl px-4 py-3.5 sm:rounded-full sm:px-5 sm:py-3">
               <div className="w-full sm:w-auto">{liveBadge}</div>
               <div className="grid w-full grid-cols-3 gap-2 sm:contents">
               {[
@@ -731,7 +734,7 @@ export default function DashboardView({
                 type="button"
                 onClick={() => posterPreview && setShowPosterPreview(true)}
                 aria-label={t("dashViewPoster")}
-                className="group relative w-full max-w-[13rem] overflow-hidden rounded-2xl bg-white/[0.03] p-1.5 max-sm:rounded-xl max-sm:p-1 transition hover:ring-2 hover:ring-[#4FBEB0]/60"
+                className="group relative w-full max-w-[13rem] overflow-hidden rounded-2xl bg-white/[0.03] p-1.5 max-sm:rounded-xl max-sm:p-1 transition hover:ring-2 "
               >
                 {posterPreview ? (
                   <img src={posterPreview} alt={t("dashSystemQrCode")} className="mx-auto aspect-[1240/1754] w-full rounded-lg object-contain shadow-md" />
@@ -755,10 +758,10 @@ export default function DashboardView({
             <div className="flex min-w-0 flex-1 flex-col justify-center text-center max-sm:contents sm:p-8 sm:text-left">
               <div className="max-sm:col-start-2 max-sm:row-start-1 max-sm:self-start max-sm:text-left">
               <div className="flex flex-col items-center gap-3 max-sm:items-start max-sm:gap-2 sm:flex-row">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#2E8E82]/25 bg-[#4FBEB0]/15 max-sm:h-9 max-sm:w-9 max-sm:rounded-xl">
-                  <ScanLine className="h-5 w-5 text-[#2E8E82]" />
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.06] max-sm:h-9 max-sm:w-9 max-sm:rounded-xl">
+                  <ScanLine className="h-5 w-5 text-white" />
                 </span>
-                <h2 className="font-display text-xl font-extrabold text-white max-sm:text-[17px] max-sm:leading-tight sm:text-2xl">{t("dashSystemQrCode")}</h2>
+                <h2 className="font-display text-lg font-extrabold text-white max-sm:leading-tight">{t("dashSystemQrCode")}</h2>
               </div>
               <p className="mt-3 text-sm text-white/55 max-sm:mt-2 max-sm:text-xs max-sm:leading-snug sm:text-[15px]">{t("dashSystemQrDesc")}</p>
               </div>
@@ -780,7 +783,7 @@ export default function DashboardView({
             <span className="pointer-events-none absolute -bottom-4 -right-4 h-32 w-32 rounded-full border border-dashed border-white/10" />
             <div className="relative flex items-start justify-between gap-3">
               <div>
-                <h2 className="font-display text-2xl font-extrabold uppercase tracking-tight text-white">{t("dashBudgetSnapshot")}</h2>
+                <h2 className="font-display text-lg font-extrabold tracking-tight text-white">{t("dashBudgetSnapshot")}</h2>
                 <p className="mt-1 text-[13px] text-white/50">{t("dashApprovedVsSpent").replace("{quarter}", getQuarterInfo().label)}</p>
               </div>
             </div>
@@ -793,7 +796,7 @@ export default function DashboardView({
                   const approved = Number(ev.approved_budget) || 0;
                   const spent = Number(ev.total_expenses) || 0;
                   const pct = approved > 0 ? Math.round((spent / approved) * 100) : 0;
-                  const barTones = ["bg-[#2E8E82]", "bg-[#F5C451]", "bg-[#4FBEB0]", "bg-[#F5C451]/75", "bg-[#2E8E82]/70"];
+                  const barTones = ["bg-[#2E8E82]", "bg-[#F5C451]", "bg-[#4FBEB0]", "bg-[#F5C451]/75", "bg-[#A3C0BC]/70"];
                   return (
                     <div key={ev.id}>
                       <div className="mb-1.5 flex justify-between gap-3 text-[13px]">

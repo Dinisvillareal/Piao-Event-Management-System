@@ -724,7 +724,7 @@ export default function LoginPage() {
                   {t("loginNoAccount")}{" "}
                   <span
                     onClick={() => setShowContact(true)}
-                    className="font-semibold max-sm:font-medium cursor-pointer text-[#7DD8CB] max-sm:!text-white hover:underline"
+                    className="login-contact font-bold cursor-pointer hover:underline"
                   >
                     {t("loginContactRecords")}
                   </span>

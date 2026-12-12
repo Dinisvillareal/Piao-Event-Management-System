@@ -83,7 +83,7 @@ export default function ArchiveReasonDialog({ open, mode, module, size = "lg", s
               onClick={() => setPick(k)}
               aria-pressed={pick === k}
               className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${pick === k
-                ? (mode === "archive" ? "border-gold-400 bg-gold-400/20 text-gold-300" : "border-[#4FBEB0] bg-[#4FBEB0]/20 text-[#7DD8CB]")
+                ? (mode === "archive" ? "border-gold-400 bg-gold-400/20 text-gold-300" : "border-[#A3C0BC] bg-[#A3C0BC]/20 text-[#A3C0BC]")
                 : "border-white/15 text-white/70 hover:bg-white/10"}`}
             >
               {t(k)}
@@ -101,7 +101,7 @@ export default function ArchiveReasonDialog({ open, mode, module, size = "lg", s
             maxLength={MAX}
             autoFocus
             placeholder={isOther ? t("arcDetailsRequired") : t("arcDetailsOptional")}
-            className="w-full resize-none rounded-2xl border border-white/20 bg-white/10 px-5 py-3.5 text-base text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40"
+            className="w-full resize-none rounded-2xl border border-white/20 bg-white/10 px-5 py-3.5 text-base text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/40"
           />
           {isOther && !noteOk && <p className="mt-1.5 text-sm text-gold-300">{t("arcDetailsRequired")}</p>}
         </div>

@@ -115,7 +115,7 @@ export default function PhotoViewer({ url, name, urls, mimes, label, meta, allow
           <div className="bg-[#0A0E1A] border border-white/10 rounded-[30px] w-full max-w-2xl max-h-[90vh] overflow-hidden shadow-2xl flex flex-col" onClick={(e) => e.stopPropagation()}>
             <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#4FBEB0]/10 text-[#7DD8CB] text-[11px] font-bold uppercase tracking-wide px-3 py-1 shrink-0">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#A3C0BC]/10 text-[#A3C0BC] text-[11px] font-bold uppercase tracking-wide px-3 py-1 shrink-0">
                   <Eye className="h-3 w-3" />
                   {label ?? t("viewPhotoLabel")}
                 </span>
@@ -171,7 +171,7 @@ export default function PhotoViewer({ url, name, urls, mimes, label, meta, allow
                       key={u + i}
                       type="button"
                       onClick={() => onSelect(u)}
-                      className={`flex h-10 w-10 items-center justify-center overflow-hidden rounded-lg border transition ${u === url ? "border-[#7DD8CB]" : "border-white/20 opacity-60 hover:opacity-100"}`}
+                      className={`flex h-10 w-10 items-center justify-center overflow-hidden rounded-lg border transition ${u === url ? "border-[#A3C0BC]" : "border-white/20 opacity-60 hover:opacity-100"}`}
                     >
                       {extOf(u) === "pdf" || mimes?.[u] === "application/pdf" ? <FileText className="h-5 w-5 text-white/60" /> : <img src={u} alt="" className="h-full w-full object-cover" />}
                     </button>
@@ -185,7 +185,7 @@ export default function PhotoViewer({ url, name, urls, mimes, label, meta, allow
                   <button
                     type="button"
                     onClick={onEdit}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[#4FBEB0]/40 px-5 py-2.5 text-sm font-semibold text-[#7DD8CB] transition hover:bg-[#4FBEB0]/10"
+                    className="inline-flex items-center gap-1.5 rounded-full border attach-btn border-white/40 px-5 py-2.5 text-sm font-semibold text-white transition "
                   >
                     <ImagePlus className="h-4 w-4" /> {editLabel ?? t("editPhotoLabel")}
                   </button>
@@ -200,7 +200,7 @@ export default function PhotoViewer({ url, name, urls, mimes, label, meta, allow
                     <Download className="h-4 w-4" /> {downloading ? t("downloadingLabel") : t("downloadLabel")}
                   </button>
                 )}
-                <button type="button" onClick={onClose} className="px-5 py-2.5 rounded-full bg-sage-700 hover:bg-sage-800 text-white text-sm font-bold transition">
+                <button type="button" onClick={onClose} className="px-5 py-2.5 rounded-full bg-[#3B5B8F] hover:bg-[#324F7E] !text-white text-sm font-bold transition">
                   {t("closeLabel")}
                 </button>
               </div>

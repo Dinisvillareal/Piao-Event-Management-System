@@ -141,7 +141,7 @@ function ToastItem({ alert: a, subject, verb, handover, onOpen, onRemove }: {
                 {initialsOf(a.title)}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[11px] font-bold uppercase tracking-wide text-[#7DD8CB]">{a.reply_like ? t("alertNewReaction") : t("alertNewFeedback")}</span>
+                <span className="block text-[11px] font-bold uppercase tracking-wide text-[#A3C0BC]">{a.reply_like ? t("alertNewReaction") : t("alertNewFeedback")}</span>
                 <span className="mt-px block text-[12.5px] leading-snug text-white">
                   <span className="font-bold">{subject}</span> {verb}
                   {a.event_name && <> {t("alertOn")} <span className="font-semibold">{a.event_name}</span></>}
@@ -171,6 +171,13 @@ function ToastItem({ alert: a, subject, verb, handover, onOpen, onRemove }: {
 export default function NotificationBell() {
   const { t, locale } = useLanguage();
   const [open, setOpen] = useState(false);
+  // A click anywhere (inside the menu or outside it) closes the menu.
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setOpen(false);
+    const timer = window.setTimeout(() => document.addEventListener("click", close), 0);
+    return () => { window.clearTimeout(timer); document.removeEventListener("click", close); };
+  }, [open]);
   const [alerts, setAlerts] = useState<StaffAlert[]>([]);
   const [unread, setUnread] = useState(0);
   const [loaded, setLoaded] = useState(false);
@@ -332,8 +339,8 @@ export default function NotificationBell() {
         onClick={() => setOpen((v) => !v)}
         aria-label={t("alertsTitle")}
         aria-expanded={open}
-        className={`relative flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-full border bg-[#0A0E1A] text-white shadow-sm transition active:scale-95 focus:outline-none focus:ring-1 focus:ring-[#4FBEB0]/60 ${
-          open ? "border-[#4FBEB0] ring-1 ring-[#4FBEB0]/60" : "border-white/40 hover:bg-white/10 hover:border-white/60"
+        className={`relative flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-full border bg-[#0A0E1A] text-white shadow-sm transition active:scale-95 focus:outline-none focus:ring-1 focus:ring-[#A3C0BC]/60 ${
+          open ? "border-[#A3C0BC] ring-1 ring-[#A3C0BC]/60" : "border-white/40 hover:bg-white/10 hover:border-white/60"
         }`}
       >
         <Bell strokeWidth={2.25} className={`h-[18px] w-[18px] ${unread > 0 && !open ? "bell-ring" : ""}`} />
@@ -361,7 +368,7 @@ export default function NotificationBell() {
               type="button"
               onClick={markAll}
               disabled={unread === 0}
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-[#7DD8CB] transition hover:bg-[#4FBEB0]/10 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-[#A3C0BC] transition disabled:cursor-not-allowed disabled:opacity-40"
             >
               <CheckCheck className="h-3.5 w-3.5" />
               {t("alertsMarkAll")}
@@ -379,7 +386,7 @@ export default function NotificationBell() {
                   <MessageSquareText className="h-6 w-6" />
                 </span>
                 <p className="text-sm font-semibold text-white">{t("alertsNoUnread")}</p>
-                <p className="text-xs text-white/45">{t("alertsEmptyHint")}</p>
+                <p className="text-xs text-white/45 italic">{t("alertsEmptyHint")}</p>
               </div>
             ) : (
               <ul>
@@ -388,7 +395,7 @@ export default function NotificationBell() {
                     <button
                       type="button"
                       onClick={() => openAlert(a)}
-                      className={`flex w-full items-start gap-3 px-4 py-3 text-left transition hover:bg-white/[0.06] ${a.read ? "" : "bg-[#4FBEB0]/[0.06]"}`}
+                      className={`flex w-full items-start gap-3 px-4 py-3 text-left transition hover:bg-white/[0.06] ${a.read ? "" : "bg-[#A3C0BC]/[0.06]"}`}
                     >
                       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#4FBEB0]/40 to-gold-400/30 text-sm font-bold text-white">
                         {initialsOf(a.title)}
@@ -402,7 +409,7 @@ export default function NotificationBell() {
                           <RatingOrReason a={a} />
                         </span>
                         {a.comment && <span className="mt-1 line-clamp-2 block text-[13px] italic text-white/55">&ldquo;{a.comment}&rdquo;</span>}
-                        <span className={`mt-1 block text-xs ${a.read ? "text-white/40" : "font-semibold text-[#7DD8CB]"}`}>{timeAgo(a.created_at)}</span>
+                        <span className={`mt-1 block text-xs ${a.read ? "text-white/40" : "font-semibold text-[#A3C0BC]"}`}>{timeAgo(a.created_at)}</span>
                       </span>
                       {!a.read && <span className="mt-2 h-2.5 w-2.5 shrink-0 rounded-full bg-[#4FBEB0]" aria-label={t("alertsTabUnread")} />}
                     </button>
@@ -414,7 +421,7 @@ export default function NotificationBell() {
           <button
             type="button"
             onClick={() => { setOpen(false); window.dispatchEvent(new CustomEvent("staff:open-notifications", { detail: { tab: "feedback" } })); }}
-            className="w-full border-t border-white/10 px-4 py-3 text-center text-sm font-semibold text-[#7DD8CB] transition hover:bg-[#4FBEB0]/10"
+            className="w-full border-t border-white/10 px-4 py-3 text-center text-sm font-semibold text-[#A3C0BC] transition "
           >
             {t("alertsSeeAll")}
             {unread > BELL_VISIBLE && (

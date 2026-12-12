@@ -6,7 +6,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { RefreshCw, Filter, Search, Trash2, Layers, Clock, AlertTriangle, ChevronLeft, ChevronRight, Calendar, Users, Award, Bell, Heart, Briefcase, Package, Wallet, Home, MapPin } from 'lucide-react';
 import PhonePageSearch from "../../../components/ui/PhonePageSearch";
 import { HEADER_BACK_EVENT } from "../../../components/layout/PhoneChrome";
-import FilterBar from '../../../components/ui/FilterBar';
+import GmailFilter from '../../../components/ui/GmailFilter';
 import StatusModal from '../../../components/ui/StatusModal';
 import AnnouncementPreviewModal, { type AnnouncementPreviewData } from '../../../components/ui/AnnouncementPreviewModal';
 import { useLanguage } from "../../../i18n/LanguageContext";
@@ -18,6 +18,7 @@ import { ARCHIVE_MODULES, archiveModuleOf } from "../../../lib/archiveModules";
 import DatePicker from "../../../components/ui/DatePicker";
 import TimePicker from "../../../components/ui/TimePicker";
 import { useCappedLoading } from "../../../hooks/useCappedLoading";
+import { rs } from "../../../lib/redStar";
 
 interface TrashedItem {
   id: string | number;
@@ -60,12 +61,12 @@ const TYPE_LABEL_KEYS: Record<TrashedItem["type"], string> = {
 // semantic mapping as the light styles they replace, recolored for the
 // dark navy/gold/teal system used everywhere else.
 const TYPE_BADGE_STYLES: Record<TrashedItem["type"], string> = {
-  resident: "bg-[#4FBEB0]/15 text-[#7DD8CB] border border-[#4FBEB0]/30",
-  household: "bg-[#4FBEB0]/15 text-[#7DD8CB] border border-[#4FBEB0]/30",
-  membership: "bg-[#4FBEB0]/15 text-[#7DD8CB] border border-[#4FBEB0]/30",
-  age_bracket: "bg-[#4FBEB0]/15 text-[#7DD8CB] border border-[#4FBEB0]/30",
-  civil_status: "bg-[#4FBEB0]/15 text-[#7DD8CB] border border-[#4FBEB0]/30",
-  current_status: "bg-[#4FBEB0]/15 text-[#7DD8CB] border border-[#4FBEB0]/30",
+  resident: "bg-[#A3C0BC]/15 text-[#A3C0BC] border border-[#A3C0BC]/30",
+  household: "bg-[#A3C0BC]/15 text-[#A3C0BC] border border-[#A3C0BC]/30",
+  membership: "bg-[#A3C0BC]/15 text-[#A3C0BC] border border-[#A3C0BC]/30",
+  age_bracket: "bg-[#A3C0BC]/15 text-[#A3C0BC] border border-[#A3C0BC]/30",
+  civil_status: "bg-[#A3C0BC]/15 text-[#A3C0BC] border border-[#A3C0BC]/30",
+  current_status: "bg-[#A3C0BC]/15 text-[#A3C0BC] border border-[#A3C0BC]/30",
   event: "bg-gold-400/15 text-gold-300 border border-gold-400/30",
   notification: "bg-gold-400/15 text-gold-300 border border-gold-400/30",
   inventory_item: "bg-white/10 text-white/60 border border-white/15",
@@ -121,7 +122,7 @@ export default function ArchiveView() {
     topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
   useEffect(() => () => { if (pageSwitchTimer.current) clearTimeout(pageSwitchTimer.current); }, []);
-  const itemsPerPage = isPhone ? 100 : 20;
+  const itemsPerPage = isPhone ? 100 : 50;
 
   //LAST WORKING IMPLEMENTATION DEC 2, 2026
   // // State for modals
@@ -705,18 +706,14 @@ export default function ArchiveView() {
         page to darken along with it. */}
     <div ref={topRef} className="-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas p-4 max-sm:pt-2 sm:p-8">
     <div className="space-y-6">
-      <div className="dash-card flex flex-wrap items-center justify-between gap-3 rounded-[32px] p-5 sm:p-6 max-sm:hidden">
+      <div className="dash-card rep-plain flex flex-wrap items-center justify-between gap-3 rounded-[32px] p-5 sm:p-6 max-sm:hidden">
         <div>
           <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl page-title-gradient page-title-fit">{t("archive")}</h1>
           <p className="mt-1.5 text-sm text-white/55 max-w-xl">{t("archiveSubtitle")}</p>
         </div>
-        <div className="dash-tile dash-mint flex items-center gap-2 rounded-full px-3.5 py-2 shrink-0 max-sm:hidden">
-          <span className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#4FBEB0] opacity-75" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-[#4FBEB0]" />
-          </span>
-          <span className="text-xs font-bold uppercase tracking-wide text-[#7DD8CB]">{t("liveLabel")}</span>
-          {lastUpdatedLabel && <span className="text-xs text-white/40">&bull; {lastUpdatedLabel}</span>}
+        <div className="flex items-center gap-2 shrink-0 max-sm:hidden">
+          <span className="text-xs font-normal uppercase tracking-wide text-white/70">{t("liveLabel")}</span>
+          {lastUpdatedLabel && <span className="text-xs text-white/60">&bull; {lastUpdatedLabel}</span>}
         </div>
       </div>
 
@@ -745,20 +742,29 @@ export default function ArchiveView() {
           ] },
         ]}
       />
-      <div className="dash-card rounded-[32px] p-4 sm:p-5 max-sm:hidden">
-        <FilterBar
-          search={{ value: searchQuery, onChange: setSearchQuery, placeholder: t("searchArchivePlaceholder") }}
-          filters={[{ key: "type", label: t("typeColumn"), value: typeFilter, onChange: setTypeFilter, options: typeOptions, searchable: true }]}
-          sort={{
-            value: archiveSort, onChange: setArchiveSort,
-            options: [
-              { value: 'recent', label: t("sortRecentlyDeleted") },
-              { value: 'oldest', label: t("sortOldest") },
-              { value: 'name-az', label: t("sortNameAZ") },
-            ],
-          }}
-          count={loading ? undefined : { shown: archiveMeta.total, total: archiveStats.total }}
+      <div className="dash-card rep-plain res-filter space-y-3 rounded-[32px] p-4 sm:p-5 max-sm:hidden">
+        <GmailFilter
+          ariaLabel={t("mailFilters")}
+          search={searchQuery}
+          onSearch={setSearchQuery}
+          placeholder={t("searchArchivePlaceholder")}
+          summary={[
+            typeFilter !== "all" ? String((typeOptions as any[]).find((o: any) => o.value === typeFilter)?.label ?? "") : "",
+            archiveSort !== "recent" ? String([{ value: "oldest", label: t("sortOldest") }, { value: "name-az", label: t("sortNameAZ") }].find((o) => o.value === archiveSort)?.label ?? "") : "",
+          ].filter(Boolean).join(" · ")}
+          clearLabel={t("clearLabel")}
+          applyLabel={t("applyLabel")}
+          onReset={() => { setTypeFilter("all"); setArchiveSort("recent"); }}
+          rows={[
+            { key: "type", label: t("typeColumn"), kind: "select" as const, value: typeFilter, onChange: setTypeFilter, options: typeOptions as any },
+            { key: "sort", label: t("fltSortBy"), kind: "select" as const, value: archiveSort, onChange: setArchiveSort, options: [
+              { value: "recent", label: t("sortRecentlyDeleted") },
+              { value: "oldest", label: t("sortOldest") },
+              { value: "name-az", label: t("sortNameAZ") },
+            ] },
+          ]}
         />
+        {!loading && <p className="px-1 text-xs text-white/60">{t("fltShowing").replace("{shown}", String(archiveMeta.total)).replace("{total}", String(archiveStats.total))}</p>}
       </div>
 
       {showCategories && (
@@ -774,7 +780,7 @@ export default function ArchiveView() {
               </div>
             ))
           ) : Object.keys(TYPE_LABEL_KEYS).filter((k) => (typeCounts[k] ?? 0) > 0).length === 0 ? (
-            <div className="p-10 text-center text-white/45">{t("noDeletedItems")}</div>
+            <div className="p-10 text-center text-white/45 italic">{t("noDeletedItems")}</div>
           ) : (
             (Object.keys(TYPE_LABEL_KEYS) as TrashedItem["type"][]).filter((k) => (typeCounts[k] ?? 0) > 0).map((k) => {
               const Icon = TYPE_ICONS[k];
@@ -786,7 +792,7 @@ export default function ArchiveView() {
                   onClick={() => setTypeFilter(k)}
                   className="flex w-full items-center gap-4 border-b border-white/10 px-5 py-4 text-left transition last:border-0 active:bg-white/[0.05]"
                 >
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#2E8E82]/15 text-[#2E8E82] max-sm:bg-white/10 max-sm:text-white">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#A3C0BC]/15 text-[#A3C0BC] max-sm:bg-white/10 max-sm:text-white">
                     <Icon className="h-5 w-5" />
                   </span>
                   <span className="min-w-0 flex-1">
@@ -809,7 +815,7 @@ export default function ArchiveView() {
           aria-label={t("archiveBackToTypes")}
         >
           <span className="text-xl font-semibold text-white">{t(TYPE_LABEL_KEYS[typeFilter as TrashedItem["type"]] ?? "allTypes")}</span>
-          <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-bold !text-white">{archiveMeta.total}</span>
+          <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-bold !text-white neutral-label">{archiveMeta.total}</span>
         </button>
       )}
       <p className="text-xs text-white/45 max-sm:hidden">{t("showingPerPage").replace("{n}", String(itemsPerPage))}</p>
@@ -819,7 +825,7 @@ export default function ArchiveView() {
           <svg className="max-sm:hidden w-16 h-16 mx-auto mb-4 text-white/20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
           </svg>
-          <p>{t("noDeletedItems")}</p>
+          <p className="italic">{t("noDeletedItems")}</p>
         </div>
       ) : (
         <>
@@ -861,24 +867,24 @@ export default function ArchiveView() {
                     aria-label={t("restoreTitle")}
                     className="btn-live-navy edit-flat-phone inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#1E3A5F] bg-[#1E3A5F] !text-white shadow-sm transition hover:bg-[#274A77] disabled:opacity-60"
                   >
-                    {restoringId === item.id ? <div className="h-4 w-4 animate-spin rounded-full border-b-2 border-[#4FBEB0]" /> : <RefreshCw size={18} />}
+                    {restoringId === item.id ? <div className="h-4 w-4 animate-spin rounded-full border-b-2 border-[#A3C0BC]" /> : <RefreshCw size={18} />}
                   </button>
                 </div>
               );
             })}
           </div>
         )}
-        <div className="dash-card overflow-hidden rounded-[32px] max-sm:hidden">
+        <div className="dash-card rep-plain inv-cards overflow-hidden rounded-[32px] max-sm:hidden">
           <div className="overflow-x-auto">
             <table className="rtable w-full text-sm">
               <thead>
-                <tr className="border-b border-white/10 bg-[#4FBEB0]/[0.06]">
-                  <th className="py-3 px-4 text-left text-[11px] font-bold uppercase tracking-wide text-white">{t("typeColumn")}</th>
-                  <th className="py-3 px-4 text-left text-[11px] font-bold uppercase tracking-wide text-white">{t("nameTitleColumn")}</th>
-                  <th className="py-3 px-4 text-left text-[11px] font-bold uppercase tracking-wide text-white">{t("deletedAtColumn")}</th>
-                  <th className="py-3 px-4 text-left text-[11px] font-bold uppercase tracking-wide text-white">{t("deletedByColumn")}</th>
-                  <th className="py-3 px-4 text-left text-[11px] font-bold uppercase tracking-wide text-white">{t("arcReasonColumn")}</th>
-                  <th className="py-3 px-4 text-left text-[11px] font-bold uppercase tracking-wide text-white">{t("actionsColumn")}</th>
+                <tr className="border-b border-white/10">
+                  <th className="py-3 px-4 text-left text-[11px] font-normal uppercase tracking-wide text-white">{t("typeColumn")}</th>
+                  <th className="py-3 px-4 text-left text-[11px] font-normal uppercase tracking-wide text-white">{t("nameTitleColumn")}</th>
+                  <th className="py-3 px-4 text-left text-[11px] font-normal uppercase tracking-wide text-white">{t("deletedAtColumn")}</th>
+                  <th className="py-3 px-4 text-left text-[11px] font-normal uppercase tracking-wide text-white">{t("deletedByColumn")}</th>
+                  <th className="py-3 px-4 text-left text-[11px] font-normal uppercase tracking-wide text-white">{t("arcReasonColumn")}</th>
+                  <th className="py-3 px-4 text-left text-[11px] font-normal uppercase tracking-wide text-white">{t("actionsColumn")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -886,13 +892,13 @@ export default function ArchiveView() {
                   Array(8).fill(0).map((_, i) => <SkeletonRow key={i} />)
                 ) : (
                   paginatedItems.map((item, index) => (
-                    <tr key={`${item.type}-${item.id}-${index}`} className="border-b border-white/[0.06] last:border-0 hover:bg-[#4FBEB0]/[0.07] transition-colors">
+                    <tr key={`${item.type}-${item.id}-${index}`} className="border-b border-white/[0.06] last:border-0 transition-colors">
                       <td className="py-3.5 px-4">
-                        <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-bold ${TYPE_BADGE_STYLES[item.type] ?? "bg-white/10 text-white/60 border border-white/15"}`}>
+                        <span className={`inline-flex items-center rounded-full bg-white/10 px-2.5 py-1 text-xs font-normal text-white`}>
                           {highlightMatches(t(TYPE_LABEL_KEYS[item.type]), searchQuery)}
                         </span>
                       </td>
-                      <td className="py-3.5 px-4 font-semibold text-white">{highlightMatches(item.name, searchQuery)}</td>
+                      <td className="py-3.5 px-4 font-normal text-white">{highlightMatches(item.name, searchQuery)}</td>
                       <td className="py-3.5 px-4 text-white/60 whitespace-nowrap">{item.deletedAt}</td>
                       <td className="py-3.5 px-4 text-white/45">{highlightMatches(item.deletedBy, searchQuery)}</td>
                       <td className="max-w-[18rem] py-3.5 px-4 text-white/60" title={item.reason || undefined}>{item.reason ? <span className="line-clamp-2">{item.reason}</span> : <span className="text-white/25">—</span>}</td>
@@ -900,11 +906,11 @@ export default function ArchiveView() {
                         <button
                           onClick={() => setRestoreItem(item)}
                           disabled={restoringId === item.id}
-                          className="btn-live-navy inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#1E3A5F] bg-[#1E3A5F] text-white shadow-sm transition hover:bg-[#274A77] active:scale-95 disabled:opacity-50"
+                          className="btn-live-navy ev-flat-blue inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#1E3A5F] bg-[#1E3A5F] text-white transition hover:bg-[#274A77] active:scale-95 disabled:opacity-50"
                           title={t("restoreTitle")}
                         >
                           {restoringId === item.id ? (
-                            <div className="animate-spin rounded-full h-3.5 w-3.5 border-b-2 border-[#4FBEB0]"></div>
+                            <div className="animate-spin rounded-full h-3.5 w-3.5 border-b-2 border-[#A3C0BC]"></div>
                           ) : (
                             <RefreshCw size={16} />
                           )}
@@ -921,17 +927,14 @@ export default function ArchiveView() {
       )}
 
       {totalPages > 1 && ((pageSwitching || loading) ? <PagerSkeleton withLabel /> : (
-        <div className="flex flex-col sm:flex-row gap-3 justify-between items-center max-sm:hidden">
-          <p className="text-sm text-white/45 text-center sm:text-left">
-            {t("pageOfLabel")} {currentPage} {t("ofPagesLabel")} {totalPages}
-          </p>
+        <div className="flex justify-end max-sm:hidden">
           <div className="flex items-center gap-2">
             <button
               onClick={() => goToPage(p => Math.max(1, p - 1))}
               disabled={currentPage === 1}
               className="dash-tile h-8 w-8 rounded-full text-white/70 text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed transition-all active:scale-95"
             >←</button>
-            <span className="h-8 w-8 rounded-full bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm flex items-center justify-center text-sm font-bold">
+            <span className="h-8 w-8 rounded-full bg-[#3B5B8F] text-white flex items-center justify-center text-sm font-normal">
               {currentPage}
             </span>
             <button
@@ -983,7 +986,7 @@ export default function ArchiveView() {
         )}
         extra={isEventRestore ? (<div className="space-y-4">
           {restoreEventDetails && (<div className="grid items-start gap-4 lg:grid-cols-2">
-          <div className={`space-y-4 rounded-2xl border p-4 ${restoreEventDetails.needsReschedule ? "border-[#4FBEB0]/30 bg-white/[0.04]" : "border-white/10 bg-white/[0.03]"}`}>
+          <div className={`space-y-4 rounded-2xl border p-4 ${restoreEventDetails.needsReschedule ? "border-[#A3C0BC]/30 bg-white/[0.04]" : "border-white/10 bg-white/[0.03]"}`}>
             {restoreEventDetails.needsReschedule ? (
             <div className="flex items-start gap-2.5 text-sm text-white/85">
               <AlertTriangle size={18} className="mt-0.5 shrink-0 text-gold-300" />
@@ -1024,7 +1027,7 @@ export default function ArchiveView() {
             {scheduleOpen ? (
             <div className="space-y-4">
               <div>
-                <label className="block text-base font-semibold text-white mb-1.5">{t("dateRequired")}</label>
+                <label className="block text-base font-semibold text-white mb-1.5">{rs(t("dateRequired"))}</label>
                 <DatePicker
                   value={rescheduleForm.startDate}
                   min={isoDay(new Date())}
@@ -1045,7 +1048,7 @@ export default function ArchiveView() {
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-base font-semibold text-white mb-1.5 whitespace-nowrap">{t("arcSchedSignIn")} *</label>
+                  <label className="block text-base font-semibold text-white mb-1.5 whitespace-nowrap">{t("arcSchedSignIn")} <span className="req-star">*</span></label>
                   <TimePicker
                     required
                     value={rescheduleForm.startTime}
@@ -1058,7 +1061,7 @@ export default function ArchiveView() {
                   />
                 </div>
                 <div>
-                  <label className="block text-base font-semibold text-white mb-1.5 whitespace-nowrap">{t("arcSchedSignOut")} *</label>
+                  <label className="block text-base font-semibold text-white mb-1.5 whitespace-nowrap">{t("arcSchedSignOut")} <span className="req-star">*</span></label>
                   <TimePicker
                     required
                     value={rescheduleForm.endTime}
@@ -1140,7 +1143,7 @@ export default function ArchiveView() {
                   type="checkbox"
                   checked={restoreSendSms}
                   onChange={(e) => setRestoreSendSms(e.target.checked)}
-                  className="h-4 w-4 accent-[#4FBEB0]"
+                  className="h-4 w-4 accent-[#A3C0BC]"
                 />
                 <span className="font-medium text-white">Send SMS Broadcast</span>
               </label>
@@ -1150,15 +1153,15 @@ export default function ArchiveView() {
                   type="checkbox"
                   checked={restorePostFb}
                   onChange={(e) => setRestorePostFb(e.target.checked)}
-                  className="h-4 w-4 accent-[#4FBEB0]"
+                  className="h-4 w-4 accent-[#A3C0BC]"
                 />
                 <span className="font-medium text-white">{t("alsoPostToFacebook")}</span>
               </label>
             </div>
 
             {restoreSendSms && (
-              <div className="space-y-1 rounded-xl border dash-tile border-[#4FBEB0]/30 p-3">
-                <div className="flex items-center justify-between text-[11px] text-[#7DD8CB]">
+              <div className="space-y-1 rounded-xl border dash-tile border-[#A3C0BC]/30 p-3">
+                <div className="flex items-center justify-between text-[11px] text-[#A3C0BC]">
                   <span className="font-bold uppercase">Live SMS Preview</span>
                   <span>{liveRestoreSmsPreview.length} chars</span>
                 </div>

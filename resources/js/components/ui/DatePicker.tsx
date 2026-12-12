@@ -114,8 +114,18 @@ export default function DatePicker({
       if (e.key === "Escape") setOpen(false);
     };
     document.addEventListener("keydown", handleEsc);
+    // A click anywhere outside the calendar closes it (the path is read when the click happens, so choosing a
+    // month inside the calendar, which redraws it, never counts as "outside").
+    const handleOutside = (e: MouseEvent) => {
+      const path = e.composedPath();
+      if ((panelRef.current && path.includes(panelRef.current)) || (wrapperRef.current && path.includes(wrapperRef.current))) return;
+      setOpen(false);
+    };
+    const timer = window.setTimeout(() => document.addEventListener("click", handleOutside), 0);
     return () => {
+      window.clearTimeout(timer);
       document.removeEventListener("keydown", handleEsc);
+      document.removeEventListener("click", handleOutside);
     };
   }, [open]);
 
@@ -127,11 +137,11 @@ export default function DatePicker({
         onClick={() => !disabled && setOpen((v) => !v)}
         className={`w-full inline-flex items-center gap-2 rounded-full border text-left disabled:opacity-60 disabled:cursor-not-allowed focus:outline-none transition ${
           dark
-            ? `text-base border-white/25 bg-white/10 focus:ring-2 focus:ring-[#4FBEB0]/40 ${open ? "ring-2 ring-[#4FBEB0]/40 border-[#4FBEB0]/70" : ""}`
+            ? `text-base border-white/25 bg-white/10 focus:ring-2 focus:ring-[#A3C0BC]/40 ${open ? "ring-2 ring-[#A3C0BC]/40 border-[#A3C0BC]/70" : ""}`
             : `text-sm border-gray-200 bg-white focus:ring-2 focus:ring-[#005f63]/30 ${open ? "ring-2 ring-[#005f63]/30 border-[#005f63]/40" : ""}`
         } ${className}`}
       >
-        <CalendarIcon className={`shrink-0 ${dark ? "h-5 w-5 text-[#4FBEB0]" : "h-4 w-4 text-[#005f63]/70"}`} />
+        <CalendarIcon className={`shrink-0 ${dark ? "h-5 w-5 text-[#A3C0BC]" : "h-4 w-4 text-[#005f63]/70"}`} />
         <span className={`flex-1 truncate ${value ? (dark ? "text-white" : "text-gray-800") : (dark ? "text-white/50" : "text-gray-400")}`}>
           {formatDisplay(value, t) ?? placeholder}
         </span>

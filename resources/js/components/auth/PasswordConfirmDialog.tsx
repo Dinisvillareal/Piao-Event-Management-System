@@ -67,7 +67,7 @@ export default function PasswordConfirmDialog({
     <Portal>
     <div className="fixed inset-0 flex items-center justify-center bg-black/80 px-4 backdrop-blur-sm" style={{ zIndex: z }}>
       <form onSubmit={submit} onClick={(e) => e.stopPropagation()} className="w-full max-w-lg rounded-[30px] border border-white/10 bg-[#0A0E1A] p-8 text-center shadow-2xl max-sm:max-w-[21rem] max-sm:rounded-[24px] max-sm:p-5">
-        <div className={`mb-3 flex justify-center ${tone === "danger" ? "text-red-400" : "text-[#4FBEB0]"}`}><ShieldCheck className="h-11 w-11 max-sm:h-8 max-sm:w-8" /></div>
+        <div className={`mb-3 flex justify-center ${tone === "danger" ? "text-red-400" : "text-[#A3C0BC]"}`}><ShieldCheck className="h-11 w-11 max-sm:h-8 max-sm:w-8" /></div>
         <h3 className="mb-2 text-xl font-bold text-white max-sm:text-lg">{title}</h3>
         {body && <div className="mb-5 text-base text-white/55 max-sm:mb-4 max-sm:text-[14px] max-sm:leading-snug">{body}</div>}
         <div className="text-left">
@@ -85,7 +85,7 @@ export default function PasswordConfirmDialog({
               autoComplete="one-time-code"
               placeholder={t("secOtpPlaceholder")}
               disabled={busy}
-              className="w-full rounded-full border border-white/20 bg-white/10 px-5 py-3.5 max-sm:py-2.5 text-center font-mono text-lg tracking-[0.4em] text-white placeholder:font-sans placeholder:text-base placeholder:tracking-normal placeholder:text-white/35 focus:border-[#4FBEB0]/60 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20"
+              className="w-full rounded-full border border-white/20 bg-white/10 px-5 py-3.5 max-sm:py-2.5 text-center font-mono text-lg tracking-[0.4em] text-white placeholder:font-sans placeholder:text-base placeholder:tracking-normal placeholder:text-white/35 focus:border-[#A3C0BC]/60 focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/20"
             />
             <p className="mt-2 px-2 text-sm text-white/45">{t("secOtpHint")}</p>
           </div>

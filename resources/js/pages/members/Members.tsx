@@ -840,7 +840,7 @@ export default function MemberDashboard() {
         />
 
         <main ref={mainRef} className={`flex-1 min-w-0 flex flex-col${active !== "dashboard" && active !== "notify" ? " phone-scrollaway" : ""}`}>
-          <TopHeader memberName={member.name} onMenuClick={() => setMobileSidebarOpen(true)} userId={member.id} userCode={member.user_code} onNavigate={setActive} hideOnPhone={active === "dashboard"} title={["dashboard","qr","attendance","events","notify","settings"].includes(String(active)) ? t(String(active)) : undefined} />
+          <TopHeader memberName={member.name} onMenuClick={() => setMobileSidebarOpen(true)} userId={member.id} userCode={member.user_code} onNavigate={setActive} hideOnPhone={active === "dashboard"} facebookLink={active === "notify"} pageSearch={["qr", "attendance", "events"].includes(String(active))} hideSearch={active === "notify" || active === "settings"} title={["dashboard","qr","attendance","events","notify","settings"].includes(String(active)) ? t(String(active)) : undefined} />
           {active !== "dashboard" && <MobileBrandBanner key={String(active)} autoHideMs={1000} />}
           <OfflineBanner />
           <FeedbackPrompt />

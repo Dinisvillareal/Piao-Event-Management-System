@@ -24,7 +24,7 @@ const PAGE_SIZE = 8;
 
 const TYPE_ICON = { attendance: CalendarDays, membership: Award, budget: Wallet, inventory: Package };
 const TYPE_TINT: Record<string, string> = {
-  attendance: "bg-[#4FBEB0]/15 text-[#7DD8CB]",
+  attendance: "bg-[#A3C0BC]/15 text-[#A3C0BC]",
   membership: "bg-[#E8B84A]/15 text-[#E8B84A]",
   budget: "bg-sky-500/15 text-sky-300",
   inventory: "bg-[#C0705A]/20 text-[#E2A088]",
@@ -151,7 +151,7 @@ export default function ReportHistoryPanel({
     <div className="space-y-5">
       <span ref={topRef} className="block h-0 w-0 !m-0 scroll-mt-24" />
       <div>
-        <h2 className="flex items-center gap-2.5 text-xl font-bold text-white"><History className="h-5 w-5 text-[#4FBEB0]" />{t("rpHistTitle")}</h2>
+        <h2 className="flex items-center gap-2.5 text-xl font-bold text-white"><History className="h-5 w-5 text-[#A3C0BC]" />{t("rpHistTitle")}</h2>
         <p className="mt-1 max-w-3xl text-sm text-white/50">{t("rpHistSub")}</p>
       </div>
 
@@ -182,7 +182,7 @@ export default function ReportHistoryPanel({
           <div className="rounded-[30px] border border-dashed border-white/15 bg-white/[0.02] px-6 py-14 text-center">
             <History className="mx-auto h-9 w-9 text-white/25" />
             <p className="mt-3 text-base font-semibold text-white/70">{filtering ? t("rpHistNoMatch") : t("rpHistEmpty")}</p>
-            {!filtering && <p className="mt-1 text-sm text-white/40">{t("rpHistEmptyHint")}</p>}
+            {!filtering && <p className="mt-1 text-sm text-white/40 italic">{t("rpHistEmptyHint")}</p>}
           </div>
         ) : (
           items.map((it) => {

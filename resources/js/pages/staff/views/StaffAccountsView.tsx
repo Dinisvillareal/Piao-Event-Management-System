@@ -12,8 +12,7 @@ import SectionCard from "../../../components/ui/SectionCard";
 import SimplePager from "../../../components/ui/SimplePager";
 import useFilterSwitching from "../../../hooks/useFilterSwitching";
 import PhonePageSearch from "../../../components/ui/PhonePageSearch";
-import FilterBar, { type ExtraChip } from "../../../components/ui/FilterBar";
-import QuickTabs from "../../../components/ui/QuickTabs";
+import GmailFilter from "../../../components/ui/GmailFilter";
 import { HEADER_BACK_EVENT } from "../../../components/layout/PhoneChrome";
 import { MailBottomNav, MailSearchSheet } from "../../../components/ui/MailUI";
 import Portal from "../../../components/ui/Portal";
@@ -47,9 +46,9 @@ type Action =
   | { kind: "promote"; candidate: Candidate }
   | { kind: "codes" };
 
-const chip = "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold";
-const actBtn = "inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-4 py-2 max-sm:px-3.5 max-sm:py-1.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 mono-phone max-sm:flex-1 max-sm:justify-center";
-const actNavy = "edit-flat-phone btn-live-navy inline-flex items-center gap-1.5 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#274A77]";
+const chip = "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-normal";
+const actBtn = "file-btn inline-flex items-center gap-1.5 rounded-full px-4 py-2 max-sm:px-3.5 max-sm:py-1.5 text-sm font-normal text-white transition mono-phone max-sm:flex-1 max-sm:justify-center";
+const actNavy = "edit-flat-phone btn-live-navy ev-flat-blue inline-flex items-center gap-1.5 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] px-4 py-2 text-sm font-normal text-white transition hover:bg-[#274A77]";
 
 // "⋯" menu for the less-used actions on a staff row, so each row stays calm.
 function RowMenu({ label, children, phoneRow = false }: { label: string; children: (close: () => void) => React.ReactNode; phoneRow?: boolean }) {
@@ -63,7 +62,7 @@ function RowMenu({ label, children, phoneRow = false }: { label: string; childre
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className={phoneRow ? "block h-full w-full opacity-0" : "mono-phone inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-700 shadow-sm transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40"}
+        className={phoneRow ? "block h-full w-full opacity-0" : "file-btn mono-phone inline-flex h-9 w-9 items-center justify-center rounded-full text-white transition focus:outline-none"}
       >
         <MoreVertical className="h-4 w-4" />
       </button>
@@ -341,11 +340,6 @@ export default function StaffAccountsView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [teamKey, teamPage, teamTick]);
   const team = { page: teamPage, totalPages: Math.max(1, teamMeta.last_page), shown: teamRows, switching: teamLoading, go: setTeamPage };
-  const teamTabChips: ExtraChip[] = teamTab === "all" ? [] : [{
-    key: "tab",
-    label: teamTab === "active" ? t("tabActive") : teamTab === "suspended" ? t("tabSuspended") : t("tabNoTwoStep"),
-    onRemove: () => setTeamTab("all"),
-  }];
   const others = useMemo(() => (data?.staff ?? []).filter((s) => !s.is_head_staff && !s.suspended_at), [data]);
 
   const dialogProps = useMemo(() => {
@@ -381,17 +375,17 @@ export default function StaffAccountsView() {
         />
       )}
     <div className="space-y-6">
-      <div className="dash-card rounded-[32px] p-5 max-sm:hidden sm:p-6">
+      <div className="dash-card rep-plain rounded-[32px] p-5 max-sm:hidden sm:p-6">
         <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl page-title-gradient page-title-fit">{t("staffaccounts")}</h1>
         <p className="mt-1.5 max-w-2xl text-sm text-white/55">{t("secStaffAccountsSubtitle")}</p>
       </div>
 
-      {notice && <div className="flex items-center gap-2 rounded-xl border border-[#4FBEB0]/30 bg-[#4FBEB0]/10 px-4 py-3 text-sm text-[#7DD8CB]"><Check className="h-5 w-5 shrink-0" /> {notice}</div>}
+      {notice && <div className="flex items-center gap-2 rounded-xl border border-white/15 px-4 py-3 text-sm text-white"><Check className="h-5 w-5 shrink-0" /> {notice}</div>}
       {error && <div className="rounded-xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-red-400">{error}</div>}
 
       {data?.transfer && (
-        <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-gold-400/40 bg-gold-400/10 px-5 py-4">
-          <ArrowRightLeft className="h-6 w-6 shrink-0 text-gold-300" />
+        <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-white/15 px-5 py-4">
+          <ArrowRightLeft className="h-6 w-6 shrink-0 text-white/70" />
           <p className="min-w-0 flex-1 text-base text-white/80">
             {t("secTransferPending").replace("{name}", data.transfer.to_name ?? "").replace("{when}", new Date(data.transfer.expires_at).toLocaleString(locale))}
           </p>
@@ -434,22 +428,30 @@ export default function StaffAccountsView() {
         </div>
       )}
 
-      <div className="res-nogap grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(380px,1fr)] lg:items-start">
+      <div className="res-nogap grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(380px,1fr)]">
         {/* ── Left: the team ── */}
-        <SectionCard flatOnPhone className={phoneSection === "team" ? "max-sm:pt-5" : "max-sm:hidden"} contentClass="max-sm:!pt-3" icon={<Users className="h-5 w-5" />} title={t("secStaffTeam")} badge={loading ? undefined : (data?.staff.length ?? 0)} desc={t("secStaffTeamDesc")}>
+        <SectionCard flatOnPhone plain className={phoneSection === "team" ? "max-sm:pt-5" : "max-sm:hidden"} contentClass="max-sm:!pt-3" icon={<Users className="h-5 w-5" />} title={t("secStaffTeam")} badge={loading ? undefined : (data?.staff.length ?? 0)} desc={t("secStaffTeamDesc")}>
           {!loading && (
             <div className="mb-4 space-y-3">
-              <QuickTabs
-                className="max-sm:!hidden"
-                value={teamTab}
-                onChange={(k) => setTeamTab(k as typeof teamTab)}
-                tabs={[
+              <div className="flex flex-wrap items-center gap-2 max-sm:hidden">
+                {([
                   { key: "all", label: t("tabAll"), count: tabCounts.all },
                   { key: "active", label: t("tabActive"), count: tabCounts.active },
-                  { key: "suspended", label: t("tabSuspended"), count: tabCounts.suspended, alert: true },
-                  { key: "no-2fa", label: t("tabNoTwoStep"), count: tabCounts.no2fa, alert: true },
-                ]}
-              />
+                  { key: "suspended", label: t("tabSuspended"), count: tabCounts.suspended },
+                  { key: "no-2fa", label: t("tabNoTwoStep"), count: tabCounts.no2fa },
+                ] as const).map((o) => (
+                  <button
+                    key={o.key}
+                    type="button"
+                    onClick={() => setTeamTab(o.key)}
+                    aria-pressed={teamTab === o.key}
+                    className={`inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full px-4 text-[13px] font-medium transition ${teamTab === o.key ? "mail-tab-on" : "text-white hover:bg-white/10"}`}
+                  >
+                    {o.label}
+                    <span className="mail-pill rounded-full px-2 py-0.5 text-[11px] font-bold">{o.count}</span>
+                  </button>
+                ))}
+              </div>
               <PhonePageSearch
                 value={teamSearch}
                 onChange={setTeamSearch}
@@ -466,42 +468,46 @@ export default function StaffAccountsView() {
                   ] },
                 ]}
               />
-              <div className="max-sm:hidden">
-              <FilterBar
-                search={{ value: teamSearch, onChange: setTeamSearch, placeholder: t("secSearchStaff") }}
-                sort={{
-                  value: teamSort, onChange: setTeamSort,
-                  options: [
+              <div className="max-sm:hidden space-y-3">
+              <GmailFilter
+                ariaLabel={t("mailFilters")}
+                search={teamSearch}
+                onSearch={setTeamSearch}
+                placeholder={t("secSearchStaff")}
+                summary={teamSort !== "head" ? String([{ value: "name-az", label: t("sortNameAZ") }, { value: "name-za", label: t("sortNameZA") }, { value: "signin", label: t("sortLastSignIn") }].find((o) => o.value === teamSort)?.label ?? "") : ""}
+                clearLabel={t("clearLabel")}
+                applyLabel={t("applyLabel")}
+                onReset={() => { setTeamSort("head"); setTeamTab("all"); }}
+                rows={[
+                  { key: "sort", label: t("fltSortBy"), kind: "select" as const, value: teamSort, onChange: setTeamSort, options: [
                     { value: "head", label: t("sortHeadFirst") },
                     { value: "name-az", label: t("sortNameAZ") },
                     { value: "name-za", label: t("sortNameZA") },
                     { value: "signin", label: t("sortLastSignIn") },
-                  ],
-                }}
-                count={{ shown: teamMeta.total, total: tabCounts.all }}
-                extraChips={teamTabChips}
-                onClearExtras={() => setTeamTab("all")}
+                  ] },
+                ]}
               />
+              <p className="px-1 text-xs text-white/60">{t("fltShowing").replace("{shown}", String(teamMeta.total)).replace("{total}", String(tabCounts.all))}</p>
               </div>
             </div>
           )}
           {loading || team.switching || teamSwitching ? (
             <div className="space-y-3">{Array.from({ length: loading ? 3 : Math.max(1, team.shown.length) }, (_, i) => <Skeleton key={i} className="h-20 w-full rounded-xl" />)}</div>
           ) : (
-            <ul className="space-y-3 max-sm:space-y-0 max-sm:overflow-hidden max-sm:rounded-2xl max-sm:border max-sm:border-white/15">
-              {team.shown.length === 0 && <li className="dash-tile rounded-[24px] border border-dashed border-white/15 px-4 py-8 text-center text-sm text-white/55">{t("fltNoMatches")}</li>}
+            <ul className="divide-y divide-white/10 border-y border-white/10 max-sm:space-y-0 max-sm:overflow-hidden max-sm:rounded-2xl max-sm:border max-sm:border-white/15">
+              {team.shown.length === 0 && <li className="px-4 py-8 text-center text-sm text-white/55">{t("fltNoMatches")}</li>}
               {team.shown.map((s) => (
-                <li key={s.id} className={`plain-row-phone relative rounded-[24px] border p-4 max-sm:p-3.5 sm:p-5 ${s.suspended_at ? "border-red-500/25 bg-red-500/[0.06]" : "dash-card !shadow-[0_8px_22px_rgba(15,23,42,0.09)]"}`}>
+                <li key={s.id} className="plain-row-phone relative px-1 py-4 max-sm:p-3.5">
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-                    <div className="flex h-12 w-12 max-sm:h-11 max-sm:w-11 shrink-0 items-center justify-center rounded-full bg-gold-400 text-sm font-bold text-[#08130F] ring-2 ring-white shadow-sm max-sm:bg-white/10 max-sm:text-white max-sm:ring-0 max-sm:border max-sm:border-white/20 max-sm:shadow-none">{initials(s.name)}</div>
+                    <div className="flex h-12 w-12 max-sm:h-11 max-sm:w-11 shrink-0 items-center justify-center rounded-full bg-white/10 text-sm font-normal text-white border border-white/20">{initials(s.name)}</div>
                     <div className="min-w-0 flex-1 basis-56">
-                      <p className="flex flex-wrap items-center gap-2 text-[17px] max-sm:gap-1.5 max-sm:text-[15px] font-bold text-white">
+                      <p className="flex flex-wrap items-center gap-2 text-[16px] max-sm:gap-1.5 max-sm:text-[15px] font-normal text-white">
                         {s.name}
-                        {s.is_head_staff && <span className={`${chip} bg-gold-400/20 text-gold-300`}><Crown className="h-3 w-3" /> {t("secHeadStaff")}</span>}
+                        {s.is_head_staff && <span className={`${chip} bg-white/10 text-white`}><Crown className="h-3 w-3" /> {t("secHeadStaff")}</span>}
                         {s.suspended_at && <span className={`${chip} bg-red-500/20 text-red-300`}>{t("secSuspendedBadge")}</span>}
-                        {s.pending_activation && <span className={`${chip} bg-amber-400/20 text-amber-200`}>{t("actPendingBadge")}</span>}
+                        {s.pending_activation && <span className={`${chip} bg-white/10 text-white/80`}>{t("actPendingBadge")}</span>}
                         {s.must_change_password && <span className={`${chip} bg-white/10 text-white/70`}>{t("secMustChangeBadge")}</span>}
-                        {s.two_factor_enabled && <span className={`${chip} bg-[#4FBEB0]/15 text-[#7DD8CB]`}>{t("secTwoStepBadge")}</span>}
+                        {s.two_factor_enabled && <span className={`${chip} bg-white/10 text-white`}>{t("secTwoStepBadge")}</span>}
                       </p>
                       <p className="mt-0.5 text-sm text-white/60">
                         {s.user_code}
@@ -550,8 +556,8 @@ export default function StaffAccountsView() {
         </SectionCard>
 
         {/* ── Right: add people, hand over, recovery ── */}
-        <div className="space-y-6">
-          <SectionCard flatOnPhone className={phoneSection === "add" ? "" : "max-sm:hidden"} contentClass="max-sm:!pt-3" icon={<UserPlus className="h-5 w-5" />} title={t("secAddStaffTitle")} desc={t("secAddStaffDesc")}>
+        <div className="space-y-6 lg:border-l lg:border-white/15 lg:pl-8">
+          <SectionCard flatOnPhone plain className={phoneSection === "add" ? "" : "max-sm:hidden"} contentClass="max-sm:!pt-3" icon={<UserPlus className="h-5 w-5" />} title={t("secAddStaffTitle")} desc={t("secAddStaffDesc")}>
             {loading ? (
               <div aria-busy="true" className="space-y-3">
                 <Skeleton className="h-12 w-full !rounded-full" />
@@ -559,7 +565,13 @@ export default function StaffAccountsView() {
               </div>
             ) : (
             <>
-            <div className="max-sm:hidden"><SearchBar dark value={search} onChange={setSearch} placeholder={t("secSearchResidents")} /></div>
+            <div className="gm-bar flex h-12 w-full items-center gap-3 rounded-full pl-4 pr-2 max-sm:hidden">
+              <Search className="h-5 w-5 shrink-0" />
+              <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("secSearchResidents")} aria-label={t("secSearchResidents")} className="gm-input min-w-0 flex-1 bg-transparent text-[14px] font-normal focus:outline-none" />
+              {search && (
+                <button type="button" onClick={() => setSearch("")} aria-label="Clear" className="gm-icon-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-full"><X className="h-4 w-4" /></button>
+              )}
+            </div>
             {/* Phones: tap the field to open the full-screen search (same as the other pages). */}
             <button
               type="button"
@@ -577,19 +589,19 @@ export default function StaffAccountsView() {
               placeholder={t("secSearchResidents")}
               recentKey="staff-add-access"
               footer={(
-                <button type="button" onClick={() => setCandSearchOpen(false)} className="flex h-12 w-full items-center justify-center rounded-full bg-[#2E8E82] text-base font-semibold !text-white active:brightness-95">
+                <button type="button" onClick={() => setCandSearchOpen(false)} className="flex h-12 w-full items-center justify-center rounded-full bg-[#3B5B8F] text-base font-semibold !text-white active:brightness-95">
                   {search.trim().length >= 2 ? t("fltResults").replace("{n}", String(candidates.length)) : t("search")}
                 </button>
               )}
             />
             {search.trim().length >= 2 && (
-              <ul className="mt-3 space-y-2 max-sm:space-y-0 max-sm:overflow-hidden max-sm:rounded-2xl max-sm:border max-sm:border-white/15">
+              <ul className="mt-3 divide-y divide-white/10 border-y border-white/10 max-sm:space-y-0 max-sm:overflow-hidden max-sm:rounded-2xl max-sm:border max-sm:border-white/15">
                 {candidates.length === 0 ? (
                   <li className="px-2 py-2 text-sm text-white/45">{t("secNoCandidates")}</li>
                 ) : candidates.map((c) => (
-                  <li key={c.id} className="plain-row-phone dash-card !shadow-[0_8px_22px_rgba(15,23,42,0.09)] flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3.5">
+                  <li key={c.id} className="plain-row-phone flex flex-wrap items-center justify-between gap-3 px-1 py-3.5">
                     <div className="min-w-0">
-                      <p className="truncate text-base font-bold text-white">{c.name}</p>
+                      <p className="truncate text-base font-normal text-white">{c.name}</p>
                       <p className="text-sm text-white/45">{c.user_code}</p>
                     </div>
                     <button className={actNavy} onClick={() => setAction({ kind: "promote", candidate: c })}><UserPlus className="h-3.5 w-3.5" /> {t("secGiveStaffAccess")}</button>
@@ -602,7 +614,7 @@ export default function StaffAccountsView() {
             )}
           </SectionCard>
 
-          <SectionCard flatOnPhone className={phoneSection === "codes" ? "" : "max-sm:hidden"} contentClass="max-sm:!pt-3" icon={<FileKey2 className="h-5 w-5" />} title={t("secRecoveryCodesTitle")} desc={t("secRecoveryCodesDesc")}>
+          <SectionCard flatOnPhone plain className={phoneSection === "codes" ? "" : "max-sm:hidden"} contentClass="max-sm:!pt-3" icon={<FileKey2 className="h-5 w-5" />} title={t("secRecoveryCodesTitle")} desc={t("secRecoveryCodesDesc")}>
             {loading ? (
               <div aria-busy="true" className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -659,7 +671,7 @@ export default function StaffAccountsView() {
             <div className="mt-5 flex flex-wrap justify-center gap-3">
               <button onClick={() => { copy(codes.join("\n")); setCodesCopied(true); }} className={actBtn}>{copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} {copied ? t("secCopied") : t("secCopy")}</button>
               <button onClick={printCodes} className={actBtn}><Printer className="h-3.5 w-3.5" /> {t("secPrint")}</button>
-              <button onClick={() => setConfirmDone(true)} className="rounded-full bg-sage-700 px-6 py-2 text-sm font-semibold text-white transition hover:bg-sage-800">{t("secDone")}</button>
+              <button onClick={() => setConfirmDone(true)} className="rounded-full bg-[#3B5B8F] px-6 py-2 text-sm font-normal text-white transition hover:bg-[#324F7E]">{t("secDone")}</button>
             </div>
             {codesCopied && <p className="mt-3 text-xs text-gold-300">{t("rcCopyWarn")}</p>}
             <p className="mt-4 text-xs text-white/40">{t("secShownOnce")}</p>

@@ -3,6 +3,7 @@ import React, { useState, useEffect, useMemo, useRef, startTransition } from "re
 import { Filter, Users, User, Bell, X, Send, MapPin, Calendar, Clock, MessageSquare, FileText, Smartphone, Home } from "lucide-react";
 import SearchBar from "../../../components/ui/SearchBar";
 import FilterBar from "../../../components/ui/FilterBar";
+import GmailFilter from "../../../components/ui/GmailFilter";
 import Skeleton from "../../../components/ui/Skeleton";
 import api from "../../../lib/api";
 import { useLanguage } from "../../../i18n/LanguageContext";
@@ -86,7 +87,7 @@ export default function NotificationsView({ memberships = [], highlightText, ini
      window.addEventListener(OPEN_PAGE_SEARCH_EVENT, open);
      return () => window.removeEventListener(OPEN_PAGE_SEARCH_EVENT, open);
    }, []);
-   const itemsPerPage = 10;
+   const itemsPerPage = 50;
 
 
    // Search, date, audience and paging are all done by the server (NotificationController::staffNotifications).
@@ -181,7 +182,7 @@ export default function NotificationsView({ memberships = [], highlightText, ini
    const [smsPage, setSmsPage] = useState<number>(1);
    const [smsLastPage, setSmsLastPage] = useState<number>(1);
    const [smsTotal, setSmsTotal] = useState<number>(0);
-   const smsPerPage = 10;
+   const smsPerPage = 50;
    // Search + status filter are applied on the server (the list is paginated).
    const [smsSearch, setSmsSearch] = useState("");
    const [smsSearchApplied, setSmsSearchApplied] = useState("");
@@ -389,7 +390,7 @@ export default function NotificationsView({ memberships = [], highlightText, ini
            return (
                <div className="mt-6 px-6 py-10 text-center text-white/50">
                    <Bell size={40} className="mx-auto mb-3 text-white/20" />
-                   <p>{t("noNotificationsMatch")}</p>
+                   <p className="italic">{t("noNotificationsMatch")}</p>
                </div>
            );
        }
@@ -409,6 +410,7 @@ export default function NotificationsView({ memberships = [], highlightText, ini
                                name={title}
                                subject={body || undefined}
                                preview={target}
+                               plainSubject
                                date={mailDate(n.created_at, locale)}
                                onClick={() => { setMailSearchOpen(false); setSelectedNotification(n); }}
                            />
@@ -481,7 +483,7 @@ export default function NotificationsView({ memberships = [], highlightText, ini
            <div onScroll={onListScroll} className="max-sm:min-h-0 max-sm:flex-1 max-sm:overflow-y-auto max-sm:pb-14 sm:contents">
            {/* Fixed Header - Never scrolls */}
            <div className="flex-shrink-0 pb-6 shadow-b-sm max-sm:flex max-sm:flex-col max-sm:pb-3">
-               <div className="dash-card flex items-center justify-between rounded-[32px] p-5 sm:p-6 max-sm:hidden">
+               <div className="dash-card rep-plain flex items-center justify-between rounded-[32px] p-5 sm:p-6 max-sm:hidden">
                    <div>
                        <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl page-title-gradient page-title-fit">{t("notificationsAndAnnouncements")}</h1>
                        <p className="mt-1.5 text-sm text-white/50 max-w-xl">{t("staffNotificationsSubtitle")}</p>
@@ -494,7 +496,7 @@ export default function NotificationsView({ memberships = [], highlightText, ini
                    <div className="sm:hidden">
                        <MailLabel
                            action={mailChips.some((c) => c.value !== c.defaultValue) ? (
-                               <button type="button" onClick={() => mailChips.forEach((c) => c.onChange(c.defaultValue))} className="text-sm font-semibold text-[#2E8E82]">{t("mailClearFilters")}</button>
+                               <button type="button" onClick={() => mailChips.forEach((c) => c.onChange(c.defaultValue))} className="text-sm font-semibold text-[#A3C0BC]">{t("mailClearFilters")}</button>
                            ) : undefined}
                        >
                            {activeTab === "notifications" ? t("notify") : t("householdSmsDeliveries")}
@@ -508,15 +510,15 @@ export default function NotificationsView({ memberships = [], highlightText, ini
                        onClick={() => switchTab("notifications")}
                        title={t("notify")}
                        aria-label={t("notify")}
-                       className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-bold transition max-sm:gap-2 max-sm:px-5 max-sm:py-3 ${
+                       className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium transition max-sm:gap-2 max-sm:px-5 max-sm:py-3 ${
                            pillTab === "notifications"
-                               ? "bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm"
-                               : "dash-card text-white/60 hover:text-white"
+                               ? "mail-tab-on"
+                               : "text-white hover:bg-white/10"
                        }`}
                    >
                        <Bell className="h-4 w-4 max-sm:h-5 max-sm:w-5" />
                        <span className="max-sm:hidden">{t("notify")}</span>
-                       <span className={`inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full px-1.5 text-[11px] font-bold ${pillTab === "notifications" ? "bg-white/20 text-white" : "bg-white/10 text-white/70"}`}>
+                       <span className={`mail-pill inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full px-1.5 text-[11px] font-bold`}>
                            {countsReady ? allTotal : 0}
                        </span>
                    </button>
@@ -525,15 +527,15 @@ export default function NotificationsView({ memberships = [], highlightText, ini
                        onClick={() => switchTab("sms")}
                        title={t("householdSmsDeliveries")}
                        aria-label={t("householdSmsDeliveries")}
-                       className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-bold transition max-sm:gap-2 max-sm:px-5 max-sm:py-3 ${
+                       className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium transition max-sm:gap-2 max-sm:px-5 max-sm:py-3 ${
                            pillTab === "sms"
-                               ? "bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm"
-                               : "dash-card text-white/60 hover:text-white"
+                               ? "mail-tab-on"
+                               : "text-white hover:bg-white/10"
                        }`}
                    >
                        <Smartphone className="h-4 w-4 max-sm:h-5 max-sm:w-5" />
                        <span className="max-sm:hidden">{t("householdSmsDeliveries")}</span>
-                       <span className={`inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full px-1.5 text-[11px] font-bold ${pillTab === "sms" ? "bg-white/20 text-white" : "bg-white/10 text-white/70"}`}>
+                       <span className={`mail-pill inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full px-1.5 text-[11px] font-bold`}>
                            {countsReady ? smsAllTotal : 0}
                        </span>
                    </button>
@@ -542,16 +544,16 @@ export default function NotificationsView({ memberships = [], highlightText, ini
                        onClick={() => switchTab("feedback")}
                        title={t("alertsTabLabel")}
                        aria-label={t("alertsTabLabel")}
-                       className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-bold transition max-sm:gap-2 max-sm:px-5 max-sm:py-3 ${
+                       className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium transition max-sm:gap-2 max-sm:px-5 max-sm:py-3 ${
                            pillTab === "feedback"
-                               ? "bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm"
-                               : "dash-card text-white/60 hover:text-white"
+                               ? "mail-tab-on"
+                               : "text-white hover:bg-white/10"
                        }`}
                    >
                        <MessageSquare className="h-4 w-4 max-sm:h-5 max-sm:w-5" />
                        <span className="max-sm:hidden">{t("alertsTabLabel")}</span>
                        {feedbackUnread > 0 && (
-                           <span className={`inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full px-1.5 text-[11px] font-bold ${pillTab === "feedback" ? "bg-white/20 text-white" : "bg-white/10 text-white/70"}`}>
+                           <span className={`mail-pill inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full px-1.5 text-[11px] font-bold`}>
                                {feedbackUnread > 99 ? "99+" : feedbackUnread}
                            </span>
                        )}
@@ -559,25 +561,25 @@ export default function NotificationsView({ memberships = [], highlightText, ini
                </div>
 
                {activeTab === "feedback" ? null : activeTab === "notifications" ? (<>
-               <div className="dash-card tight-after mt-4 rounded-[28px] p-3 sm:p-4 max-sm:hidden">
-                   <FilterBar
-                       search={{ value: searchQuery, onChange: setSearchQuery, placeholder: t("searchNotificationsPlaceholder") }}
-                       filters={[
-                           { key: "when", label: t("fltWhen"), value: dateFilter, onChange: setDateFilter, options: dateFilterOptions },
-                           {
-                               key: "to", label: t("toColon").replace(":", ""), value: targetFilter, defaultValue: "all-residents", onChange: setTargetFilter,
-                               options: targetFilterOptions, searchable: true, minWidthClass: "min-w-[200px]",
-                               icon: <Users className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4FBEB0] pointer-events-none" />,
-                           },
+               <div className="mt-4 max-sm:hidden">
+                   <GmailFilter
+                       ariaLabel={t("mailFilters")}
+                       search={searchQuery}
+                       onSearch={setSearchQuery}
+                       placeholder={t("searchNotificationsPlaceholder")}
+                       summary={[dateFilter !== "all" ? String(dateFilterOptions.find((o) => o.value === dateFilter)?.label ?? "") : "", targetFilter !== "all-residents" ? String(targetFilterOptions.find((o) => o.value === targetFilter)?.label ?? "") : ""].filter(Boolean).join(" · ")}
+                       clearLabel={t("clearLabel")}
+                       applyLabel={t("applyLabel")}
+                       onReset={() => { setDateFilter("all"); setTargetFilter("all-residents"); }}
+                       rows={[
+                           { key: "when", label: t("fltWhen"), kind: "select" as const, value: dateFilter, onChange: (v: string) => setDateFilter(v as any), options: dateFilterOptions.map((o) => ({ value: String(o.value), label: String(o.label) })) },
+                           { key: "to", label: t("toColon").replace(":", ""), kind: "select" as const, value: targetFilter, onChange: (v: string) => setTargetFilter(v as any), options: targetFilterOptions.map((o) => ({ value: String(o.value), label: String(o.label) })) },
                        ]}
-                       count={loading ? undefined : { shown: filteredNotifications.length }}
                    />
                </div>
 
                <p className="mt-2 text-xs text-white/40 max-sm:hidden">{t("showingPerPage").replace("{n}", String(itemsPerPage))}</p>
 
-
-               {/* ✅ PAGINATION - ← 1 → STYLE */}
                <div className="flex justify-end mt-4 max-sm:hidden">
                    {totalPages > 1 && ((pageSwitching || loading) ? null : (
                        <div className="flex items-center gap-2">
@@ -589,7 +591,7 @@ export default function NotificationsView({ memberships = [], highlightText, ini
                                ←
                            </button>
 
-                           <span className="h-8 w-8 rounded-full bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm flex items-center justify-center text-sm font-semibold">
+                           <span className="h-8 w-8 rounded-full bg-[#3B5B8F] text-white flex items-center justify-center text-sm font-semibold">
                                {currentPage}
                            </span>
 
@@ -604,19 +606,17 @@ export default function NotificationsView({ memberships = [], highlightText, ini
                    ))}
                </div>
                </>) : (<>
-               <div className="dash-card tight-after mt-4 rounded-[28px] p-3 sm:p-4 max-sm:hidden">
-                   <FilterBar
-                       search={{ value: smsSearch, onChange: setSmsSearch, placeholder: t("smsSearchPlaceholder") }}
-                       filters={[{
-                           key: "sms-status", label: t("statusColumn"), value: smsStatus, onChange: setSmsStatus,
-                           options: [
-                               { value: "all", label: t("smsStatusAll") },
-                               { value: "sent", label: t("smsStatusSent") },
-                               { value: "failed", label: t("smsStatusFailed") },
-                               { value: "simulated", label: t("smsStatusLogged") },
-                           ],
-                       }]}
-                       count={smsLoading ? undefined : { shown: smsTotal }}
+               <div className="mt-4 max-sm:hidden">
+                   <GmailFilter
+                       ariaLabel={t("mailFilters")}
+                       search={smsSearch}
+                       onSearch={setSmsSearch}
+                       placeholder={t("smsSearchPlaceholder")}
+                       summary={smsStatus !== "all" ? String([{ value: "all", label: t("smsStatusAll") }, { value: "sent", label: t("smsStatusSent") }, { value: "failed", label: t("smsStatusFailed") }, { value: "simulated", label: t("smsStatusLogged") }].find((o) => o.value === smsStatus)?.label ?? "") : ""}
+                       clearLabel={t("clearLabel")}
+                       applyLabel={t("applyLabel")}
+                       onReset={() => setSmsStatus("all")}
+                       rows={[{ key: "sms-status", label: t("statusColumn"), kind: "select" as const, value: smsStatus, onChange: (v: string) => setSmsStatus(v as any), options: [{ value: "all", label: t("smsStatusAll") }, { value: "sent", label: t("smsStatusSent") }, { value: "failed", label: t("smsStatusFailed") }, { value: "simulated", label: t("smsStatusLogged") }] }]}
                    />
                </div>
 
@@ -632,7 +632,7 @@ export default function NotificationsView({ memberships = [], highlightText, ini
                            >
                                ←
                            </button>
-                           <span className="h-8 w-8 rounded-full bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm flex items-center justify-center text-sm font-bold">
+                           <span className="h-8 w-8 rounded-full bg-[#3B5B8F] text-white flex items-center justify-center text-sm font-semibold">
                                {smsPage}
                            </span>
                            <button
@@ -655,7 +655,7 @@ export default function NotificationsView({ memberships = [], highlightText, ini
                <FeedbackAlertsPanel forceSkeleton={pageSwitchingRaw} pillSlot={pillSlot} />
            </div>
            ) : activeTab === "notifications" ? (
-           <div className="lg:flex-1 lg:overflow-y-auto pb-4">
+           <div className="lg:flex-1 lg:overflow-y-auto pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                <div className="sm:hidden">{renderPhoneNotifications()}</div>
                <div className="max-sm:hidden">
                {pageSwitching || loading ? (
@@ -665,12 +665,12 @@ export default function NotificationsView({ memberships = [], highlightText, ini
                        ))}
                    </div>
                ) : filteredNotifications.length === 0 ? (
-                   <div className="dash-tile rounded-[28px] border border-dashed border-white/15 p-10 text-center text-white/50">
-                       <Bell size={40} className="mx-auto mb-3 text-white/20" />
-                       <p>{t("noNotificationsMatch")}</p>
+                   <div className="dash-tile !border-0 !bg-transparent rounded-[28px] p-10 text-center text-white/50 max-sm:!border-0 max-sm:!bg-transparent max-sm:!p-1 max-sm:!text-left">
+                       <Bell size={40} className="mx-auto mb-3 text-white/20 max-sm:hidden" />
+                       <p className="italic max-sm:text-sm max-sm:text-white/60">{t("noNotificationsMatch")}</p>
                    </div>
                ) : (
-                   <div className="space-y-3">
+                   <div>
                        {paginatedNotifications.map((n) => {
                            const parsed = parseMessage(n);
                            const cancelledName = (n as any).type === 'event_deleted' ? ((n.title || '').split(/Event Cancelled:\s*/i)[1] || '').trim() : '';
@@ -684,13 +684,13 @@ export default function NotificationsView({ memberships = [], highlightText, ini
                                <div
                                    key={n.id}
                                    onClick={() => setSelectedNotification(n)}
-                                   className="cursor-pointer relative dash-card rounded-[28px] px-5 sm:px-6 py-5 sm:py-6 transition-all duration-250 ease-out hover:-translate-y-1 hover:border-[#4FBEB0]/60 active:translate-y-0 active:scale-[0.985] active:shadow-none active:duration-100"
+                                   className="nt-row cursor-pointer relative dash-card rep-plain rounded-none py-5 transition hover:bg-white/[0.04]"
                                >
                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 w-full">
                                        <div className="flex-1 min-w-0">
                                            <div className="flex flex-col sm:flex-row sm:items-center gap-2 text-sm">
                                                <div className="flex items-center gap-2 flex-wrap max-sm:pr-24">
-                                                   <span className="font-medium text-white shrink-0 text-sm">{t("toColon")}</span>
+                                                   <span className="font-normal text-white shrink-0 text-sm">{t("toColon")}</span>
                                                    <span className="text-white/70 break-words text-sm">
                                                        {highlightText(targetText, searchQuery)}
                                                    </span>
@@ -698,7 +698,7 @@ export default function NotificationsView({ memberships = [], highlightText, ini
                                                <span className="text-white/30 hidden sm:block">•</span>
                                                <div className="flex-1 mt-1.5 sm:mt-0 min-w-0">
                                                    <div className="flex flex-wrap items-center gap-1.5 max-sm:block max-sm:truncate">
-                                                       <span className="font-semibold text-[#7DD8CB] text-sm">
+                                                       <span className="font-normal text-white text-sm">
                                                            {highlightText(title, searchQuery)}
                                                        </span>
                                                        {actualMessage && (
@@ -726,7 +726,7 @@ export default function NotificationsView({ memberships = [], highlightText, ini
                </div>
            </div>
            ) : (
-           <div className="lg:flex-1 lg:overflow-y-auto pb-4">
+           <div className="lg:flex-1 lg:overflow-y-auto pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                <div className="sm:hidden">{renderPhoneSms()}</div>
                <div className="max-sm:hidden">
                {smsLoading || pageSwitching ? (
@@ -745,25 +745,25 @@ export default function NotificationsView({ memberships = [], highlightText, ini
                        ))}
                    </div>
                ) : smsLogs.length === 0 ? (
-                   <div className="dash-tile rounded-[28px] border border-dashed border-white/15 p-10 text-center text-white/50">
+                   <div className="dash-tile !border-0 !bg-transparent rounded-[28px] p-10 text-center text-white/50">
                        <Smartphone size={40} className="mx-auto mb-3 text-white/20" />
                        <p>{smsSearchApplied || smsStatus !== "all" ? t("smsNoMatch") : t("noSmsSentYet")}</p>
                    </div>
                ) : (
-                   <div className="space-y-3">
+                   <div>
                        {smsLogs.map((log: any) => (
-                               <div key={log.id} className="relative flex items-center justify-between gap-4 dash-card rounded-[28px] px-5 sm:px-6 py-5 sm:py-6 transition-all duration-250 ease-out hover:-translate-y-1 hover:border-[#4FBEB0]/60 active:translate-y-0 active:scale-[0.985] active:shadow-none active:duration-100">
+                               <div key={log.id} className="nt-row relative flex items-center justify-between gap-4 dash-card rep-plain rounded-none py-5">
                                    <div className="min-w-0 flex-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-sm">
-                                       <span className="font-medium text-white shrink-0">{t("toColon")}</span>
-                                       {log.user?.is_household_head && <span title={t("householdHeadTitle")}><Home className="h-4 w-4 text-orange-400 shrink-0" /></span>}
+                                       <span className="font-normal text-white shrink-0">{t("toColon")}</span>
+                                       {log.user?.is_household_head && <span title={t("householdHeadTitle")}><Home className="h-4 w-4 text-white/70 shrink-0" /></span>}
                                        <span className="text-white/70 break-words">
                                            {log.user ? `${log.user.first_name} ${log.user.last_name}` : log.to_number} · {log.to_number}
                                        </span>
                                        <span className="text-white/30 hidden sm:block">•</span>
-                                       <span className="font-semibold text-[#7DD8CB] break-words">{log.event?.name ?? "—"}</span>
+                                       <span className="font-normal text-white break-words">{log.event?.name ?? "—"}</span>
                                    </div>
-                                   <span className={`px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 ${
-                                       log.status === 'sent' ? 'bg-green-100 text-green-800'
+                                   <span className={`px-3 py-1.5 rounded-full text-xs font-normal shrink-0 ${
+                                       log.status === 'sent' ? 'bg-white/10 text-white'
                                        : log.status === 'failed' ? 'bg-red-500/15 text-red-400'
                                        : 'bg-white/10 text-white/50'
                                    }`}>
@@ -807,9 +807,9 @@ export default function NotificationsView({ memberships = [], highlightText, ini
                        .notif-pop { animation: notif-pop-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both }
                        @media (prefers-reduced-motion: reduce) { .notif-overlay, .notif-pop { animation: none } }
                    `}</style>
-                   <div className="notif-pop bg-[#0A0E1A] border border-white/10 rounded-[24px] sm:rounded-[30px] w-full max-w-2xl max-h-[85vh] sm:max-h-[90vh] overflow-y-auto shadow-2xl transform transition-all">
+                   <div className="notif-pop bg-[#0A0E1A] border border-white/10 rounded-[24px] sm:rounded-[30px] w-full max-w-2xl max-h-[85vh] sm:max-h-[90vh] overflow-y-auto transform transition-all">
                        <div className="sticky top-0 bg-[#0A0E1A] px-6 py-5 sm:px-8 sm:py-6 border-b border-white/10 flex items-center justify-between rounded-t-[24px] sm:rounded-t-[30px] z-10">
-                           <h3 className="text-xl sm:text-2xl font-black text-white">{t("notificationDetails")}</h3>
+                           <h3 className="text-xl sm:text-2xl font-normal text-white">{t("notificationDetails")}</h3>
                            <button
                                onClick={() => setSelectedNotification(null)}
                                className="p-2 sm:p-2.5 rounded-full hover:bg-white/10 transition-colors"
@@ -829,16 +829,16 @@ export default function NotificationsView({ memberships = [], highlightText, ini
                                return (
                                    <div className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2">
                                        <div className={`flex min-w-0 items-center gap-2 text-white/80 ${txt}`}>
-                                           <Users size={18} className="shrink-0 text-[#4FBEB0] max-sm:text-white" />
+                                           <Users size={18} className="shrink-0 text-[#A3C0BC] max-sm:text-white" />
                                            <span className="min-w-0">{t("recipientColon")} {selectedNotification.target_name || t("allResidentsOption")}</span>
                                        </div>
                                        <div className={`flex items-center gap-2 text-white/50 ${txt}`}>
-                                           <Send size={18} className="shrink-0 text-[#4FBEB0] max-sm:text-white" />
+                                           <Send size={18} className="shrink-0 text-[#A3C0BC] max-sm:text-white" />
                                            <span>{dt.date}<span className="max-sm:hidden">, {dt.time}</span></span>
                                        </div>
                                        {sender ? (
                                            <div className={`flex min-w-0 items-center gap-2 text-white/80 ${txt}`}>
-                                               <User size={18} className="shrink-0 text-[#4FBEB0] max-sm:text-white" />
+                                               <User size={18} className="shrink-0 text-[#A3C0BC] max-sm:text-white" />
                                                <span className="min-w-0">{t("sentByColon")} Staff {sender}</span>
                                            </div>
                                        ) : <span />}
@@ -852,7 +852,7 @@ export default function NotificationsView({ memberships = [], highlightText, ini
                            {selectedNotification.event && (
                                <div className="space-y-4 pt-5 border-t border-white/10">
                                    <div className="flex items-start gap-3.5 sm:gap-4 text-white/70">
-                                       <Calendar size={20} className="text-[#4FBEB0] max-sm:text-white mt-0.5 flex-shrink-0" />
+                                       <Calendar size={20} className="text-[#A3C0BC] max-sm:text-white mt-0.5 flex-shrink-0" />
                                        <div className="text-[15px] sm:text-base leading-relaxed">
                                            <span className="font-medium text-white">{t("dateColon")}</span>{' '}
                                            <span>{formatEventDate(selectedNotification.event.event_start)}</span>
@@ -860,7 +860,7 @@ export default function NotificationsView({ memberships = [], highlightText, ini
                                    </div>
 
                                    <div className="flex items-start gap-3.5 sm:gap-4 text-white/70">
-                                       <Clock size={20} className="text-[#4FBEB0] max-sm:text-white mt-0.5 flex-shrink-0" />
+                                       <Clock size={20} className="text-[#A3C0BC] max-sm:text-white mt-0.5 flex-shrink-0" />
                                        <div className="text-[15px] sm:text-base leading-relaxed">
                                            <span className="font-medium text-white">{t("timeColon")}</span>{' '}
                                            <span>{formatEventTime(selectedNotification.event.event_start)}</span>
@@ -869,7 +869,7 @@ export default function NotificationsView({ memberships = [], highlightText, ini
 
                                    {selectedNotification.event.location && (
                                        <div className="flex items-start gap-3.5 sm:gap-4 text-white/70">
-                                           <MapPin size={20} className="text-[#4FBEB0] max-sm:text-white mt-0.5 flex-shrink-0" />
+                                           <MapPin size={20} className="text-[#A3C0BC] max-sm:text-white mt-0.5 flex-shrink-0" />
                                            <div className="text-[15px] sm:text-base leading-relaxed">
                                                <span className="font-medium text-white">{t("locationColon")}</span>{' '}
                                                <span>{selectedNotification.event.location}</span>
@@ -879,7 +879,7 @@ export default function NotificationsView({ memberships = [], highlightText, ini
 
                                    {selectedNotification.event.description && (
                                        <div className="flex items-start gap-3.5 sm:gap-4 text-white/70">
-                                           <FileText size={20} className="text-[#4FBEB0] max-sm:text-white mt-0.5 flex-shrink-0" />
+                                           <FileText size={20} className="text-[#A3C0BC] max-sm:text-white mt-0.5 flex-shrink-0" />
                                            <div className="text-[15px] sm:text-base leading-relaxed">
                                                <span className="font-medium text-white">{t("eventDetailsColon")}</span>
                                                <p className="text-white/55 mt-1">{selectedNotification.event.description}</p>
@@ -893,7 +893,7 @@ export default function NotificationsView({ memberships = [], highlightText, ini
                            {/* Message Content */}
                            <div className="space-y-2 pt-5 border-t border-white/10">
                                <div className="flex items-start gap-3.5 sm:gap-4 text-white/70">
-                                   <MessageSquare size={20} className="text-[#4FBEB0] max-sm:text-white mt-0.5 flex-shrink-0" />
+                                   <MessageSquare size={20} className="text-[#A3C0BC] max-sm:text-white mt-0.5 flex-shrink-0" />
                                    <div className="text-[15px] sm:text-base leading-relaxed">
                                        <span className="font-medium text-white">{t("messageColon")}</span>
                                        <p className="text-white/70 mt-1">

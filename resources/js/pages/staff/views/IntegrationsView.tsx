@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { MessageCircle, QrCode, CheckCircle2, Link2, Unlink } from "lucide-react";
+import { MessageCircle, QrCode, CheckCircle2, Link2, Unlink, Save, Pencil } from "lucide-react";
+import { resetFacebookLink } from "../../../components/ui/FacebookLinkButton";
 import EyeToggleIcon from "../../../components/ui/EyeToggleIcon";
 import api, { apiErrorMessage } from "../../../lib/api";
 import SectionCard from "../../../components/ui/SectionCard";
@@ -19,7 +20,10 @@ import { useCappedLoading } from "../../../hooks/useCappedLoading";
  */
 export default function IntegrationsView() {
   const { t } = useLanguage();
-  const [status, setStatus] = useState<{ connected: boolean; page_id: string | null; connected_at: string | null } | null>(null);
+  const [status, setStatus] = useState<{ connected: boolean; page_id: string | null; connected_at: string | null; page_url?: string | null } | null>(null);
+  const [fbLink, setFbLink] = useState("");
+  const [savingLink, setSavingLink] = useState(false);
+  const [editingLink, setEditingLink] = useState(false);
   const [pageId, setPageId] = useState("");
   const [accessToken, setAccessToken] = useState("");
   const [loading, setLoading] = useCappedLoading(true);
@@ -50,6 +54,7 @@ export default function IntegrationsView() {
     try {
       const res = await api.get("/integrations/facebook");
       setStatus(res.data);
+      setFbLink(res.data?.page_url ?? "");
     } catch (e) {
       setError(apiErrorMessage(e, t("loadIntegrationFailed")));
     } finally {
@@ -95,6 +100,41 @@ export default function IntegrationsView() {
     }
   };
 
+  const saveLink = async () => {
+    setError(null);
+    setSuccess(null);
+    setSavingLink(true);
+    try {
+      const res = await api.put("/integrations/facebook/link", { url: fbLink.trim() });
+      setStatus(res.data.status);
+      setFbLink(res.data.status?.page_url ?? "");
+      resetFacebookLink();
+      setEditingLink(false);
+      setSuccess(t("fbLinkSavedSuccess"));
+    } catch (e) {
+      setError(apiErrorMessage(e, t("fbLinkSaveFailed")));
+    } finally {
+      setSavingLink(false);
+    }
+  };
+
+  const removeLink = async () => {
+    setError(null);
+    setSuccess(null);
+    setSavingLink(true);
+    try {
+      const res = await api.put("/integrations/facebook/link", { url: "" });
+      setStatus(res.data.status);
+      setFbLink("");
+      resetFacebookLink();
+      setSuccess(t("fbLinkRemovedSuccess"));
+    } catch (e) {
+      setError(apiErrorMessage(e, t("fbLinkSaveFailed")));
+    } finally {
+      setSavingLink(false);
+    }
+  };
+
   const handleDisconnect = async () => {
     setConfirmDisconnect(false);
     setSaving(true);
@@ -110,12 +150,10 @@ export default function IntegrationsView() {
   };
 
   const inputCls =
-    "w-full rounded-full border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm font-sans text-white placeholder:text-white/40 focus:outline-none focus:border-[#4FBEB0]";
+    "w-full rounded-full border border-transparent bg-white/[0.06] px-4 py-2.5 text-sm font-sans text-white placeholder:text-white/40 focus:outline-none focus:border-[#A3C0BC]";
   const tabCls = (on: boolean) =>
-    `inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-bold transition ${
-      on
-        ? "bg-gradient-to-r from-[#0B0F14] to-[#18212B] !text-white shadow-sm"
-        : "dash-card text-white/60 hover:text-white"
+    `inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full px-4 text-[13px] font-medium transition ${
+      on ? "mail-tab-on" : "text-white hover:bg-white/10"
     }`;
 
   return (
@@ -132,17 +170,17 @@ export default function IntegrationsView() {
         ]}
       />
       <div className="space-y-6">
-        <div className="dash-card rounded-[32px] p-5 sm:p-6 max-sm:hidden">
+        <div className="dash-card rep-plain rounded-[32px] p-5 sm:p-6 max-sm:hidden">
           <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl page-title-gradient page-title-fit">{t("integrations")}</h1>
           <p className="mt-1.5 max-w-2xl text-sm text-white/55">{t("integrationsSubtitle")}</p>
         </div>
 
-        <div className="flex flex-wrap gap-2.5 max-sm:hidden">
+        <div className="flex flex-wrap items-center gap-2 max-sm:hidden">
           <button type="button" onClick={() => switchTab("facebook")} className={tabCls(activeTab === "facebook")}>
             <MessageCircle className="h-4 w-4" />
             {t("facebookPageTitle")}
             {!loading && status?.connected && (
-              <span className="h-2 w-2 rounded-full bg-[#4FBEB0]" title={t("connectedToPageId")} aria-hidden="true" />
+              <span className="h-2 w-2 rounded-full bg-white/70" title={t("connectedToPageId")} aria-hidden="true" />
             )}
           </button>
           <button type="button" onClick={() => switchTab("qr")} className={tabCls(activeTab === "qr")}>
@@ -152,7 +190,7 @@ export default function IntegrationsView() {
         </div>
 
         {activeTab === "facebook" && (
-          <SectionCard flatOnPhone contentClass="max-sm:!pt-4" icon={<MessageCircle className="h-5 w-5" />} title={t("facebookPageTitle")} desc={t("facebookPageDesc")}>
+          <SectionCard flatOnPhone plain className="res-nogap" contentClass="max-sm:!pt-4" icon={<MessageCircle className="h-5 w-5" />} title={t("facebookPageTitle")} desc={t("facebookPageDesc")}>
               {loading || tabSwitching ? (
                 <div className="space-y-3">
                   <Skeleton className="h-10 w-full rounded-full" />
@@ -161,16 +199,78 @@ export default function IntegrationsView() {
                 </div>
               ) : (
                 <div>
+                  {status?.page_url && !editingLink ? (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white/[0.06] px-5 py-4 max-sm:flex-col max-sm:items-stretch">
+                      <div className="flex min-w-0 items-center gap-2.5 text-[#A3C0BC] text-[13px] font-normal">
+                        <CheckCircle2 className="h-5 w-5 shrink-0" />
+                        <span className="shrink-0">{t("fbLinkSetTo")}</span>
+                        <a href={status.page_url} target="_blank" rel="noopener noreferrer" className="min-w-0 truncate underline-offset-2 hover:underline">{status.page_url}</a>
+                      </div>
+                      <div className="flex items-center gap-2 max-sm:flex-col max-sm:items-stretch">
+                        <button
+                          type="button"
+                          onClick={() => setEditingLink(true)}
+                          className="inline-flex items-center justify-center gap-1.5 file-btn rounded-full px-5 py-2.5 text-sm font-normal transition max-sm:w-full max-sm:py-3 max-sm:text-[15px]"
+                        >
+                          <Pencil className="h-4 w-4" /> {t("fbLinkChange")}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={removeLink}
+                          disabled={savingLink}
+                          className="inline-flex items-center justify-center gap-1.5 file-btn file-btn-red rounded-full px-5 py-2.5 text-sm font-normal transition disabled:opacity-60 max-sm:w-full max-sm:py-3 max-sm:text-[15px]"
+                        >
+                          <Unlink className="h-4 w-4" /> {t("fbLinkRemove")}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-5">
+                      <div>
+                        <label className="block text-[13px] font-normal text-white mb-1.5">{t("fbLinkLabel")}</label>
+                        <input
+                          type="url"
+                          inputMode="url"
+                          value={fbLink}
+                          onChange={(e) => setFbLink(e.target.value)}
+                          className={inputCls}
+                          placeholder="https://www.facebook.com/yourbarangay"
+                        />
+                        <p className="mt-2 text-sm text-white/50">{t("fbLinkHint")}</p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 max-sm:flex-col max-sm:items-stretch">
+                        <button
+                          type="button"
+                          onClick={saveLink}
+                          disabled={savingLink || !fbLink.trim() || fbLink.trim() === (status?.page_url ?? "")}
+                          className="btn-live-navy ev-flat-blue edit-flat-phone inline-flex items-center justify-center gap-2 rounded-full !text-white text-sm font-normal px-6 py-2.5 transition disabled:opacity-60 max-sm:w-full max-sm:py-3"
+                        >
+                          <Save className="h-4 w-4" /> {t("fbLinkSave")}
+                        </button>
+                        {editingLink && (
+                          <button
+                            type="button"
+                            onClick={() => { setEditingLink(false); setFbLink(status?.page_url ?? ""); }}
+                            className="inline-flex items-center justify-center file-btn rounded-full px-6 py-2.5 text-sm font-normal transition max-sm:w-full max-sm:py-3 max-sm:text-[15px]"
+                          >
+                            {t("cancelLabel")}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  <h3 className="mb-3 mt-8 text-[13px] font-normal text-white/70">{t("fbAutoPostTitle")}</h3>
                   {status?.connected ? (
-                    <div className="rounded-2xl border border-[#4FBEB0]/30 bg-[#4FBEB0]/10 px-5 py-4 flex flex-wrap items-center justify-between gap-3 max-sm:flex-col max-sm:items-stretch max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
-                      <div className="flex items-center gap-2.5 text-[#7DD8CB] text-sm font-semibold max-sm:text-[13px] max-sm:font-normal max-sm:!text-[#7DD8CB]">
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white/[0.06] px-5 py-4 max-sm:flex-col max-sm:items-stretch">
+                      <div className="flex items-center gap-2.5 text-[#A3C0BC] text-[13px] font-normal">
                         <CheckCircle2 className="h-5 w-5 shrink-0" />
                         {t("connectedToPageId")} {status.page_id}
                       </div>
                       <button
                         onClick={() => setConfirmDisconnect(true)}
                         disabled={saving}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-full border border-red-500/30 px-4 py-2 text-sm font-semibold text-red-400 hover:bg-red-500/10 transition disabled:opacity-60 max-sm:w-full max-sm:py-3 max-sm:text-[15px] max-sm:font-medium"
+                        className="inline-flex items-center justify-center gap-1.5 file-btn file-btn-red rounded-full px-5 py-2.5 text-sm font-normal transition disabled:opacity-60 max-sm:w-full max-sm:py-3 max-sm:text-[15px]"
                       >
                         <Unlink className="h-4 w-4" /> {t("disconnect")}
                       </button>
@@ -178,11 +278,11 @@ export default function IntegrationsView() {
                   ) : (
                     <form onSubmit={handleConnect} noValidate className="space-y-5">
                       <div>
-                        <label className="block text-sm font-semibold text-white mb-1.5">{t("facebookPageIdLabel")}</label>
+                        <label className="block text-[13px] font-normal text-white mb-1.5">{t("facebookPageIdLabel")}</label>
                         <input required value={pageId} onChange={(e) => setPageId(e.target.value)} className={inputCls} placeholder="e.g. 123456789012345" />
                       </div>
                       <div>
-                        <label className="block text-sm font-semibold text-white mb-1.5">{t("pageAccessTokenLabel")}</label>
+                        <label className="block text-[13px] font-normal text-white mb-1.5">{t("pageAccessTokenLabel")}</label>
                         <div className="relative">
                           <input
                             required
@@ -199,7 +299,7 @@ export default function IntegrationsView() {
                             aria-label={showToken ? t("opsHideToken") : t("opsShowToken")}
                             aria-pressed={showToken}
                             title={showToken ? t("opsHideToken") : t("opsShowToken")}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 items-center justify-center rounded-full text-white/60 hover:text-white hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40 transition"
+                            className="absolute right-3 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 items-center justify-center rounded-full text-white/60 hover:text-white hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/40 transition"
                           >
                             <EyeToggleIcon visible={showToken} />
                           </button>
@@ -209,19 +309,20 @@ export default function IntegrationsView() {
                       <button
                         type="submit"
                         disabled={saving}
-                        className="btn-live-navy edit-flat-phone inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#0B0F14] to-[#18212B] !text-white text-sm font-bold px-6 py-2.5 transition shadow-sm hover:opacity-90 disabled:opacity-60 max-sm:w-full max-sm:py-3"
+                        className="btn-live-navy ev-flat-blue edit-flat-phone inline-flex items-center justify-center gap-2 rounded-full !text-white text-sm font-normal px-6 py-2.5 transition disabled:opacity-60 max-sm:w-full max-sm:py-3"
                       >
                         <Link2 className="h-5 w-5" /> {saving ? t("connecting") : t("connectPage")}
                       </button>
                     </form>
                   )}
+
                 </div>
               )}
           </SectionCard>
         )}
 
         {activeTab === "qr" && (
-          <SectionCard flatOnPhone contentClass="max-sm:!pt-4" icon={<QrCode className="h-5 w-5" />} title={t("physicalQrIdTitle")} desc={t("physicalQrIdDesc")}>
+          <SectionCard flatOnPhone plain className="res-nogap" contentClass="max-sm:!pt-4" icon={<QrCode className="h-5 w-5" />} title={t("physicalQrIdTitle")} desc={t("physicalQrIdDesc")}>
               {tabSwitching ? (
                 <div className="space-y-2.5">
                   <Skeleton className="h-4 w-full" />
@@ -229,9 +330,9 @@ export default function IntegrationsView() {
                   <Skeleton className="h-4 w-2/3" />
                 </div>
               ) : (
-              <p className="text-base leading-relaxed text-white/70">
-                {t("physicalQrIdBody1")} <strong className="text-white">{t("physicalQrIdToggleLabel")}</strong> {t("physicalQrIdBody2")}
-                <strong className="text-white"> {t("scan")}</strong> {t("physicalQrIdBody3")}
+              <p className="text-[13px] leading-relaxed text-white/70">
+                {t("physicalQrIdBody1")} <span className="text-white">{t("physicalQrIdToggleLabel")}</span> {t("physicalQrIdBody2")}
+                <span className="text-white"> {t("scan")}</span> {t("physicalQrIdBody3")}
               </p>
               )}
           </SectionCard>

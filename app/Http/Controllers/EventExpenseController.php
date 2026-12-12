@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Event;
 use App\Models\EventExpense;
 use App\Models\ActivityLog;
+use App\Models\EventChange;
+use App\Models\User;
 use App\Support\PhotoSet;
 use Illuminate\Validation\ValidationException;
 use App\Support\ArchiveReason;
@@ -376,6 +378,7 @@ class EventExpenseController extends Controller
 
         $request->validate([
             'approved_budget' => 'nullable|numeric|decimal:0,2|min:0|max:99999999.99',
+            'reason'          => 'nullable|string|max:255',
         ]);
 
         $event = Event::withoutTrashed()->findOrFail($eventId);
@@ -394,6 +397,15 @@ class EventExpenseController extends Controller
             ], $this->budgetFigures($event)));
         }
 
+        // Changing the approved budget needs a reason, so the history says why.
+        $reason = trim((string) $request->input('reason', ''));
+        if ($reason === '') {
+            return response()->json([
+                'message' => 'Please give a reason for changing the approved budget.',
+                'errors'  => ['reason' => ['A reason is required.']],
+            ], 422);
+        }
+
         $event->approved_budget = $new;
         $event->save();
         $event->refresh();
@@ -406,9 +418,44 @@ class EventExpenseController extends Controller
             'description' => "Changed approved budget for event: {$event->name} from {$fmt($old)} to {$fmt($new)}" . $this->overBudgetNote($event),
         ]);
 
+        EventChange::record((int) $event->id, 'budget', "Approved budget changed from {$fmt($old)} to {$fmt($new)}", $reason);
+
         return response()->json(array_merge([
             'message' => 'Approved budget updated',
             'approved_budget' => $event->approved_budget,
         ], $this->budgetFigures($event)));
+    }
+
+    /** The history of budget / inventory changes for one event (newest first). ?kind=budget|inventory */
+    public function changeHistory(Request $request, $eventId)
+    {
+        if (!$this->isStaff()) {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
+
+        Event::withTrashed()->findOrFail($eventId);
+
+        if (!\Illuminate\Support\Facades\Schema::hasTable('event_change_history')) {
+            return response()->json(['data' => []]);
+        }
+
+        $query = EventChange::where('event_id', $eventId)->orderByDesc('id');
+        if (in_array($request->query('kind'), ['budget', 'inventory'], true)) {
+            $query->where('kind', $request->query('kind'));
+        }
+        $rows = $query->limit(200)->get();
+
+        $names = User::whereIn('user_code', $rows->pluck('user_code')->filter()->unique()->all())->get()->keyBy('user_code');
+
+        return response()->json([
+            'data' => $rows->map(fn ($r) => [
+                'id'         => $r->id,
+                'kind'       => $r->kind,
+                'summary'    => $r->summary,
+                'reason'     => $r->reason,
+                'by'         => $names->get($r->user_code) ? trim($names->get($r->user_code)->first_name . ' ' . $names->get($r->user_code)->last_name) : ($r->user_code ?: ''),
+                'created_at' => $r->created_at?->toIso8601String(),
+            ])->values(),
+        ]);
     }
 }

@@ -1,5 +1,5 @@
-import React, { useRef, useState } from "react";
-import { FileText, Paperclip, Plus, Trash2, X } from "lucide-react";
+import React, { useRef } from "react";
+import { Paperclip } from "lucide-react";
 import { useLanguage } from "../../i18n/LanguageContext";
 
 /**
@@ -61,20 +61,9 @@ export function receiptItemsChanged(items: ReceiptItem[], savedCount: number): b
   return items.some((it, i) => it.existingIndex !== i);
 }
 
-const BTN_WHITE =
-  "inline-flex items-center rounded-full border border-white/25 px-4 py-2 text-sm font-semibold text-white hover:bg-white/15 transition";
-const BTN_RED =
-  "inline-flex items-center gap-1.5 rounded-full border border-red-500/30 px-4 py-2 text-sm font-semibold text-red-400 hover:bg-red-500/10 transition";
-const BTN_GREEN =
-  "inline-flex items-center gap-1.5 rounded-full border border-[#4FBEB0]/40 px-4 py-2 text-[13px] font-semibold text-[#7DD8CB] hover:bg-[#4FBEB0]/10 transition";
-const BTN_WHITE_SM =
-  "inline-flex items-center rounded-full border border-white/25 px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-white/15 transition";
-const BTN_RED_SM =
-  "inline-flex items-center gap-1.5 rounded-full border border-red-500/30 px-5 py-2.5 text-[15px] font-semibold text-red-400 hover:bg-red-500/10 transition";
-const X_BADGE_SM =
-  "absolute -top-2 -right-2 h-6 w-6 rounded-full bg-black/60 hover:bg-black/80 border border-white/40 text-white backdrop-blur-sm flex items-center justify-center transition";
-const X_BADGE =
-  "absolute -top-2 -right-2 h-6 w-6 rounded-full bg-black/60 hover:bg-black/80 border border-white/40 text-white backdrop-blur-sm flex items-center justify-center transition";
+const BTN_WHITE_SM = "file-btn inline-flex items-center justify-center rounded-full px-5 py-2.5 text-[15px] font-semibold transition";
+const BTN_RED_SM = "file-btn file-btn-red inline-flex items-center justify-center rounded-full px-5 py-2.5 text-[15px] font-semibold transition";
+const BTN_ATTACH = "attach-btn inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-semibold transition";
 
 interface ReceiptFieldProps {
   items: ReceiptItem[];
@@ -96,13 +85,10 @@ interface ReceiptFieldProps {
 export default function ReceiptField({ items, onChange, onPreview, onError, emptyLabel }: ReceiptFieldProps) {
   const { t } = useLanguage();
   const inputRef = useRef<HTMLInputElement>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const pdfMode = items.length > 0 && items[0].isPdf;
   const imageMode = items.length > 0 && !pdfMode;
   const full = items.length >= MAX_FILES;
-  const selectedIndex = Math.max(0, items.findIndex((i) => i.id === selectedId));
-  const selected = items[selectedIndex];
 
   const release = (list: ReceiptItem[]) => list.forEach((i) => i.file && URL.revokeObjectURL(i.url));
 
@@ -162,11 +148,6 @@ export default function ReceiptField({ items, onChange, onPreview, onError, empt
     onChange(items.filter((i) => i.id !== id));
   };
 
-  const removeAll = () => {
-    release(items);
-    onChange([]);
-  };
-
   const input = (
     <input
       ref={inputRef}
@@ -183,104 +164,59 @@ export default function ReceiptField({ items, onChange, onPreview, onError, empt
     return (
       <div>
         {input}
-        <button type="button" onClick={() => inputRef.current?.click()} className={BTN_GREEN}>
+        <button type="button" onClick={() => inputRef.current?.click()} className={BTN_ATTACH}>
           <Paperclip className="h-4 w-4" /> {emptyLabel ?? t("attachReceiptLabel")}
         </button>
       </div>
     );
   }
 
-  // ── One PDF ─────────────────────────────────────────────────────────────
-  if (pdfMode) {
-    const pdf = items[0];
-    return (
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        {input}
-        <div className="flex min-w-0 flex-1 basis-48 items-center gap-3">
-          <div className="relative shrink-0">
-            <button
-              type="button"
-              onClick={() => onPreview(pdf, items)}
-              title={t("photoPreviewBtn")}
-              aria-label={t("photoPreviewBtn")}
-              className="h-16 w-16 rounded-lg border border-[#4FBEB0]/40 bg-[#4FBEB0]/10 text-[#7DD8CB] flex items-center justify-center hover:border-[#7DD8CB] transition"
-            >
-              <FileText className="h-5 w-5" />
-            </button>
-            <button type="button" onClick={() => remove(pdf.id)} title={t("removeLabel")} aria-label={t("removeLabel")} className={X_BADGE_SM}>
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-          <div className="min-w-0">
-            <button
-              type="button"
-              onClick={() => onPreview(pdf, items)}
-              className="block max-w-full truncate text-left text-sm font-semibold text-[#7DD8CB] hover:underline"
-            >
-              {pdf.file ? pdf.name : t("savedReceiptLabel")}
-            </button>
-            <p className="text-xs text-white/45">PDF{pdf.file ? ` · ${formatSize(pdf.file.size)}` : ""}</p>
-          </div>
-        </div>
-        <div className="ml-auto flex items-center gap-2">
-          <button type="button" onClick={() => inputRef.current?.click()} className={BTN_WHITE_SM}>
-            {t("replaceReceiptLabel")}
-          </button>
-          <button type="button" onClick={() => onPreview(pdf, items)} className={BTN_WHITE_SM}>
-            {t("photoPreviewBtn")}
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  // ── Photos ──────────────────────────────────────────────────────────────
+  // ── Attached: each file is just its name (a link that opens the preview) ──
+  // with plain text Preview / Replace buttons and a red Delete -- no thumbnails, no icons.
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <ul className="w-full space-y-3">
       {input}
-      {items.map((it) => {
-        const isSelected = selected?.id === it.id;
-        return (
-          <div key={it.id} className="relative">
+      {items.map((it) => (
+        <li key={it.id} className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="min-w-0 flex-1 basis-48">
             <button
               type="button"
-              onClick={() => setSelectedId(it.id)}
-              onDoubleClick={() => onPreview(it, items)}
-              aria-pressed={isSelected}
-              className={`block h-16 w-16 overflow-hidden rounded-lg border-2 bg-black/30 transition ${
-                isSelected ? "border-[#7DD8CB]" : "border-white/15 hover:border-white/40"
-              }`}
+              onClick={() => onPreview(it, items)}
+              title={t("photoPreviewBtn")}
+              className="block max-w-full truncate text-left text-sm font-semibold text-white hover:underline"
             >
-              <img src={it.url} alt="" className="h-full w-full object-cover" />
+              {it.file || !it.isPdf ? it.name : t("savedReceiptLabel")}
             </button>
-            <button type="button" onClick={() => remove(it.id)} title={t("removeLabel")} aria-label={t("removeLabel")} className={X_BADGE_SM}>
-              <X className="h-3.5 w-3.5" />
+            <p className="text-xs text-white/45">
+              {it.isPdf ? "PDF" : "JPG/PNG"}
+              {it.file ? ` · ${formatSize(it.file.size)}` : ""}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => onPreview(it, items)} className={BTN_WHITE_SM}>
+              {t("photoPreviewBtn")}
+            </button>
+            {pdfMode && (
+              <button type="button" onClick={() => inputRef.current?.click()} className={BTN_WHITE_SM}>
+                {t("replaceReceiptLabel")}
+              </button>
+            )}
+            <button type="button" onClick={() => remove(it.id)} className={BTN_RED_SM}>
+              {t("photoDeleteBtn")}
             </button>
           </div>
-        );
-      })}
-      {!full && (
-        <button
-          type="button"
-          onClick={() => inputRef.current?.click()}
-          title={t("addMorePhotosLabel")}
-          aria-label={t("addMorePhotosLabel")}
-          className="h-16 w-16 rounded-lg border border-dashed border-white/25 bg-white/[0.02] text-white/50 hover:text-[#7DD8CB] hover:border-[#4FBEB0]/50 flex items-center justify-center transition"
-        >
-          <Plus className="h-6 w-6" />
-        </button>
+        </li>
+      ))}
+      {!pdfMode && !full && (
+        <li>
+          <button type="button" onClick={() => inputRef.current?.click()} className={BTN_ATTACH}>
+            <Paperclip className="h-4 w-4" /> {t("addMorePhotosLabel")}
+          </button>
+          <span className="ml-3 text-xs text-white/45">
+            {t("photosCountLabel").replace("{n}", String(items.length)).replace("{max}", String(MAX_FILES))}
+          </span>
+        </li>
       )}
-      <span className="text-xs text-white/45">
-        {t("photosCountLabel").replace("{n}", String(items.length)).replace("{max}", String(MAX_FILES))}
-      </span>
-      <div className="ml-auto flex items-center gap-2">
-        <button type="button" onClick={() => selected && onPreview(selected, items)} className={BTN_WHITE_SM}>
-          {t("photoPreviewBtn")}
-        </button>
-        <button type="button" onClick={removeAll} className={BTN_RED_SM}>
-          <Trash2 className="h-4 w-4" /> {t("photoDeleteBtn")}
-        </button>
-      </div>
-    </div>
+    </ul>
   );
 }

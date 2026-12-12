@@ -1,5 +1,5 @@
-import React, { useRef, useState } from "react";
-import { ImagePlus, Plus, X, Trash2 } from "lucide-react";
+import React, { useRef } from "react";
+import { ImagePlus } from "lucide-react";
 import { useLanguage } from "../../i18n/LanguageContext";
 
 /**
@@ -70,10 +70,6 @@ interface PhotoGalleryProps {
 export default function PhotoGallery({ items, onChange, onPreview, onError, max = MAX_PHOTOS, allowEmpty = true, compact = false, emptyLabel }: PhotoGalleryProps) {
   const { t } = useLanguage();
   const inputRef = useRef<HTMLInputElement>(null);
-  // The photo the Preview / Delete buttons act on (defaults to the first).
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const selectedIndex = Math.max(0, items.findIndex((i) => i.id === selectedId));
-  const selected = items[selectedIndex];
   const full = items.length >= max;
 
   const handlePick = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -108,87 +104,68 @@ export default function PhotoGallery({ items, onChange, onPreview, onError, max 
     onChange(items.filter((i) => i.id !== id));
   };
 
-  // Delete button: clears every photo at once (the X on a photo removes just that one).
-  const removeAll = () => {
-    items.forEach((i) => i.file && URL.revokeObjectURL(i.url));
-    onChange([]);
-  };
-
   const input = (
     <input ref={inputRef} type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" multiple className="hidden" onChange={handlePick} />
   );
 
-  if (compact) {
-    return (
-      <div className="flex flex-1 min-w-0 flex-wrap items-center gap-2">
-        {input}
-        {items.map((it, i) => (
-          <div key={it.id} className="relative">
+  const BTN = "file-btn inline-flex items-center justify-center rounded-full px-4 py-2 text-sm font-semibold transition";
+  const BTN_RED = "file-btn file-btn-red inline-flex items-center justify-center rounded-full px-4 py-2 text-sm font-semibold transition";
+  const BTN_ATTACH = "attach-btn inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition";
+  const nameOf = (it: PhotoItem) => {
+    if (it.file) return it.file.name;
+    if (it.url.startsWith("data:") || it.url.startsWith("blob:")) return "photo";
+    try {
+      const clean = it.url.split("?")[0].split("#")[0];
+      return decodeURIComponent(clean.substring(clean.lastIndexOf("/") + 1)) || "photo";
+    } catch {
+      return "photo";
+    }
+  };
+
+  // Each attached photo is just its file name (a link that opens the preview)
+  // with plain text Preview and Delete buttons -- no thumbnails, no icons.
+  const list = (
+    <ul className="w-full space-y-2">
+      {items.map((it, i) => (
+        <li key={it.id} className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="min-w-0 flex-1 basis-40">
             <button
               type="button"
-              onClick={() => setSelectedId(it.id)}
-              onDoubleClick={() => onPreview(it, i)}
-              aria-pressed={selected?.id === it.id}
-              className={`block h-12 w-12 overflow-hidden rounded-lg border-2 bg-black/30 transition ${
-                selected?.id === it.id ? "border-[#7DD8CB]" : "border-white/15 hover:border-white/40"
-              }`}
+              onClick={() => onPreview(it, i)}
+              title={t("photoPreviewBtn")}
+              className="block max-w-full truncate text-left text-sm font-semibold text-white hover:underline"
             >
-              <img src={it.url} alt="" className="h-full w-full object-cover" />
+              {nameOf(it)}
             </button>
-            <button
-              type="button"
-              onClick={() => remove(it.id)}
-              title={t("removeLabel")}
-              aria-label={t("removeLabel")}
-              className="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-black/60 hover:bg-black/80 border border-white/40 text-white backdrop-blur-sm flex items-center justify-center transition"
-            >
-              <X className="h-3 w-3" />
+            {i === 0 && <p className="text-xs text-white/50">{t("coverPhotoLabel")}</p>}
+          </div>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => onPreview(it, i)} className={BTN}>
+              {t("photoPreviewBtn")}
+            </button>
+            <button type="button" onClick={() => remove(it.id)} className={BTN_RED}>
+              {t("photoDeleteBtn")}
             </button>
           </div>
-        ))}
+        </li>
+      ))}
+    </ul>
+  );
+
+  if (compact) {
+    return (
+      <div className="flex w-full min-w-0 flex-1 flex-col items-start gap-3">
+        {input}
+        {items.length > 0 && list}
         {!full && (
-          items.length === 0 ? (
-            <button
-              type="button"
-              onClick={() => inputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-[#4FBEB0]/60 bg-[#4FBEB0]/10 px-4 py-2 text-sm font-semibold text-[#7DD8CB] hover:bg-[#4FBEB0]/20 transition"
-            >
-              <ImagePlus className="h-4 w-4" /> {emptyLabel ?? t("choosePhotosLabel")}
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => inputRef.current?.click()}
-              title={t("addMorePhotosLabel")}
-              aria-label={t("addMorePhotosLabel")}
-              className="h-12 w-12 rounded-lg border border-dashed border-white/25 bg-white/[0.02] text-white/50 hover:text-[#7DD8CB] hover:border-[#4FBEB0]/50 flex items-center justify-center transition"
-            >
-              <Plus className="h-5 w-5" />
-            </button>
-          )
+          <button type="button" onClick={() => inputRef.current?.click()} className={BTN_ATTACH}>
+            <ImagePlus className="h-4 w-4" /> {items.length === 0 ? emptyLabel ?? t("choosePhotosLabel") : t("addMorePhotosLabel")}
+          </button>
         )}
         {items.length > 0 && (
           <span className="text-xs text-white/45">
             {t("photosCountLabel").replace("{n}", String(items.length)).replace("{max}", String(max))}
           </span>
-        )}
-        {items.length > 0 && (
-          <div className="ml-auto flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => selected && onPreview(selected, selectedIndex)}
-              className="inline-flex items-center rounded-full border border-white/25 px-4 py-2 text-sm font-semibold text-white hover:bg-white/15 transition"
-            >
-              {t("photoPreviewBtn")}
-            </button>
-            <button
-              type="button"
-              onClick={removeAll}
-              className="inline-flex items-center gap-1.5 rounded-full border border-red-500/30 px-4 py-2 text-sm font-semibold text-red-400 hover:bg-red-500/10 transition"
-            >
-              <Trash2 className="h-4 w-4" /> {t("photoDeleteBtn")}
-            </button>
-          </div>
         )}
       </div>
     );
@@ -199,17 +176,8 @@ export default function PhotoGallery({ items, onChange, onPreview, onError, max 
       <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3.5">
         {input}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-          <div className="flex min-w-0 flex-1 basis-56 items-center gap-3">
-            <div className="h-16 w-16 shrink-0 rounded-xl border border-dashed border-white/20 bg-white/[0.02] text-white/40 flex items-center justify-center">
-              <ImagePlus className="h-6 w-6" />
-            </div>
-            <p className="text-base text-white/50">{t("noPhotoChosen")}</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => inputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#4FBEB0]/40 px-5 py-2.5 text-base font-semibold text-[#7DD8CB] hover:bg-[#4FBEB0]/10 transition"
-          >
+          <p className="min-w-0 flex-1 basis-56 text-base text-white/50">{t("noPhotoChosen")}</p>
+          <button type="button" onClick={() => inputRef.current?.click()} className="attach-btn inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-base font-semibold transition">
             <ImagePlus className="h-4 w-4" /> {t("choosePhotosLabel")}
           </button>
         </div>
@@ -223,71 +191,12 @@ export default function PhotoGallery({ items, onChange, onPreview, onError, max 
       <p className="mb-3 text-sm font-semibold text-white/70">
         {t("photosCountLabel").replace("{n}", String(items.length)).replace("{max}", String(max))}
       </p>
-      <div className="grid grid-cols-3 sm:grid-cols-5 gap-3">
-        {items.map((it, i) => {
-          const isSelected = selected?.id === it.id;
-          return (
-            <div key={it.id} className="relative">
-              <button
-                type="button"
-                onClick={() => setSelectedId(it.id)}
-                onDoubleClick={() => onPreview(it, i)}
-                aria-pressed={isSelected}
-                className={`relative block aspect-square w-full overflow-hidden rounded-xl border-2 bg-black/30 transition ${
-                  isSelected ? "border-[#7DD8CB]" : "border-white/15 hover:border-white/40"
-                }`}
-              >
-                <img src={it.url} alt="" className="h-full w-full object-cover" />
-                {i === 0 && (
-                  <span className="absolute bottom-1 left-1 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-semibold text-white">
-                    {t("coverPhotoLabel")}
-                  </span>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => remove(it.id)}
-                title={t("removeLabel")}
-                aria-label={t("removeLabel")}
-                className="absolute -top-2 -right-2 h-6 w-6 rounded-full bg-black/60 hover:bg-black/80 border border-white/40 text-white backdrop-blur-sm flex items-center justify-center transition"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          );
-        })}
-        {!full && (
-          <button
-            type="button"
-            onClick={() => inputRef.current?.click()}
-            title={t("addMorePhotosLabel")}
-            aria-label={t("addMorePhotosLabel")}
-            className="aspect-square w-full rounded-xl border border-dashed border-white/25 bg-white/[0.02] text-white/50 hover:text-[#7DD8CB] hover:border-[#4FBEB0]/50 flex items-center justify-center transition"
-          >
-            <Plus className="h-6 w-6" />
-          </button>
-        )}
-      </div>
-
-      {/* Preview (white) opens the highlighted photo; Delete (red) clears ALL photos;
-          the X on a photo removes just that one; the dashed "+" tile adds more. */}
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => selected && onPreview(selected, selectedIndex)}
-          className="inline-flex items-center rounded-full border border-white/25 px-5 py-2.5 text-base font-semibold text-white hover:bg-white/15 transition"
-        >
-          {t("photoPreviewBtn")}
+      {list}
+      {!full && (
+        <button type="button" onClick={() => inputRef.current?.click()} className="attach-btn mt-4 inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-base font-semibold transition">
+          <ImagePlus className="h-4 w-4" /> {t("addMorePhotosLabel")}
         </button>
-        <button
-          type="button"
-          onClick={removeAll}
-          className="inline-flex items-center gap-1.5 rounded-full border border-red-500/30 px-5 py-2.5 text-base font-semibold text-red-400 hover:bg-red-500/10 transition"
-        >
-          <Trash2 className="h-4 w-4" /> {t("photoDeleteBtn")}
-        </button>
-        <span className="text-sm text-white/45 sm:ml-auto">{t("selectPhotoHint")}</span>
-      </div>
+      )}
     </div>
   );
 }

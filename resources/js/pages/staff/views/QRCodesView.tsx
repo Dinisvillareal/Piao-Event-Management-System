@@ -52,7 +52,7 @@ interface QRCodesViewProps {
 // Nothing picked = "Any".
 // ---------------------------------------------------------------------------
 const FIELD_CLASS =
-  "w-full appearance-none rounded-full border border-white/25 px-5 py-3.5 pr-11 text-base bg-white/10 text-white font-sans focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40 focus:border-[#4FBEB0]/70";
+  "w-full appearance-none rounded-full border border-white/25 px-5 py-3.5 pr-11 text-base bg-white/10 text-white font-sans focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/40 focus:border-[#A3C0BC]/70";
 
 function SelectField({ label, value, onChange, options }: {
   label: string;
@@ -111,7 +111,7 @@ function AgeBracketPicker({ options, selected, onChange }: {
             className="flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold text-white hover:bg-white/10"
           >
             {t("anyOptionLabel")}
-            {selected.length === 0 && <CheckCircle className="h-4 w-4 text-[#7DD8CB]" />}
+            {selected.length === 0 && <CheckCircle className="h-4 w-4 text-[#A3C0BC]" />}
           </button>
           {options.map((b) => {
             const on = selected.includes(b.id);
@@ -128,8 +128,8 @@ function AgeBracketPicker({ options, selected, onChange }: {
                   {tc(b.label, language as any)}
                   {b.archived && <span className="text-[11px] font-bold uppercase text-white/50">{t("ageBracketArchivedTag")}</span>}
                 </span>
-                <span className={`flex h-5 w-5 items-center justify-center rounded-md border ${on ? "border-[#4FBEB0] bg-[#4FBEB0]/30" : "border-white/30"}`}>
-                  {on && <CheckCircle className="h-3.5 w-3.5 text-[#7DD8CB]" />}
+                <span className={`flex h-5 w-5 items-center justify-center rounded-md border ${on ? "border-[#A3C0BC] bg-[#A3C0BC]/30" : "border-white/30"}`}>
+                  {on && <CheckCircle className="h-3.5 w-3.5 text-[#A3C0BC]" />}
                 </span>
               </button>
             );
@@ -197,8 +197,8 @@ function EligibilityPreview({ form, membershipId, ageBrackets, civilStatuses, cu
   const parts = [ageText, civil && tc(civil, language as any), current && tc(current, language as any), form.eligibleGender].filter(Boolean);
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm" aria-live="polite">
-      <p className="font-semibold text-white">
+    <div className="text-sm" aria-live="polite">
+      <p className="font-normal text-white">
         {parts.length === 0 ? t("eligOpenToAll") : <>{t("eligOpenTo")} {parts.join(" • ")}</>}
       </p>
       <p className="mt-1 text-white/60">
@@ -927,7 +927,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
           the original light theme, same scoping used on those pages. */}
       <div className="-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas tight-top p-4 max-sm:px-6 sm:p-8">
       <div className="space-y-6">
-      <div className="dash-card flex flex-col justify-between gap-4 rounded-[32px] p-5 max-sm:hidden sm:flex-row sm:items-center sm:p-6">
+      <div className="dash-card rep-plain flex flex-col justify-between gap-4 rounded-[32px] p-5 max-sm:hidden sm:flex-row sm:items-center sm:p-6">
         <div>
           <h1
             className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl page-title-gradient"
@@ -940,7 +940,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
           type="button"
           onClick={() => setShowAddModal(true)}
           disabled={loading || pageSwitching}
-          className="btn-live-navy group inline-flex max-sm:w-full max-sm:justify-between items-center gap-3 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] pl-6 pr-2 py-2 text-base font-semibold text-white shadow-sm transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] hover:shadow-md shrink-0 disabled:pointer-events-none disabled:opacity-50"
+          className="btn-live-navy rep-generate group inline-flex max-sm:w-full max-sm:justify-between items-center gap-3 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] pl-6 pr-2 py-2 text-base font-semibold text-white shadow-sm transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] hover:shadow-md shrink-0 disabled:pointer-events-none disabled:opacity-50"
         >
           {t("newMembershipGroupButton")}
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15 transition-colors duration-500 ease-out group-hover:bg-white/25">
@@ -961,25 +961,20 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
         <span className="fab-label">{t("fabNew")}</span>
       </button>
 
-      <div className="dash-card rounded-[32px] p-4 max-sm:hidden sm:p-6">
-        <div className="relative" data-phone-filterbar>
-          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40 max-sm:h-5 max-sm:w-5 max-sm:text-white/50" />
+      <div className="dash-card rep-plain rounded-[32px] p-4 max-sm:hidden sm:p-6">
+        <div className="gm-bar flex h-12 w-full max-w-2xl items-center gap-3 rounded-full pl-4 pr-2 transition" data-phone-filterbar>
+          <Search className="h-5 w-5 shrink-0" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={t("searchMembershipsAdminPlaceholder")}
-            className="phone-search h-11 w-full rounded-full border border-white/10 bg-white/[0.03] pl-11 pr-[4.5rem] text-sm text-white placeholder:text-white/40 max-sm:h-12 max-sm:rounded-full max-sm:pl-12 max-sm:text-[15px] focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20 focus:border-[#4FBEB0]/50"
+            placeholder={t("search")}
+            aria-label={t("searchMembershipsAdminPlaceholder")}
+            className="gm-input min-w-0 flex-1 bg-transparent text-[14px] font-normal focus:outline-none"
           />
           {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery("")}
-              aria-label={t("clearSearchAria")}
-              title={t("clearLabel")}
-              className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center justify-center rounded-full border border-white/10 bg-[#0A0E1A] px-3 py-1 text-xs font-bold text-white shadow-sm transition hover:bg-[#161C2E]"
-            >
-              {t("clearLabel")}
+            <button type="button" onClick={() => setSearchQuery("")} aria-label={t("clearSearchAria")} className="gm-icon-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
+              <X className="h-4 w-4" />
             </button>
           )}
         </div>
@@ -1028,7 +1023,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
           ))}
         </div>
       ) : filteredMemberships.length === 0 ? (
-        <div className="res-nogap dash-card rounded-[32px] p-10 text-center text-sm text-white/50">
+        <div className="res-nogap dash-card rounded-[32px] p-10 text-center text-sm text-white/50 italic">
           {t("noMembershipsFoundAdmin")}
         </div>
       ) : (
@@ -1067,7 +1062,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
               {paginatedMemberships.map((m) => (
                 <li key={m.id} className="dash-card flex items-center gap-3 rounded-[24px] px-4 py-3">
                   <button type="button" onClick={() => handleViewMembers(m)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#2E8E82] text-white">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#A3C0BC] text-[#0F172A]">
                       <Layers className="h-[18px] w-[18px]" />
                     </span>
                     <span className="min-w-0 flex-1">
@@ -1105,17 +1100,17 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
               return (
                 <div
                   key={m.id}
-                  className="dash-card group flex h-full flex-col rounded-[28px] p-5 transition-all duration-300 hover:border-[#4FBEB0]/50 sm:p-6"
+                  className="dash-card group flex h-full flex-col rounded-[28px] p-5 transition-all duration-300 sm:p-6"
                 >
                   <div className="flex items-start gap-3.5">
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#2E8E82] text-white shadow-sm">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#A3C0BC] text-[#0F172A]">
                       <Layers className="h-5 w-5" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <h2 className="text-base font-bold leading-snug text-white break-words max-sm:text-[14px] max-sm:font-semibold">
+                      <h2 className="text-[14px] font-semibold leading-snug text-white break-words">
                         {highlightText(tc(m.name, language as any), searchQuery)}
                       </h2>
-                      <p className="mt-0.5 inline-flex items-center gap-1.5 text-xs font-semibold max-sm:font-normal text-[#2E8E82] max-sm:text-white">
+                      <p className="mt-0.5 inline-flex items-center gap-1.5 text-xs font-normal text-white">
                         <Users className="h-3.5 w-3.5" />
                         {residentCount} {t("membersBadgeSuffix")}
                       </p>
@@ -1130,7 +1125,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
                     </button>
                   </div>
 
-                  <p className="mt-4 text-sm max-sm:text-[12px] leading-relaxed text-white/55 break-words line-clamp-3">
+                  <p className="mt-4 text-[12px] leading-relaxed text-white/55 break-words line-clamp-3">
                     {highlightText(tc(m.description || t("noDescription"), language as any), searchQuery)}
                   </p>
 
@@ -1144,15 +1139,15 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
                     <div className="flex flex-wrap items-center gap-2">
                     <button
                       onClick={() => handleViewMembers(m)}
-                      className="dash-tile inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm max-sm:text-[12.5px] font-semibold max-sm:font-normal text-white/85 transition hover:text-white"
+                      className="dash-tile inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-[12.5px] font-normal text-white/85 transition hover:text-white"
                     >
-                      {t("viewRosterLabel")} <ChevronRight className="h-4 w-4 text-[#2E8E82] max-sm:text-current" />
+                      {t("viewRosterLabel")} <ChevronRight className="h-4 w-4 text-current" />
                     </button>
                     <button
                       onClick={() => openEventsModal(m)}
-                      className="dash-tile inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm max-sm:text-[12.5px] font-semibold max-sm:font-normal text-white/85 transition hover:text-white"
+                      className="dash-tile inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-[12.5px] font-normal text-white/85 transition hover:text-white"
                     >
-                      {t("viewEventsLabel")} <ChevronRight className="h-4 w-4 text-[#2E8E82] max-sm:text-current" />
+                      {t("viewEventsLabel")} <ChevronRight className="h-4 w-4 text-current" />
                     </button>
                     </div>
                     {hasEligibility && (
@@ -1184,7 +1179,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
         recentKey="staff-memberships"
         extra={<span className="text-sm font-semibold text-white/70">{t("fltResults").replace("{n}", String(membershipMeta.total))}</span>}
         footer={(
-          <button type="button" onClick={() => setPhoneSearchOpen(false)} className="flex h-12 w-full items-center justify-center rounded-full bg-[#2E8E82] text-base font-semibold !text-white active:brightness-95">
+          <button type="button" onClick={() => setPhoneSearchOpen(false)} className="flex h-12 w-full items-center justify-center rounded-full bg-[#3B5B8F] text-base font-semibold !text-white active:brightness-95">
             {t("fltResults").replace("{n}", String(membershipMeta.total))}
           </button>
         )}
@@ -1197,9 +1192,9 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
           style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}
          
         >
-          <div className="bg-[#0A0E1A] border border-white/10 rounded-[32px] w-full max-w-2xl max-h-[85vh] overflow-hidden shadow-2xl relative mx-4 sm:mx-auto">
+          <div className="bg-[#0A0E1A] border border-white/10 rounded-[32px] w-full max-w-2xl max-h-[85vh] overflow-hidden relative mx-4 sm:mx-auto">
             <div className="bg-[#0A0E1A] px-5 sm:px-7 pt-6 pb-5 flex items-start gap-4">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#2E8E82] text-white shadow-sm">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#A3C0BC] text-[#0F172A]">
                 <Layers className="h-5 w-5" />
               </div>
               <div className="min-w-0 flex-1">
@@ -1210,9 +1205,9 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
             </div>
 
             <div className="px-5 pb-5 sm:px-7 overflow-y-auto max-h-[55vh]">
-              <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-[#4FBEB0]/10 px-3.5 py-1.5">
-                <Users className="h-4 w-4 text-[#2E8E82]" />
-                <span className="text-sm font-semibold text-[#2E8E82]">
+              <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-[#A3C0BC]/10 px-3.5 py-1.5">
+                <Users className="h-4 w-4 text-[#A3C0BC]" />
+                <span className="text-sm font-semibold text-[#A3C0BC]">
                   {selectedMembership.residents.length} {t("residentsCountLabel")}
                 </span>
               </div>
@@ -1222,7 +1217,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
                   <div className="text-white/40 mb-2">
                     <Users className="h-12 w-12 mx-auto opacity-50" />
                   </div>
-                  <p className="text-white/50 text-sm sm:text-base">{t("noResidentsAssigned")}</p>
+                  <p className="text-white/50 text-sm sm:text-base italic">{t("noResidentsAssigned")}</p>
                   <p className="text-xs text-white/40 mt-2">
                     {t("goToResidentsHint")}
                   </p>
@@ -1235,7 +1230,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
                       className="dash-tile flex items-center justify-between rounded-2xl p-3 sm:p-4"
                     >
                       <div className="flex items-center gap-3 sm:gap-4">
-                        <div className="w-10 h-10 sm:w-12 sm:h-12 shrink-0 rounded-full bg-[#4FBEB0]/10 border border-[#4FBEB0]/20 flex items-center justify-center text-[#4FBEB0] max-sm:bg-white/10 max-sm:border-white/20 max-sm:text-white font-bold text-sm sm:text-base">
+                        <div className="w-10 h-10 sm:w-12 sm:h-12 shrink-0 rounded-full bg-white/10 border border-white/20 flex items-center justify-center text-white font-bold text-sm sm:text-base">
                           {resident.first_name?.charAt(0)}{resident.last_name?.charAt(0)}
                         </div>
                         <div>
@@ -1254,7 +1249,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
             </div>
 
             <div className="bg-[#0A0E1A] px-5 sm:px-7 py-5 flex justify-end">
-              <button onClick={closeModal} className="flat-blue-phone bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white px-6 py-2.5 rounded-full text-sm font-bold shadow-sm transition hover:brightness-125 active:scale-95">
+              <button onClick={closeModal} className="flat-blue-phone bg-[#3B5B8F] hover:bg-[#324F7E] !text-white px-6 py-2.5 rounded-full text-sm font-semibold transition active:scale-95">
                 {t("closeLabel")}
               </button>
             </div>
@@ -1273,9 +1268,9 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
           aria-modal="true"
           aria-label={t("groupEventsLabel")}
         >
-          <div className="bg-[#0A0E1A] border border-white/10 rounded-[32px] w-full max-w-2xl max-h-[85vh] overflow-hidden shadow-2xl relative mx-4 sm:mx-auto">
+          <div className="bg-[#0A0E1A] border border-white/10 rounded-[32px] w-full max-w-2xl max-h-[85vh] overflow-hidden relative mx-4 sm:mx-auto">
             <div className="bg-[#0A0E1A] px-5 sm:px-7 pt-6 pb-5 flex items-start gap-4">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#2E8E82] text-white shadow-sm">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#A3C0BC] text-[#0F172A]">
                 <CalendarDays className="h-5 w-5" />
               </div>
               <div className="min-w-0 flex-1">
@@ -1287,9 +1282,9 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
 
             <div className="px-5 pb-5 sm:px-7 overflow-y-auto max-h-[55vh]">
               {!groupEventsLoading && !groupEventsFailed && (
-                <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-[#4FBEB0]/10 px-3.5 py-1.5">
-                  <CalendarDays className="h-4 w-4 text-[#2E8E82]" />
-                  <span className="text-sm font-semibold text-[#2E8E82]">{groupEventsMeta.total} {t("eventsLaunchedSuffix")}</span>
+                <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-[#A3C0BC]/10 px-3.5 py-1.5">
+                  <CalendarDays className="h-4 w-4 text-[#A3C0BC]" />
+                  <span className="text-sm font-semibold text-[#A3C0BC]">{groupEventsMeta.total} {t("eventsLaunchedSuffix")}</span>
                 </div>
               )}
 
@@ -1314,7 +1309,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
                     return (
                       <div key={ev.id} className="dash-tile flex items-center justify-between gap-3 rounded-2xl p-3 sm:p-4">
                         <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-                          <div className="flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 flex-col items-center justify-center rounded-xl border border-[#4FBEB0]/20 bg-[#4FBEB0]/10 text-[#4FBEB0] max-sm:border-white/20 max-sm:bg-white/10 max-sm:text-white">
+                          <div className="flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 flex-col items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white">
                             <span className="text-[10px] font-bold uppercase leading-none">{start ? start.toLocaleDateString(locale, { month: "short" }) : ""}</span>
                             <span className="text-sm sm:text-base font-extrabold leading-tight">{start ? start.getDate() : ""}</span>
                           </div>
@@ -1325,7 +1320,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
                             </p>
                           </div>
                         </div>
-                        <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${ev.status === "ended" ? "bg-white/10 text-white/50" : ev.status === "ongoing" ? "bg-[#4FBEB0]/15 text-[#7DD8CB]" : "bg-gold-400/15 text-gold-300"}`}>
+                        <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${ev.status === "ended" ? "bg-white/10 text-white/50" : ev.status === "ongoing" ? "bg-[#A3C0BC]/15 text-[#A3C0BC]" : "bg-gold-400/15 text-gold-300"}`}>
                           {ev.status === "ended" ? t("groupEventEndedBadge") : ev.status === "ongoing" ? t("ongoingBadge") : t("upcomingBadge")}
                         </span>
                       </div>
@@ -1349,7 +1344,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
                   </button>
                   <span
                     title={`${t("pageOfLabel")} ${groupEventsPage} ${t("ofPagesLabel")} ${groupEventsMeta.last_page}`}
-                    className="h-9 w-9 rounded-full bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm flex items-center justify-center text-sm font-bold"
+                    className="h-9 w-9 rounded-full bg-[#3B5B8F] text-white flex items-center justify-center text-sm font-semibold"
                   >
                     {groupEventsPage}
                   </span>
@@ -1364,7 +1359,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
                   </button>
                 </div>
               ) : <span />}
-              <button onClick={closeEventsModal} className="flat-blue-phone bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white px-6 py-2.5 rounded-full text-sm font-bold shadow-sm transition hover:brightness-125 active:scale-95">
+              <button onClick={closeEventsModal} className="flat-blue-phone bg-[#3B5B8F] hover:bg-[#324F7E] !text-white px-6 py-2.5 rounded-full text-sm font-semibold transition active:scale-95">
                 {t("closeLabel")}
               </button>
             </div>
@@ -1398,7 +1393,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
             <div className="p-4 sm:p-6 overflow-y-auto max-h-[60vh]">
               {eligibilityCheck.ineligible.length === 0 ? (
                 <div className="text-center py-8">
-                  <CheckCircle className="h-10 w-10 mx-auto text-[#4FBEB0] mb-2" />
+                  <CheckCircle className="h-10 w-10 mx-auto text-[#A3C0BC] mb-2" />
                   <p className="text-white/50 text-sm">{t("allMembersStillEligible")}</p>
                 </div>
               ) : (
@@ -1436,6 +1431,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
           title size, close icon, and button treatment. */}
       {showAddModal && createPortal(
         <FormDrawer
+          phoneLookAlways
           z="z-[9999]"
           title={t("newMembershipGroupTitle")}
           subtitle={t("newMembershipGroupSubtitle")}
@@ -1446,15 +1442,15 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
           <FormSection title={t("groupDetailsLabel")} className="space-y-4">
             <div>
               <label className="block text-base font-semibold text-white mb-1.5">
-                {t("groupNameLabel")} <span className="text-red-400">*</span>
+                {t("groupNameLabel")} <span className="req-star">*</span>
               </label>
               <input
                 type="text"
                 required
                 value={newMembership.name}
                 onChange={(e) => setNewMembership(prev => ({ ...prev, name: e.target.value }))}
-                className={`w-full rounded-full border px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40 ${
-                  addFormErrors.name ? "border-red-400" : "border-white/25 focus:border-[#4FBEB0]/70"
+                className={`w-full rounded-full border px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/40 ${
+                  addFormErrors.name ? "border-red-400" : "border-white/25 focus:border-[#A3C0BC]/70"
                 }`}
                 placeholder={t("groupNamePlaceholder")}
               />
@@ -1469,7 +1465,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
                 value={newMembership.description}
                 onChange={(e) => setNewMembership(prev => ({ ...prev, description: e.target.value }))}
                 rows={3}
-                className="w-full rounded-3xl border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40 focus:border-[#4FBEB0]/70 resize-none"
+                className="w-full rounded-3xl border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/40 focus:border-[#A3C0BC]/70 resize-none"
                 placeholder={t("descriptionPlaceholder")}
               />
             </div>
@@ -1518,6 +1514,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
       {/* Edit Membership Group Modal -- same treatment as the Add modal above. */}
       {showEditModal && editingMembership && createPortal(
         <FormDrawer
+          phoneLookAlways
           z="z-[9999]"
           title={t("editMembershipGroupTitle")}
           subtitle={t("editMembershipGroupSubtitle")}
@@ -1541,15 +1538,15 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
           <FormSection title={t("groupDetailsLabel")} className="space-y-4">
             <div>
               <label className="block text-base font-semibold text-white mb-1.5">
-                {t("groupNameLabel")} <span className="text-red-400">*</span>
+                {t("groupNameLabel")} <span className="req-star">*</span>
               </label>
               <input
                 type="text"
                 required
                 value={editingMembership.name}
                 onChange={(e) => setEditingMembership((prev: any) => ({ ...prev, name: e.target.value }))}
-                className={`w-full rounded-full border px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40 ${
-                  editFormErrors.name ? "border-red-400" : "border-white/25 focus:border-[#4FBEB0]/70"
+                className={`w-full rounded-full border px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/40 ${
+                  editFormErrors.name ? "border-red-400" : "border-white/25 focus:border-[#A3C0BC]/70"
                 }`}
                 placeholder={t("groupNamePlaceholder")}
               />
@@ -1564,7 +1561,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
                 value={editingMembership.description}
                 onChange={(e) => setEditingMembership((prev: any) => ({ ...prev, description: e.target.value }))}
                 rows={3}
-                className="w-full rounded-3xl border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40 focus:border-[#4FBEB0]/70 resize-none"
+                className="w-full rounded-3xl border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/40 focus:border-[#A3C0BC]/70 resize-none"
                 placeholder={t("descriptionPlaceholder")}
               />
             </div>
@@ -1662,7 +1659,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
          
         >
           <div className="bg-[#0A0E1A] border border-white/10 rounded-[30px] w-full max-w-md p-6 shadow-2xl text-center max-h-[85vh] overflow-y-auto">
-            <div className="mb-3 text-[#4FBEB0] flex justify-center">
+            <div className="mb-3 text-[#A3C0BC] flex justify-center">
               <CheckCircle size={48} />
             </div>
             <h3 className="text-xl font-bold text-white mb-2">{t("successTitle")}</h3>
@@ -1686,7 +1683,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
          
         >
           <div className="bg-[#0A0E1A] border border-white/10 rounded-[30px] w-full max-w-md p-6 shadow-2xl text-center max-h-[85vh] overflow-y-auto">
-            <div className="mb-3 text-[#4FBEB0] flex justify-center">
+            <div className="mb-3 text-[#A3C0BC] flex justify-center">
               <CheckCircle size={48} />
             </div>
             <h3 className="text-xl font-bold text-white mb-2">{t("successTitle")}</h3>
@@ -1709,7 +1706,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
          
         >
           <div className="bg-[#0A0E1A] border border-white/10 rounded-[30px] w-full max-w-md p-6 shadow-2xl text-center max-h-[85vh] overflow-y-auto">
-            <div className="mb-3 text-[#4FBEB0] flex justify-center">
+            <div className="mb-3 text-[#A3C0BC] flex justify-center">
               <CheckCircle size={48} />
             </div>
             <h3 className="text-xl font-bold text-white mb-2">{t("successTitle")}</h3>

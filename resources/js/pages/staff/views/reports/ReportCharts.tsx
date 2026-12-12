@@ -33,7 +33,7 @@ function MetricTabs({ value, onChange, options }: { value: string; onChange: (k:
           aria-selected={value === o.key}
           type="button"
           onClick={() => onChange(o.key)}
-          className={`rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition ${value === o.key ? "bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm" : "text-white/55 hover:text-white"}`}
+          className={`rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition ${value === o.key ? "flat-seg bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white" : "text-white/55 hover:text-white"}`}
         >
           {o.label}
         </button>
@@ -212,7 +212,7 @@ export function FollowUpCards({ t, data, className }: { t: T; data: any; classNa
   const row = "print:break-inside-avoid flex items-start justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-sm print:border-gray-100 print:bg-gray-50";
   const name = "font-semibold text-white print:text-gray-800";
   const small = "text-xs text-white/45 print:text-gray-500";
-  const none = "rounded-2xl border border-[#4FBEB0]/25 bg-[#4FBEB0]/[0.07] px-4 py-3 text-sm text-[#7DD8CB] print:border-teal-100 print:bg-teal-50 print:text-teal-700";
+  const none = "rounded-2xl border border-[#A3C0BC]/25 bg-[#A3C0BC]/[0.07] px-4 py-3 text-sm text-[#A3C0BC] print:border-teal-100 print:bg-teal-50 print:text-teal-700";
 
   return (
     <div className={`space-y-5 print:space-y-3 ${className}`}>
@@ -364,7 +364,7 @@ export function MembershipCharts({ t, data, className }: { t: T; data: any; clas
 // ── Inventory ───────────────────────────────────────────────────────────────
 
 const CONDITION_COLORS: Record<string, string> = {
-  New: "#35a597", Good: "#3987e5", Fair: "#b98a22", Poor: "#d9654f", Lost: "#9085e9",
+  New: "#7DA19C", Good: "#A5E5FF", Fair: "#b98a22", Poor: "#d9654f", Lost: "#9085e9",
 };
 
 export function InventoryCharts({ t, data, conditionLabel, className }: { t: T; data: any; conditionLabel: (c: string) => string; className: string }) {

@@ -10,6 +10,7 @@ import { highlightMatches } from "../../../lib/highlight";
 import { useLanguage } from "../../../i18n/LanguageContext";
 import PagerSkeleton from "../../../components/ui/PagerSkeleton";
 import FilterBar from "../../../components/ui/FilterBar";
+import GmailFilter from "../../../components/ui/GmailFilter";
 import Portal from "../../../components/ui/Portal";
 import PurokSelect from "../../../components/ui/PurokSelect";
 import { useCappedLoading } from "../../../hooks/useCappedLoading";
@@ -402,7 +403,7 @@ export default function HouseholdsView() {
           light theme, same scoping used on the Residents page. */}
       <div className="-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas p-4 sm:p-8">
       <div className="space-y-6">
-      <div className="dash-card flex flex-col justify-between gap-4 rounded-[32px] p-5 max-sm:hidden sm:flex-row sm:items-center sm:p-6">
+      <div className="dash-card rep-plain flex flex-col justify-between gap-4 rounded-[32px] p-5 max-sm:hidden sm:flex-row sm:items-center sm:p-6">
         <div>
           <h1
             className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl page-title-gradient"
@@ -415,7 +416,7 @@ export default function HouseholdsView() {
           type="button"
           onClick={openAdd}
           disabled={loading}
-          className="btn-live-navy group inline-flex max-sm:w-full max-sm:justify-between items-center gap-3 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] pl-6 pr-2 py-2 text-base font-semibold text-white shadow-sm transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] hover:shadow-md shrink-0 disabled:pointer-events-none disabled:opacity-50"
+          className="btn-live-navy rep-generate group inline-flex max-sm:w-full max-sm:justify-between items-center gap-3 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] pl-6 pr-2 py-2 text-base font-semibold text-white shadow-sm transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] hover:shadow-md shrink-0 disabled:pointer-events-none disabled:opacity-50"
         >
           {t("addHouseholdLabel")}
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15 transition-colors duration-500 ease-out group-hover:bg-white/25">
@@ -435,7 +436,8 @@ export default function HouseholdsView() {
         <span className="fab-label">{t("fabAdd")}</span>
       </button>
 
-      <div className="res-filter res-nogap dash-card rounded-[32px] p-4 sm:p-6">
+      <div className="res-filter res-nogap rep-plain dash-card rounded-[32px] p-4 sm:p-6">
+        <div className="sm:hidden">
         <FilterBar
           search={{ value: search, onChange: setSearch, placeholder: (typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches) ? t("searchHouseholdsShort") : t("searchHouseholdsPlaceholder") }}
           filters={[{
@@ -459,6 +461,29 @@ export default function HouseholdsView() {
           }}
           count={loading ? undefined : { shown: households.length, total: matchTotal }}
         />
+        </div>
+        {/* Desktop: same look as the phone -- the Gmail-style search bar with a filter panel (like Reports). */}
+        <div className="max-sm:hidden space-y-4">
+          <GmailFilter
+            ariaLabel={t("mailFilters")}
+            search={search}
+            onSearch={setSearch}
+            placeholder={t("search")}
+            summary={[sizeFilter !== "all" ? t(({ small: "hhSizeSmall", medium: "hhSizeMedium", large: "hhSizeLarge" } as Record<string, string>)[sizeFilter] ?? "hhSizeAll") : "", sortKey !== "newest" ? t(({ oldest: "sortOldest", code: "hhSortCode", members: "sortMostMembers", members_asc: "hhSortFewest" } as Record<string, string>)[sortKey] ?? "sortNewest") : ""].filter(Boolean).join(" · ")}
+            clearLabel={t("clearLabel")}
+            applyLabel={t("applyLabel")}
+            onReset={() => { setSizeFilter("all"); setSortKey("newest"); }}
+            rows={[
+              { key: "size", label: t("hhSizeLabel"), kind: "select" as const, value: sizeFilter, onChange: (v: string) => setSizeFilter(v as any), options: [
+                { value: "all", label: t("hhSizeAll") }, { value: "small", label: t("hhSizeSmall") }, { value: "medium", label: t("hhSizeMedium") }, { value: "large", label: t("hhSizeLarge") },
+              ] },
+              { key: "sort", label: t("fltSortBy"), kind: "select" as const, value: sortKey, onChange: (v: string) => setSortKey(v as any), options: [
+                { value: "newest", label: t("sortNewest") }, { value: "oldest", label: t("sortOldest") }, { value: "code", label: t("hhSortCode") }, { value: "members", label: t("sortMostMembers") }, { value: "members_asc", label: t("hhSortFewest") },
+              ] },
+            ]}
+          />
+          {!loading && <p className="px-1 text-xs text-white/60">{t("fltShowing").replace("{shown}", String(households.length)).replace("{total}", String(matchTotal))}</p>}
+        </div>
       </div>
 
 
@@ -499,7 +524,7 @@ export default function HouseholdsView() {
           ))}
         </div>
       ) : households.length === 0 ? (
-        <div className="dash-card rounded-[32px] p-10 text-center text-sm text-white/50">
+        <div className="dash-card rounded-[32px] p-10 text-center text-sm text-white/50 italic">
           {t("noHouseholdsFound")}
         </div>
       ) : (
@@ -508,7 +533,7 @@ export default function HouseholdsView() {
             const expanded = expandedId === h.id;
             const head = h.members?.find((m) => m.is_household_head);
             return (
-              <div key={h.id} className="dash-card overflow-hidden rounded-[28px] transition-colors hover:border-[#4FBEB0]/50">
+              <div key={h.id} className="dash-card overflow-hidden rounded-[28px] transition-colors ">
                 <div
                   role="button"
                   tabIndex={0}
@@ -519,30 +544,30 @@ export default function HouseholdsView() {
                       setExpandedId(expanded ? null : h.id);
                     }
                   }}
-                  className="px-5 py-[18px] flex flex-wrap items-center gap-4 max-sm:gap-x-3 max-sm:gap-y-2.5 max-sm:px-4 max-sm:py-3.5 cursor-pointer"
+                  className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-2.5 px-4 py-3.5"
                 >
-                  <div className="flex h-11 w-11 max-sm:h-10 max-sm:w-10 items-center justify-center rounded-full bg-[#4FBEB0]/10 shrink-0 max-sm:bg-white/10">
-                    <Home className="h-5 w-5 max-sm:h-[18px] max-sm:w-[18px] text-[#4FBEB0] max-sm:text-white" />
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10">
+                    <Home className="h-[18px] w-[18px] text-white" />
                   </div>
                   <div className="min-w-[140px]">
-                    <p className="text-base font-bold leading-snug text-white max-sm:text-[14px] max-sm:font-semibold">{highlightMatches(h.code, search)}</p>
-                    <p className="mt-0.5 text-sm text-white/55 max-sm:text-[12px]">{h.address ? highlightMatches(h.address, search) : t("noAddressOnFile")}</p>
+                    <p className="text-[14px] font-semibold leading-snug text-white">{highlightMatches(h.code, search)}</p>
+                    <p className="mt-0.5 text-[12px] text-white/55">{h.address ? highlightMatches(h.address, search) : t("noAddressOnFile")}</p>
                   </div>
                   {/* Phones: the members count sits in the right corner, level with the household code. */}
-                  <div className="flex items-center gap-1.5 text-[13.5px] max-sm:text-[12px] max-sm:ml-auto max-sm:self-start text-[#7DD8CB] bg-[#4FBEB0]/10 rounded-full px-3.5 py-1.5 max-sm:px-3 max-sm:py-1">
-                    <Users className="h-4 w-4 max-sm:h-3.5 max-sm:w-3.5" /> {h.members_count} {t("membersLabel")}
+                  <div className="flex items-center gap-1.5 ml-auto self-start text-[12px] sm:ml-0 sm:self-center text-[#A3C0BC] bg-[#A3C0BC]/10 rounded-full px-3 py-1">
+                    <Users className="h-3.5 w-3.5" /> {h.members_count} {t("membersLabel")}
                   </div>
                   {head ? (
-                    <span className="inline-flex items-center gap-1 text-[13.5px] max-sm:text-[12px] font-medium max-sm:font-normal text-gold-300 bg-gold-500/10 rounded-full px-3.5 py-1.5 max-sm:px-3 max-sm:py-1">
-                      <Star className="h-4 w-4 max-sm:h-3.5 max-sm:w-3.5 fill-gold-300" /> {highlightMatches(fullName(head), search)}
+                    <span className="inline-flex items-center gap-1 text-[12px] font-normal text-gold-300 bg-gold-500/10 rounded-full px-3 py-1">
+                      <Star className="h-3.5 w-3.5 fill-gold-300" /> {highlightMatches(fullName(head), search)}
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 text-[13.5px] max-sm:text-[12px] font-medium max-sm:font-normal text-amber-300 bg-amber-400/10 border border-amber-400/25 rounded-full px-3.5 py-1.5 max-sm:px-3 max-sm:py-1">
-                      <AlertCircle className="h-4 w-4 max-sm:h-3.5 max-sm:w-3.5" /> {t("noHeadAssigned")}
+                    <span className="inline-flex items-center gap-1 text-[12px] font-normal text-amber-300 bg-amber-400/10 border border-amber-400/25 rounded-full px-3 py-1">
+                      <AlertCircle className="h-3.5 w-3.5" /> {t("noHeadAssigned")}
                     </span>
                   )}
                   {h.contact_number && (
-                    <span className="text-[13.5px] max-sm:text-[12px] text-white/50">{highlightMatches(h.contact_number, search)}</span>
+                    <span className="text-[12px] text-white/50">{highlightMatches(h.contact_number, search)}</span>
                   )}
 
                   <div className="ml-auto flex items-center gap-1">
@@ -555,12 +580,12 @@ export default function HouseholdsView() {
                 {expanded && (
                   <div className="glass-subpanel border-t border-white/10 bg-black/20 px-5 py-4 space-y-3">
                     {h.members.length === 0 ? (
-                      <p className="text-sm text-white/50">{t("noMembersYet")}</p>
+                      <p className="text-sm text-white/50 italic">{t("noMembersYet")}</p>
                     ) : (
                       <div className="flex flex-wrap gap-2">
                         {h.members.map((m) => (
-                          <div key={m.id} className="flex items-center gap-2 rounded-full bg-white/[0.05] border border-white/10 pl-3 pr-1.5 py-1.5 text-sm max-sm:text-[13px]">
-                            <span className="font-medium max-sm:font-normal text-white">{highlightMatches(fullName(m), search)}</span>
+                          <div key={m.id} className="flex items-center gap-2 rounded-full bg-white/[0.05] border border-white/10 pl-3 pr-1.5 py-1.5 text-[13px]">
+                            <span className="font-normal text-white">{highlightMatches(fullName(m), search)}</span>
                             {m.role === "Staff" && (
                               <span className="rounded-full bg-gold-400/15 text-gold-300 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide">{t("staffBadge")}</span>
                             )}
@@ -611,7 +636,7 @@ export default function HouseholdsView() {
                         )}
                         <div className="max-h-64 overflow-y-auto space-y-1">
                           {filteredUnassigned.length === 0 ? (
-                            <p className="text-sm text-white/40 px-2 py-1">{t("noUnassignedResidents")}</p>
+                            <p className="text-sm text-white/40 px-2 py-1 italic">{t("noUnassignedResidents")}</p>
                           ) : (
                             filteredUnassigned.map((m) => (
                               <button
@@ -645,7 +670,7 @@ export default function HouseholdsView() {
                       </Portal>
                     )}
                     {(
-                      <div className="flex items-center justify-between gap-3 max-sm:justify-end max-sm:gap-2 sm:flex-wrap">
+                      <div className="hh-acts flex items-center justify-between gap-3 max-sm:justify-end max-sm:gap-2 sm:flex-wrap">
                         <button
                           type="button"
                           onClick={() => setPickerFor(h.id)}
@@ -707,6 +732,7 @@ export default function HouseholdsView() {
       {/* Add Household modal -- a head is required, members optional */}
       {addOpen && (
         <FormDrawer
+          phoneLookAlways
           title={t("addHouseholdLabel")}
           subtitle={t("hhAddModalSubtitle")}
           onClose={handleCloseAdd}
@@ -720,16 +746,21 @@ export default function HouseholdsView() {
                     <button type="button" onClick={() => setAddHeadId(null)} className="p-1 rounded-full hover:text-white" aria-label={t("clearHeadAria")}><X className="h-3.5 w-3.5" /></button>
                   </span>
                 )}
-                <div className="relative">
-                  <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-white/40" />
+                <div className="gm-bar flex h-12 w-full items-center gap-3 rounded-full pl-4 pr-2 transition">
+                  <Search className="h-5 w-5 shrink-0" />
                   <input
                     value={addHeadSearch}
                     onChange={(e) => setAddHeadSearch(e.target.value)}
                     placeholder={t("hhSearchHeadPlaceholder")}
-                    className="h-[52px] w-full rounded-full border border-white/25 bg-white/10 pl-12 pr-5 text-base text-white placeholder:text-white/40 focus:outline-none focus:border-white/40"
+                    className="gm-input min-w-0 flex-1 bg-transparent text-[14px] font-normal focus:outline-none"
                   />
+                  {addHeadSearch && (
+                    <button type="button" onClick={() => setAddHeadSearch("")} aria-label={t("clearLabel")} className="gm-icon-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
+                      <X className="h-4 w-4" />
+                    </button>
+                  )}
                 </div>
-                <div className="max-h-60 overflow-y-auto rounded-2xl border border-white/10 bg-white/[0.03] p-1.5 space-y-1">
+                <div className="max-h-60 space-y-1 overflow-y-auto">
                   {headChoices.length === 0 ? (
                     <p className="px-4 py-2.5 text-base text-white/40">{headPick.total === 0 ? t("hhNoAvailableResidents") : t("noUnassignedResidents")}</p>
                   ) : headChoices.map((m) => {
@@ -753,22 +784,27 @@ export default function HouseholdsView() {
                 </div>
           </FormSection>
           <FormSection title={t("hhMembersSectionLabel")} className="space-y-3">
-            <div className="flex items-center gap-2"><span className="rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-white/60">{t("hhOptionalBadge")}</span>{addMemberIds.length > 0 && <span className="text-xs text-[#7DD8CB]">{addMemberIds.length} {t("hhSelectedCount")}</span>}</div>
-                <div className="relative">
-                  <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-white/40" />
+            <div className="flex items-center gap-2"><span className="rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-white/60">{t("hhOptionalBadge")}</span>{addMemberIds.length > 0 && <span className="text-xs text-[#A3C0BC]">{addMemberIds.length} {t("hhSelectedCount")}</span>}</div>
+                <div className="gm-bar flex h-12 w-full items-center gap-3 rounded-full pl-4 pr-2 transition opacity-50">
+                  <Search className="h-5 w-5 shrink-0" />
                   <input
                     value={addMemberSearch}
                     onChange={(e) => setAddMemberSearch(e.target.value)}
                     placeholder={t("hhSearchMembersPlaceholder")}
                     disabled={addHeadId === null}
-                    className="h-[52px] w-full rounded-full border border-white/25 bg-white/10 pl-12 pr-5 text-base text-white placeholder:text-white/40 focus:outline-none focus:border-white/40 disabled:opacity-50"
+                    className="gm-input min-w-0 flex-1 bg-transparent text-[14px] font-normal focus:outline-none"
                   />
+                  {addMemberSearch && (
+                    <button type="button" onClick={() => setAddMemberSearch("")} aria-label={t("clearLabel")} className="gm-icon-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
+                      <X className="h-4 w-4" />
+                    </button>
+                  )}
                 </div>
-                <div className="max-h-60 overflow-y-auto rounded-2xl border border-white/10 bg-white/[0.03] p-1.5 space-y-1">
+                <div className="max-h-60 space-y-1 overflow-y-auto">
                   {addHeadId === null ? (
-                    <p className="px-4 py-2.5 text-base text-white/40">{t("hhChooseHeadError")}</p>
+                    <p className="px-1 py-2.5 text-[14px] text-white/40">{t("hhChooseHeadError")}</p>
                   ) : memberChoices.length === 0 ? (
-                    <p className="px-4 py-2.5 text-base text-white/40">{t("noUnassignedResidents")}</p>
+                    <p className="px-4 py-2.5 text-base text-white/40 italic">{t("noUnassignedResidents")}</p>
                   ) : memberChoices.map((m) => {
                     const on = addMemberIds.includes(m.id);
                     return (
@@ -776,10 +812,10 @@ export default function HouseholdsView() {
                         key={m.id}
                         type="button"
                         onClick={() => toggleAddMember(m.id)}
-                        className={`w-full flex items-center justify-between gap-2 rounded-full px-4 py-2.5 text-left text-base transition ${on ? "bg-[#4FBEB0]/15 text-[#7DD8CB]" : "text-white hover:bg-white/[0.06]"}`}
+                        className={`w-full flex items-center justify-between gap-2 rounded-full px-4 py-2.5 text-left text-base transition ${on ? "bg-[#A3C0BC]/15 text-[#A3C0BC]" : "text-white hover:bg-white/[0.06]"}`}
                       >
                         <span className="flex items-center gap-1.5 min-w-0">
-                          <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-md border ${on ? "border-[#4FBEB0] bg-[#4FBEB0]" : "border-white/25"}`}>
+                          <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-md border ${on ? "border-[#A3C0BC] bg-[#4FBEB0]" : "border-white/25"}`}>
                             {on && <Check className="h-3 w-3 text-[#0A0E1A]" />}
                           </span>
                           <span className="truncate">{highlightMatches(fullName(m), addMemberSearch)}</span>
@@ -811,6 +847,7 @@ export default function HouseholdsView() {
       {/* Edit modal */}
       {editRecord && (
         <FormDrawer
+          phoneLookAlways
           title={<>{t("editHouseholdLabel")} -- {editRecord.code}</>}
           onClose={handleCloseEdit}
           onSubmit={submitEdit}

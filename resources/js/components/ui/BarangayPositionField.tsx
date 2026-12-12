@@ -35,7 +35,7 @@ export default function BarangayPositionField({ value, onChange, officials, self
   return (
     <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
       <div className="flex items-start gap-3">
-        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#4FBEB0]/15 text-[#7DD8CB]">
+        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#A3C0BC]/15 text-[#A3C0BC]">
           <BadgeCheck className="h-[18px] w-[18px]" />
         </span>
         <div className="min-w-0">

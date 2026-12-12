@@ -129,7 +129,7 @@ export default function PurokSelect({
         fullWidth
         dark
         wrapperClassName="w-full"
-        className={`w-full h-[54px] px-5 !text-base font-sans !bg-white/10 focus:!border-[#4FBEB0]/70 focus:ring-[#4FBEB0]/40 ${
+        className={`w-full h-[54px] px-5 !text-base font-sans !bg-white/10 focus:!border-[#A3C0BC]/70 focus:ring-[#A3C0BC]/40 ${
           hasError ? "!border-red-500" : "!border-white/25"
         }`}
         footer={
@@ -147,7 +147,7 @@ export default function PurokSelect({
                   }
                 }}
                 placeholder="Add a new purok..."
-                className="min-w-0 flex-1 rounded-full border border-white/10 bg-white/[0.06] px-3.5 py-2 text-sm text-white placeholder-white/30 focus:border-[#4FBEB0]/50 focus:outline-none"
+                className="min-w-0 flex-1 rounded-full border border-white/10 bg-white/[0.06] px-3.5 py-2 text-sm text-white placeholder-white/30 focus:border-[#A3C0BC]/50 focus:outline-none"
               />
               <button
                 type="button"

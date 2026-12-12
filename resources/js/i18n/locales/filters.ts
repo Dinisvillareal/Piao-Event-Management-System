@@ -85,7 +85,7 @@ export const filtersTranslations: Dict = {
   tabNoFeedback: { en: "No feedback yet", tl: "Wala pang feedback", ceb: "Wala pay feedback" },
   tabLowStock: { en: "Low stock", tl: "Mababang stock", ceb: "Ubos nga stock" },
   tabSuspended: { en: "Suspended", tl: "Naka-suspend", ceb: "Gi-suspend" },
-  tabNoTwoStep: { en: "No two-step", tl: "Walang two-step", ceb: "Walay two-step" },
+  tabNoTwoStep: { en: "No 2FA", tl: "Walang 2FA", ceb: "Walay 2FA" },
   tabActive: { en: "Active", tl: "Aktibo", ceb: "Aktibo" },
   tabHeadStaff: { en: "Head Staff", tl: "Head Staff", ceb: "Head Staff" },
   tabNoHead: { en: "No head set", tl: "Walang puno", ceb: "Walay ulo" },

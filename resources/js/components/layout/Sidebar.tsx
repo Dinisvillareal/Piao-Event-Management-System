@@ -5,12 +5,14 @@ import {
   LayoutDashboard,
   LogOut,
   QrCode,
+  Search,
   Settings,
   X as XIcon,
 } from "lucide-react";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { matchesSearch } from "../../lib/search";
 import { useLanguage } from "../../i18n/LanguageContext";
-import { SidebarProfileCard, SidebarLogoutButton, OPEN_ACCOUNT_EVENT } from "./PhoneChrome";
+import { SidebarProfileCard, SidebarLogoutButton, FOCUS_NAV_SEARCH_EVENT, OPEN_ACCOUNT_EVENT } from "./PhoneChrome";
 import useMyPhoto from "../../hooks/useMyPhoto";
 
 interface SidebarProps {
@@ -43,6 +45,14 @@ export default function Sidebar({ active, setActive, mobileOpen = false, onClose
   const { t } = useLanguage();
   const photo = useMyPhoto();
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [navQuery, setNavQuery] = useState("");
+  const navSearchRef = useRef<HTMLInputElement>(null);
+  // The search icon in the phone header opens this menu and asks for the search box to be focused.
+  useEffect(() => {
+    const focus = () => navSearchRef.current?.focus();
+    window.addEventListener(FOCUS_NAV_SEARCH_EVENT, focus);
+    return () => window.removeEventListener(FOCUS_NAV_SEARCH_EVENT, focus);
+  }, []);
   const [loggingOut, setLoggingOut] = useState(false);
 
   // The profile menu in the top bar asks for sign-out through this event.
@@ -134,18 +144,44 @@ export default function Sidebar({ active, setActive, mobileOpen = false, onClose
           </div>
           <div>
             <h1 className="font-display text-lg font-extrabold text-white whitespace-nowrap leading-tight">
-              Piao<span className="text-white/40">Connect</span>
+              Piao<span>Connect</span>
             </h1>
           </div>
         </div>
 
+        {/* Phones: quick-jump search over the menu pages (the header search icon focuses it). */}
+        <div className="px-3 pt-3 shrink-0 sm:hidden">
+          <div className="relative">
+            <Search className="nav-search-icon pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-white/35" />
+            <input
+              ref={navSearchRef}
+              type="text"
+              value={navQuery}
+              onChange={(e) => setNavQuery(e.target.value)}
+              placeholder={t("search")}
+              className="w-full rounded-xl border border-white/10 bg-white/[0.05] py-2.5 pl-10 pr-[4.5rem] text-[13.5px] text-white placeholder-white/35 transition focus:outline-none focus:border-white/30"
+            />
+            {navQuery && (
+              <button
+                type="button"
+                onClick={() => setNavQuery("")}
+                aria-label={t("clearSearchAria")}
+                title={t("clearLabel")}
+                className="file-btn absolute right-2 top-1/2 -translate-y-1/2 flex items-center justify-center rounded-full px-3 py-1 text-xs font-semibold"
+              >
+                {t("clearLabel")}
+              </button>
+            )}
+          </div>
+        </div>
+
         {/* Navigation Menu */}
-        <div className="phone-nav flex-1 px-3 py-5 overflow-y-auto smooth-scroll">
+        <div className="phone-nav flex-1 px-3 py-5 overflow-y-auto smooth-scroll nav-fill max-sm:flex max-sm:flex-col">
           <p className="nav-heading mb-3 px-3 text-[11px] font-bold uppercase tracking-[0.12em] text-white/35">
-            {t("memberArea")}
+            {t("memberConsole")}
           </p>
           <div className="space-y-1.5">
-            {MEMBER_NAV_ITEMS.map((item) => {
+            {MEMBER_NAV_ITEMS.filter((item) => !navQuery.trim() || matchesSearch(navQuery, t(item.key), item.label)).map((item) => {
               const isActive = active === item.key;
               return (
                 <button
@@ -169,7 +205,7 @@ export default function Sidebar({ active, setActive, mobileOpen = false, onClose
           </div>
 
           {/* Phones: at the very end of the menu, like Facebook's Log Out. It scrolls with the menu, it is not pinned. */}
-          <SidebarLogoutButton onClick={() => setShowLogoutConfirm(true)} />
+          <SidebarLogoutButton atBottom onClick={() => setShowLogoutConfirm(true)} />
         </div>
       </aside>
 
@@ -177,9 +213,9 @@ export default function Sidebar({ active, setActive, mobileOpen = false, onClose
           logout -- ending the session gets a deliberate, prominent step
           instead of the light peripheral-alert treatment. */}
       {showLogoutConfirm && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-[90] px-4">
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-[10100] px-4">
           <div className="w-full max-w-md rounded-[30px] border border-white/10 bg-[#0A0E1A] p-6 text-center shadow-2xl">
-            <div className="mb-4 flex justify-center text-[#4FBEB0]"><LogOut size={40} /></div>
+            <div className="mb-4 flex justify-center text-[#A3C0BC]"><LogOut size={40} /></div>
             <h3 className="font-display text-xl font-bold text-white mb-3">{t("confirmLogoutTitle")}</h3>
             <p className="text-[15px] text-white/55 mb-5">{t("confirmLogoutMessage")}</p>
             <div className="flex justify-center gap-4">

@@ -1,3 +1,4 @@
+import { getFacebookLink } from "./FacebookLinkButton";
 import React, { useState, useEffect } from "react";
 import { Smartphone, MessageCircle, Copy, Check, ExternalLink, Send, X, Users } from "lucide-react";
 import api, { apiErrorMessage } from "../../lib/api";
@@ -65,7 +66,8 @@ export default function AnnouncementPreviewModal({ open, preview, onClose }: Pro
 
   const openFacebookExternal = async () => {
     await copyToClipboard(fullFbPost);
-    window.open("https://www.facebook.com/", "_blank", "noopener,noreferrer");
+    const link = (await getFacebookLink()) || "https://www.facebook.com/";
+    window.open(link, "_blank", "noopener,noreferrer");
   };
 
   const handleApiSendSms = async () => {
@@ -129,7 +131,7 @@ export default function AnnouncementPreviewModal({ open, preview, onClose }: Pro
             </button>
           </div>
 
-          <div className="rounded-2xl border border-[#4FBEB0]/30 bg-[#4FBEB0]/10 px-5 py-4 text-sm leading-relaxed text-[#7DD8CB] max-sm:border-white/10 max-sm:bg-white/[0.04] max-sm:px-4 max-sm:py-3 max-sm:text-[12px] max-sm:text-white/70">
+          <div className="rounded-2xl border border-[#A3C0BC]/30 bg-[#A3C0BC]/10 px-5 py-4 text-sm leading-relaxed text-[#A3C0BC] max-sm:border-white/10 max-sm:bg-white/[0.04] max-sm:px-4 max-sm:py-3 max-sm:text-[12px] max-sm:text-white/70">
             <span className="font-bold">Event saved to the system.</span>{" "}
             Reminder: Announcements are no longer posted automatically. Review the message below and copy or send it to residents when ready (or close to skip).
           </div>
@@ -162,13 +164,13 @@ export default function AnnouncementPreviewModal({ open, preview, onClose }: Pro
                       aria-expanded={showNumbers}
                       className="inline-flex items-center gap-2 py-1 font-medium text-white/75 hover:text-white"
                     >
-                      <Users className="h-4 w-4 text-[#4FBEB0]" />
+                      <Users className="h-4 w-4 text-[#A3C0BC]" />
                       {showNumbers ? "Hide" : "View"} {preview.recipient_count} reachable household number(s)
                     </button>
                     <button
                       type="button"
                       onClick={copyRecipientNumbers}
-                      className="inline-flex items-center gap-1.5 py-1 font-semibold text-[#4FBEB0] hover:underline"
+                      className="inline-flex items-center gap-1.5 py-1 font-semibold text-[#A3C0BC] hover:underline"
                     >
                       {copiedNumbers ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                       {copiedNumbers ? "Copied Numbers" : "Copy Numbers"}
@@ -184,7 +186,7 @@ export default function AnnouncementPreviewModal({ open, preview, onClose }: Pro
 
               <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:flex-wrap sm:items-center">
                 <button type="button" onClick={() => copyToClipboard(smsText)} className={ghostBtn}>
-                  {copied ? <Check className="h-4 w-4 text-[#4FBEB0]" /> : <Copy className="h-4 w-4" />}
+                  {copied ? <Check className="h-4 w-4 text-[#A3C0BC]" /> : <Copy className="h-4 w-4" />}
                   {copied ? "Copied" : "Copy Message"}
                 </button>
                 <button type="button" onClick={openNativeSmsApp} className={ghostBtn}>
@@ -211,7 +213,7 @@ export default function AnnouncementPreviewModal({ open, preview, onClose }: Pro
               </div>
               <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:flex-wrap sm:items-center">
                 <button type="button" onClick={() => copyToClipboard(fullFbPost)} className={ghostBtn}>
-                  {copied ? <Check className="h-4 w-4 text-[#4FBEB0]" /> : <Copy className="h-4 w-4" />}
+                  {copied ? <Check className="h-4 w-4 text-[#A3C0BC]" /> : <Copy className="h-4 w-4" />}
                   {copied ? "Copied Post" : "Copy Post"}
                 </button>
                 <button type="button" onClick={openFacebookExternal} className={ghostBtn}>

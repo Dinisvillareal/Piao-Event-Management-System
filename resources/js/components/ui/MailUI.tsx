@@ -79,7 +79,7 @@ export function MailFilterButton({ chips, onOpen }: { chips: MailChip[]; onOpen:
     >
       <SlidersHorizontal className="h-5 w-5" />
       {activeCount > 0 && (
-        <span className="absolute right-3 top-3 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#2E8E82] px-1 text-[10px] font-bold leading-none !text-white">{activeCount}</span>
+        <span className="absolute right-3 top-3 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#3B5B8F] px-1 text-[10px] font-bold leading-none !text-white">{activeCount}</span>
       )}
     </button>
   );
@@ -87,7 +87,7 @@ export function MailFilterButton({ chips, onOpen }: { chips: MailChip[]; onOpen:
 
 export function MailLabel({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="mt-3 flex items-center justify-between gap-3 px-2">
+    <div className="mt-6 flex items-center justify-between gap-3 px-2">
       <p className="text-sm font-medium text-white/70">{children}</p>
       {action}
     </div>
@@ -99,8 +99,8 @@ export function MailList({ children }: { children: ReactNode }) {
 }
 
 export function MailRow({
-  name, subject, preview, date, onClick, unread = false, read = false, avatar,
-}: { name: string; subject?: string; preview?: string; date: string; onClick?: () => void; unread?: boolean; /** Already opened: the title and subject are not bold (Gmail style). */ read?: boolean; avatar?: ReactNode }) {
+  name, subject, preview, date, onClick, unread = false, read = false, avatar, plainSubject = false, noBold = false, gmail = false,
+}: { name: string; subject?: string; preview?: string; date: string; onClick?: () => void; unread?: boolean; /** Already opened: the title and subject are not bold (Gmail style). */ read?: boolean; avatar?: ReactNode; /** Bold white title, white subject that is not bold. */ plainSubject?: boolean; /** Nothing in the row is bold. */ noBold?: boolean; /** Gmail style: bold while unseen, normal weight once seen. */ gmail?: boolean }) {
   const letter = (name.trim()[0] ?? "?").toUpperCase();
   return (
     <div
@@ -115,13 +115,13 @@ export function MailRow({
       )}
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-3">
-          <p className={`min-w-0 truncate text-base leading-5 text-white ${read ? "font-normal" : "font-medium"}`}>{name}</p>
-          <span className="flex shrink-0 items-center gap-2 text-xs font-semibold text-white/70">
+          <p className={`min-w-0 truncate text-base leading-5 ${gmail ? (unread ? "font-bold text-white" : "font-normal text-white") : "text-white"} ${gmail ? "" : noBold ? "font-normal" : plainSubject ? "font-semibold" : read ? "font-normal" : "font-medium"}`}>{name}</p>
+          <span className={`flex shrink-0 items-center gap-2 text-xs ${gmail ? (unread ? "font-bold text-white" : "font-normal text-white/55") : `${noBold ? "font-normal" : "font-semibold"} text-white/70`}`}>
             {date}
             {unread && <span className="h-2.5 w-2.5 rounded-full bg-red-500" aria-hidden="true" />}
           </span>
         </div>
-        {subject && <p className={`truncate text-sm leading-5 ${read ? "font-normal text-white/75" : "font-semibold text-white"}`}>{subject}</p>}
+        {subject && <p className={`truncate text-sm leading-5 ${gmail ? (unread ? "font-normal text-white" : "font-normal text-white/55") : noBold ? (read ? "font-normal text-white/75" : "font-normal text-white") : plainSubject ? "font-normal text-white/80" : read ? "font-normal text-white/75" : "font-semibold text-white"}`}>{subject}</p>}
         {preview && <p className="truncate text-sm leading-5 text-white/60">{preview}</p>}
       </div>
     </div>
@@ -156,7 +156,7 @@ export function MailChipBar({ chips, className = "" }: { chips: MailChip[]; clas
               type="button"
               onClick={() => setOpenChip(c.key)}
               aria-haspopup="listbox"
-              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition ${on ? "border-[#2E8E82] bg-[#2E8E82]/15 text-white" : "border-white/25 text-white/80"}`}
+              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition ${on ? "border-[#A3C0BC] bg-[#A3C0BC]/15 text-white" : "border-white/25 text-white/80"}`}
             >
               <span className="max-w-[10rem] truncate">{shown}</span>
               {on ? (
@@ -190,7 +190,7 @@ export function MailChipBar({ chips, className = "" }: { chips: MailChip[]; clas
                 className="flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3.5 text-left text-base text-white active:bg-white/10"
               >
                 <span className="min-w-0 truncate">{o.label}</span>
-                {o.value === active.value && <Check className="h-5 w-5 shrink-0 text-[#2E8E82]" />}
+                {o.value === active.value && <Check className="h-5 w-5 shrink-0 text-[#A3C0BC]" />}
               </button>
             ))}
           </div>
@@ -286,7 +286,7 @@ export function MailSearchSheet({
           placeholder={placeholder}
           enterKeyHint="search"
           autoComplete="off"
-          className="h-12 min-w-0 flex-1 bg-transparent px-2 text-base text-white placeholder:text-white/55 focus:outline-none"
+          className="h-12 min-w-0 flex-1 bg-transparent px-2 text-base text-white placeholder:text-[14px] placeholder:font-light placeholder:text-white/55 focus:outline-none"
         />
         {value && (
           <button type="button" onClick={() => { onChange(""); input.current?.focus(); }} aria-label={t("clearLabel")} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-white/70 active:bg-white/10">
@@ -380,7 +380,7 @@ export function MailBottomNav({ items, value, ariaLabel = "Notifications" }: { i
             >
               <span>{it.label}</span>
               {n > 0 && (
-                <span className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold leading-none ${it.tone === "alert" ? "bg-red-500 !text-white" : "bg-white/20 text-white/80"}`}>
+                <span className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold leading-none ${it.tone === "alert" ? "bg-red-500 !text-white" : "mail-pill bg-white/20 text-white/80"}`}>
                   {n > 99 ? "99+" : n}
                 </span>
               )}

@@ -187,7 +187,7 @@
 //         onClick={() => !disabled && setOpen((v) => !v)}
 //         className={`w-full inline-flex items-center gap-2 rounded-full border text-left disabled:opacity-60 disabled:cursor-not-allowed focus:outline-none transition ${
 //           dark
-//             ? `text-base bg-white/10 focus:ring-2 focus:ring-[#4FBEB0]/40 ${error ? "border-red-500" : "border-white/25"} ${open ? "ring-2 ring-[#4FBEB0]/40 border-[#4FBEB0]/70" : ""}`
+//             ? `text-base bg-white/10 focus:ring-2 focus:ring-[#A3C0BC]/40 ${error ? "border-red-500" : "border-white/25"} ${open ? "ring-2 ring-[#A3C0BC]/40 border-[#A3C0BC]/70" : ""}`
 //             : `text-sm bg-white focus:ring-2 focus:ring-[#005f63]/30 ${error ? "border-red-400" : "border-gray-200"} ${open ? "ring-2 ring-[#005f63]/30 border-[#005f63]/40" : ""}`
 //         } ${className}`}
 //       >
@@ -477,7 +477,7 @@ export default function TimePicker({
         onClick={() => !disabled && setOpen((v) => !v)}
         className={`w-full inline-flex items-center gap-2 rounded-full border text-left disabled:opacity-60 disabled:cursor-not-allowed focus:outline-none transition ${
           dark
-            ? `text-base bg-white/10 focus:ring-2 focus:ring-[#4FBEB0]/40 ${error ? "border-red-500" : "border-white/25"} ${open ? "ring-2 ring-[#4FBEB0]/40 border-[#4FBEB0]/70" : ""}`
+            ? `text-base bg-white/10 focus:ring-2 focus:ring-[#A3C0BC]/40 ${error ? "border-red-500" : "border-white/25"} ${open ? "ring-2 ring-[#A3C0BC]/40 border-[#A3C0BC]/70" : ""}`
             : `text-sm bg-white focus:ring-2 focus:ring-[#005f63]/30 ${error ? "border-red-400" : "border-gray-200"} ${open ? "ring-2 ring-[#005f63]/30 border-[#005f63]/40" : ""}`
         } ${className}`}
       >
@@ -575,7 +575,7 @@ export default function TimePicker({
               type="button"
               onClick={closeAndCommit}
               className={`inline-flex items-center gap-1 text-xs font-bold transition ${
-                dark ? "text-[#4FBEB0] hover:text-white" : "text-[#005f63] hover:text-black"
+                dark ? "text-[#A3C0BC] hover:text-white" : "text-[#005f63] hover:text-black"
               }`}
             >
               {t("doneLabel") || "Done"}

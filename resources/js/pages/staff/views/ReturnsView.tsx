@@ -10,7 +10,7 @@ import { createPortal } from "react-dom";
 import api, { apiErrorMessage } from "../../../lib/api";
 import DatePicker from "../../../components/ui/DatePicker";
 import PhonePageSearch from "../../../components/ui/PhonePageSearch";
-import FilterBar from "../../../components/ui/FilterBar";
+import GmailFilter from "../../../components/ui/GmailFilter";
 import { MailBottomNav } from "../../../components/ui/MailUI";
 import NumberStepper from "../../../components/ui/NumberStepper";
 import FormSelect from "../../../components/ui/FormSelect";
@@ -43,8 +43,8 @@ interface OverdueEventItem {
 
 // Conditions a returned unit can come back in -- staff pick how many of each.
 const RETURN_CONDITIONS = [
-  { label: "New", key: "conditionNew", chip: "bg-[#4FBEB0]/20 text-[#7DD8CB]" },
-  { label: "Good", key: "conditionGood", chip: "bg-[#4FBEB0]/10 text-[#7DD8CB]" },
+  { label: "New", key: "conditionNew", chip: "bg-[#A3C0BC]/20 text-[#A3C0BC]" },
+  { label: "Good", key: "conditionGood", chip: "bg-[#A5E5FF]/15 text-[#A5E5FF]" },
   { label: "Fair", key: "conditionFair", chip: "bg-gold-400/15 text-gold-300" },
   { label: "Poor", key: "conditionPoor", chip: "bg-[#8A3D2C]/25 text-[#E2A088]" },
 ] as const;
@@ -983,18 +983,14 @@ export default function ReturnsView() {
       ]}
     />
     <div className="space-y-6">
-      <div className="dash-card flex flex-wrap items-center justify-between gap-3 rounded-[32px] p-5 sm:p-6 max-sm:hidden">
+      <div className="dash-card rep-plain flex flex-wrap items-center justify-between gap-3 rounded-[32px] p-5 sm:p-6 max-sm:hidden">
         <div>
           <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl page-title-gradient page-title-fit">{t("returnsTitle")}</h1>
           <p className="mt-1.5 text-sm text-white/50 max-w-xl">{t("returnsSubtitle")}</p>
         </div>
-        <div className="dash-tile dash-mint flex items-center gap-2 rounded-full px-3.5 py-2 shrink-0 max-sm:hidden">
-          <span className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#4FBEB0] opacity-75" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-[#4FBEB0]" />
-          </span>
-          <span className="text-xs font-bold uppercase tracking-wide text-[#7DD8CB]">{t("liveLabel")}</span>
-          {lastUpdatedLabel && <span className="text-xs text-white/40">&bull; {lastUpdatedLabel}</span>}
+        <div className="flex items-center gap-2 shrink-0 max-sm:hidden">
+          <span className="text-xs font-normal uppercase tracking-wide text-white/70">{t("liveLabel")}</span>
+          {lastUpdatedLabel && <span className="text-xs text-white/60">&bull; {lastUpdatedLabel}</span>}
         </div>
       </div>
 
@@ -1011,7 +1007,7 @@ export default function ReturnsView() {
       <div className="kpi-strip grid grid-cols-2 gap-3 sm:hidden">
         {statCards.map((card) => (
           <div key={card.key} className="dash-card min-w-0 rounded-[22px] p-4 text-white">
-            <card.icon className="h-5 w-5 text-white" />
+            <card.icon className="h-5 w-5 text-[#A3C0BC]" />
             {statsLoading ? <Skeleton className="mt-2 h-6 w-16" /> : (
               <h2 className="mt-2 whitespace-nowrap text-xl font-black tabular-nums text-white">{card.value}</h2>
             )}
@@ -1034,96 +1030,57 @@ export default function ReturnsView() {
           </div>
         )}
       />
-      <div className="dash-card rounded-[32px] p-4 sm:p-5 max-sm:hidden">
-        <FilterBar
-          search={{ value: search, onChange: setSearch, placeholder: t("searchReturnsPlaceholder") }}
-          extraChips={endedDate ? [{ key: "ended", label: `${t("filterEndedDateLabel").replace(/:\s*$/, "")}: ${new Date(endedDate).toLocaleDateString(locale, { year: "numeric", month: "short", day: "numeric" })}`, onRemove: () => { setEndedDate(""); goToPage(1); } }] : []}
-          onClearExtras={() => { setEndedDate(""); goToPage(1); }}
-          childrenLabel={t("filterEndedDateLabel").replace(/:\s*$/, "")}
-          panelExtra={
-            <div className="grid grid-cols-2 gap-3">
-              {statCards.map((card, i) => (
-                <div key={card.key} className="dash-tile min-w-0 rounded-[18px] p-3">
-                  <div className="flex items-center gap-1.5 text-white/50">
-                    <card.icon className="h-3.5 w-3.5 shrink-0 text-[#2E8E82]" />
-                    <span className="truncate text-[11px] font-bold uppercase tracking-wide">{card.label}</span>
-                  </div>
-                  {statsLoading ? <Skeleton className="mt-2 h-6 w-12" /> : (
-                    <p className="mt-1.5 font-display text-xl font-extrabold tabular-nums text-white">{card.value}</p>
-                  )}
-                </div>
-              ))}
-            </div>
-          }
-        >
-          <div className="flex shrink-0 items-center gap-2">
-            <span className="whitespace-nowrap text-xs font-semibold text-white/50 max-sm:hidden">{t("filterEndedDateLabel")}</span>
-            <div className="h-11">
-              <DatePicker value={endedDate} onChange={(v: string) => { setEndedDate(v); goToPage(1); }} className="h-11 px-4" dark />
-            </div>
-          </div>
-        </FilterBar>
+      <div className="dash-card rep-plain res-filter space-y-3 rounded-[32px] p-4 sm:p-5 max-sm:hidden">
+        <div className="flex flex-wrap items-center gap-2">
+          {([
+            { key: "pending", label: t("pendingReturnsTitle"), Icon: PackageX, count: filteredEvents.length },
+            { key: "released", label: t("recentlyReleasedTitle"), Icon: History, count: recentReleasesTotal },
+          ] as const).map((o, idx) => (
+            <React.Fragment key={o.key}>
+              {idx > 0 && <ArrowRight className="h-4 w-4 text-white/30" />}
+              <button
+                type="button"
+                onClick={() => switchTab(o.key)}
+                aria-pressed={activeTab === o.key}
+                className={`inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full px-4 text-[13px] font-medium transition ${activeTab === o.key ? "mail-tab-on" : "text-white hover:bg-white/10"}`}
+              >
+                <o.Icon className="h-4 w-4" />
+                {o.label}
+                <span className="mail-pill rounded-full px-2 py-0.5 text-[11px] font-bold">{o.count}</span>
+              </button>
+            </React.Fragment>
+          ))}
+        </div>
+        <GmailFilter
+          ariaLabel={t("mailFilters")}
+          search={search}
+          onSearch={setSearch}
+          placeholder={t("searchReturnsPlaceholder")}
+          summary={endedDate ? new Date(endedDate).toLocaleDateString(locale, { year: "numeric", month: "short", day: "numeric" }) : ""}
+          clearLabel={t("clearLabel")}
+          applyLabel={t("applyLabel")}
+          onReset={() => { setEndedDate(""); goToPage(1); }}
+          rows={[
+            { key: "ended", label: t("filterEndedDateLabel").replace(/:\s*$/, ""), kind: "node" as const, node: (
+              <DatePicker value={endedDate} onChange={(v: string) => { setEndedDate(v); goToPage(1); }} className="h-9 px-3" dark align="right" />
+            ) },
+          ]}
+        />
       </div>
 
       {error && (
         <div className="rounded-2xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-red-400">{error}</div>
       )}
 
-      {/* Flow switcher -- Pending Returns and Recently Released are the two
-          stages of one return process (Pending -> Release -> Released ->
-          Undo -> back to Pending), so both pills always show a live count
-          and an arrow between them makes the direction of travel obvious. */}
-      <div className="flex flex-wrap items-center gap-2.5 max-sm:hidden">
-        <button
-          type="button"
-          onClick={() => switchTab("pending")}
-          className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-bold transition ${
-            activeTab === "pending"
-              ? "bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm"
-              : "dash-card text-white/60 hover:text-white"
-          }`}
-        >
-          <PackageX className="h-4 w-4" />
-          {t("pendingReturnsTitle")}
-          <span
-            className={`inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full px-1.5 text-[11px] font-bold ${
-              activeTab === "pending" ? "bg-white/20 text-white" : "bg-white/10 text-white/70"
-            }`}
-          >
-            {filteredEvents.length}
-          </span>
-        </button>
-        <ArrowRight className="h-4 w-4 text-white/25 hidden sm:block" />
-        <button
-          type="button"
-          onClick={() => switchTab("released")}
-          className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-bold transition ${
-            activeTab === "released"
-              ? "bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm"
-              : "dash-card text-white/60 hover:text-white"
-          }`}
-        >
-          <History className="h-4 w-4" />
-          {t("recentlyReleasedTitle")}
-          <span
-            className={`inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full px-1.5 text-[11px] font-bold ${
-              activeTab === "released" ? "bg-white/20 text-white" : "bg-white/10 text-white/70"
-            }`}
-          >
-            {recentReleasesTotal}
-          </span>
-        </button>
-      </div>
-
       {/* Pending Returns -- its own bordered card with a persistent header
           (icon + title + hint), only rendered while its pill button above
           is the active one. */}
       {activeTab === "pending" && (
-      <div className="dash-card phone-flat overflow-hidden rounded-[32px]">
+      <div className="dash-card rep-plain inv-cards phone-flat overflow-hidden rounded-[32px]">
         <div className="px-4 sm:px-6 py-4 border-b border-white/10 flex items-center gap-3 max-sm:hidden">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#2E8E82]"><PackageX className="h-5 w-5 text-white" /></span>
+          <PackageX className="h-5 w-5 shrink-0 text-white/70" />
           <div>
-            <p className="font-display text-lg font-extrabold text-white">{t("pendingReturnsTitle")}</p>
+            <p className="font-display text-lg font-normal text-white">{t("pendingReturnsTitle")}</p>
             <p className="text-[13px] text-white/55">{t("pendingReturnsHint")}</p>
           </div>
         </div>
@@ -1143,25 +1100,25 @@ export default function ReturnsView() {
           </div>
         ) : events.length === 0 ? (
           <div className="p-12 text-center">
-            <CheckCircle2 className="h-10 w-10 mx-auto text-[#4FBEB0] mb-3" />
-            <p className="text-white font-semibold">{t("noOverdueReturns")}</p>
-            <p className="text-sm text-white/45 mt-1">{t("noOverdueReturnsHint")}</p>
+            <CheckCircle2 className="h-10 w-10 mx-auto text-[#A3C0BC] mb-3" />
+            <p className="text-white font-semibold italic">{t("noOverdueReturns")}</p>
+            <p className="text-sm text-white/45 mt-1 italic">{t("noOverdueReturnsHint")}</p>
           </div>
         ) : filteredEvents.length === 0 ? (
           <div className="p-12 text-center">
-            <p className="text-white font-semibold">{t("noResultsForFilterLabel")}</p>
+            <p className="text-white font-semibold italic">{t("noResultsForFilterLabel")}</p>
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto rt-edge">
               <table className="rtable w-full text-[15px]">
                 <thead>
                   <tr className="border-b border-white/10">
-                    <th className="py-3.5 px-5 text-left text-[11px] font-bold uppercase tracking-wider text-white/55">{t("eventColumnLabel")}</th>
-                    <th className="py-3.5 px-5 text-left text-[11px] font-bold uppercase tracking-wider text-white/55">{t("endedOnColumnLabel")}</th>
-                    <th className="py-3.5 px-5 text-left text-[11px] font-bold uppercase tracking-wider text-white/55">{t("daysOverdueColumnLabel")}</th>
-                    <th className="py-3.5 px-5 text-left text-[11px] font-bold uppercase tracking-wider text-white/55">{t("itemsColumnLabel")}</th>
-                    <th className="py-3.5 px-5 text-right text-[11px] font-bold uppercase tracking-wider text-white/55">{t("actionColumnLabel")}</th>
+                    <th className="py-3.5 px-5 text-left text-[11px] font-normal uppercase tracking-wider text-white/55">{t("eventColumnLabel")}</th>
+                    <th className="py-3.5 px-5 text-left text-[11px] font-normal uppercase tracking-wider text-white/55">{t("endedOnColumnLabel")}</th>
+                    <th className="py-3.5 px-5 text-left text-[11px] font-normal uppercase tracking-wider text-white/55">{t("daysOverdueColumnLabel")}</th>
+                    <th className="py-3.5 px-5 text-left text-[11px] font-normal uppercase tracking-wider text-white/55">{t("itemsColumnLabel")}</th>
+                    <th className="py-3.5 px-5 text-right text-[11px] font-normal uppercase tracking-wider text-white/55">{t("actionColumnLabel")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1171,18 +1128,18 @@ export default function ReturnsView() {
                       <tr
                         key={ev.id}
                         className={`border-b border-white/[0.06] last:border-0 transition-colors duration-700 ${
-                          flashEventIds.includes(ev.id) ? "bg-[#4FBEB0]/15 shadow-[inset_3px_0_0_#4FBEB0]" : "hover:bg-[#4FBEB0]/[0.06]"
+                          flashEventIds.includes(ev.id) ? "bg-[#A3C0BC]/15 shadow-[inset_3px_0_0_#4FBEB0]" : ""
                         }`}
                       >
                         <td className="py-4 px-5">
                           <div className="flex items-center gap-3 min-w-0">
-                            <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#8A3D2C]/25 shrink-0">
-                              <PackageX className="h-5 w-5 text-[#E2A088]" />
+                            <div className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 shrink-0">
+                              <PackageX className="h-5 w-5 text-white" />
                             </div>
                             <div className="min-w-0">
-                              <p className="font-semibold text-white truncate">{highlightMatches(tc(ev.name, language as any), search)}</p>
+                              <p className="font-normal text-white truncate">{highlightMatches(tc(ev.name, language as any), search)}</p>
                               {flashEventIds.includes(ev.id) && (
-                                <p className="text-[11px] font-bold uppercase tracking-wide text-[#7DD8CB] mt-0.5">{t("backInPendingChipLabel")}</p>
+                                <p className="text-[11px] font-bold uppercase tracking-wide text-[#A3C0BC] mt-0.5">{t("backInPendingChipLabel")}</p>
                               )}
                             </div>
                           </div>
@@ -1190,15 +1147,15 @@ export default function ReturnsView() {
                         <td className="py-4 px-5 text-white/60 whitespace-nowrap">{formatEndedAt(ev.ended_at)}</td>
                         <td className="py-4 px-5">
                           {ev.ongoing ? (
-                            <span className="inline-flex items-center rounded-full bg-gold-400/15 text-gold-300 border border-gold-400/30 px-3 py-1 text-[13px] font-bold">
+                            <span className="inline-flex items-center rounded-full bg-gold-400/15 text-gold-300 border border-gold-400/30 px-3 py-1 text-[13px] font-normal">
                               {t("returnsOngoingBadge")}
                             </span>
                           ) : ev.cancelled && days === 0 ? (
-                            <span className="inline-flex items-center rounded-full bg-red-500/15 text-red-300 border border-red-400/30 px-3 py-1 text-[13px] font-bold">
+                            <span className="inline-flex items-center rounded-full bg-red-500/15 text-red-300 border border-red-400/30 px-3 py-1 text-[13px] font-normal">
                               {t("returnsCancelledBadge")}
                             </span>
                           ) : (
-                            <span className="inline-flex items-center rounded-full bg-[#8A3D2C]/25 text-[#E2A088] border border-[#8A3D2C]/40 px-3 py-1 text-[13px] font-bold">
+                            <span className="inline-flex items-center text-[13px] font-normal text-white">
                               {t("daysOverdueBadge").replace("{n}", String(days))}
                             </span>
                           )}
@@ -1221,7 +1178,7 @@ export default function ReturnsView() {
                         <td className="py-4 px-5 text-right">
                           <button
                             onClick={() => setSelectedEventId(ev.id)}
-                            className="btn-live-navy edit-flat-phone inline-flex items-center gap-1.5 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#274A77] transition-colors"
+                            className="btn-live-navy ev-flat-blue edit-flat-phone inline-flex items-center gap-1.5 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] px-5 py-2 text-sm font-normal text-white hover:bg-[#274A77] transition-colors"
                           >
                             <Undo2 className="h-4 w-4" />
                             {t("reviewLabel")}
@@ -1247,7 +1204,7 @@ export default function ReturnsView() {
                   >
                     &larr;
                   </button>
-                  <span className="h-8 w-8 rounded-full bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm flex items-center justify-center text-sm font-bold">
+                  <span className="h-8 w-8 rounded-full bg-[#3B5B8F] text-white flex items-center justify-center text-sm font-normal">
                     {safePage}
                   </span>
                   <button
@@ -1274,11 +1231,11 @@ export default function ReturnsView() {
           while its pill button above is the active one, same as Pending
           Returns, so the two never appear stacked together. */}
       {activeTab === "released" && (
-      <div className="dash-card phone-flat overflow-hidden rounded-[32px]">
+      <div className="dash-card rep-plain inv-cards phone-flat overflow-hidden rounded-[32px]">
         <div className="px-4 sm:px-6 py-4 border-b border-white/10 flex items-center gap-3 max-sm:hidden">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#2E8E82]"><History className="h-5 w-5 text-white" /></span>
+          <History className="h-5 w-5 shrink-0 text-white/70" />
           <div>
-            <p className="font-display text-lg font-extrabold text-white">{t("recentlyReleasedTitle")}</p>
+            <p className="font-display text-lg font-normal text-white">{t("recentlyReleasedTitle")}</p>
             <p className="text-[13px] text-white/55">{t("recentlyReleasedHint")}</p>
           </div>
         </div>
@@ -1300,12 +1257,12 @@ export default function ReturnsView() {
           </p>
         ) : (
           <>
-            <ul className="divide-y divide-white/[0.06] max-sm:divide-y-0 max-sm:space-y-3">
+            <ul className="divide-y divide-white/10 max-sm:divide-y-0 max-sm:space-y-3">
               {recentReleases.map((r) => (
                 <li
                   key={r.id}
                   className={`flex items-center justify-between gap-3 px-4 sm:px-6 py-4 flex-wrap transition-colors duration-700 max-sm:dash-card max-sm:rounded-[22px] ${
-                    flashReleaseIds.includes(r.id) ? "bg-[#4FBEB0]/15 shadow-[inset_3px_0_0_#4FBEB0]" : ""
+                    flashReleaseIds.includes(r.id) ? "bg-[#A3C0BC]/15 shadow-[inset_3px_0_0_#4FBEB0]" : ""
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
@@ -1320,7 +1277,7 @@ export default function ReturnsView() {
                       // corner, not a clipped child -- nesting it inside the
                       // overflow-hidden circle cut the badge in half.
                       <div className="relative shrink-0">
-                        <div className="h-11 w-11 rounded-full overflow-hidden border border-white/15">
+                        <div role="button" tabIndex={0} onClick={() => setViewingPhoto({ url: r.evidence_photo_url as string, name: r.item_name, urls: r.evidence_photo_urls })} onKeyDown={(e) => { if (e.key === "Enter") setViewingPhoto({ url: r.evidence_photo_url as string, name: r.item_name, urls: r.evidence_photo_urls }); }} title={t("viewEvidenceLabel")} className="cursor-pointer h-11 w-11 rounded-full overflow-hidden border border-white/15">
                           <img src={r.evidence_photo_url} alt="" className="h-full w-full object-cover" />
                         </div>
                         {r.evidence_photo_urls?.length > 1 && (
@@ -1328,18 +1285,10 @@ export default function ReturnsView() {
                             {r.evidence_photo_urls.length}
                           </span>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => setViewingPhoto({ url: r.evidence_photo_url as string, name: r.item_name, urls: r.evidence_photo_urls })}
-                          title={t("viewEvidenceLabel")}
-                          className="absolute -bottom-1 -right-1 h-4 w-4 rounded-full bg-[#0A0E1A] border border-white/20 text-white/60 hover:text-[#7DD8CB] hover:border-[#4FBEB0]/50 flex items-center justify-center transition"
-                        >
-                          <Eye className="h-2.5 w-2.5" />
-                        </button>
                       </div>
                     ) : (
                       <div className="shrink-0 h-11 w-11 rounded-full border border-white/10 bg-white/[0.03] flex items-center justify-center text-white/20">
-                        <Eye className="h-[18px] w-[18px]" />
+                        <Package className="h-[18px] w-[18px]" />
                       </div>
                     )}
                     <div className="min-w-0">
@@ -1347,7 +1296,7 @@ export default function ReturnsView() {
                         {r.quantity}&times; {highlightMatches(tc(r.item_name, language as any), search)} <span className="text-white/40">&bull;</span> {highlightMatches(tc(r.event_name, language as any), search)}
                       </p>
                       <p className="text-[13px] text-white/40 mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1">
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#4FBEB0]/15 text-[#7DD8CB] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#A3C0BC]/15 text-[#A3C0BC] px-2.5 py-0.5 text-[11px] font-normal uppercase tracking-wide">
                           <CheckCircle2 className="h-3.5 w-3.5" />
                           {t("returnedChipLabel")}
                         </span>
@@ -1375,7 +1324,7 @@ export default function ReturnsView() {
                   </div>
                   <button
                     onClick={() => openEdit(r)}
-                    className="btn-live-navy edit-flat-phone ml-auto shrink-0 inline-flex items-center gap-1.5 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] hover:bg-[#274A77] text-white text-sm font-semibold px-5 py-2 shadow-sm transition"
+                    className="btn-live-navy ev-flat-blue edit-flat-phone ml-auto shrink-0 inline-flex items-center gap-1.5 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] hover:bg-[#274A77] text-white text-sm font-normal px-5 py-2 transition"
                   >
                     <Pencil className="h-4 w-4" />
                     {t("editLabel")}
@@ -1396,7 +1345,7 @@ export default function ReturnsView() {
                   >
                     &larr;
                   </button>
-                  <span className="h-8 w-8 rounded-full bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm flex items-center justify-center text-sm font-bold">
+                  <span className="h-8 w-8 rounded-full bg-[#3B5B8F] text-white flex items-center justify-center text-sm font-normal">
                     {recentReleasesPage}
                   </span>
                   <button
@@ -1425,27 +1374,28 @@ export default function ReturnsView() {
         <FormDrawer
           wide
           smallTitleOnPhone
+          phoneLookAlways
           z="z-[9999]"
           title={tc(modalEvent.name, language as any)}
           subtitle={modalEvent.ongoing
             ? <span className="text-gold-300">{t("returnsOngoingNote")}</span>
             : modalEvent.cancelled
             ? <span className="text-red-300">{t("returnsCancelledNote")} {formatEndedAt(modalEvent.ended_at)}</span>
-            : <span className="text-[#E2A088]">{t("endedOnLabel")} {formatEndedAt(modalEvent.ended_at)}</span>}
+            : <span className="text-white/70">{t("endedOnLabel")} {formatEndedAt(modalEvent.ended_at)}</span>}
           onClose={requestCloseRelease}
           footer={
             <div className="space-y-2">
               <SaveButton
                 type="button"
                 icon={Undo2}
-                className="w-full"
+                className="w-full ev-flat-blue"
                 onClick={() => setConfirmReleaseAll(true)}
                 active={!(selectedCount === 0 || bulkReleasing || selectedMissingPhoto)}
               >
                 {bulkReleasing ? t("releasingSelectedLabel") : `${t("releaseSelectedLabel")} (${selectedCount})`}
               </SaveButton>
               {selectedCount > 0 && selectedMissingPhoto && (
-                <p className="text-center text-xs text-gold-300/80">{t("releaseEvidenceHint")}</p>
+                <p className="text-left text-xs text-white/60">{t("releaseEvidenceHint")}</p>
               )}
             </div>
           }
@@ -1461,67 +1411,67 @@ export default function ReturnsView() {
           <div className="rel-flat grid items-start gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
             {/* Left: a calm summary that follows you while you work through the items. */}
             <aside className="space-y-4 xl:sticky xl:top-0">
-              <div className="dash-card rounded-[32px] p-6 text-center !shadow-[0_14px_34px_rgba(15,23,42,0.18)] max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-4 max-sm:gap-y-3 max-sm:rounded-[22px] max-sm:p-4 max-sm:text-left max-sm:!shadow-none">
-                <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#2E8E82] max-sm:w-full max-sm:text-white/70">{t("secItemsToRelease")}</p>
-                <div className="relative mx-auto mt-4 flex h-36 w-36 items-center justify-center max-sm:mx-0 max-sm:mt-0 max-sm:h-24 max-sm:w-24 max-sm:shrink-0">
+              <div className="dash-card flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[22px] p-4 text-left !shadow-none">
+                <p className="text-xs font-normal uppercase tracking-[0.16em] w-full text-white/70">{t("secItemsToRelease")}</p>
+                <div className="relative flex h-24 w-24 shrink-0 items-center justify-center">
                   <svg viewBox="0 0 128 128" className="absolute inset-0 -rotate-90">
                     <circle cx="64" cy="64" r={R} fill="none" stroke="rgba(46,142,130,0.18)" strokeWidth="11" />
-                    <circle cx="64" cy="64" r={R} fill="none" stroke="#2E8E82" strokeWidth="11" strokeLinecap="round" strokeDasharray={`${C * pickedPct / 100} ${C}`} />
+                    <circle cx="64" cy="64" r={R} fill="none" stroke="#A3C0BC" strokeWidth="11" strokeLinecap="round" strokeDasharray={`${C * pickedPct / 100} ${C}`} />
                   </svg>
                   <div>
-                    <p className="font-display text-4xl font-extrabold leading-none text-white max-sm:text-3xl">{selectedCount}<span className="text-xl text-white/50">/{totalItems}</span></p>
-                    <p className="mt-1 text-[11px] font-bold uppercase tracking-wide text-white/55 max-sm:hidden">{t("selectAllLabel")}</p>
+                    <p className="font-display text-3xl font-normal leading-none text-white">{selectedCount}<span className="text-xl text-white/50">/{totalItems}</span></p>
+                    <p className="hidden">{t("selectAllLabel")}</p>
                   </div>
                 </div>
-                <div className="mt-5 grid grid-cols-2 gap-3 text-left max-sm:mt-0 max-sm:min-w-0 max-sm:flex-1 max-sm:grid-cols-1 max-sm:gap-2">
-                  <div className="rel-stat dash-card !shadow-none rounded-2xl p-3 max-sm:flex max-sm:flex-row-reverse max-sm:items-center max-sm:justify-between max-sm:px-3.5 max-sm:py-2.5">
-                    <p className="font-display text-2xl font-extrabold text-white tabular-nums max-sm:text-xl">{pickedUnits}</p>
-                    <p className="text-[11px] font-bold uppercase tracking-wide text-white/55">{t("borrowTotalLabel")}</p>
+                <div className="grid min-w-0 flex-1 grid-cols-1 gap-2 text-left">
+                  <div className="rel-stat dash-card !shadow-none flex flex-row-reverse items-center justify-between rounded-2xl px-3.5 py-2.5">
+                    <p className="font-display text-xl font-normal text-white tabular-nums">{pickedUnits}</p>
+                    <p className="text-[11px] font-normal uppercase tracking-wide text-white/55">{t("borrowTotalLabel")}</p>
                   </div>
-                  <div className="rel-stat dash-card !shadow-none rounded-2xl p-3 max-sm:flex max-sm:flex-row-reverse max-sm:items-center max-sm:justify-between max-sm:px-3.5 max-sm:py-2.5">
-                    <p className="font-display text-2xl font-extrabold text-white tabular-nums max-sm:text-xl">{totalUnits}</p>
-                    <p className="text-[11px] font-bold uppercase tracking-wide text-white/55">{t("itemsColumnLabel")}</p>
+                  <div className="rel-stat dash-card !shadow-none flex flex-row-reverse items-center justify-between rounded-2xl px-3.5 py-2.5">
+                    <p className="font-display text-xl font-normal text-white tabular-nums">{totalUnits}</p>
+                    <p className="text-[11px] font-normal uppercase tracking-wide text-white/55">{t("itemsColumnLabel")}</p>
                   </div>
                 </div>
                 {modalEvent.items.length > 1 && (
-                  <label className="dash-card !shadow-none mt-4 flex cursor-pointer select-none items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold text-white max-sm:mt-0 max-sm:w-full">
-                    <input type="checkbox" checked={allItemsSelected} onChange={toggleSelectAll} className="h-4 w-4 accent-[#2E8E82]" />
+                  <label className="dash-card !shadow-none w-full flex cursor-pointer select-none items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-normal text-white">
+                    <input type="checkbox" checked={allItemsSelected} onChange={toggleSelectAll} className="h-4 w-4 accent-[#A3C0BC]" />
                     {t("selectAllLabel")}
                   </label>
                 )}
               </div>
-              <div className="dash-card !shadow-none rounded-[24px] p-4 max-sm:!border-0 max-sm:!bg-transparent max-sm:!p-0 max-sm:px-1">
-                <p className="text-sm font-semibold text-white max-sm:text-[13px] max-sm:font-medium max-sm:text-white/80">{t("releaseEachItemHint")}</p>
-                <p className="mt-2 text-sm font-medium text-[#B7841A] max-sm:mt-1 max-sm:text-[13px] max-sm:!text-white/55">{t("releaseEvidenceHint")}</p>
+              <div className="dash-card !shadow-none rounded-[24px] !border-0 !bg-transparent !p-0 px-1">
+                <p className="text-[13px] font-normal text-white/80">{t("releaseEachItemHint")}</p>
+                <p className="mt-1 text-[13px] font-normal text-white/55">{t("releaseEvidenceHint")}</p>
               </div>
             </aside>
 
             {/* Right: one compact card per item -- condition on the left, photo on the right. */}
-            <div className="min-w-0 space-y-5 max-sm:space-y-3">
+            <div className="min-w-0 space-y-3">
               {modalEvent.items.map((it) => {
                 const photoCount = (releasePhotos[it.id] ?? []).length;
                 const ready = photoCount > 0;
                 return (
-                <div key={it.id} className={`rel-item dash-card rounded-[32px] p-5 sm:p-6 max-sm:rounded-[22px] max-sm:p-4 max-sm:!shadow-none ${isItemSelected(it) ? "" : "opacity-75"}`}>
-                  <div className="flex flex-wrap items-center gap-3 border-b border-white/10 pb-4 max-sm:pb-3">
+                <div key={it.id} className={`rel-item dash-card rounded-[22px] p-4 !shadow-none ${isItemSelected(it) ? "" : "opacity-75"}`}>
+                  <div className="flex flex-wrap items-center gap-3 border-b border-white/10 pb-3">
                     <input
                       type="checkbox"
                       checked={isItemSelected(it)}
                       onChange={() => toggleItemSelected(it)}
-                      className="h-5 w-5 shrink-0 rounded accent-[#2E8E82]"
+                      className="h-5 w-5 shrink-0 rounded accent-[#A3C0BC]"
                       aria-label={tc(it.name, language as any)}
                     />
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#2E8E82] max-sm:bg-white/10"><Package className="h-5 w-5 text-white" /></span>
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#2E8E82] hidden"><Package className="h-5 w-5 text-white" /></span>
                     <div className="min-w-0 flex-1">
-                      <p className="font-display text-lg font-extrabold text-white sm:truncate max-sm:text-base max-sm:leading-snug">{tc(it.name, language as any)}</p>
+                      <p className="font-display text-lg font-normal leading-snug text-white">{tc(it.name, language as any)}</p>
                       <p className="text-sm text-white/60">
-                        {t("borrowTotalLabel")}: <span className="font-bold text-white [font-variant-numeric:tabular-nums]">{qtyFor(it)}</span> / {it.quantity}
-                        {(it.lost_quantity ?? 0) > 0 && <span className="ml-2 rounded-full bg-red-500/15 px-2 py-0.5 text-[11px] font-semibold text-red-500">{t("lostSoFarChip").replace("{n}", String(it.lost_quantity))}</span>}
-                        {((it.damaged_quantity ?? 0) + (it.damaged_elsewhere ?? 0)) > 0 && <span className="ml-2 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-600">{t("damagedSoFarChip").replace("{n}", String((it.damaged_quantity ?? 0) + (it.damaged_elsewhere ?? 0)))}</span>}
+                        {t("borrowTotalLabel")}: <span className="font-normal text-white [font-variant-numeric:tabular-nums]">{qtyFor(it)}</span> / {it.quantity}
+                        {(it.lost_quantity ?? 0) > 0 && <span className="ml-2 rounded-full bg-red-500/15 px-2 py-0.5 text-[11px] font-normal text-red-500">{t("lostSoFarChip").replace("{n}", String(it.lost_quantity))}</span>}
+                        {((it.damaged_quantity ?? 0) + (it.damaged_elsewhere ?? 0)) > 0 && <span className="ml-2 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-normal text-amber-600">{t("damagedSoFarChip").replace("{n}", String((it.damaged_quantity ?? 0) + (it.damaged_elsewhere ?? 0)))}</span>}
                       </p>
                       {(it.lend_photo_urls ?? []).length > 0 && (
                         <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                          <span className="mr-1 text-[11px] font-bold uppercase tracking-wide text-white/45">{t("returnLentPhotosLabel")}</span>
+                          <span className="mr-1 text-[11px] font-normal uppercase tracking-wide text-white/45">{t("returnLentPhotosLabel")}</span>
                           {(it.lend_photo_urls ?? []).map((u) => (
                             <button
                               key={u}
@@ -1537,33 +1487,33 @@ export default function ReturnsView() {
                         </div>
                       )}
                     </div>
-                    <span className={`rel-plain inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold max-sm:hidden max-sm:w-full max-sm:justify-center max-sm:py-2 max-sm:text-[13px] ${ready ? "bg-[#4FBEB0]/20 text-[#2E8E82]" : "bg-[#F5C451]/25 text-[#9A6B00] max-sm:!bg-white/10 max-sm:!text-white/70"}`}>
+                    <span className={`rel-plain hidden items-center gap-1.5 rounded-full px-3 py-1 text-xs font-normal ${ready ? "bg-[#A3C0BC]/20 text-[#A3C0BC]" : "bg-[#F5C451]/25 text-[#9A6B00] max-sm:!bg-white/10 max-sm:!text-white/70"}`}>
                       {ready ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Camera className="h-3.5 w-3.5" />}
                       {ready ? `${photoCount} · ${t("evidencePhotoLabel")}` : t("evidencePhotoLabel")}
                     </span>
                   </div>
 
-                  <div className={`mt-5 space-y-6 max-sm:mt-4 max-sm:space-y-5 ${isItemSelected(it) ? "" : "max-sm:hidden"}`}>
+                  <div className={`mt-4 space-y-5 ${isItemSelected(it) ? "" : "hidden"}`}>
                     <div>
-                      <p className="mb-3 text-[15px] font-bold text-white max-sm:mb-2 max-sm:text-[14px]"><span className="mr-2 text-white/40 sm:hidden">1.</span>{t("returnConditionLabel")}</p>
+                      <p className="mb-2 text-[14px] font-normal text-white"><span className="mr-2 text-white/40">1.</span>{t("returnConditionLabel")}</p>
                       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                         {RETURN_CONDITIONS.map((c) => (
-                          <div key={c.label} className="dash-card !shadow-none min-w-0 rounded-2xl p-3 max-sm:!border-0 max-sm:!bg-transparent max-sm:!p-0">
-                            <span className={`mb-2 inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${c.chip}`}>{t(c.key)}</span>
+                          <div key={c.label} className="dash-card !shadow-none min-w-0 rounded-2xl !border-0 !bg-transparent !p-0">
+                            <span className={`mb-2 inline-flex rounded-full px-2.5 py-0.5 text-xs font-normal ${c.chip}`}>{t(c.key)}</span>
                             <NumberStepper
                               min={0}
                               max={it.quantity}
                               fullWidth
                               value={String(unitsFor(it)[c.label] ?? 0)}
                               onChange={(v) => setUnitFor(it, c.label, Number(v))}
-                              className="dash-card !shadow-[0_8px_20px_rgba(15,23,42,0.16)] max-sm:!shadow-none w-full rounded-full pl-4 pr-7 py-2.5 text-base font-sans text-white [font-variant-numeric:tabular-nums] focus:border-[#4FBEB0]/60 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20"
+                              className="dash-card !shadow-none w-full rounded-full pl-4 pr-7 py-2.5 text-base font-sans text-white [font-variant-numeric:tabular-nums] focus:border-[#A3C0BC]/60 focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/20"
                             />
                           </div>
                         ))}
                       </div>
                     </div>
                     <div>
-                      <p className="mb-3 text-[15px] font-bold text-white max-sm:mb-2 max-sm:text-[14px]"><span className="mr-2 text-white/40 sm:hidden">2.</span>{t("evidencePhotoLabel")} <span className="text-red-500">*</span>{ready && <span className="ml-2 text-xs font-semibold text-[#4FBEB0] sm:hidden">&bull; {photoCount} {t("evidencePhotoLabel")}</span>}</p>
+                      <p className="mb-2 text-[14px] font-normal text-white"><span className="mr-2 text-white/40">2.</span>{t("evidencePhotoLabel")} <span className="req-star">*</span>{ready && <span className="ml-2 text-xs font-normal text-[#A3C0BC]">&bull; {photoCount} {t("evidencePhotoLabel")}</span>}</p>
                       <PhotoGallery
                         compact
                         items={releasePhotos[it.id] ?? []}
@@ -1572,11 +1522,11 @@ export default function ReturnsView() {
                         onError={setError}
                         emptyLabel={t("attachEvidenceLabel")}
                       />
-                      <p className="mt-2 text-[12px] leading-snug text-white/45 sm:hidden">{t("fileHintPhotos")}</p>
+                      <p className="mt-2 text-[12px] leading-snug text-white/45">{t("fileHintPhotos")}</p>
                     </div>
                   </div>
 
-<div className={`rel-plain mt-5 rounded-2xl border border-white/10 bg-white/[0.03] ${isItemSelected(it) ? "" : "max-sm:hidden"}`}>
+<div className={`rel-plain mt-5 rounded-2xl border border-white/10 bg-white/[0.03] ${isItemSelected(it) ? "" : "hidden"}`}>
                     {(() => {
                       const dTotal = damagedTotalFor(it);
                       const lTotal = lostTotalFor(it);
@@ -1588,7 +1538,7 @@ export default function ReturnsView() {
                       return (
                         <>
                           <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                            <p className="text-sm font-bold text-white max-sm:text-[14px]"><span className="mr-2 text-white/40 sm:hidden">3.</span>{t("reportProblemTitle")}</p>
+                            <p className="text-[14px] font-normal text-white"><span className="mr-2 text-white/40">3.</span>{t("reportProblemTitle")}</p>
                             <div role="tablist" aria-label={t("reportProblemTitle")} className="grid grid-cols-2 gap-2 sm:w-[26rem]">
                               {tabs.map((tab) => (
                                 <button
@@ -1597,11 +1547,11 @@ export default function ReturnsView() {
                                   role="tab"
                                   aria-selected={kind === tab.id}
                                   onClick={() => setProblemKind((s) => ({ ...s, [it.id]: kind === tab.id ? null : tab.id }))}
-                                  className={`inline-flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold transition ${kind === tab.id ? tab.on : "border-white/10 text-white/70 hover:border-white/25 hover:text-white"}`}
+                                  className={`inline-flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-sm font-normal transition ${kind === tab.id ? tab.on : "border-white/10 text-white/70 hover:border-white/25 hover:text-white"}`}
                                 >
                                   <tab.Icon className={`h-4 w-4 ${tab.ico}`} />
                                   {tab.label}
-                                  {tab.total > 0 && <span className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold text-white ${tab.dot}`}>{tab.total}</span>}
+                                  {tab.total > 0 && <span className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-normal text-white ${tab.dot}`}>{tab.total}</span>}
                                 </button>
                               ))}
                             </div>
@@ -1615,7 +1565,7 @@ export default function ReturnsView() {
                                   return (
                                     <div key={c.label} className={`dash-card !shadow-none min-w-0 rounded-2xl p-3 ${outHere === 0 ? "opacity-60" : ""}`}>
                                       <span className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                                        <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${c.chip}`}>{t(c.key)}</span>
+                                        <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-normal ${c.chip}`}>{t(c.key)}</span>
                                         <span className="whitespace-nowrap text-xs text-white/60">{t("lostOutOfN").replace("{n}", String(outHere))}</span>
                                       </span>
                                       <NumberStepper
@@ -1625,7 +1575,7 @@ export default function ReturnsView() {
                                         fullWidth
                                         value={String((kind === "damaged" ? damagedDraftFor(it) : lostDraftFor(it))[c.label] ?? 0)}
                                         onChange={(v) => (kind === "damaged" ? setDamagedDraftUnit(it, c.label, Number(v)) : setLostDraftUnit(it, c.label, Number(v)))}
-                                        className={`dash-card !shadow-[0_8px_20px_rgba(15,23,42,0.16)] w-full rounded-full pl-4 pr-7 py-2.5 text-base font-sans text-white [font-variant-numeric:tabular-nums] ${kind === "damaged" ? "focus:border-amber-400/60 focus:outline-none focus:ring-2 focus:ring-amber-400/20" : "focus:border-red-400/60 focus:outline-none focus:ring-2 focus:ring-red-400/20"}`}
+                                        className={`dash-card !shadow-none w-full rounded-full pl-4 pr-7 py-2.5 text-base font-sans text-white [font-variant-numeric:tabular-nums] ${kind === "damaged" ? "focus:border-amber-400/60 focus:outline-none focus:ring-2 focus:ring-amber-400/20" : "focus:border-red-400/60 focus:outline-none focus:ring-2 focus:ring-red-400/20"}`}
                                       />
                                     </div>
                                   );
@@ -1636,7 +1586,7 @@ export default function ReturnsView() {
                                   {damagedTotalFor(it) > 0 && (
                         <div className="mt-4 space-y-3 rounded-2xl border border-amber-400/25 p-3">
                           <div>
-                            <label className="mb-1 block text-xs font-semibold text-white/70">{t("damagedStatementLabel")} *</label>
+                            <label className="mb-1 block text-xs font-normal text-white/70">{t("damagedStatementLabel")} <span className="req-star">*</span></label>
                             <textarea
                               rows={3}
                               maxLength={500}
@@ -1648,7 +1598,7 @@ export default function ReturnsView() {
                             <p className="mt-1 text-[11px] text-white/50">{damagedInfoFor(it).statement.trim().length}/500 · {t("lostStatementMin")}</p>
                           </div>
                           <div>
-                            <p className="mb-2 text-xs font-semibold text-white/70">{t("damagedPhotoLabel")} <span className="text-red-500">*</span></p>
+                            <p className="mb-2 text-xs font-normal text-white/70">{t("damagedPhotoLabel")} <span className="req-star">*</span></p>
                             <PhotoGallery
                               compact
                               items={damagedInfoFor(it).photos}
@@ -1664,7 +1614,7 @@ export default function ReturnsView() {
                         type="button"
                         onClick={() => setConfirmDamaged({ eventId: modalEvent.id, item: it })}
                         disabled={!damagedReady(it) || reportingDamagedId === it.id}
-                        className="mt-4 inline-flex items-center gap-2 rounded-full bg-amber-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-40"
+                        className="mt-4 inline-flex items-center gap-2 rounded-full bg-amber-600 px-5 py-2.5 text-sm font-normal text-white shadow-sm transition hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         <AlertTriangle className="h-4 w-4" />
                         {reportingDamagedId === it.id ? t("savingLabel") : damagedTotalFor(it) > 0 ? t("reportDamagedN").replace("{n}", String(damagedTotalFor(it))) : t("reportDamagedButton")}
@@ -1675,7 +1625,7 @@ export default function ReturnsView() {
                                   {lostTotalFor(it) > 0 && (
                         <div className="mt-4 space-y-3 rounded-2xl border border-red-400/25 p-3">
                           <div>
-                            <label className="mb-1 block text-xs font-semibold text-white/70">{t("lostReasonLabel")} *</label>
+                            <label className="mb-1 block text-xs font-normal text-white/70">{t("lostReasonLabel")} <span className="req-star">*</span></label>
                             <FormSelect
                               value={lostInfoFor(it).reason}
                               onChange={(e) => setLostInfoField(it, { reason: e.target.value })}
@@ -1687,7 +1637,7 @@ export default function ReturnsView() {
                             </FormSelect>
                           </div>
                           <div>
-                            <label className="mb-1 block text-xs font-semibold text-white/70">{t("lostStatementLabel")} *</label>
+                            <label className="mb-1 block text-xs font-normal text-white/70">{t("lostStatementLabel")} <span className="req-star">*</span></label>
                             <textarea
                               rows={3}
                               maxLength={500}
@@ -1699,14 +1649,38 @@ export default function ReturnsView() {
                             <p className="mt-1 text-[11px] text-white/50">{lostInfoFor(it).statement.trim().length}/500 · {t("lostStatementMin")}</p>
                           </div>
                           <div>
-                            <label className="mb-1 block text-xs font-semibold text-white/70">{t("lostDocLabel")}</label>
+                            <label className="mb-1 block text-xs font-normal text-white/70">{t("lostDocLabel")}</label>
                             <input
+                              id={`lostdoc-${it.id}`}
                               type="file"
                               accept="image/*"
                               multiple
-                              onChange={(e) => setLostInfoField(it, { files: Array.from(e.target.files ?? []).slice(0, 3) })}
-                              className="block w-full text-xs text-white/70 file:mr-3 file:rounded-full file:border-0 file:bg-white/10 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
+                              onChange={(e) => { setLostInfoField(it, { files: Array.from(e.target.files ?? []).slice(0, 3) }); e.target.value = ""; }}
+                              className="hidden"
                             />
+                            {lostInfoFor(it).files.length === 0 ? (
+                              <label htmlFor={`lostdoc-${it.id}`} className="attach-btn inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-xs font-normal transition">
+                                <Camera className="h-4 w-4" /> {t("attachEvidenceLabel")}
+                              </label>
+                            ) : (
+                              <ul className="space-y-2">
+                                {lostInfoFor(it).files.map((f, fi) => (
+                                  <li key={f.name + fi} className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                                    <span className="min-w-0 flex-1 basis-32 truncate text-xs font-normal text-white">{f.name}</span>
+                                    <label htmlFor={`lostdoc-${it.id}`} className="file-btn inline-flex cursor-pointer items-center justify-center rounded-full px-4 py-2 text-xs font-normal transition">
+                                      {t("photoReplaceBtn")}
+                                    </label>
+                                    <button
+                                      type="button"
+                                      onClick={() => setLostInfoField(it, { files: lostInfoFor(it).files.filter((_, k) => k !== fi) })}
+                                      className="file-btn file-btn-red inline-flex items-center justify-center rounded-full px-4 py-2 text-xs font-normal transition"
+                                    >
+                                      {t("photoDeleteBtn")}
+                                    </button>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
                             <p className="mt-1 text-[11px] text-white/50">{t("lostDocHint")}</p>
                           </div>
                         </div>
@@ -1715,7 +1689,7 @@ export default function ReturnsView() {
                         type="button"
                         onClick={() => setConfirmLost({ eventId: modalEvent.id, item: it })}
                         disabled={!lostReady(it) || reportingLostId === it.id}
-                        className="mt-4 inline-flex items-center gap-2 rounded-full bg-red-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
+                        className="mt-4 inline-flex items-center gap-2 rounded-full bg-red-600 px-5 py-2.5 text-sm font-normal text-white shadow-sm transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         <PackageX className="h-4 w-4" />
                         {reportingLostId === it.id ? t("savingLabel") : lostTotalFor(it) > 0 ? t("reportLostN").replace("{n}", String(lostTotalFor(it))) : t("reportLostButton")}
@@ -1827,7 +1801,7 @@ export default function ReturnsView() {
             wide
             z="z-[9999]"
             title={t("editReturnTitle")}
-            subtitle={<span className="text-[#7DD8CB]">{editTarget.item_name} &bull; {editTarget.event_name}</span>}
+            subtitle={<span className="text-[#A3C0BC]">{editTarget.item_name} &bull; {editTarget.event_name}</span>}
             onClose={() => !savingEdit && requestCloseEdit()}
             footer={
               <div className="space-y-3">
@@ -1865,7 +1839,7 @@ export default function ReturnsView() {
                       <div className="relative mx-auto mt-5 flex h-36 w-36 items-center justify-center">
                         <svg viewBox="0 0 128 128" className="absolute inset-0 -rotate-90">
                           <circle cx="64" cy="64" r={R} fill="none" stroke="rgba(46,142,130,0.18)" strokeWidth="11" />
-                          <circle cx="64" cy="64" r={R} fill="none" stroke="#2E8E82" strokeWidth="11" strokeLinecap="round" strokeDasharray={`${C * pctQ / 100} ${C}`} />
+                          <circle cx="64" cy="64" r={R} fill="none" stroke="#A3C0BC" strokeWidth="11" strokeLinecap="round" strokeDasharray={`${C * pctQ / 100} ${C}`} />
                         </svg>
                         <div>
                           <p className="font-display text-4xl font-extrabold leading-none text-white">{qty}<span className="text-xl text-white/50">/{maxQ}</span></p>
@@ -1875,7 +1849,7 @@ export default function ReturnsView() {
                     );
                   })()}
                   {delta !== 0 && (
-                    <p className={`mt-4 flex items-center justify-center gap-2 rounded-2xl px-3 py-2 text-sm font-semibold ${delta < 0 ? "bg-red-500/10 text-red-500" : "bg-[#4FBEB0]/15 text-[#2E8E82]"}`}>
+                    <p className={`mt-4 flex items-center justify-center gap-2 rounded-2xl px-3 py-2 text-sm font-semibold ${delta < 0 ? "bg-red-500/10 text-red-500" : "bg-[#A3C0BC]/15 text-[#A3C0BC]"}`}>
                       <ArrowRight className="h-4 w-4 shrink-0" />
                       {delta < 0
                         ? t("editMovesBackHint").replace("{n}", String(-delta))
@@ -1907,7 +1881,7 @@ export default function ReturnsView() {
                             fullWidth
                             value={String(editUnits[c.label] ?? 0)}
                             onChange={(v) => setEditUnit(editTarget, c.label, Number(v))}
-                            className="dash-card !shadow-[0_8px_20px_rgba(15,23,42,0.16)] max-sm:!shadow-none w-full rounded-full pl-4 pr-7 py-2.5 text-base text-white [font-variant-numeric:tabular-nums] focus:border-[#4FBEB0]/60 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20"
+                            className="dash-card !shadow-[0_8px_20px_rgba(15,23,42,0.16)] max-sm:!shadow-none w-full rounded-full pl-4 pr-7 py-2.5 text-base text-white [font-variant-numeric:tabular-nums] focus:border-[#A3C0BC]/60 focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/20"
                           />
                         </div>
                       );
@@ -1916,7 +1890,7 @@ export default function ReturnsView() {
                 </div>
 
                 <div className="dash-card rounded-[32px] p-5 sm:p-6 space-y-3">
-                  <p className="text-[15px] font-bold text-white">{t("evidencePhotoLabel")} <span className="text-red-500">*</span></p>
+                  <p className="text-[15px] font-bold text-white">{t("evidencePhotoLabel")} <span className="req-star">*</span></p>
                   <PhotoGallery
                     items={editPhotos}
                     onChange={setEditPhotos}
