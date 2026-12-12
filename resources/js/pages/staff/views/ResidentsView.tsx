@@ -76,6 +76,9 @@ interface Membership {
   id: number;
   name: string;
   eligible_current_status_id?: number | null;
+  eligible_civil_status_id?: number | null;
+  eligible_gender?: string | null;
+  eligible_age_brackets?: { id: number; label: string; min_age: number; max_age: number | null }[];
 }
 
 interface CivilStatusOption {
@@ -1632,20 +1635,85 @@ const handleDeleteResident = async (reason: string) => {
   // "employment" where only one applies. The chosen ids still go to the
   // server as current_status_ids[], and membership eligibility checks them.
   
+  const isMembershipEligibleForForm = (
+    m: Membership,
+    form: { currentStatusIds: number[]; birthDate: string; civilStatusId: number | null; gender: string }
+  ): boolean => {
+    if (m.eligible_current_status_id && !form.currentStatusIds.includes(m.eligible_current_status_id)) {
+      return false;
+    }
+    if (m.eligible_civil_status_id && form.civilStatusId !== m.eligible_civil_status_id) {
+      return false;
+    }
+    if (m.eligible_gender && form.gender !== m.eligible_gender) {
+      return false;
+    }
+    if (m.eligible_age_brackets && m.eligible_age_brackets.length > 0) {
+      if (!form.birthDate) return false;
+      const dob = new Date(form.birthDate);
+      if (Number.isNaN(dob.getTime())) return false;
+      const now = new Date();
+      let age = now.getFullYear() - dob.getFullYear();
+      const monthDiff = now.getMonth() - dob.getMonth();
+      if (monthDiff < 0 || (monthDiff === 0 && now.getDate() < dob.getDate())) {
+        age--;
+      }
+      const matchesAge = m.eligible_age_brackets.some(
+        (b) => age >= b.min_age && (b.max_age === null || age <= b.max_age)
+      );
+      if (!matchesAge) return false;
+    }
+    return true;
+  };
+
   const CurrentStatusCheckboxes = ({ isEdit }: { isEdit: boolean }) => {
     const form = isEdit ? editingResident : newResident;
     const selected: number[] = form?.currentStatusIds ?? [];
     const memberIds: number[] = form?.selectedMemberships ?? [];
 
-    const setIds = (fn: (ids: number[]) => number[]) => {
-      if (isEdit) setEditingResident((p) => (p ? { ...p, currentStatusIds: fn(p.currentStatusIds) } : p));
-      else setNewResident((p) => ({ ...p, currentStatusIds: fn(p.currentStatusIds) }));
+    const incompatibleByLabel: Record<string, string[]> = {
+      employed: ["self-employed", "unemployed", "retired", "out-of-school youth"],
+      "self-employed": ["employed", "unemployed", "retired", "out-of-school youth"],
+      retired: ["employed", "self-employed", "unemployed", "student", "out-of-school youth"],
+      unemployed: ["employed", "self-employed", "retired", "student"],
+      student: ["retired", "unemployed", "out-of-school youth"],
+      "out-of-school youth": ["student", "employed", "self-employed", "retired"],
+    };
+
+    const updateStatusesAndPruneMemberships = (nextIds: number[]) => {
+      if (isEdit) {
+        setEditingResident((p) => {
+          if (!p) return p;
+          const nextForm = { ...p, currentStatusIds: nextIds };
+          const keptMems = p.selectedMemberships.filter((mid) => {
+            const mem = availableMemberships.find((m) => m.id === mid);
+            return mem ? isMembershipEligibleForForm(mem, nextForm) : true;
+          });
+          return { ...nextForm, selectedMemberships: keptMems, hasMemberships: keptMems.length > 0 };
+        });
+      } else {
+        setNewResident((p) => {
+          const nextForm = { ...p, currentStatusIds: nextIds };
+          const keptMems = p.selectedMemberships.filter((mid) => {
+            const mem = availableMemberships.find((m) => m.id === mid);
+            return mem ? isMembershipEligibleForForm(mem, nextForm) : true;
+          });
+          return { ...nextForm, selectedMemberships: keptMems, hasMemberships: keptMems.length > 0 };
+        });
+      }
     };
 
     const toggle = (cs: CurrentStatusOption) => {
-      setIds((ids) =>
-        ids.includes(cs.id) ? ids.filter((x) => x !== cs.id) : [...ids, cs.id]
-      );
+      if (selected.includes(cs.id)) {
+        updateStatusesAndPruneMemberships(selected.filter((x) => x !== cs.id));
+        return;
+      }
+      const blocked = new Set(incompatibleByLabel[cs.label.trim().toLowerCase()] ?? []);
+      const baseIds = selected.filter((id) => {
+        const existing = currentStatuses.find((c) => c.id === id);
+        return !existing || !blocked.has(existing.label.trim().toLowerCase());
+      });
+      updateStatusesAndPruneMemberships([...baseIds, cs.id]);
     };
 
     // Memberships already ticked above that need a particular status.
@@ -1718,7 +1786,7 @@ const handleDeleteResident = async (reason: string) => {
             <div className="flex flex-wrap items-center gap-3 border-t border-white/10 pt-4">
               <button
                 type="button"
-                onClick={() => setIds(() => [])}
+                onClick={() => updateStatusesAndPruneMemberships([])}
                 aria-pressed={selected.length === 0}
                 className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-[15px] font-medium transition-colors ${
                   selected.length === 0
@@ -1864,15 +1932,28 @@ const handleDeleteResident = async (reason: string) => {
 
   const MembershipPicker = ({ isEdit }: { isEdit: boolean }) => {
     const [membershipSearch, setMembershipSearch] = useState("");
-    const selMems = isEdit ? editingResident?.selectedMemberships ?? [] : newResident.selectedMemberships;
-    const count = selMems.length;
+    const activeForm = isEdit ? editingResident : newResident;
+    const selMems = activeForm?.selectedMemberships ?? [];
 
-    const selectedMemberships = availableMemberships
+    const eligibleMemberships = useMemo(() => {
+      if (!activeForm) return [];
+      return availableMemberships.filter((m) => isMembershipEligibleForForm(m, activeForm));
+    }, [
+      availableMemberships,
+      activeForm?.currentStatusIds,
+      activeForm?.birthDate,
+      activeForm?.civilStatusId,
+      activeForm?.gender,
+    ]);
+
+    const selectedMemberships = eligibleMemberships
       .filter((m) => selMems.includes(m.id))
       .sort((a, b) => a.name.localeCompare(b.name));
+    const count = selectedMemberships.length;
+
     // The program search is matched by the server (memberships list endpoint, paged=1).
     const matchedMembershipIds = useServerMatchIds("/api/memberships", membershipSearch);
-    const filteredAvailable = availableMemberships
+    const filteredAvailable = eligibleMemberships
       .filter((m) => !selMems.includes(m.id) && (matchedMembershipIds === null || matchedMembershipIds.has(String(m.id))))
       .sort((a, b) => a.name.localeCompare(b.name));
 
@@ -1911,7 +1992,7 @@ const handleDeleteResident = async (reason: string) => {
           </div>
         )}
 
-        {availableMemberships.length > 0 && (
+        {eligibleMemberships.length > 0 && (
           <div className="relative">
             <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" />
             <input
@@ -1935,7 +2016,7 @@ const handleDeleteResident = async (reason: string) => {
           </div>
         )}
 
-        {availableMemberships.length === 0 ? (
+        {eligibleMemberships.length === 0 ? (
           <p className="text-sm text-white/60 italic">{t("noMembershipsAvailable")}</p>
         ) : filteredAvailable.length === 0 ? (
           <p className="text-sm text-white/60 italic">
