@@ -196,20 +196,13 @@ export default function Sidebar({ active, setActive, mobileOpen = false, onClose
   // box below can filter across standalone links, every module's items,
   // and Settings' submenu all at the same time -- a real quick-jump, not
   // a decorative input that does nothing.
-  
   const allNavItems = useMemo(
-    () => [
-      ...headStaffNav,
-      ...STANDALONE_NAV,
-      ...NAV_GROUPS.flatMap((g) => g.items),
-      ...settingsNav,
-      ...MEMBER_NAV.map((m) => ({ ...m, searchLabelKey: m.labelKey })),
-    ],
-    [headStaffNav, settingsNav]
+    () => [...headStaffNav,...STANDALONE_NAV, ...NAV_GROUPS.flatMap((g) => g.items), ...settingsNav],
+    [settingsNav]
   );
   const trimmedQuery = navQuery.trim().toLowerCase();
   const searchResults = trimmedQuery
-    ? allNavItems.filter((item: any) => matchesSearch(navQuery, t(item.searchLabelKey ?? item.key), item.label))
+    ? allNavItems.filter((item) => matchesSearch(navQuery, t(item.key), item.label))
     : [];
 
   // Which module the currently active page lives under -- "settings" is
@@ -224,60 +217,11 @@ export default function Sidebar({ active, setActive, mobileOpen = false, onClose
     return null;
   };
 
-  const isHeadStaffRoute = (key: string) => HEAD_STAFF_NAV.some((i) => i.key === key);
-  const isMemberRoute = (key: string) => MEMBER_NAV.some((i) => i.key === key);
-  const isStaffRoute = (key: string) =>
-    STANDALONE_NAV.some((i) => i.key === key) ||
-    NAV_GROUPS.some((g) => g.items.some((i) => i.key === key)) ||
-    SETTINGS_NAV.some((i) => i.key === key);
-
-  // Head Staff + Member: Head Staff Console open, Staff & Member Consoles closed.
-  // Staff + Member: Staff Console open, Member Console closed.
-  const [headStaffOpen, setHeadStaffOpen] = useState<boolean>(() => isHeadStaff);
-  const [staffOpen, setStaffOpen] = useState<boolean>(() => !isHeadStaff);
-  const [memberOpen, setMemberOpen] = useState<boolean>(() => isMemberRoute(active));
-
-  const initializedRoleRef = useRef(false);
+  // Phones: the Member Area list folds away like Facebook's "See more" rows. It starts open only when the current page is one of its items.
+  const [memberOpen, setMemberOpen] = useState<boolean>(() => MEMBER_NAV.some((i) => i.key === active));
   useEffect(() => {
-    if (isHeadStaff && !initializedRoleRef.current) {
-      initializedRoleRef.current = true;
-      setHeadStaffOpen(true);
-      setStaffOpen(false);
-      setMemberOpen(isMemberRoute(active));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isHeadStaff]);
-
-  const toggleConsole = (target: "headStaff" | "staff" | "member") => {
-    const nextOpen =
-      target === "headStaff" ? !headStaffOpen :
-      target === "staff" ? !staffOpen :
-      !memberOpen;
-
-    setHeadStaffOpen(target === "headStaff" && nextOpen);
-    setStaffOpen(target === "staff" && nextOpen);
-    setMemberOpen(target === "member" && nextOpen);
-  };
-
-  const prevActiveRef = useRef(active);
-  useEffect(() => {
-    if (prevActiveRef.current === active) return;
-    prevActiveRef.current = active;
-    if (isHeadStaff && isHeadStaffRoute(active)) {
-      setHeadStaffOpen(true);
-      setStaffOpen(false);
-      setMemberOpen(false);
-    } else if (isMemberRoute(active)) {
-      setHeadStaffOpen(false);
-      setStaffOpen(false);
-      setMemberOpen(true);
-    } else if (isStaffRoute(active)) {
-      setHeadStaffOpen(false);
-      setStaffOpen(true);
-      setMemberOpen(false);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, isHeadStaff]);
+    if (MEMBER_NAV.some((i) => i.key === active)) setMemberOpen(true);
+  }, [active]);
 
   // Collapsible modules, same interaction as the pre-existing Settings
   // submenu -- closed by default, but whichever module the current page
@@ -451,7 +395,7 @@ export default function Sidebar({ active, setActive, mobileOpen = false, onClose
                       }`}
                     >
                       <item.icon className="h-5 w-5 shrink-0" />
-                      <span className="truncate flex-1 min-w-0 text-left">{highlightMatch(t((item as any).searchLabelKey ?? item.key), trimmedQuery)}</span>
+                      <span className="truncate flex-1 min-w-0 text-left">{highlightMatch(t(item.key), trimmedQuery)}</span>
                       {item.key === "notify" && feedbackUnread > 0 && (
                         <span className="ml-auto inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-red-500 px-1.5 text-[11px] font-bold leading-none text-white" aria-label={`${feedbackUnread} unread`}>{feedbackUnread > 99 ? "99+" : feedbackUnread}</span>
                       )}
@@ -472,48 +416,28 @@ export default function Sidebar({ active, setActive, mobileOpen = false, onClose
             <>
 
             {isHeadStaff && (
-                <div className="mb-5 border-b border-white/10 pb-4 max-sm:hidden">
-                  <button
-                    type="button"
-                    onClick={() => toggleConsole("headStaff")}
-                    aria-expanded={headStaffOpen}
-                    className="mb-2 flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[11px] font-bold uppercase tracking-[0.12em] text-white/45 transition hover:bg-white/[0.06] hover:text-white"
-                  >
-                    <span>{t("headStaffConsole")}</span>
-                    {headStaffOpen ? <ChevronUp size={15} className="text-white/40" /> : <ChevronDown size={15} className="text-white/40" />}
-                  </button>
-                  {headStaffOpen && (
-                    <div className="space-y-1.5">
-                      {HEAD_STAFF_NAV.map((item) => (
-                        <button
-                          key={item.key}
-                          onClick={() => handleNavClick(item.key, item.path)}
-                          className={`flex items-center w-full rounded-xl px-4 py-3 gap-3 text-[13.5px] transition-all duration-200 group ${
-                            active === item.key ? activeNav : inactiveNav
-                          }`}
-                        >
-                          <item.icon className="h-5 w-5 shrink-0" />
-                          <span className="truncate flex-1 min-w-0 text-left">{t(item.key)}</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
+                <div className="mb-6 border-b border-white/10 pb-5 max-sm:hidden">
+                  <p className="nav-heading mb-3 px-3 text-[11px] font-bold uppercase tracking-[0.12em] text-white/35">
+                    {t("headStaffConsole")}
+                  </p>
+                  <div className="space-y-1.5">
+                    {HEAD_STAFF_NAV.map((item) => (
+                      <button
+                        key={item.key}
+                        onClick={() => handleNavClick(item.key, item.path)}
+                        className={`flex items-center w-full rounded-xl px-4 py-3 gap-3 text-[13.5px] transition-all duration-200 group ${
+                          active === item.key ? activeNav : inactiveNav
+                        }`}
+                      >
+                        <item.icon className="h-5 w-5 shrink-0" />
+                        <span className="truncate flex-1 min-w-0 text-left">{t(item.key)}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
 
-              <button
-                type="button"
-                onClick={() => toggleConsole("staff")}
-                aria-expanded={staffOpen}
-                className="mb-2 flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[11px] font-bold uppercase tracking-[0.12em] text-white/45 transition hover:bg-white/[0.06] hover:text-white"
-              >
-                <span>
-                  <span className="max-sm:hidden">{t("staffConsole")}</span>
-                  <span className="sm:hidden">{isHeadStaff ? t("headStaffConsole") : t("staffConsole")}</span>
-                </span>
-                {staffOpen ? <ChevronUp size={15} className="text-white/40" /> : <ChevronDown size={15} className="text-white/40" />}
-              </button>
-              {staffOpen && (
+              <p className="nav-heading mb-3 px-3 text-[11px] font-bold uppercase tracking-[0.12em] text-white/35"><span className="max-sm:hidden">{t("staffConsole")}</span><span className="sm:hidden">{isHeadStaff ? t("headStaffConsole") : t("staffConsole")}</span></p>
               <div className="space-y-1.5">
                 {/* STANDALONE LINKS -- Dashboard and Reports each go straight
                     to one page, so they stay flat instead of being wrapped in
@@ -608,39 +532,37 @@ export default function Sidebar({ active, setActive, mobileOpen = false, onClose
                   )}
                 </div>
               </div>
-              )}
             </>
           )}
           
-          {!trimmedQuery && (
-          <div className="mt-5 border-t border-white/10 pt-4">
+          <div className="mt-6 border-t border-white/10 pt-5">
+                <p className="nav-heading mb-3 px-3 text-[11px] font-bold uppercase tracking-[0.12em] text-white/35 max-sm:hidden">
+                  {t("memberArea")}
+                </p>
                 <button
                   type="button"
-                  onClick={() => toggleConsole("member")}
+                  onClick={() => setMemberOpen((v) => !v)}
                   aria-expanded={memberOpen}
-                  className="mb-2 flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[11px] font-bold uppercase tracking-[0.12em] text-white/45 transition hover:bg-white/[0.06] hover:text-white max-sm:px-4 max-sm:py-2.5 max-sm:text-sm max-sm:normal-case max-sm:tracking-normal max-sm:font-semibold max-sm:text-white"
+                  className="member-fold flex w-full items-center justify-between rounded-xl px-4 py-2.5 text-left font-semibold text-white active:bg-white/[0.12] sm:hidden"
                 >
-                  <span>{t("memberConsole")}</span>
-                  {memberOpen ? <ChevronUp size={15} className="text-white/40 max-sm:h-5 max-sm:w-5" /> : <ChevronDown size={15} className="text-white/40 max-sm:h-5 max-sm:w-5" />}
+                  <span>{t("memberArea")}</span>
+                  {memberOpen ? <ChevronUp size={22} /> : <ChevronDown size={22} />}
                 </button>
-                {memberOpen && (
-                  <div className="space-y-1.5">
-                    {MEMBER_NAV.map((item) => (
-                      <button
-                        key={item.key}
-                        onClick={() => handleNavClick(item.key, item.path)}
-                        className={`flex items-center w-full rounded-xl px-4 py-3 gap-3 text-[13.5px] transition-all duration-200 group ${
-                          active === item.key ? activeNav : inactiveNav
-                        }`}
-                      >
-                        <item.icon className="h-5 w-5 shrink-0" />
-                        <span className="truncate flex-1 min-w-0 text-left">{t(item.labelKey)}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
+                <div className={`space-y-1.5 ${memberOpen ? "" : "max-sm:hidden"}`}>
+                  {MEMBER_NAV.map((item) => (
+                    <button
+                      key={item.key}
+                      onClick={() => handleNavClick(item.key, item.path)}
+                      className={`flex items-center w-full rounded-xl px-4 py-3 gap-3 text-[13.5px] transition-all duration-200 group ${
+                        active === item.key ? activeNav : inactiveNav
+                      }`}
+                    >
+                      <item.icon className="h-5 w-5 shrink-0" />
+                      <span className="truncate flex-1 min-w-0 text-left">{t(item.labelKey)}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
-          )}
               
           {/* Phones: at the very end of the menu, like Facebook's Log Out. It scrolls with the menu, it is not pinned. */}
           <SidebarLogoutButton onClick={() => { setShowLogoutConfirm(true); }} />

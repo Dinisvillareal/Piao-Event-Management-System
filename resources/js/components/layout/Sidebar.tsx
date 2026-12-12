@@ -1,8 +1,6 @@
 import {
   Bell,
   CalendarDays,
-  ChevronDown,
-  ChevronUp,
   ClipboardCheck,
   LayoutDashboard,
   LogOut,
@@ -43,9 +41,8 @@ interface SidebarProps {
 
 export default function Sidebar({ active, setActive, mobileOpen = false, onCloseMobile, userName, userRole, badges }: SidebarProps) {
   const { t } = useLanguage();
-  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
-  const [memberConsoleOpen, setMemberConsoleOpen] = useState(true);
   const photo = useMyPhoto();
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
   // The profile menu in the top bar asks for sign-out through this event.
@@ -144,40 +141,32 @@ export default function Sidebar({ active, setActive, mobileOpen = false, onClose
 
         {/* Navigation Menu */}
         <div className="phone-nav flex-1 px-3 py-5 overflow-y-auto smooth-scroll">
-          <button
-            type="button"
-            onClick={() => setMemberConsoleOpen((v) => !v)}
-            aria-expanded={memberConsoleOpen}
-            className="mb-2 flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[11px] font-bold uppercase tracking-[0.12em] text-white/45 transition hover:bg-white/[0.06] hover:text-white"
-          >
-            <span>{t("memberConsole")}</span>
-            {memberConsoleOpen ? <ChevronUp size={15} className="text-white/40" /> : <ChevronDown size={15} className="text-white/40" />}
-          </button>
-          {memberConsoleOpen && (
-            <div className="space-y-1.5">
-              {MEMBER_NAV_ITEMS.map((item) => {
-                const isActive = active === item.key;
-                return (
-                  <button
-                    key={item.key}
-                    onClick={() => handleNavClick(item.key)}
-                    className={`flex items-center w-full rounded-xl px-4 py-3 gap-3 text-[13.5px] transition-all duration-200 group ${isActive ? activeNav : inactiveNav}`}
-                  >
-                    <item.icon className="h-5 w-5 shrink-0" />
-                    <span className="truncate flex-1 min-w-0 text-left">{t(item.key)}</span>
-                    {(badges?.[item.key] ?? 0) > 0 && (
-                      <span
-                        className="ml-auto inline-flex h-6 min-w-[1.5rem] shrink-0 items-center justify-center rounded-full bg-red-500 px-2 text-xs font-bold text-white shadow-sm"
-                        aria-label={`${badges![item.key]} unread`}
-                      >
-                        {badges![item.key] > 99 ? "99+" : badges![item.key]}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          )}
+          <p className="nav-heading mb-3 px-3 text-[11px] font-bold uppercase tracking-[0.12em] text-white/35">
+            {t("memberArea")}
+          </p>
+          <div className="space-y-1.5">
+            {MEMBER_NAV_ITEMS.map((item) => {
+              const isActive = active === item.key;
+              return (
+                <button
+                  key={item.key}
+                  onClick={() => handleNavClick(item.key)}
+                  className={`flex items-center w-full rounded-xl px-4 py-3 gap-3 text-[13.5px] transition-all duration-200 group ${isActive ? activeNav : inactiveNav}`}
+                >
+                  <item.icon className="h-5 w-5 shrink-0" />
+                  <span className="truncate flex-1 min-w-0 text-left">{t(item.key)}</span>
+                  {(badges?.[item.key] ?? 0) > 0 && (
+                    <span
+                      className="ml-auto inline-flex h-6 min-w-[1.5rem] shrink-0 items-center justify-center rounded-full bg-red-500 px-2 text-xs font-bold text-white shadow-sm"
+                      aria-label={`${badges![item.key]} unread`}
+                    >
+                      {badges![item.key] > 99 ? "99+" : badges![item.key]}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
 
           {/* Phones: at the very end of the menu, like Facebook's Log Out. It scrolls with the menu, it is not pinned. */}
           <SidebarLogoutButton onClick={() => setShowLogoutConfirm(true)} />
