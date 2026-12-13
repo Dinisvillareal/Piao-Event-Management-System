@@ -11,7 +11,7 @@ import type { ResponseFields } from "../../../components/ui/FeedbackComment";
 import {
   Filter, X, LogIn, LogOut, ChevronLeft, Archive, CalendarX, History,
   Package, Trash2, Star, Plus, Pencil, Calendar, MapPin, Clock, Search, ChevronDown,
-  Megaphone, ClipboardList, Users, Wallet, AlertTriangle, ArrowLeft, Save, Download, Printer, CheckCircle2, ChevronRight, Eye, LayoutList, CalendarCheck, CalendarRange, MessageSquareWarning, Lock, PackageX, LayoutGrid, List as ListIcon } from "lucide-react";
+  Megaphone, ClipboardList, Users, Wallet, AlertTriangle, ArrowLeft, Save, Download, Printer, CheckCircle2, ChevronRight, LayoutList, CalendarCheck, CalendarRange, MessageSquareWarning, Lock, PackageX, LayoutGrid, List as ListIcon } from "lucide-react";
 import SearchableSelect from "../../../components/ui/SearchableSelect";
 import FormDrawer from "../../../components/ui/FormDrawer";
 import ActivityLog, { type ActivityEntry } from "../../../components/ui/ActivityLog";
@@ -2506,7 +2506,7 @@ const baseSuccess = !wasEditing
                       {[0, 1, 2].map((k) => <Skeleton key={k} className="h-16 w-full rounded-xl" />)}
                     </div>
                   ) : eventInventory.items.length === 0 ? (
-                    <div className="dash-card rounded-[28px] p-8 text-center text-white/55 italic">
+                    <div className="dash-card rep-plain rounded-[28px] py-4 text-center text-sm text-white/55 italic">
                       {t("eventInventoryEmpty")}
                     </div>
                   ) : (
@@ -2669,7 +2669,6 @@ const baseSuccess = !wasEditing
                                           className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-white/10 transition "
                                         >
                                           <img src={row.photo_url} alt={row.name} className="h-full w-full object-cover" />
-                                          <span className="absolute bottom-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur"><Eye className="h-3 w-3" /></span>
                                         </button>
                                       ) : (
                                         <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[#A3C0BC]/15">
@@ -2748,7 +2747,6 @@ const baseSuccess = !wasEditing
                                       className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-white/10 transition"
                                     >
                                       <img src={r.photo_url} alt={r.name} className="h-full w-full object-cover" />
-                                    <span className="absolute bottom-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur"><Eye className="h-3 w-3" /></span>
                                     </button>
                                   ) : (
                                     <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[#A3C0BC]/15">
@@ -3795,7 +3793,7 @@ const baseSuccess = !wasEditing
               </section>
 
               <div className="!mt-auto" />
-              <div className="sticky bottom-0 z-10 -mx-6 border-t border-white/10 bg-[#0A0E1A] px-6 py-4 sm:-mx-12 sm:px-12">
+              <div className="pt-6 pb-2">
                 {equipmentOnly && (
                   <input
                     type="text"

@@ -170,7 +170,7 @@ export default function MyAccountView() {
   // The picked section as one card (icon + title + short text + status, then the form).
   const row = (key: "password" | "twostep" | "alerts", Icon: any, title: string, desc: string, badge: React.ReactNode, content: React.ReactNode) =>
     section === key ? (
-      <SectionCard key={key} flatOnPhone plain icon={<Icon className="h-5 w-5" />} title={title} desc={desc} action={badge ?? undefined}>
+      <SectionCard key={key} flatOnPhone plain titleBold={key === "password"} icon={<Icon className="h-5 w-5" />} title={title} desc={desc} action={badge ?? undefined}>
         {content}
       </SectionCard>
     ) : null;

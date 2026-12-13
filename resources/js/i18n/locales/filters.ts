@@ -88,5 +88,5 @@ export const filtersTranslations: Dict = {
   tabNoTwoStep: { en: "No 2FA", tl: "Walang 2FA", ceb: "Walay 2FA" },
   tabActive: { en: "Active", tl: "Aktibo", ceb: "Aktibo" },
   tabHeadStaff: { en: "Head Staff", tl: "Head Staff", ceb: "Head Staff" },
-  tabNoHead: { en: "No head set", tl: "Walang puno", ceb: "Walay ulo" },
+  tabNoHead: { en: "No contact set", tl: "Walang contact", ceb: "Walay contact" },
 };

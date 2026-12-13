@@ -273,6 +273,10 @@ export default function HouseholdsView() {
   const submitEdit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editRecord) return;
+    if (!editForm.contact_number.trim()) {
+      setErrorMessage(t("hhContactRequired"));
+      return;
+    }
     setConfirmEdit(true);
   };
 
@@ -621,7 +625,7 @@ export default function HouseholdsView() {
                           value={memberSearch}
                           onChange={(e) => setMemberSearch(e.target.value)}
                           placeholder={t("searchResidentPlaceholder")}
-                          className="w-full rounded-full border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:border-white/40 pr-[4.5rem]"
+                          className="gm-bar gm-input w-full rounded-full border-0 px-5 py-3.5 text-base focus:outline-none pr-[4.5rem]"
                         />
                         {memberSearch && (
                           <button
@@ -862,8 +866,9 @@ export default function HouseholdsView() {
               />
             </div>
             <div>
-              <label className="block text-base font-semibold text-white mb-1.5">{t("contactNumberLabel")}</label>
+              <label className="block text-base font-semibold text-white mb-1.5">{t("contactNumberLabel")} <span className="text-red-400">*</span></label>
               <input
+                required
                 value={editForm.contact_number}
                 onChange={(e) => setEditForm((p) => ({ ...p, contact_number: e.target.value }))}
                 placeholder={t("householdContactPlaceholder")}

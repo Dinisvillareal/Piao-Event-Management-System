@@ -7,13 +7,13 @@ import { announceOverlayOpen } from "../../lib/overlayBus";
 type Tone = "brand" | "danger" | "warning";
 
 const TONE_STYLES: Record<Tone, { icon: string; title: string; button: string }> = {
-  brand: { icon: "text-sage-800", title: "text-sage-800", button: "bg-sage-800 hover:bg-sage-900" },
+  brand: { icon: "text-sage-800", title: "text-sage-800", button: "bg-[#3B5B8F] hover:bg-[#324F7E] text-white" },
   danger: { icon: "text-red-500", title: "text-red-600", button: "bg-red-600 hover:bg-red-700" },
   warning: { icon: "text-amber-500", title: "text-amber-600", button: "bg-gold-400 hover:bg-gold-300 text-black font-semibold" },
 };
 
 const TONE_STYLES_DARK: Record<Tone, { icon: string; title: string; button: string }> = {
-  brand: { icon: "text-[#A3C0BC]", title: "text-white", button: "bg-sage-700 hover:bg-sage-800 text-white font-semibold shadow-sm" },
+  brand: { icon: "text-[#A3C0BC]", title: "text-white", button: "bg-[#3B5B8F] hover:bg-[#324F7E] text-white font-semibold" },
   danger: { icon: "text-red-400", title: "text-red-400", button: "bg-red-500 hover:bg-red-600 text-white" },
   warning: { icon: "text-gold-300", title: "text-gold-300", button: "bg-gold-400 hover:bg-gold-300 text-black font-semibold shadow-sm" },
 };

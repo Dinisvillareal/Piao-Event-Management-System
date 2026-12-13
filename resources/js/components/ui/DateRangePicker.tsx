@@ -24,8 +24,6 @@ interface DateRangePickerProps {
   dark?: boolean;
 }
 
-const toISODate = (d: Date) => d.toISOString().split("T")[0];
-
 /**
  * Self-contained date-range dropdown, built to replace native
  * <input type="date"> pairs. A native date input's popup calendar is
@@ -41,10 +39,6 @@ export default function DateRangePicker({
   fromLabel,
   toLabel,
   allDatesLabel,
-  todayLabel,
-  thisWeekLabel,
-  thisMonthLabel,
-  thisYearLabel,
   clearLabel,
   applyLabel,
   dark = false,
@@ -78,55 +72,12 @@ export default function DateRangePicker({
       if (wrapperRef.current && path.includes(wrapperRef.current)) return;
       setOpen(false);
     };
-    const timer = window.setTimeout(() => document.addEventListener("click", handleOutside), 0);
-    return () => { window.clearTimeout(timer); document.removeEventListener("click", handleOutside); };
+    // Capture phase: a pop-up that stops clicks from bubbling must not stop this from closing.
+    const timer = window.setTimeout(() => document.addEventListener("click", handleOutside, true), 0);
+    return () => { window.clearTimeout(timer); document.removeEventListener("click", handleOutside, true); };
   }, [open]);
 
 
-
-  const applyQuickRange = (f: Date, t: Date) => {
-    setDraftFrom(toISODate(f));
-    setDraftTo(toISODate(t));
-  };
-
-  const quickRanges = [
-    {
-      label: todayLabel,
-      apply: () => {
-        const now = new Date();
-        applyQuickRange(now, now);
-      },
-    },
-    {
-      label: thisWeekLabel,
-      apply: () => {
-        const now = new Date();
-        const day = now.getDay();
-        const diff = day === 0 ? 6 : day - 1;
-        const start = new Date(now);
-        start.setDate(now.getDate() - diff);
-        const end = new Date(start);
-        end.setDate(start.getDate() + 6);
-        applyQuickRange(start, end);
-      },
-    },
-    {
-      label: thisMonthLabel,
-      apply: () => {
-        const now = new Date();
-        const start = new Date(now.getFullYear(), now.getMonth(), 1);
-        const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-        applyQuickRange(start, end);
-      },
-    },
-    {
-      label: thisYearLabel,
-      apply: () => {
-        const now = new Date();
-        applyQuickRange(new Date(now.getFullYear(), 0, 1), new Date(now.getFullYear(), 11, 31));
-      },
-    },
-  ];
 
   // The trigger's own label reads like a person would say the range out
   // loud rather than always spelling out "Mon D, YYYY" on both ends -- but
@@ -186,14 +137,14 @@ export default function DateRangePicker({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className={`h-11 inline-flex items-center gap-2 pl-4 pr-3 rounded-full border text-sm transition ${
+        className={`${dark ? "ff-trigger " : ""}h-11 inline-flex items-center gap-2 pl-4 pr-3 rounded-full border text-sm transition ${
           dark
             ? "border-white/25 bg-white/10 text-white/80 "
             : "border-[#005f63]/20 bg-white text-gray-700 shadow-sm hover:border-[#005f63]/40"
         }`}
       >
-        <Calendar className={`h-4 w-4 ${dark ? "text-[#A3C0BC]" : "text-[#005f63]/70"}`} />
-        <span className={from || to ? (dark ? "font-medium text-white" : "font-medium text-gray-800") : (dark ? "text-white/50" : "text-gray-500")}>{displayLabel}</span>
+        <Calendar className={`h-4 w-4 ${dark ? "text-[#A3C0BC]" : "text-[#3B5B8F]/70"}`} />
+        <span className={`${dark ? "flex-1 text-left " : ""}${from || to ? (dark ? "font-medium text-white" : "font-medium text-gray-800") : (dark ? "text-white/50" : "text-gray-500")}`}>{displayLabel}</span>
         <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""} ${dark ? "text-white/40" : "text-gray-400"}`} />
       </button>
 
@@ -203,27 +154,10 @@ export default function DateRangePicker({
         onClose={() => setOpen(false)}
         align="left"
         role="dialog"
-        className={`shadow-flat w-[min(92vw,340px)] max-sm:w-[min(88vw,288px)] rounded-[24px] max-sm:rounded-[20px] border shadow-xl p-4 max-sm:p-3 ${dark ? "border-white/10 bg-[#0A0E1A] shadow-2xl" : "border-[#ddd5ca] bg-white"}`}
+        className={`shadow-flat w-[min(92vw,292px)] max-sm:w-[min(88vw,276px)] rounded-[20px] border shadow-xl p-3 ${dark ? "border-white/10 bg-[#0A0E1A] shadow-2xl" : "border-[#ddd5ca] bg-white"}`}
       >
         <div data-range-menu>
-          <div className="grid grid-cols-2 gap-2 mb-3 max-sm:hidden">
-            {quickRanges.map((r) => (
-              <button
-                key={r.label}
-                type="button"
-                onClick={r.apply}
-                className={`rounded-full border px-3 py-1.5 max-sm:py-1 text-xs max-sm:text-[11px] font-medium transition ${
-                  dark
-                    ? "border-white/15 text-white/60 hover:bg-white/10 "
-                    : "border-gray-200 text-gray-600 hover:bg-teal-50 hover:border-[#005f63]/30 hover:text-[#005f63]"
-                }`}
-              >
-                {r.label}
-              </button>
-            ))}
-          </div>
-
-          <div className={`space-y-3 max-sm:space-y-2 border-t pt-3 max-sm:border-t-0 max-sm:pt-0 ${dark ? "border-white/10" : "border-gray-100"}`}>
+          <div className="space-y-3 max-sm:space-y-2">
             <div className="grid grid-cols-2 gap-2 text-center">
               <div>
                 <label className={`block text-[11px] font-semibold mb-1 ${dark ? "text-white/50" : "text-gray-500"}`}>{fromLabel}</label>
@@ -244,7 +178,7 @@ export default function DateRangePicker({
                 onClick={() => setPickerTarget("from")}
                 className={`flex-1 rounded-full py-1.5 max-sm:py-1 transition ${
                   pickerTarget === "from"
-                    ? (dark ? "bg-[#2E8E82] !text-white shadow-sm" : "bg-white text-[#005f63] shadow-sm")
+                    ? (dark ? "bg-[#3B5B8F] !text-white shadow-sm" : "bg-white text-[#3B5B8F] shadow-sm")
                     : (dark ? "hover:text-white/80" : "hover:text-gray-700")
                 }`}
               >
@@ -255,7 +189,7 @@ export default function DateRangePicker({
                 onClick={() => setPickerTarget("to")}
                 className={`flex-1 rounded-full py-1.5 max-sm:py-1 transition ${
                   pickerTarget === "to"
-                    ? (dark ? "bg-[#2E8E82] !text-white shadow-sm" : "bg-white text-[#005f63] shadow-sm")
+                    ? (dark ? "bg-[#3B5B8F] !text-white shadow-sm" : "bg-white text-[#3B5B8F] shadow-sm")
                     : (dark ? "hover:text-white/80" : "hover:text-gray-700")
                 }`}
               >
@@ -286,7 +220,7 @@ export default function DateRangePicker({
               type="button"
               onClick={handleApply}
               className={`rounded-full px-5 py-2 max-sm:py-1.5 text-xs font-semibold transition ${
-                dark ? "bg-[#2E8E82] hover:bg-[#267a70] !text-white" : "bg-[#005f63] hover:bg-[#004a4d] text-white"
+                dark ? "bg-[#3B5B8F] hover:bg-[#324F7E] !text-white" : "bg-[#3B5B8F] hover:bg-[#324F7E] text-white"
               }`}
             >
               {applyLabel}

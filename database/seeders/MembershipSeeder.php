@@ -41,11 +41,13 @@ class MembershipSeeder extends Seeder
             'description' => 'Comprehensive support program for Persons with Disabilities including medical assistance, discounts, and livelihood opportunities'
         ]);
 
-        Membership::create([
+        $soloParentProgram = Membership::create([
             'name' => 'Solo Parent Support',
             'description' => 'Assistance program for solo parents providing parental leave benefits, educational support, and livelihood training',
-            'eligible_current_status_id' => $soloParentStatusId,
         ]);
+        if ($soloParentStatusId) {
+            $soloParentProgram->eligibleCurrentStatuses()->sync([$soloParentStatusId]);
+        }
 
         Membership::create([
             'name' => 'Health Insurance Program',

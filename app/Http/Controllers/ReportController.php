@@ -569,7 +569,7 @@ class ReportController extends Controller
 
         $query = Membership::withoutTrashed()
             ->where('is_active', true)
-            ->with(['eligibleAgeBrackets', 'eligibleCivilStatus', 'eligibleCurrentStatus'])
+            ->with(['eligibleAgeBrackets', 'eligibleCivilStatuses', 'eligibleCurrentStatuses'])
             ->withCount('users');
 
         if ($membershipId) {
@@ -586,8 +586,8 @@ class ReportController extends Controller
                 'name' => $m->name,
                 'member_count' => $m->users_count,
                 'eligible_age_bracket' => $m->eligibleAgeBrackets->pluck('label')->implode(', ') ?: null,
-                'eligible_civil_status' => $m->eligibleCivilStatus?->label,
-                'eligible_current_status' => $m->eligibleCurrentStatus?->label,
+                'eligible_civil_status' => $m->eligibleCivilStatuses->pluck('label')->implode(', ') ?: null,
+                'eligible_current_status' => $m->eligibleCurrentStatuses->pluck('label')->implode(', ') ?: null,
                 'eligible_gender' => $m->eligible_gender,
                 // How past events held for this membership turned out (null when none has happened yet).
                 'events_held' => $turnout['events'],

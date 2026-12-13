@@ -1519,7 +1519,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
                           value={eventSearchQuery}
                           onChange={(e) => setEventSearchQuery(e.target.value)}
                           placeholder={t("scannerSearchEventPlaceholder")}
-                          className="h-9 w-full rounded-xl border border-white/10 bg-white/[0.06] text-white placeholder-white/30 pl-8 pr-[4.5rem] text-[15px] focus:outline-none focus:ring-2 focus:ring-sage-700/20 focus:border-sage-400"
+                          className="gm-bar gm-input h-9 w-full rounded-full border-0 pl-8 pr-[4.5rem] text-[15px] focus:outline-none"
                         />
                         {eventSearchQuery && (
                           <button
@@ -1916,7 +1916,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
         const variant = SCAN_STATUS_VARIANT[modalConfig.type];
         const accent = variant === 'error' ? 'text-red-400' : variant === 'warning' ? 'text-amber-400' : 'text-sage-400';
         const titleColor = variant === 'success' ? 'text-white' : accent;
-        const buttonColor = variant === 'error' ? 'bg-red-500 hover:bg-red-600' : variant === 'warning' ? 'bg-amber-500 hover:bg-amber-600' : 'bg-sage-700 hover:bg-sage-800';
+        const buttonColor = variant === 'error' ? 'bg-red-500 hover:bg-red-600' : variant === 'warning' ? 'bg-amber-500 hover:bg-amber-600' : 'bg-[#3B5B8F] hover:bg-[#324F7E]';
         const Icon = variant === 'error' ? XCircle : variant === 'warning' ? AlertTriangle : CheckCircle;
         return (
           <Portal><div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">

@@ -57,7 +57,7 @@ export default function FormDrawer({
         aria-hidden="true"
         className={`pointer-events-none absolute bottom-[-4rem] right-[-4rem] z-0 h-[28rem] w-[28rem] select-none object-contain opacity-[0.06] sm:h-[40rem] sm:w-[40rem]${noLogoOnPhone ? " max-sm:hidden" : ""}`}
       />
-      <div className={`relative z-10 flex-1 overflow-y-auto px-6 py-10 sm:px-12 sm:py-14${wide ? " max-sm:px-8" : ""}${facebookOnPhone ? " max-sm:px-4 max-sm:py-4" : ""}`}>
+      <div className={`form-scope relative z-10 flex-1 overflow-y-auto px-6 py-10 sm:px-12 sm:py-14${wide ? " max-sm:px-8" : ""}${facebookOnPhone ? " max-sm:px-4 max-sm:py-4" : ""}`}>
         <div className={`mx-auto w-full ${wide ? "max-w-[1280px]" : "max-w-5xl"}`}>
           <button
             type="button"

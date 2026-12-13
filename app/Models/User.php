@@ -10,6 +10,9 @@ use Illuminate\Support\Facades\Storage;
 
 class User extends Authenticatable
 {
+    /** Highest schooling completed (optional resident detail). */
+    public const EDUCATION_LEVELS = ['Elementary', 'High School', 'Vocational', 'College', 'Postgraduate'];
+
     use HasFactory, SoftDeletes;
 
     public $timestamps = false;
@@ -28,6 +31,11 @@ class User extends Authenticatable
         'has_account',
         'deleted_by',
         'birth_date',
+        'place_of_birth',
+        'citizenship',
+        'occupation',
+        'sector_other',
+        'education_level',
         'address',
         'civil_status_id',
         'gender',

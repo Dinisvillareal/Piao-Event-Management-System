@@ -121,11 +121,11 @@ export default function DatePicker({
       if ((panelRef.current && path.includes(panelRef.current)) || (wrapperRef.current && path.includes(wrapperRef.current))) return;
       setOpen(false);
     };
-    const timer = window.setTimeout(() => document.addEventListener("click", handleOutside), 0);
+    const timer = window.setTimeout(() => document.addEventListener("click", handleOutside, true), 0);
     return () => {
       window.clearTimeout(timer);
       document.removeEventListener("keydown", handleEsc);
-      document.removeEventListener("click", handleOutside);
+      document.removeEventListener("click", handleOutside, true);
     };
   }, [open]);
 
@@ -135,7 +135,7 @@ export default function DatePicker({
         type="button"
         disabled={disabled}
         onClick={() => !disabled && setOpen((v) => !v)}
-        className={`w-full inline-flex items-center gap-2 rounded-full border text-left disabled:opacity-60 disabled:cursor-not-allowed focus:outline-none transition ${
+        className={`ff-trigger w-full inline-flex items-center gap-2 rounded-full border text-left disabled:opacity-60 disabled:cursor-not-allowed focus:outline-none transition ${
           dark
             ? `text-base border-white/25 bg-white/10 focus:ring-2 focus:ring-[#A3C0BC]/40 ${open ? "ring-2 ring-[#A3C0BC]/40 border-[#A3C0BC]/70" : ""}`
             : `text-sm border-gray-200 bg-white focus:ring-2 focus:ring-[#005f63]/30 ${open ? "ring-2 ring-[#005f63]/30 border-[#005f63]/40" : ""}`
@@ -187,7 +187,7 @@ export default function DatePicker({
                   setOpen(false);
                 }}
                 className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
-                  dark ? "bg-[#4FBEB0] hover:bg-[#7DD8CB] text-[#08130F]" : "bg-[#005f63] hover:bg-[#004a4d] text-white"
+                  "bg-[#3B5B8F] hover:bg-[#324F7E] text-white"
                 }`}
               >
                 {todayText}

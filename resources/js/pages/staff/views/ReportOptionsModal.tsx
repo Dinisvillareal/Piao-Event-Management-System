@@ -250,7 +250,7 @@ export default function ReportOptionsModal({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder={t("rptSearchEvents")}
-                  className="h-11 w-full rounded-full border border-white/10 bg-white/[0.04] pl-10 pr-[4.5rem] text-[15px] text-white placeholder:text-white/30 focus:border-[#A3C0BC]/60 focus:outline-none"
+                  className="gm-bar gm-input h-11 w-full rounded-full border-0 pl-10 pr-[4.5rem] text-[15px] focus:outline-none"
                 />
                 {search && (
                   <button

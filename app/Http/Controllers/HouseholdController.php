@@ -103,7 +103,7 @@ class HouseholdController extends Controller
             'member_ids'      => 'nullable|array',
             'member_ids.*'    => 'integer|exists:users,id',
         ], [
-            'head_user_id.required' => 'Please choose a head of household.',
+            'head_user_id.required' => 'Please choose the household contact.',
         ]);
 
         $memberIds = collect($request->member_ids ?? [])
@@ -225,7 +225,9 @@ class HouseholdController extends Controller
 
         $request->validate([
             'address'        => 'sometimes|nullable|string|max:255',
-            'contact_number' => array_merge(['sometimes'], $this->phoneRule()),
+            'contact_number' => array_merge(['sometimes', 'required'], $this->phoneRule()),
+        ], [
+            'contact_number.required' => 'Please enter the household contact number. It receives the SMS.',
         ]);
 
         return $this->exclusively("household-{$id}", fn () => DB::transaction(function () use ($request, $id) {

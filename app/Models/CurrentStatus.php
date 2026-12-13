@@ -72,6 +72,11 @@ class CurrentStatus extends Model
             ['retired', 'out-of-school youth'],
             ['unemployed', 'student'],
             ['student', 'out-of-school youth'],
+            ['ofw', 'employed'],
+            ['ofw', 'self-employed'],
+            ['ofw', 'unemployed'],
+            ['ofw', 'retired'],
+            ['ofw', 'out-of-school youth'],
         ];
 
         foreach ($incompatiblePairs as [$a, $b]) {
@@ -90,6 +95,6 @@ class CurrentStatus extends Model
 
     public function memberships()
     {
-        return $this->hasMany(Membership::class, 'eligible_current_status_id');
+        return $this->belongsToMany(Membership::class, 'membership_current_status', 'current_status_id', 'membership_id');
     }
 }

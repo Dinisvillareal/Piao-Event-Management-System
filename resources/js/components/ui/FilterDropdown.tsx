@@ -184,7 +184,7 @@ export default function FilterDropdown({
         disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className={`relative flex items-center gap-2 rounded-full border text-sm focus:outline-none focus:ring-2 ${
+        className={`ff-trigger relative flex items-center gap-2 rounded-full border text-sm focus:outline-none focus:ring-2 ${
           dark
             ? "border-white/10 bg-white/[0.03] focus:border-[#A3C0BC]/50 focus:ring-[#A3C0BC]/20"
             : "border-[#E6E0D3] bg-white focus:border-sage-400 focus:ring-sage-700/20"
@@ -220,7 +220,7 @@ export default function FilterDropdown({
             ref={panelRef}
             role="listbox"
             style={{ position: "fixed", top: panelPos.top, left: panelPos.left, width: panelPos.width }}
-            className={`z-[9999] rounded-2xl border shadow-xl overflow-hidden py-1.5 ${
+            className={`z-[10060] rounded-2xl border shadow-xl overflow-hidden py-1.5 ${
               dark ? "border-white/10 bg-[#0A0E1A] shadow-2xl" : "border-[#E6E0D3] bg-white"
             }`}
           >

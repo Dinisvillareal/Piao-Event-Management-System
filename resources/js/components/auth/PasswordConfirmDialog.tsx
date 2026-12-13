@@ -61,7 +61,7 @@ export default function PasswordConfirmDialog({
     }
   };
 
-  const btn = tone === "danger" ? "bg-red-500 hover:bg-red-600" : "bg-sage-700 hover:bg-sage-800";
+  const btn = tone === "danger" ? "bg-red-500 hover:bg-red-600" : "bg-[#3B5B8F] hover:bg-[#324F7E]";
 
   return (
     <Portal>

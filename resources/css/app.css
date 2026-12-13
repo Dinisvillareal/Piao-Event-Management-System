@@ -400,7 +400,7 @@ html:not([data-theme="light"]) [class*="shadow-[0_"][class*="rgba(8,12,20"] {
   html:not([data-theme="light"]) [class*="shadow-[0_"][class*="rgba(8,12,20"],
   html:not([data-theme="light"]) .dash-card[class*="shadow-[0_"],
   html:not([data-theme="light"]) .dash-row,
-  html:not([data-theme="light"]) .dash-shadow { box-shadow: none !important; filter: none !important; }
+  html:not([data-theme="light"]) .dash-shadow { box-shadow: none !important; }
 }
 /* Light theme too: a card with its own shadow utility class prints flat. */
 @media print { html .dash-card[class*="shadow"], html .dash-tile[class*="shadow"] { box-shadow: none !important; } }
@@ -964,7 +964,7 @@ html[data-theme="light"] .fb-avatar { border-color: #ffffff; }
 
 /* Returns -> Release Items (phone and computer): no shadows, items are plain sections divided by a line, fewer boxes. */
 html body .rel-flat .dash-card.dash-card,
-html body .rel-flat .dash-card.dash-card * { box-shadow: none !important; filter: none !important; }
+html body .rel-flat .dash-card.dash-card * { box-shadow: none !important; }
 html body .rel-flat .rel-item.rel-item { background: transparent !important; background-image: none !important; border: 0 !important; border-bottom: 1px solid rgba(255,255,255,.12) !important; border-radius: 0 !important; padding: 0 0 20px !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
 html body .rel-flat .rel-item.rel-item > div:first-child { border-bottom: 0 !important; padding-bottom: 12px !important; }
 html body .rel-flat .rel-stat.rel-stat { background: transparent !important; border: 0 !important; padding: 2px 0 !important; }
@@ -1258,8 +1258,8 @@ html[data-theme="light"] [class~="text-[#6FBFB5]"] { color: #2F7F76 !important; 
 .gm-field option { background: #1A2133; color: #ffffff; }
 .gm-clear { color: rgba(255, 255, 255, 0.65); }
 .gm-clear:hover { background: rgba(255, 255, 255, 0.08); color: #ffffff; }
-html[data-theme="light"] .gm-bar { background: #EAF1FB; color: #1F2937; }
-html[data-theme="light"] .gm-bar:hover { background: #E1EAF7; }
+html[data-theme="light"] .gm-bar { background: #F0F2F5; color: #1F2937; }
+html[data-theme="light"] .gm-bar:hover { background: #E4E6EA; }
 html[data-theme="light"] .gm-panel { background: #ffffff; border-color: #DADCE0; color: #1F2937; }
 html[data-theme="light"] .gm-label { color: #5F6368; }
 html[data-theme="light"] .gm-field { color: #1F2937; border-bottom-color: #80868B; }
@@ -1362,7 +1362,7 @@ html body .event-form-slide-in .form-glass-btn.form-glass-btn:disabled { backgro
 .scan-desk .dash-card[class*="rounded-2xl"], .scan-desk .dash-tile[class*="rounded-2xl"] { background: transparent !important; background-image: none !important; border: 0 !important; border-bottom: 1px solid rgba(255,255,255,.10) !important; border-radius: 0 !important; padding-left: 0 !important; padding-right: 0 !important; }
 html[data-theme="light"] .scan-desk .dash-card[class*="rounded-2xl"], html[data-theme="light"] .scan-desk .dash-tile[class*="rounded-2xl"] { border-bottom-color: #E5E9EE !important; }
 .scan-desk :is(.dash-card, .dash-tile)[class*="rounded-full"]:is(input, div, [class*="h-12"]) { background: rgba(255,255,255,.07) !important; background-image: none !important; border: 0 !important; color: rgba(255,255,255,.85); }
-html[data-theme="light"] .scan-desk :is(.dash-card, .dash-tile)[class*="rounded-full"]:is(input, div, [class*="h-12"]) { background: #EAF1FB !important; color: #1F2937; }
+html[data-theme="light"] .scan-desk :is(.dash-card, .dash-tile)[class*="rounded-full"]:is(input, div, [class*="h-12"]) { background: #F0F2F5 !important; color: #1F2937; }
 .scan-desk button.dash-card[class*="rounded-full"]:not([class*="h-12"]) { background: transparent !important; border: 0 !important; }
 .scan-desk button.dash-card[class*="rounded-full"]:not([class*="h-12"]):not(:disabled):hover { background: rgba(255,255,255,.10) !important; }
 html[data-theme="light"] .scan-desk button.dash-card[class*="rounded-full"]:not([class*="h-12"]):not(:disabled):hover { background: rgba(15,23,42,.06) !important; }
@@ -1437,17 +1437,12 @@ html[data-theme="light"] .embedded-member-area .dash-card.phone-flat.phone-flat.
 
 /* Number (KPI) tiles on every page: no grey outline and no shadow, dark or light. Light mode uses a soft grey fill so the tile still reads as a box. */
 html body .kpi-plain.kpi-plain.kpi-plain.kpi-plain.kpi-plain.kpi-plain.kpi-plain { border: 0 !important; box-shadow: none !important; }
-html[data-theme="light"] body .kpi-plain.kpi-plain.kpi-plain.kpi-plain.kpi-plain.kpi-plain.kpi-plain { background-color: #FFFFFF !important; }
+html[data-theme="light"] body .kpi-plain.kpi-plain.kpi-plain.kpi-plain.kpi-plain.kpi-plain.kpi-plain { background-color: #F3F5F8 !important; }
 html:not([data-theme="light"]) body .kpi-plain.kpi-plain.kpi-plain.kpi-plain.kpi-plain.kpi-plain.kpi-plain { background-color: rgba(255,255,255,.06) !important; }
 
 /* ===== One flat look in light AND dark, on every screen size (Facebook-style): soft grey page, plain cards, no outline lines, no shadows. ===== */
 @media screen {
-  html[data-theme="light"] .dash-canvas,
-  html[data-theme="light"] .staff-shell,
-  html[data-theme="light"] .member-shell,
-  html[data-theme="light"] .embedded-member-area,
-  html[data-theme="light"] #staff-content-scroll { background-color: #F2F4F7 !important; }
-  html[data-theme="light"] body .dash-card.dash-card.dash-card.dash-card.dash-card:not(.rep-plain):not(.phone-flat):not(.res-filter):not([class*="rounded-full"]):not([class*="bg-gradient"]) { border: 0 !important; box-shadow: none !important; background-color: #FFFFFF !important; }
+  html[data-theme="light"] body .dash-card.dash-card.dash-card.dash-card.dash-card:not(.rep-plain):not(.phone-flat):not(.res-filter):not([class*="rounded-full"]):not([class*="bg-gradient"]) { border: 0 !important; box-shadow: none !important; background-color: #F3F5F8 !important; }
   html:not([data-theme="light"]) body .dash-card.dash-card.dash-card.dash-card.dash-card:not(.rep-plain):not(.phone-flat):not(.res-filter):not([class*="rounded-full"]):not([class*="bg-gradient"]) { border: 0 !important; box-shadow: none !important; }
   /* Cards inside pop-ups and side panels sit on white, so they get a soft grey fill instead. */
   html[data-theme="light"] body :is([role="dialog"], .fixed, .staff-drawer-panel) .dash-card.dash-card.dash-card.dash-card.dash-card:not(.rep-plain):not(.phone-flat):not(.res-filter):not([class*="rounded-full"]):not([class*="bg-gradient"]) { background-color: #F3F5F8 !important; }
@@ -1460,3 +1455,60 @@ html:not([data-theme="light"]) body .kpi-plain.kpi-plain.kpi-plain.kpi-plain.kpi
 @media screen and (min-width: 640px) {
   html .reports-outer.reports-outer { padding-top: 1.5rem !important; padding-bottom: 1.5rem !important; }
 }
+
+/* ===== Form fields, Facebook style: black field (white in light mode), thin outline, softly rounded corners (12px). Search bars, buttons and chips stay fully rounded. ===== */
+@media screen {
+  html:not([data-theme="light"]) body :is(input:not(.login-field):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]):not([type="color"]):not([type="submit"]):not([type="button"]):not([type="search"]):not(.gm-input):not(.phone-search):not([class*="bg-transparent"]):not([placeholder*="earch" i]):not([placeholder*="aghanap" i]):not([placeholder*="angita" i]):not([aria-label*="earch" i]):not(.gm-bar *), select, textarea:not([class*="bg-transparent"]), .dash-field:not(.line-row), :is(form, .resident-form-panel, .staff-drawer-panel, [role="dialog"], .form-scope) .ff-trigger) { background-color: #0A0E1A !important; background-image: none !important; border: 1px solid rgba(255,255,255,.28) !important; border-radius: 12px !important; box-shadow: none !important; color: #FFFFFF; }
+  html:not([data-theme="light"]) body :is(input:not(.login-field):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]):not([type="color"]):not([type="submit"]):not([type="button"]):not([type="search"]):not(.gm-input):not(.phone-search):not([class*="bg-transparent"]):not([placeholder*="earch" i]):not([placeholder*="aghanap" i]):not([placeholder*="angita" i]):not([aria-label*="earch" i]):not(.gm-bar *), select, textarea:not([class*="bg-transparent"]), .dash-field:not(.line-row), :is(form, .resident-form-panel, .staff-drawer-panel, [role="dialog"], .form-scope) .ff-trigger)::placeholder { color: rgba(255,255,255,.45) !important; }
+  html:not([data-theme="light"]) body :is(input:not(.login-field):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]):not([type="color"]):not([type="submit"]):not([type="button"]):not([type="search"]):not(.gm-input):not(.phone-search):not([class*="bg-transparent"]):not([placeholder*="earch" i]):not([placeholder*="aghanap" i]):not([placeholder*="angita" i]):not([aria-label*="earch" i]):not(.gm-bar *), select, textarea:not([class*="bg-transparent"]), .dash-field:not(.line-row), :is(form, .resident-form-panel, .staff-drawer-panel, [role="dialog"], .form-scope) .ff-trigger):is(:hover, :focus, :focus-visible) { border-color: rgba(255,255,255,.6) !important; outline: none !important; box-shadow: none !important; }
+  html:not([data-theme="light"]) body :is(input:not(.login-field):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]):not([type="color"]):not([type="submit"]):not([type="button"]):not([type="search"]):not(.gm-input):not(.phone-search):not([class*="bg-transparent"]):not([placeholder*="earch" i]):not([placeholder*="aghanap" i]):not([placeholder*="angita" i]):not([aria-label*="earch" i]):not(.gm-bar *), select, textarea:not([class*="bg-transparent"]), .dash-field:not(.line-row), :is(form, .resident-form-panel, .staff-drawer-panel, [role="dialog"], .form-scope) .ff-trigger):is(:disabled, [readonly]) { background-color: rgba(255,255,255,.05) !important; }
+  html:not([data-theme="light"]) body :is(input:not(.login-field):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]):not([type="color"]):not([type="submit"]):not([type="button"]):not([type="search"]):not(.gm-input):not(.phone-search):not([class*="bg-transparent"]):not([placeholder*="earch" i]):not([placeholder*="aghanap" i]):not([placeholder*="angita" i]):not([aria-label*="earch" i]):not(.gm-bar *), select, textarea:not([class*="bg-transparent"]), .dash-field:not(.line-row), :is(form, .resident-form-panel, .staff-drawer-panel, [role="dialog"], .form-scope) .ff-trigger):is([class*="border-red"], [aria-invalid="true"]) { border-color: #F87171 !important; }
+  html[data-theme="light"] body :is(input:not(.login-field):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]):not([type="color"]):not([type="submit"]):not([type="button"]):not([type="search"]):not(.gm-input):not(.phone-search):not([class*="bg-transparent"]):not([placeholder*="earch" i]):not([placeholder*="aghanap" i]):not([placeholder*="angita" i]):not([aria-label*="earch" i]):not(.gm-bar *), select, textarea:not([class*="bg-transparent"]), .dash-field:not(.line-row), :is(form, .resident-form-panel, .staff-drawer-panel, [role="dialog"], .form-scope) .ff-trigger) { background-color: #FFFFFF !important; background-image: none !important; border: 1px solid #CED0D4 !important; border-radius: 12px !important; box-shadow: none !important; color: #1C1E21 !important; }
+  html[data-theme="light"] body :is(input:not(.login-field):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]):not([type="color"]):not([type="submit"]):not([type="button"]):not([type="search"]):not(.gm-input):not(.phone-search):not([class*="bg-transparent"]):not([placeholder*="earch" i]):not([placeholder*="aghanap" i]):not([placeholder*="angita" i]):not([aria-label*="earch" i]):not(.gm-bar *), select, textarea:not([class*="bg-transparent"]), .dash-field:not(.line-row), :is(form, .resident-form-panel, .staff-drawer-panel, [role="dialog"], .form-scope) .ff-trigger)::placeholder { color: #8A8D91 !important; }
+  html[data-theme="light"] body :is(input:not(.login-field):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]):not([type="color"]):not([type="submit"]):not([type="button"]):not([type="search"]):not(.gm-input):not(.phone-search):not([class*="bg-transparent"]):not([placeholder*="earch" i]):not([placeholder*="aghanap" i]):not([placeholder*="angita" i]):not([aria-label*="earch" i]):not(.gm-bar *), select, textarea:not([class*="bg-transparent"]), .dash-field:not(.line-row), :is(form, .resident-form-panel, .staff-drawer-panel, [role="dialog"], .form-scope) .ff-trigger):is(:hover, :focus, :focus-visible) { border-color: #8A8D91 !important; outline: none !important; box-shadow: none !important; }
+  html[data-theme="light"] body :is(input:not(.login-field):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]):not([type="color"]):not([type="submit"]):not([type="button"]):not([type="search"]):not(.gm-input):not(.phone-search):not([class*="bg-transparent"]):not([placeholder*="earch" i]):not([placeholder*="aghanap" i]):not([placeholder*="angita" i]):not([aria-label*="earch" i]):not(.gm-bar *), select, textarea:not([class*="bg-transparent"]), .dash-field:not(.line-row), :is(form, .resident-form-panel, .staff-drawer-panel, [role="dialog"], .form-scope) .ff-trigger):is(:disabled, [readonly]) { background-color: #F0F2F5 !important; }
+  html[data-theme="light"] body :is(input:not(.login-field):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]):not([type="color"]):not([type="submit"]):not([type="button"]):not([type="search"]):not(.gm-input):not(.phone-search):not([class*="bg-transparent"]):not([placeholder*="earch" i]):not([placeholder*="aghanap" i]):not([placeholder*="angita" i]):not([aria-label*="earch" i]):not(.gm-bar *), select, textarea:not([class*="bg-transparent"]), .dash-field:not(.line-row), :is(form, .resident-form-panel, .staff-drawer-panel, [role="dialog"], .form-scope) .ff-trigger):is([class*="border-red"], [aria-invalid="true"]) { border-color: #DC2626 !important; }
+}
+
+/* Forms, one uniform look: read-only fields (like Role) look like the other fields, and outlined gray boxes inside forms (ID photo, Current Status...) lose the gray fill. */
+@media screen {
+  html:not([data-theme="light"]) body div[aria-readonly="true"][aria-readonly="true"][aria-readonly="true"][aria-readonly="true"][aria-readonly="true"][aria-readonly="true"][aria-readonly="true"][aria-readonly="true"] { background-color: #0A0E1A !important; border: 1px solid rgba(255,255,255,.28) !important; border-radius: 12px !important; box-shadow: none !important; color: #FFFFFF; }
+  html[data-theme="light"] body div[aria-readonly="true"][aria-readonly="true"][aria-readonly="true"][aria-readonly="true"][aria-readonly="true"][aria-readonly="true"][aria-readonly="true"][aria-readonly="true"] { background-color: #FFFFFF !important; border: 1px solid #CED0D4 !important; border-radius: 12px !important; box-shadow: none !important; color: #1C1E21 !important; }
+  html body :is(.resident-form-panel, .staff-drawer-panel, [role="dialog"], form, .form-scope) :is(div, section, fieldset, label)[class~="border"][class*="bg-white/"]:not([class*="rounded-full"]):not([class*="animate-pulse"]) { background-color: transparent !important; background-image: none !important; box-shadow: none !important; }
+  html:not([data-theme="light"]) body :is(.resident-form-panel, .staff-drawer-panel, [role="dialog"], form, .form-scope) :is(div, section, fieldset, label)[class~="border"][class*="bg-white/"]:not([class*="rounded-full"]):not([class*="animate-pulse"]):not([class*="border-red"]):not([class*="border-[#A3C0BC]"]) { border-color: rgba(255,255,255,.28) !important; }
+  html[data-theme="light"] body :is(.resident-form-panel, .staff-drawer-panel, [role="dialog"], form, .form-scope) :is(div, section, fieldset, label)[class~="border"][class*="bg-white/"]:not([class*="rounded-full"]):not([class*="animate-pulse"]):not([class*="border-red"]):not([class*="border-[#A3C0BC]"]) { border-color: #CED0D4 !important; }
+}
+
+/* Light mode: no shadows on form chips, buttons and boxes (they showed a soft shadow on white). */
+@media screen {
+  html[data-theme="light"] body :is(.resident-form-panel, .staff-drawer-panel, [role="dialog"], form, .form-scope) :is(*, *::before, *::after),
+  html[data-theme="light"] body :is(button, a, label, span, div)[class*="rounded-full"] { box-shadow: none !important; }
+}
+
+/* No faded logo behind forms and form pages, in light and dark mode. */
+@media screen {
+  html body img[src*="logo-removebg-preview"][aria-hidden="true"][class*="pointer-events-none"],
+  html body img[src*="logo-removebg-preview"][aria-hidden="true"][class*="opacity-"] { display: none !important; }
+}
+
+/* Light mode: the page is white on computers (soft grey cards); only phones get the grey page with white cards. */
+@media screen and (max-width: 639px) {
+  html[data-theme="light"] body .dash-card.dash-card.dash-card.dash-card.dash-card:not(.rep-plain):not(.phone-flat):not(.res-filter):not([class*="rounded-full"]):not([class*="bg-gradient"]) { background-color: #FFFFFF !important; }
+  html[data-theme="light"] body .kpi-plain.kpi-plain.kpi-plain.kpi-plain.kpi-plain.kpi-plain.kpi-plain { background-color: #FFFFFF !important; }
+}
+
+/* Light mode, same as dark mode: attendance + events rows are a filled container (no outline, no shadow);
+   notification rows keep their thin line between them. Phones: white card on the grey page. */
+html[data-theme="light"] body .dash-row.dash-row.dash-row-white.dash-row-white { background-color: #F3F5F8 !important; border: 0 !important; box-shadow: none !important; }
+html[data-theme="light"] body .dash-row.dash-row.dash-row-white.dash-row-white:hover { background-color: #ECEFF3 !important; box-shadow: none !important; }
+@media (max-width: 639px) {
+  html[data-theme="light"] body .dash-row.dash-row.dash-row-white.dash-row-white,
+  html[data-theme="light"] body .dash-row.dash-row.dash-row-white.dash-row-white:hover { background-color: #FFFFFF !important; }
+}
+html[data-theme="light"] body .member-notify-root .nt-row.nt-row.nt-row.nt-row.nt-row.nt-row.nt-row { border-bottom: 1px solid #D5DBE3 !important; }
+html[data-theme="light"] body .embedded-member-area .member-notify-root .nt-row.nt-row.nt-row.nt-row.nt-row.nt-row.nt-row { border-bottom: 1px solid #D5DBE3 !important; }
+
+/* Report format picker (Print / PDF / Word / Excel): the chosen option gets a thin outline around the whole box. */
+html body .fmt-opt.fmt-opt.fmt-opt[aria-pressed="true"] { border: 1px solid #A3C0BC !important; background: transparent !important; box-shadow: none !important; }
+html[data-theme="light"] body .fmt-opt.fmt-opt.fmt-opt[aria-pressed="true"] { border-color: #3B5B8F !important; }
+html[data-theme="light"] body .fmt-opt.fmt-opt.fmt-opt[aria-pressed="true"] > span:first-child { color: #3B5B8F !important; }

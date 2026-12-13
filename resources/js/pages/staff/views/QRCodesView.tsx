@@ -46,10 +46,11 @@ interface QRCodesViewProps {
 }
 
 // ---------------------------------------------------------------------------
-// Eligibility fields. All four look like the same dropdown. Civil status,
-// current status and gender are single-select; age bracket is a multi-select
-// dropdown (a program can be open to several age groups, e.g. Youth + Adult).
-// Nothing picked = "Any".
+// Eligibility fields. All four look like the same dropdown. Age bracket, civil
+// status and current status are multi-select (a program can be open to several
+// choices, e.g. Single or Widowed); gender is a single choice. A resident must
+// match ONE choice inside a field and EVERY field that has choices.
+// Nothing picked = no rule for that field.
 // ---------------------------------------------------------------------------
 const FIELD_CLASS =
   "w-full appearance-none rounded-full border border-white/25 px-5 py-3.5 pr-11 text-base bg-white/10 text-white font-sans focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/40 focus:border-[#A3C0BC]/70";
@@ -66,7 +67,7 @@ function SelectField({ label, value, onChange, options }: {
       <label className="block text-base font-semibold text-white mb-1.5">{label}</label>
       <div className="relative">
         <FormSelect value={value ?? ""} onChange={(e) => onChange(e.target.value)} className={FIELD_CLASS}>
-          <option value="" className="bg-[#0A0E1A] text-white">{t("anyOptionLabel")}</option>
+          <option value="" className="bg-[#0A0E1A] text-white">{t("eligSelectPlaceholder")}</option>
           {options.map((o) => (
             <option key={o.id} value={o.id} className="bg-[#0A0E1A] text-white">{o.label}</option>
           ))}
@@ -76,7 +77,9 @@ function SelectField({ label, value, onChange, options }: {
   );
 }
 
-function AgeBracketPicker({ options, selected, onChange }: {
+function MultiPicker({ label, hint, options, selected, onChange }: {
+  label: string;
+  hint?: string;
   options: AgeBracketOption[];
   selected: number[];
   onChange: (ids: number[]) => void;
@@ -85,34 +88,23 @@ function AgeBracketPicker({ options, selected, onChange }: {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
-
   const toggle = (id: number) => onChange(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
   const summary = options.filter((b) => selected.includes(b.id)).map((b) => tc(b.label, language as any)).join(", ");
 
   return (
     <div ref={ref} className="relative">
-      <label className="block text-base font-semibold text-white mb-1.5">{t("eligibleAgeBracketLabel")}</label>
+      <label className="block text-base font-semibold text-white mb-1.5">{label}</label>
       <button
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className={`${FIELD_CLASS} relative text-left truncate`}
+        className={`ff-trigger ${FIELD_CLASS} relative text-left truncate`}
       >
-        {summary || t("anyOptionLabel")}
+        {summary || <span className="text-white/45">{t("eligSelectPlaceholder")}</span>}
         <ChevronDown className={`pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-white/60 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
-      <AnchoredMenu open={open} anchorRef={ref} onClose={() => setOpen(false)} align="left" matchWidth role="listbox" className="rounded-2xl border border-white/15 bg-[#0A0E1A] p-1.5 shadow-2xl">
-          <button
-            type="button"
-            role="option"
-            aria-selected={selected.length === 0}
-            onClick={() => onChange([])}
-            className="flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold text-white hover:bg-white/10"
-          >
-            {t("anyOptionLabel")}
-            {selected.length === 0 && <CheckCircle className="h-4 w-4 text-[#A3C0BC]" />}
-          </button>
+      <AnchoredMenu open={open} anchorRef={ref} onClose={() => setOpen(false)} align="left" matchWidth role="listbox" className="max-h-72 overflow-y-auto rounded-2xl border border-white/15 bg-[#0A0E1A] p-1.5 shadow-2xl">
           {options.map((b) => {
             const on = selected.includes(b.id);
             return (
@@ -135,9 +127,18 @@ function AgeBracketPicker({ options, selected, onChange }: {
             );
           })}
       </AnchoredMenu>
-      <p className="mt-1.5 text-xs text-white/50">{t("eligibleAgeBracketsHint")}</p>
+      {hint && <p className="mt-1.5 text-xs text-white/50">{hint}</p>}
     </div>
   );
+}
+
+function AgeBracketPicker({ options, selected, onChange }: {
+  options: AgeBracketOption[];
+  selected: number[];
+  onChange: (ids: number[]) => void;
+}) {
+  const { t } = useLanguage();
+  return <MultiPicker label={t("eligibleAgeBracketLabel")} hint={t("eligibleAgeBracketsHint")} options={options} selected={selected} onChange={onChange} />;
 }
 
 // Plain-language summary + live count of residents who would qualify, so a
@@ -154,7 +155,9 @@ function EligibilityPreview({ form, membershipId, ageBrackets, civilStatuses, cu
   const [loading, setLoading] = useState(false);
 
   const ids: number[] = form.eligibleAgeBracketIds ?? [];
-  const key = JSON.stringify([ids, form.eligibleCivilStatusId, form.eligibleCurrentStatusId, form.eligibleGender, membershipId ?? null]);
+  const civilIds: number[] = form.eligibleCivilStatusIds ?? [];
+  const currentIds: number[] = form.eligibleCurrentStatusIds ?? [];
+  const key = JSON.stringify([ids, civilIds, currentIds, form.eligibleGender, membershipId ?? null]);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -174,8 +177,8 @@ function EligibilityPreview({ form, membershipId, ageBrackets, civilStatuses, cu
           },
           body: JSON.stringify({
             eligible_age_bracket_ids: ids,
-            eligible_civil_status_id: form.eligibleCivilStatusId,
-            eligible_current_status_id: form.eligibleCurrentStatusId,
+            eligible_civil_status_ids: civilIds,
+            eligible_current_status_ids: currentIds,
             eligible_gender: form.eligibleGender || null,
             membership_id: membershipId ?? null,
           }),
@@ -192,9 +195,9 @@ function EligibilityPreview({ form, membershipId, ageBrackets, civilStatuses, cu
   }, [key]);
 
   const ageText = ageBrackets.filter((b) => ids.includes(b.id)).map((b) => tc(b.label, language as any)).join(" / ");
-  const civil = civilStatuses.find((c) => c.id === form.eligibleCivilStatusId)?.label;
-  const current = currentStatuses.find((c) => c.id === form.eligibleCurrentStatusId)?.label;
-  const parts = [ageText, civil && tc(civil, language as any), current && tc(current, language as any), form.eligibleGender].filter(Boolean);
+  const civil = civilStatuses.filter((c) => civilIds.includes(c.id)).map((c) => tc(c.label, language as any)).join(" / ");
+  const current = currentStatuses.filter((c) => currentIds.includes(c.id)).map((c) => tc(c.label, language as any)).join(" / ");
+  const parts = [ageText, civil, current, form.eligibleGender].filter(Boolean);
 
   return (
     <div className="text-sm" aria-live="polite">
@@ -300,9 +303,12 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
     description: "",
     eligibleAgeBracketIds: [] as number[],
     eligibleAgeBracketExtra: [] as AgeBracketOption[],
-    eligibleCivilStatusId: null as number | null,
-    eligibleCurrentStatusId: null as number | null,
+    eligibleCivilStatusIds: [] as number[],
+    eligibleCurrentStatusIds: [] as number[],
     eligibleGender: "",
+    managedBy: "barangay" as "barangay" | "agency",
+    agencyName: "",
+    listSource: "",
   };
 
   const [newMembership, setNewMembership] = useState<{
@@ -310,9 +316,12 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
     description: string;
     eligibleAgeBracketIds: number[];
     eligibleAgeBracketExtra: AgeBracketOption[];
-    eligibleCivilStatusId: number | null;
-    eligibleCurrentStatusId: number | null;
+    eligibleCivilStatusIds: number[];
+    eligibleCurrentStatusIds: number[];
     eligibleGender: string;
+    managedBy: "barangay" | "agency";
+    agencyName: string;
+    listSource: string;
   }>(emptyMembership);
 
   // Adviser example (Senior Citizen eligibility) extended to Youth / Solo
@@ -444,10 +453,11 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
     const errors: Record<string, string> = {};
     if (!newMembership.name.trim()) errors.name = t("membershipNameRequired");
     if (newMembership.name.length < 3) errors.name = t("membershipNameMinLength");
+    if (newMembership.managedBy === "agency" && !newMembership.agencyName.trim()) errors.agencyName = t("agencyNameRequired");
 
     setAddFormErrors(errors);
     if (Object.keys(errors).length > 0) {
-      setGenericError(errors.name);
+      setGenericError(errors.name || errors.agencyName);
       return;
     }
 
@@ -478,10 +488,13 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
         body: JSON.stringify({
           name: newMembership.name,
           description: newMembership.description,
-          eligible_age_bracket_ids: newMembership.eligibleAgeBracketIds,
-          eligible_civil_status_id: newMembership.eligibleCivilStatusId,
-          eligible_current_status_id: newMembership.eligibleCurrentStatusId,
-          eligible_gender: newMembership.eligibleGender || null
+          managed_by: newMembership.managedBy,
+          agency_name: newMembership.managedBy === "agency" ? newMembership.agencyName.trim() : null,
+          list_source: newMembership.managedBy === "agency" ? newMembership.listSource.trim() : null,
+          eligible_age_bracket_ids: newMembership.managedBy === "agency" ? [] : newMembership.eligibleAgeBracketIds,
+          eligible_civil_status_ids: newMembership.managedBy === "agency" ? [] : newMembership.eligibleCivilStatusIds,
+          eligible_current_status_ids: newMembership.managedBy === "agency" ? [] : newMembership.eligibleCurrentStatusIds,
+          eligible_gender: newMembership.managedBy === "agency" ? null : (newMembership.eligibleGender || null)
         })
       });
 
@@ -489,7 +502,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
 
       if (response.ok) {
         setShowAddModal(false);
-        setNewMembership({ name: "", description: "", eligibleAgeBracketIds: [], eligibleAgeBracketExtra: [], eligibleCivilStatusId: null, eligibleCurrentStatusId: null, eligibleGender: "" });
+        setNewMembership(emptyMembership);
         fetchMemberships();
         window.dispatchEvent(new Event('refreshMemberships'));
         setShowAddSuccess(true);
@@ -510,10 +523,11 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
     const errors: Record<string, string> = {};
     if (!editingMembership.name.trim()) errors.name = t("membershipNameRequired");
     if (editingMembership.name.length < 3) errors.name = t("membershipNameMinLength");
+    if (editingMembership.managedBy === "agency" && !editingMembership.agencyName.trim()) errors.agencyName = t("agencyNameRequired");
 
     setEditFormErrors(errors);
     if (Object.keys(errors).length > 0) {
-      setGenericError(errors.name);
+      setGenericError(errors.name || errors.agencyName);
       return;
     }
 
@@ -544,10 +558,13 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
         body: JSON.stringify({
           name: editingMembership.name,
           description: editingMembership.description,
-          eligible_age_bracket_ids: editingMembership.eligibleAgeBracketIds,
-          eligible_civil_status_id: editingMembership.eligibleCivilStatusId,
-          eligible_current_status_id: editingMembership.eligibleCurrentStatusId,
-          eligible_gender: editingMembership.eligibleGender || null
+          managed_by: editingMembership.managedBy,
+          agency_name: editingMembership.managedBy === "agency" ? editingMembership.agencyName.trim() : null,
+          list_source: editingMembership.managedBy === "agency" ? editingMembership.listSource.trim() : null,
+          eligible_age_bracket_ids: editingMembership.managedBy === "agency" ? [] : editingMembership.eligibleAgeBracketIds,
+          eligible_civil_status_ids: editingMembership.managedBy === "agency" ? [] : editingMembership.eligibleCivilStatusIds,
+          eligible_current_status_ids: editingMembership.managedBy === "agency" ? [] : editingMembership.eligibleCurrentStatusIds,
+          eligible_gender: editingMembership.managedBy === "agency" ? null : (editingMembership.eligibleGender || null)
         })
       });
 
@@ -630,9 +647,12 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
       description: membership.description || "",
       eligibleAgeBracketIds: (membership.eligible_age_brackets ?? []).map((b: any) => Number(b.id)),
       eligibleAgeBracketExtra: (membership.eligible_age_brackets ?? []).map((b: any) => ({ id: Number(b.id), label: b.label, archived: !!b.deleted_at })),
-      eligibleCivilStatusId: membership.eligible_civil_status_id ?? null,
-      eligibleCurrentStatusId: membership.eligible_current_status_id ?? null,
+      eligibleCivilStatusIds: (membership.eligible_civil_statuses ?? []).map((c: any) => Number(c.id)),
+      eligibleCurrentStatusIds: (membership.eligible_current_statuses ?? []).map((c: any) => Number(c.id)),
       eligibleGender: membership.eligible_gender ?? "",
+      managedBy: (membership.managed_by === "agency" ? "agency" : "barangay") as "barangay" | "agency",
+      agencyName: membership.agency_name ?? "",
+      listSource: membership.list_source ?? "",
     };
     setEditingMembership(initial);
     setOriginalEditMembership(JSON.stringify(initial));
@@ -737,6 +757,76 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
     return filtered;
   };
 
+  // "Managed by" block shared by the Add and Edit forms. Not a component (plain function) so
+  // typing in its boxes never remounts them.
+  const renderManagedBy = (
+    form: { managedBy: "barangay" | "agency"; agencyName: string; listSource: string },
+    patch: (p: Partial<{ managedBy: "barangay" | "agency"; agencyName: string; listSource: string }>) => void,
+    errors: Record<string, string>,
+  ) => (
+    <div className="space-y-4">
+      <div>
+        <label className="block text-base font-semibold text-white mb-1.5">{t("managedByLabel")}</label>
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t("managedByLabel")}>
+          {([["barangay", t("managedByBarangay")], ["agency", t("managedByAgency")]] as const).map(([val, label]) => {
+            const on = form.managedBy === val;
+            return (
+              <button
+                key={val}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => patch({ managedBy: val })}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-[15px] font-medium transition-colors ${
+                  on
+                    ? "border-[#A3C0BC]/60 bg-[#A3C0BC]/20 text-[#A3C0BC]"
+                    : "border-white/20 bg-white/[0.04] text-white/80 hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                {on && <CheckCircle className="h-3.5 w-3.5" />}
+                {label}
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-2 text-sm text-white/60">{form.managedBy === "agency" ? t("managedByAgencyHint") : t("managedByBarangayHint")}</p>
+      </div>
+
+      {form.managedBy === "agency" && (
+        <>
+          <div>
+            <label className="block text-base font-semibold text-white mb-1.5">
+              {t("agencyNameLabel")} <span className="req-star">*</span>
+            </label>
+            <input
+              type="text"
+              value={form.agencyName}
+              maxLength={100}
+              onChange={(e) => patch({ agencyName: e.target.value })}
+              placeholder={t("agencyNamePlaceholder")}
+              className={`w-full rounded-full border px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none ${errors.agencyName ? "border-red-400" : "border-white/25"}`}
+            />
+            {errors.agencyName && <p className="text-red-400 text-xs mt-1">{errors.agencyName}</p>}
+          </div>
+          <div>
+            <label className="block text-base font-semibold text-white mb-1.5">
+              {t("listSourceLabel")} <span className="font-normal text-white/50">({t("optionalLabel")})</span>
+            </label>
+            <input
+              type="text"
+              value={form.listSource}
+              maxLength={150}
+              onChange={(e) => patch({ listSource: e.target.value })}
+              placeholder={t("listSourcePlaceholder")}
+              className="w-full rounded-full border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none"
+            />
+            <p className="mt-2 text-sm text-white/60">{t("listSourceHint")}</p>
+          </div>
+        </>
+      )}
+    </div>
+  );
+
   const handleViewMembers = (membership: any) => {
     const residents = getResidentsByMembership(membership.name);
     setSelectedMembership({
@@ -792,15 +882,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
   const closeAddModal = () => {
     setShowAddModal(false);
     setAddFormErrors({});
-    setNewMembership({
-      name: "",
-      description: "",
-      eligibleAgeBracketIds: [],
-      eligibleAgeBracketExtra: [],
-      eligibleCivilStatusId: null,
-      eligibleCurrentStatusId: null,
-      eligibleGender: "",
-    });
+    setNewMembership(emptyMembership);
   };
 
   const closeEditModal = () => {
@@ -1095,7 +1177,8 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
           <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 ${rowView ? "max-sm:hidden" : ""}`}>
             {paginatedMemberships.map((m) => {
               const residentCount = getResidentsByMembership(m.name).length;
-              const hasEligibility = !!((m.eligible_age_brackets?.length > 0) || m.eligible_civil_status?.label || m.eligible_current_status?.label || m.eligible_gender);
+              const isAgency = m.managed_by === "agency";
+              const hasEligibility = !isAgency && !!((m.eligible_age_brackets?.length > 0) || (m.eligible_civil_statuses?.length > 0) || (m.eligible_current_statuses?.length > 0) || m.eligible_gender);
 
               return (
                 <div
@@ -1110,9 +1193,14 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
                       <h2 className="text-[14px] font-semibold leading-snug text-white break-words">
                         {highlightText(tc(m.name, language as any), searchQuery)}
                       </h2>
-                      <p className="mt-0.5 inline-flex items-center gap-1.5 text-xs font-normal text-white">
-                        <Users className="h-3.5 w-3.5" />
-                        {residentCount} {t("membersBadgeSuffix")}
+                      <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-white">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Users className="h-3.5 w-3.5" />
+                          {residentCount} {t("membersBadgeSuffix")}
+                        </span>
+                        <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${isAgency ? "bg-[#3B5B8F]/30 text-[#A9C1E8]" : "bg-white/10 text-white/70"}`}>
+                          {isAgency ? (m.agency_name || t("managedByAgencyShort")) : t("managedByBarangay")}
+                        </span>
                       </p>
                     </div>
                     <button
@@ -1129,9 +1217,15 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
                     {highlightText(tc(m.description || t("noDescription"), language as any), searchQuery)}
                   </p>
 
+                  {isAgency && (
+                    <p className="mt-3 text-[11.5px] leading-snug text-white/55 break-words">
+                      {m.list_source ? `${t("listSourceLabel")}: ${m.list_source}` : t("agencyDecidesNote")}
+                    </p>
+                  )}
+
                   {hasEligibility && (
                     <p className="mt-3 inline-flex w-fit max-w-full items-center gap-1 rounded-full bg-gold-400/15 px-2.5 py-1 text-[11px] font-semibold text-gold-300">
-                      {t("requiresLabelShort")} {[(m.eligible_age_brackets ?? []).map((b: any) => tc(b.label, language as any)).join(" / "), tc(m.eligible_civil_status?.label, language as any), tc(m.eligible_current_status?.label, language as any), m.eligible_gender].filter(Boolean).join(" • ")}
+                      {t("requiresLabelShort")} {[(m.eligible_age_brackets ?? []).map((b: any) => tc(b.label, language as any)).join(" / "), (m.eligible_civil_statuses ?? []).map((c: any) => tc(c.label, language as any)).join(" / "), (m.eligible_current_statuses ?? []).map((c: any) => tc(c.label, language as any)).join(" / "), m.eligible_gender].filter(Boolean).join(" • ")}
                     </p>
                   )}
 
@@ -1200,6 +1294,11 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
               <div className="min-w-0 flex-1">
                 <h2 className="font-display text-xl sm:text-2xl font-extrabold tracking-tight text-white">{tc(selectedMembership.name, language as any)}</h2>
                 <p className="text-xs sm:text-sm text-white/50 mt-1 line-clamp-2">{tc(selectedMembership.description || t("noDescriptionModal"), language as any)}</p>
+                <p className="mt-1.5 text-xs text-white/60">
+                  {selectedMembership.managed_by === "agency"
+                    ? `${t("managedByLabel")}: ${selectedMembership.agency_name || t("managedByAgencyShort")}${selectedMembership.list_source ? ` · ${t("listSourceLabel")}: ${selectedMembership.list_source}` : ""}`
+                    : `${t("managedByLabel")}: ${t("managedByBarangay")}`}
+                </p>
               </div>
               <button onClick={closeModal} aria-label={t("closeLabel")} className="dash-tile flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white/60 hover:text-white"><X size={20} /></button>
             </div>
@@ -1417,7 +1516,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
             </div>
 
             <div className="bg-[#0A0E1A] px-4 sm:px-6 py-4 border-t border-white/10 flex justify-end">
-              <button onClick={() => setEligibilityCheck(null)} className="bg-sage-700 hover:bg-sage-800 text-white px-4 py-2 rounded-full text-sm font-bold transition">
+              <button onClick={() => setEligibilityCheck(null)} className="bg-[#3B5B8F] hover:bg-[#324F7E] text-white px-4 py-2 rounded-full text-sm font-bold transition">
                 {t("closeLabel")}
               </button>
             </div>
@@ -1469,8 +1568,11 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
                 placeholder={t("descriptionPlaceholder")}
               />
             </div>
+
+            {renderManagedBy(newMembership, (p) => setNewMembership((prev) => ({ ...prev, ...p })), addFormErrors)}
           </FormSection>
 
+          {newMembership.managedBy !== "agency" && (
           <FormSection title={t("eligibilityRequirementsLabel")} className="space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
@@ -1480,17 +1582,19 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
                   onChange={(ids) => setNewMembership((prev) => ({ ...prev, eligibleAgeBracketIds: ids }))}
                 />
               </div>
-              <SelectField
+              <MultiPicker
                 label={t("eligibleCivilStatusLabel")}
-                value={newMembership.eligibleCivilStatusId}
-                options={civilStatuses.map((o) => ({ id: o.id, label: tc(o.label, language as any) }))}
-                onChange={(v) => setNewMembership((prev) => ({ ...prev, eligibleCivilStatusId: v ? Number(v) : null }))}
+                hint={t("eligPickHint")}
+                options={civilStatuses.map((o) => ({ id: o.id, label: o.label }))}
+                selected={newMembership.eligibleCivilStatusIds ?? []}
+                onChange={(ids) => setNewMembership((prev) => ({ ...prev, eligibleCivilStatusIds: ids }))}
               />
-              <SelectField
+              <MultiPicker
                 label={t("eligibleCurrentStatusLabel")}
-                value={newMembership.eligibleCurrentStatusId}
-                options={currentStatuses.map((o) => ({ id: o.id, label: tc(o.label, language as any) }))}
-                onChange={(v) => setNewMembership((prev) => ({ ...prev, eligibleCurrentStatusId: v ? Number(v) : null }))}
+                hint={t("eligPickHint")}
+                options={currentStatuses.map((o) => ({ id: o.id, label: o.label }))}
+                selected={newMembership.eligibleCurrentStatusIds ?? []}
+                onChange={(ids) => setNewMembership((prev) => ({ ...prev, eligibleCurrentStatusIds: ids }))}
               />
               <SelectField
                 label={t("eligibleGenderLabel")}
@@ -1507,6 +1611,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
               currentStatuses={currentStatuses}
             />
           </FormSection>
+          )}
         </FormDrawer>,
         document.body
       )}
@@ -1565,8 +1670,11 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
                 placeholder={t("descriptionPlaceholder")}
               />
             </div>
+
+            {renderManagedBy(editingMembership, (p) => setEditingMembership((prev: any) => ({ ...prev, ...p })), editFormErrors)}
           </FormSection>
 
+          {editingMembership.managedBy !== "agency" && (
           <FormSection title={t("eligibilityRequirementsLabel")} className="space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
@@ -1576,17 +1684,19 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
                   onChange={(ids) => setEditingMembership((prev: any) => ({ ...prev, eligibleAgeBracketIds: ids }))}
                 />
               </div>
-              <SelectField
+              <MultiPicker
                 label={t("eligibleCivilStatusLabel")}
-                value={editingMembership.eligibleCivilStatusId}
-                options={civilStatuses.map((o) => ({ id: o.id, label: tc(o.label, language as any) }))}
-                onChange={(v) => setEditingMembership((prev: any) => ({ ...prev, eligibleCivilStatusId: v ? Number(v) : null }))}
+                hint={t("eligPickHint")}
+                options={civilStatuses.map((o) => ({ id: o.id, label: o.label }))}
+                selected={editingMembership.eligibleCivilStatusIds ?? []}
+                onChange={(ids) => setEditingMembership((prev: any) => ({ ...prev, eligibleCivilStatusIds: ids }))}
               />
-              <SelectField
+              <MultiPicker
                 label={t("eligibleCurrentStatusLabel")}
-                value={editingMembership.eligibleCurrentStatusId}
-                options={currentStatuses.map((o) => ({ id: o.id, label: tc(o.label, language as any) }))}
-                onChange={(v) => setEditingMembership((prev: any) => ({ ...prev, eligibleCurrentStatusId: v ? Number(v) : null }))}
+                hint={t("eligPickHint")}
+                options={currentStatuses.map((o) => ({ id: o.id, label: o.label }))}
+                selected={editingMembership.eligibleCurrentStatusIds ?? []}
+                onChange={(ids) => setEditingMembership((prev: any) => ({ ...prev, eligibleCurrentStatusIds: ids }))}
               />
               <SelectField
                 label={t("eligibleGenderLabel")}
@@ -1603,6 +1713,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
               currentStatuses={currentStatuses}
             />
           </FormSection>
+          )}
         </FormDrawer>,
         document.body
       )}
@@ -1666,7 +1777,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
             <p className="text-[15px] text-white/50 mb-6">{t("membershipAddedSuccess")}</p>
             <button
               onClick={closeAddSuccess}
-              className="px-5 py-2.5 rounded-full bg-sage-700 hover:bg-sage-800 text-white font-bold transition"
+              className="px-5 py-2.5 rounded-full bg-[#3B5B8F] hover:bg-[#324F7E] text-white font-bold transition"
             >
               {t("okLabel")}
             </button>
@@ -1690,7 +1801,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
             <p className="text-[15px] text-white/50 mb-6">{t("membershipDeletedSuccess")}</p>
             <button
               onClick={closeDeleteSuccess}
-              className="px-5 py-2.5 rounded-full bg-sage-700 hover:bg-sage-800 text-white font-bold transition"
+              className="px-5 py-2.5 rounded-full bg-[#3B5B8F] hover:bg-[#324F7E] text-white font-bold transition"
             >
               {t("okLabel")}
             </button>
@@ -1713,7 +1824,7 @@ export default function QRCodesView({ highlightText }: QRCodesViewProps) {
             <p className="text-[15px] text-white/50 mb-6">{t("membershipUpdatedSuccess")}</p>
             <button
               onClick={closeUpdateSuccess}
-              className="px-5 py-2.5 rounded-full bg-sage-700 hover:bg-sage-800 text-white font-bold transition"
+              className="px-5 py-2.5 rounded-full bg-[#3B5B8F] hover:bg-[#324F7E] text-white font-bold transition"
             >
               {t("okLabel")}
             </button>

@@ -44,7 +44,7 @@ export function ExportBox({ checked }: { checked: boolean }) {
   return (
     <span
       className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
-        checked ? "border-[#A3C0BC] bg-[#4FBEB0] text-[#0A0E1A]" : "border-white/25 bg-transparent"
+        checked ? "border-[#3B5B8F] bg-[#3B5B8F] text-white" : "border-white/25 bg-transparent"
       }`}
     >
       {checked && <Check className="h-3.5 w-3.5" strokeWidth={3.5} />}
@@ -194,7 +194,7 @@ export default function ExportReportDialog({
                 type="button"
                 onClick={onDownload}
                 disabled={busy || tooFew || !!downloadDisabled}
-                className="inline-flex items-center justify-center gap-2 rounded-full bg-sage-700 px-5 py-2.5 text-[14px] font-semibold text-white shadow-sm transition hover:bg-sage-800 disabled:cursor-not-allowed disabled:opacity-40 sm:px-6 sm:text-[15px]"
+                className="inline-flex items-center justify-center gap-2 rounded-full bg-[#3B5B8F] px-5 py-2.5 text-[14px] font-semibold text-white shadow-sm transition hover:bg-[#324F7E] disabled:cursor-not-allowed disabled:opacity-40 sm:px-6 sm:text-[15px]"
               >
                 <Download className="h-4 w-4" />
                 {busy ? t("resExporting") : t("resExportDownload")}

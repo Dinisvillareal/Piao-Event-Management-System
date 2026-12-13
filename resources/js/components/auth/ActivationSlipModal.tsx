@@ -208,7 +208,7 @@ export default function ActivationSlipModal({ slip, onClose, forStaff = false }:
               type="button"
               onClick={finish}
               autoFocus
-              className="mt-6 w-full rounded-full bg-[#4FBEB0] px-6 py-3 text-base font-bold text-[#0A0E1A] transition hover:bg-[#6ACBBE]"
+              className="mt-6 w-full rounded-full bg-[#3B5B8F] px-6 py-3 text-base font-bold text-white transition hover:bg-[#324F7E]"
             >
               {t("okLabel")}
             </button>

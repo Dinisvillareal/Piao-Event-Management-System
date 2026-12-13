@@ -173,13 +173,14 @@ class UserController extends Controller
 
         $memberships = Membership::withoutTrashed()
             ->whereIn('id', $membershipIds)
+            ->where('managed_by', '!=', Membership::MANAGED_BY_AGENCY)   // agency-run groups have no barangay rules
             ->where(function ($q) {
                 $q->whereHas('eligibleAgeBrackets')
-                  ->orWhereNotNull('eligible_civil_status_id')
-                  ->orWhereNotNull('eligible_current_status_id')
+                  ->orWhereHas('eligibleCivilStatuses')
+                  ->orWhereHas('eligibleCurrentStatuses')
                   ->orWhereNotNull('eligible_gender');
             })
-            ->with(['eligibleAgeBrackets', 'eligibleCivilStatus', 'eligibleCurrentStatus'])
+            ->with(['eligibleAgeBrackets', 'eligibleCivilStatuses', 'eligibleCurrentStatuses'])
             ->get();
 
         if ($memberships->isEmpty()) {
@@ -208,17 +209,19 @@ class UserController extends Controller
                 }
             }
 
-            if ($membership->eligible_civil_status_id) {
-                $requiredStatus = $membership->eligibleCivilStatus;
-                if (!$civilStatusId || $civilStatusId !== $membership->eligible_civil_status_id) {
-                    $violations[] = "\"{$membership->name}\" requires civil status: {$requiredStatus?->label}.";
+            $requiredCivil = $membership->eligibleCivilStatuses;
+            if ($requiredCivil->isNotEmpty()) {
+                if (!$civilStatusId || !$requiredCivil->contains('id', $civilStatusId)) {
+                    $labels = $requiredCivil->pluck('label')->implode(' or ');
+                    $violations[] = "\"{$membership->name}\" requires civil status: {$labels}.";
                 }
             }
 
-            if ($membership->eligible_current_status_id) {
-                $requiredCurrentStatus = $membership->eligibleCurrentStatus;
-                if (!in_array($membership->eligible_current_status_id, $currentStatusIds, true)) {
-                    $violations[] = "\"{$membership->name}\" requires current status: {$requiredCurrentStatus?->label}.";
+            $requiredCurrent = $membership->eligibleCurrentStatuses;
+            if ($requiredCurrent->isNotEmpty()) {
+                if ($requiredCurrent->pluck('id')->intersect($currentStatusIds)->isEmpty()) {
+                    $labels = $requiredCurrent->pluck('label')->implode(' or ');
+                    $violations[] = "\"{$membership->name}\" requires current status: {$labels}.";
                 }
             }
 
@@ -327,6 +330,11 @@ class UserController extends Controller
                 'password'       => null,   // staff never set a password: the resident chooses it when activating
                 'must_change_password' => 0,
                 'birth_date'                => $request->birth_date,
+                'place_of_birth'            => $this->cleanText($request->place_of_birth),
+                'citizenship'               => $this->cleanText($request->citizenship),
+                'occupation'                => $this->cleanText($request->occupation),
+                'sector_other'              => $this->cleanText($request->sector_other),
+                'education_level'           => $request->education_level ?: null,
                 'address'                   => $request->address,
                 'civil_status_id'           => $request->civil_status_id ?: null,
                 'gender'                    => $request->gender ?: null,
@@ -634,6 +642,13 @@ class UserController extends Controller
         return response()->json($query->paginate((int) $request->get('per_page', 20)));
     }
 
+    /** Trimmed text, or null when blank. */
+    private function cleanText($value): ?string
+    {
+        $value = trim((string) $value);
+        return $value === '' ? null : $value;
+    }
+
     // =========================
     // SHOW USER
     // =========================
@@ -740,6 +755,16 @@ class UserController extends Controller
                 'gender',
                 'preferred_language',
             ]));
+
+            // Optional profile details. Only what was sent changes; a blank clears it.
+            foreach (['place_of_birth', 'citizenship', 'occupation', 'sector_other'] as $detail) {
+                if ($request->has($detail)) {
+                    $user->{$detail} = $this->cleanText($request->input($detail));
+                }
+            }
+            if ($request->has('education_level')) {
+                $user->education_level = $request->input('education_level') ?: null;
+            }
 
             // Barangay Captain / Secretary post -- staff only. Sent as an empty
             // string to clear the post; absent means "leave it alone".
@@ -1500,6 +1525,11 @@ public function getAllForMemberships()
                     'has_account' => $user->has_account,
                     'deleted_at' => $user->deleted_at,
                     'birth_date' => $user->birth_date?->format('Y-m-d'),
+                    'place_of_birth' => $user->place_of_birth,
+                    'citizenship' => $user->citizenship,
+                    'occupation' => $user->occupation,
+                    'sector_other' => $user->sector_other,
+                    'education_level' => $user->education_level,
                     'age' => $user->age,
                     'age_group' => $user->age_group,
                     'address' => $user->address,

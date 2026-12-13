@@ -782,7 +782,7 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
               </div>
               <div className="grid gap-6 xl:grid-cols-[minmax(320px,380px)_minmax(0,1fr)] xl:items-start">
               <aside className={`space-y-4 xl:sticky xl:top-0 ${phoneView === "records" ? "max-sm:hidden" : ""}`}>
-              <div className={`rounded-3xl border p-6 ${budgetState === "over" ? "border-red-500/40 bg-red-500/[0.05]" : "dash-card rep-plain res-filter"}`}>
+              <div className={`rounded-3xl border p-6 ${budgetState === "over" ? "border-red-500/40 bg-red-500/[0.05]" : "border-white/30 bg-transparent"}`}>
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs font-normal uppercase tracking-wider text-white/60">{t("budgetSpentLabel")}</p>
                   {budgetState === "over" && (
@@ -921,9 +921,11 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
               </div>
 
               {isExpenseLocked && (
-                <p className="text-sm font-medium text-gold-300 bg-gold-400/10 border border-gold-400/25 rounded-full px-5 py-2.5">
-                  {t("expenseAddLockedHint")}
-                </p>
+                <div className="flex justify-center">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#A3C0BC]/15 px-2.5 py-1 text-center text-xs font-normal text-[#A3C0BC]">
+                    <Lock className="h-3.5 w-3.5 shrink-0" /> {t("expenseAddLockedHint")}
+                  </span>
+                </div>
               )}
               {(isPhone ? addOpen : expenseTab === "add") && (
               <AddSheet on={isPhone} title={t("addExpenseTitle")} onClose={() => setAddOpen(false)}>
@@ -1005,15 +1007,6 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
                   {summary.expenses.length === 0 ? (
                     <div className="py-8 text-center max-sm:py-4">
                       <p className="text-sm text-white/40 italic">{t("noExpensesRecorded")}</p>
-                      {!isExpenseLocked && (
-                        <button
-                          type="button"
-                          onClick={() => setExpenseTab("add")}
-                          className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-sage-700 hover:bg-sage-800 text-white px-5 py-2 text-sm font-bold transition max-sm:hidden"
-                        >
-                          <Plus className="h-4 w-4" /> {t("ledgerAddFirst")}
-                        </button>
-                      )}
                     </div>
                   ) : (
                     summary.expenses.map((exp) => {
@@ -1156,7 +1149,7 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
             <p className="mt-2 text-sm text-white/50">{t("fileHintReceipts")}</p>
           </div>
           </FormSection>
-          <ActivityLog entries={editHistory} onOpen={(url, urls) => openEarlierReceipt(url, urls, editForm.item || t("receiptLabel"))} />
+          <ActivityLog modalZ={65} entries={editHistory} onOpen={(url, urls) => openEarlierReceipt(url, urls, editForm.item || t("receiptLabel"))} />
         </FormDrawer>
       )}
 

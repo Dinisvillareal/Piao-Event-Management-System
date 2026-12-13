@@ -520,10 +520,9 @@ export default function DashboardView({
             })}
           </div>
 
-          <div className="dash-card max-sm:hidden grid grid-cols-3 items-stretch gap-2 rounded-[28px] p-3 sm:flex sm:flex-nowrap sm:items-center sm:gap-x-1 sm:gap-y-2 sm:rounded-[36px]">
+          <div className="dash-card rep-plain max-sm:hidden grid grid-cols-3 items-stretch gap-2 rounded-[28px] p-0 sm:flex sm:flex-nowrap sm:items-center sm:gap-x-1 sm:gap-y-2 sm:rounded-[36px]">
             {[quickActions[0], quickActions[1], quickActions[3]].map((action, i) => (
               <React.Fragment key={action.label}>
-                {i > 0 && <span className="hidden h-7 w-px shrink-0 bg-white/10 sm:block" />}
                 <button
                   onClick={action.onClick}
                   className="flex min-h-[76px] min-w-0 flex-1 flex-col items-center justify-center gap-1.5 rounded-2xl bg-white/[0.04] px-1.5 text-center text-xs font-semibold leading-tight text-white/85 transition hover:bg-white/[0.06] sm:min-h-12 sm:flex-row sm:gap-2.5 sm:rounded-full sm:bg-transparent sm:px-4 sm:text-sm"

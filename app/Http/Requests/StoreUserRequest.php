@@ -56,6 +56,11 @@ class StoreUserRequest extends FormRequest
 
             // Adviser recommendation: "Profiling (Filter for Age)"
             'birth_date'       => 'nullable|date|after_or_equal:1900-01-01|before_or_equal:today',
+            'place_of_birth'   => 'nullable|string|max:100',
+            'citizenship'      => 'nullable|string|max:50',
+            'occupation'       => 'nullable|string|max:100',
+            'sector_other'     => 'nullable|string|max:100',
+            'education_level'  => ['nullable', \Illuminate\Validation\Rule::in(\App\Models\User::EDUCATION_LEVELS)],
             'address'          => 'nullable|string|max:150',
             'civil_status_id'  => 'nullable|exists:civil_statuses,id',
             'current_status_ids'   => 'nullable|array',

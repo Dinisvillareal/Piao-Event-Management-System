@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, Ban, CheckCircle2, Eye, Pencil, RotateCcw, Wrench } from "lucide-react";
+import { AlertTriangle, Ban, CheckCircle2, Pencil, RotateCcw, Wrench } from "lucide-react";
 import FormDrawer, { FormSection } from "../ui/FormDrawer";
+import HistoryModal from "../ui/HistoryModal";
 import SaveButton from "../ui/SaveButton";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import NumberStepper from "../ui/NumberStepper";
@@ -94,16 +95,13 @@ function FoundCards({ units, caps, onChange }: { units: Record<string, number>; 
     <div>
       <label className="mb-2 block text-base font-semibold text-white">{t("foundConditionLabel")} <span className="req-star">*</span></label>
       <p className="mb-3 text-sm text-white/45">{t("foundSameCondition")}</p>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-x-4 gap-y-5">
         {shown.map((l) => {
           const cap = caps[l] ?? 0;
           const n = units[l] ?? 0;
           const full = n >= cap;
           return (
-            <div
-              key={l}
-              className={`space-y-2.5 rounded-2xl border p-3 transition-colors ${full ? "border-white/40 bg-white/[0.06]" : n > 0 ? "border-white/25 bg-white/[0.05]" : "border-white/10 bg-white/[0.03]"}`}
-            >
+            <div key={l} className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${CHIP[l]}`}>{t(KEY[l])}</span>
                 <span className="text-xs font-semibold text-white/55 [font-variant-numeric:tabular-nums]">{t("foundLostCount").replace("{n}", String(cap))}</span>
@@ -163,12 +161,12 @@ function ConditionCards({
   };
   return (
     <div>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-x-4 gap-y-5">
         {LABELS.map((l) => {
           const cap = joint === undefined ? (caps[l] ?? 0) : Math.min(caps[l] ?? 0, joint);
           const n = units[l] ?? 0;
           return (
-            <div key={l} className={`space-y-2.5 rounded-2xl border p-3 transition-colors ${cap === 0 ? "opacity-50" : ""} ${n > 0 ? "border-white/25 bg-white/[0.05]" : "border-white/10 bg-white/[0.03]"}`}>
+            <div key={l} className={`space-y-2.5 ${cap === 0 ? "opacity-50" : ""}`}>
               <div className="flex items-center justify-between gap-2">
                 <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${CHIP[l]}`}>{t(KEY[l])}</span>
                 {joint === undefined && <span className="text-xs font-semibold text-white/55 [font-variant-numeric:tabular-nums]">{t(hintKey).replace("{n}", String(cap))}</span>}
@@ -225,6 +223,7 @@ export default function UnitsModal({
   // Recoveries belong to the item, never to an event.
   const [summary, setSummary] = useState<{ lost: number; recovered: number; missing: number } | null>(null);
   const [logPage, setLogPage] = useState(1);
+  const [showHistory, setShowHistory] = useState(false);
   // Filters for the activity list (the server narrows the list): a word, one kind of activity, a from / to day.
   const [logQuery, setLogQuery] = useState("");
   const [logKind, setLogKind] = useState("all");
@@ -511,19 +510,19 @@ export default function UnitsModal({
                 </div>
               )}
               {action !== "found" && damage && (
-                <div className="grid grid-cols-2 gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-center">
-                  <div><p className="text-xs text-white/45">{t("damagedSummaryWaiting")}</p><p className="text-lg font-normal text-white">{damage.waiting}</p></div>
-                  <div><p className="text-xs text-white/45">{t("damagedSummaryRepaired")}</p><p className="text-lg font-normal text-white">{damage.repaired}</p></div>
-                </div>
+                <dl className="grid grid-cols-2 divide-x divide-white/10 text-center">
+                  <div className="px-3"><dt className="text-xs text-white/55">{t("damagedSummaryWaiting")}</dt><dd className="mt-0.5 text-xl font-normal text-white [font-variant-numeric:tabular-nums]">{damage.waiting}</dd></div>
+                  <div className="px-3"><dt className="text-xs text-white/55">{t("damagedSummaryRepaired")}</dt><dd className="mt-0.5 text-xl font-normal text-white [font-variant-numeric:tabular-nums]">{damage.repaired}</dd></div>
+                </dl>
               )}
               {action === "found" && summary && (
-                <div className="space-y-2 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3">
-                  <div className="grid grid-cols-3 gap-3 text-center">
-                    <div><p className="text-xs text-white/45">{t("foundSummaryLost")}</p><p className="text-lg font-normal text-white">{summary.lost}</p></div>
-                    <div><p className="text-xs text-white/45">{t("foundSummaryRecovered")}</p><p className="text-lg font-normal text-white">{summary.recovered}</p></div>
-                    <div><p className="text-xs text-white/45">{t("foundSummaryMissing")}</p><p className="text-lg font-normal text-red-400">{summary.missing}</p></div>
-                  </div>
-                  <p className="text-xs leading-relaxed text-white/45">{t("foundItemLevelNote")}</p>
+                <div className="space-y-3">
+                  <dl className="grid grid-cols-3 divide-x divide-white/10 text-center">
+                    <div className="px-3"><dt className="text-xs text-white/55">{t("foundSummaryLost")}</dt><dd className="mt-0.5 text-xl font-normal text-white [font-variant-numeric:tabular-nums]">{summary.lost}</dd></div>
+                    <div className="px-3"><dt className="text-xs text-white/55">{t("foundSummaryRecovered")}</dt><dd className="mt-0.5 text-xl font-normal text-white [font-variant-numeric:tabular-nums]">{summary.recovered}</dd></div>
+                    <div className="px-3"><dt className="text-xs text-white/55">{t("foundSummaryMissing")}</dt><dd className="mt-0.5 text-xl font-normal text-red-400 [font-variant-numeric:tabular-nums]">{summary.missing}</dd></div>
+                  </dl>
+                  <p className="text-xs leading-relaxed text-white/50">{t("foundItemLevelNote")}</p>
                 </div>
               )}
             </FormSection>
@@ -560,6 +559,21 @@ export default function UnitsModal({
 
         {(logTotal > 0 || logs.length > 0 || logsLoading) && (
           <FormSection title={t("unitsHistory")} className="space-y-3">
+            <p className="text-sm text-white/55">{t("historyEntriesCount").replace("{n}", String(logTotal || logs.length))}</p>
+            <button
+              type="button"
+              onClick={() => setShowHistory(true)}
+              className="text-sm font-semibold text-[#A3C0BC] underline underline-offset-2 transition hover:text-white"
+            >
+              {t("viewHistoryLabel")}
+            </button>
+          </FormSection>
+        )}
+      </FormDrawer>
+
+      {showHistory && (
+        <HistoryModal title={t("unitsHistory")} subtitle={tc(item.name, language as any)} onClose={() => setShowHistory(false)} z={65}>
+          <div className="space-y-3">
             {showLogFilters && (
               <>
               <GmailFilter
@@ -619,14 +633,16 @@ export default function UnitsModal({
                       </div>
                     )}
                     {l.photo_urls?.length > 0 && (
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {l.photo_urls.map((u) => (
-                          <button key={u} type="button" onClick={() => onViewPhotos({ url: u, name: item.name, urls: l.photo_urls })} className="group relative h-10 w-10 overflow-hidden rounded-lg border border-white/15" aria-label={t("viewPhotoLabel")}>
-                            <img src={u} alt="" className="h-full w-full object-cover" />
-                            <span className="absolute bottom-0.5 right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur"><Eye className="h-2.5 w-2.5" /></span>
-                          </button>
-                        ))}
-                      </div>
+                      <p className="mt-1 text-xs text-white/55">
+                        {t("evidencePhotoLabel")}{" "}
+                        <button
+                          type="button"
+                          onClick={() => onViewPhotos({ url: l.photo_urls[0], name: item.name, urls: l.photo_urls })}
+                          className="font-semibold text-[#A3C0BC] underline underline-offset-2 transition hover:text-white"
+                        >
+                          {t("historyViewFiles").replace("{n}", String(l.photo_urls.length))}
+                        </button>
+                      </p>
                     )}
                     <p className="mt-1 text-xs text-white/35 max-sm:text-white/60">{l.by} &bull; {when(l.at)}</p>
                     {(l.action === "lost" || l.action === "damaged") && l.undone_at && (
@@ -666,9 +682,9 @@ export default function UnitsModal({
               ))}
             </ul>
             <SimplePager page={Math.min(logPage, logPages)} totalPages={logPages} onChange={setLogPage} />
-          </FormSection>
-        )}
-      </FormDrawer>
+          </div>
+        </HistoryModal>
+      )}
 
       {editLog && (
         <FormDrawer

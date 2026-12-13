@@ -171,8 +171,8 @@
 //       "w-full h-9 shrink-0 rounded-full text-sm font-medium transition",
 //       active
 //         ? dark
-//           ? "!bg-[#4FBEB0] !text-[#08130F] font-bold shadow-sm"
-//           : "!bg-[#005f63] !text-white font-bold shadow-sm"
+//           ? "!bg-[#3B5B8F] !text-white font-bold"
+//           : "!bg-[#3B5B8F] !text-white font-bold"
 //         : dark
 //           ? "text-white hover:bg-white/10 cursor-pointer"
 //           : "text-gray-700 hover:bg-teal-50 cursor-pointer",
@@ -461,8 +461,8 @@ export default function TimePicker({
       "w-full h-9 shrink-0 rounded-full text-sm font-medium transition",
       active
         ? dark
-          ? "!bg-[#4FBEB0] !text-[#08130F] font-bold shadow-sm"
-          : "!bg-[#005f63] !text-white font-bold shadow-sm"
+          ? "!bg-[#3B5B8F] !text-white font-bold"
+          : "!bg-[#3B5B8F] !text-white font-bold"
         : dark
           ? "text-white hover:bg-white/10 cursor-pointer"
           : "text-gray-700 hover:bg-teal-50 cursor-pointer",
@@ -475,7 +475,7 @@ export default function TimePicker({
         disabled={disabled}
         title={title}
         onClick={() => !disabled && setOpen((v) => !v)}
-        className={`w-full inline-flex items-center gap-2 rounded-full border text-left disabled:opacity-60 disabled:cursor-not-allowed focus:outline-none transition ${
+        className={`ff-trigger w-full inline-flex items-center gap-2 rounded-full border text-left disabled:opacity-60 disabled:cursor-not-allowed focus:outline-none transition ${
           dark
             ? `text-base bg-white/10 focus:ring-2 focus:ring-[#A3C0BC]/40 ${error ? "border-red-500" : "border-white/25"} ${open ? "ring-2 ring-[#A3C0BC]/40 border-[#A3C0BC]/70" : ""}`
             : `text-sm bg-white focus:ring-2 focus:ring-[#005f63]/30 ${error ? "border-red-400" : "border-gray-200"} ${open ? "ring-2 ring-[#005f63]/30 border-[#005f63]/40" : ""}`

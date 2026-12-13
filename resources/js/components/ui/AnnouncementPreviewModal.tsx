@@ -103,10 +103,10 @@ export default function AnnouncementPreviewModal({ open, preview, onClose }: Pro
 
   const tabBtn = (on: boolean) =>
     `inline-flex flex-1 items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-bold transition max-sm:text-[13px] max-sm:font-semibold sm:flex-none sm:px-5 ${
-      on ? "bg-[#4FBEB0] text-[#0B0F14] max-sm:bg-[#3B5B8F] max-sm:text-white" : "border border-white/10 bg-white/5 text-white/70 hover:text-white"
+      on ? "bg-[#3B5B8F] text-white" : "border border-white/10 bg-white/5 text-white/70 hover:text-white"
     }`;
   const ghostBtn = "inline-flex items-center justify-center gap-2 rounded-full border border-white/15 px-5 py-3 text-sm font-semibold text-white transition max-sm:text-[13px] max-sm:font-medium hover:bg-white/10";
-  const primaryBtn = "inline-flex items-center justify-center gap-2 rounded-full bg-[#4FBEB0] px-6 py-3 text-sm font-bold text-[#0B0F14] transition max-sm:bg-[#3B5B8F] max-sm:text-[13px] max-sm:font-semibold max-sm:text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50";
+  const primaryBtn = "inline-flex items-center justify-center gap-2 rounded-full bg-[#3B5B8F] px-6 py-3 text-sm font-bold text-white transition max-sm:text-[13px] max-sm:font-semibold hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50";
   const box = "w-full whitespace-pre-wrap break-words rounded-2xl border border-white/10 bg-white/[0.04] p-4 sm:p-5 text-base leading-relaxed text-white/90 max-sm:text-[13px] select-all";
 
   // Same surface class the other dialogs use (bg-[#0A0E1A]), so the light theme turns the whole card white
