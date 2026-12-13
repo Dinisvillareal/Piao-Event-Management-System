@@ -35,11 +35,11 @@ export default function MobileBottomNav({ active, setActive, badges }: Props) {
                 onClick={() => setActive(it.key)}
                 aria-current={on ? "page" : undefined}
                 className={`relative flex w-full flex-col items-center gap-0.5 rounded-2xl px-1 py-1.5 text-[10.5px] font-semibold leading-tight transition ${
-                  on ? "bg-gradient-to-b from-[#0B0F14] to-[#18212B] !text-white shadow-md" : "text-white/60 active:bg-white/10"
+                  on ? "bg-gradient-to-b from-[#0B0F14] to-[#18212B] !text-white" : "text-white/60 active:bg-white/10"
                 }`}
               >
                 <span className="relative">
-                  <it.icon className={`h-5 w-5 ${on ? "" : "text-[#2E8E82]"}`} />
+                  <it.icon className={`h-5 w-5 ${on ? "" : "text-[#A3C0BC]"}`} />
                   {!!it.badge && it.badge > 0 && (
                     <span className="absolute -right-2.5 -top-1.5 inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">
                       {it.badge > 9 ? "9+" : it.badge}

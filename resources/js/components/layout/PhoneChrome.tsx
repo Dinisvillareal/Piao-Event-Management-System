@@ -27,15 +27,15 @@ export function PhoneOverviewHeader({ bell, showSearch = true }: { bell?: ReactN
   return (
     <header className="phone-overview-header flex h-14 items-center gap-2 px-1 sm:hidden print:hidden">
       <button type="button" onClick={() => window.dispatchEvent(new Event(OPEN_SIDEBAR_EVENT))} aria-label={t("openMenuAria")} className={`${iconBtn} -ml-2`}>
-        <Menu className="h-8 w-8" strokeWidth={2} />
+        <Menu className="h-7 w-7" strokeWidth={2} />
       </button>
-      <p className="m-0 min-w-0 truncate font-display text-[26px] font-extrabold leading-none tracking-tight text-white">
+      <p className="m-0 min-w-0 truncate font-display text-[20px] font-semibold leading-none tracking-tight text-white">
         PiaoConnect
       </p>
       <div className="ml-auto flex shrink-0 items-center gap-2">
         {showSearch && (
           <button type="button" onClick={openSearch} aria-label={t("search")} className={`${iconBtn} -mr-1`}>
-            <Search className="h-7 w-7" strokeWidth={2} />
+            <Search className="h-6 w-6" strokeWidth={2} />
           </button>
         )}
         {bell}
@@ -64,16 +64,16 @@ export function SidebarProfileCard({ name, role, photo, onOpen }: { name: string
 
 /**
  * Phones only, the last item of the menu, like Facebook's Log Out: a slightly lighter band across the full width of the
- * menu, with a plain rounded grey button in it. It scrolls with the menu (it is not pinned).
+ * menu, with a plain rounded grey button in it. It scrolls with the menu (it is not pinned); with atBottom it is pushed to the bottom of a short menu.
  */
-export function SidebarLogoutButton({ onClick }: { onClick: () => void }) {
+export function SidebarLogoutButton({ onClick, atBottom = false }: { onClick: () => void; atBottom?: boolean }) {
   const { t } = useLanguage();
   return (
-    <div className="logout-band -mx-3 -mb-5 mt-6 bg-white/[0.05] px-4 pb-8 pt-5 sm:hidden">
+    <div className={`logout-band -mx-3 -mb-5 ${atBottom ? "mt-auto shrink-0" : "mt-6"} bg-white/[0.05] px-4 pb-8 pt-5 sm:hidden`}>
       <button
         type="button"
         onClick={onClick}
-        className="nav-keep flex h-11 w-full items-center justify-center rounded-lg bg-white/[0.12] text-[15px] font-medium text-white transition active:bg-white/20"
+        className="logout-btn nav-keep flex h-11 w-full items-center justify-center rounded-lg bg-white/[0.12] text-[15px] font-medium text-white transition active:bg-white/20"
       >
         {t("signOut")}
       </button>

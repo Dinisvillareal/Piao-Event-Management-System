@@ -177,7 +177,7 @@
 //                   { value: "missed", label: t("missedNoRecord") },
 //                 ]}
 //                 className="h-11 pl-10 pr-8 shrink-0"
-//                 icon={<Filter className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4FBEB0] pointer-events-none" />}
+//                 icon={<Filter className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A3C0BC] pointer-events-none" />}
 //                 dark
 //               />
 
@@ -191,7 +191,7 @@
 //                   ]}
 //                   className="h-11 min-w-[220px] pl-10 pr-8 shrink-0"
 //                   panelWidthPx={280}
-//                   icon={<Filter className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4FBEB0] pointer-events-none" />}
+//                   icon={<Filter className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A3C0BC] pointer-events-none" />}
 //                   dark
 //                   searchable
 //                   searchPlaceholder={t("search")}
@@ -271,7 +271,7 @@
 //                     <div className="text-right">
 //                       <span className="text-[13px] text-white/40">{t("timeInLabel")}</span>
 //                       <span className={`ml-1.5 text-[13px] font-medium px-2 py-0.5 rounded-full ${
-//                         rec.timeIn ? 'text-[#7DD8CB] bg-[#4FBEB0]/15' : 'text-white/30 bg-white/[0.05] italic'
+//                         rec.timeIn ? 'text-[#A3C0BC] bg-[#A3C0BC]/15' : 'text-white/30 bg-white/[0.05] italic'
 //                       }`}>
 //                         {formattedTimeIn || '—'}
 //                       </span>
@@ -286,7 +286,7 @@
 //                     </div>
 //                     <span className={`text-xs font-semibold px-3 py-1 rounded-full ${
 //                       rec.status === 'complete'
-//                         ? 'bg-[#4FBEB0]/15 text-[#7DD8CB]'
+//                         ? 'bg-[#A3C0BC]/15 text-[#A3C0BC]'
 //                         : rec.status === 'incomplete'
 //                         ? 'bg-gold-400/15 text-gold-300'
 //                         : 'bg-red-500/15 text-red-400'
@@ -308,12 +308,13 @@
 import { scrollListIntoView } from "../../../lib/scrollToList";
 import useFilterSwitching from "../../../hooks/useFilterSwitching";
 import { useState, useMemo, useEffect, useRef } from "react";
-import { Filter, CalendarDays, MapPin, CheckCircle2, Clock3, XCircle, Hourglass } from "lucide-react";
+import { Filter, CalendarDays, MapPin, CheckCircle2, Clock3, XCircle, Hourglass, LogIn, LogOut } from "lucide-react";
 import SearchBar from "../../../components/ui/SearchBar";
 import DatePicker from "../../../components/ui/DatePicker";
 import FilterDropdown from "../../../components/ui/FilterDropdown";
 import PhonePageSearch from "../../../components/ui/PhonePageSearch";
-import FilterBar from "../../../components/ui/FilterBar";
+import { type MailChip } from "../../../components/ui/MailUI";
+import GmailFilter from "../../../components/ui/GmailFilter";
 import Skeleton from "../../../components/ui/Skeleton";
 import { useLanguage } from "../../../i18n/LanguageContext";
 import { tc } from "../../../lib/contentTranslations";
@@ -352,6 +353,14 @@ interface AttendanceViewProps {
   forceSkeleton?: boolean;
 }
 
+// "2026-12-10" in the viewer's own time zone, whether the server sent "2026-12-10 05:00:00" or an ISO "...T21:00:00Z" string.
+const plainDate = (v: string): string => {
+  const d = new Date(String(v).includes("T") ? v : String(v).replace(" ", "T"));
+  if (isNaN(d.getTime())) return String(v).split(/[ T]/)[0];
+  const p2 = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+};
+
 export default function AttendanceView({ attendanceRecords, highlightText, allEvents = [], userMemberships = [], loading: parentLoading = false, memberId, forceSkeleton = false }: AttendanceViewProps) {
   const { t, language, locale } = useLanguage();
   const statusLabel = (status: string) => {
@@ -383,6 +392,12 @@ export default function AttendanceView({ attendanceRecords, highlightText, allEv
   const itemsPerPage = 10;
 
   const showMembershipFilter = userMemberships.length > 1;
+  const statusOptions = [
+    { value: "all", label: t("allRecords") },
+    { value: "complete", label: t("completeInOut") },
+    { value: "incomplete", label: t("incompleteInOut") },
+    { value: "missed", label: t("missedNoRecord") },
+  ];
 
   // " – 3:00 PM" tail for the event's end time (empty when none is set).
   const formatEndTime = (datetimeStr?: string): string => {
@@ -504,45 +519,72 @@ export default function AttendanceView({ attendanceRecords, highlightText, allEv
     // h-full inherits from Members.tsx's h-full wrapper; flex flex-col
     // lets the header stay fixed and the list scroll independently.
     // <div className="h-full bg-[#0A0E1A] p-4 sm:p-8 flex flex-col"> if dili mugana ang right ubos ani ibalik ni
-    <div className="h-[calc(100dvh-73px)] dash-canvas p-4 sm:p-8 flex flex-col overflow-y-auto overflow-x-hidden lg:overflow-hidden">
+    <div className="slim-side h-[calc(100dvh-73px)] dash-canvas p-4 max-sm:px-4 sm:p-8 flex flex-col overflow-y-auto overflow-x-hidden lg:overflow-hidden max-sm:!pt-[calc(76px+1rem)]">
       {/* Fixed Header */}
       <div className="flex-shrink-0 pb-6 max-sm:pb-3">
         <div className="w-full">
-          <div className="dash-card rounded-[32px] p-5 sm:p-6">
+          <div className="dash-card rep-plain rounded-[32px] p-5 sm:p-6 max-sm:hidden">
             <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl page-title-gradient page-title-fit">{t("attendanceRecords")}</h1>
             <p className="mt-1.5 text-sm text-white/55 max-w-xl">{t("attendanceSubtitle")}</p>
           </div>
 
-          <div className="dash-card tight-after mt-4 rounded-[32px] p-4 sm:p-5">
-            <PhonePageSearch value={attendanceSearch} onChange={setAttendanceSearch} placeholder={t("searchAttendancePlaceholder")} recentKey="member-attendance" />
-            <FilterBar
-              search={{ value: attendanceSearch, onChange: setAttendanceSearch, placeholder: t("searchAttendancePlaceholder") }}
-              filters={[
-                {
-                  key: "status", label: t("statusColumn"), value: attendanceFilter, onChange: setAttendanceFilter,
-                  options: [
-                    { value: "all", label: t("allRecords") },
-                    { value: "complete", label: t("completeInOut") },
-                    { value: "incomplete", label: t("incompleteInOut") },
-                    { value: "missed", label: t("missedNoRecord") },
-                  ],
-                },
+          <p className="mb-2 text-sm leading-relaxed text-white/55 sm:hidden">{t("attendanceSubtitle")}</p>
+          {/* Phones: the header search icon opens this (search, status, membership and date), same as the staff attendance roster. */}
+          <PhonePageSearch
+            value={attendanceSearch}
+            onChange={setAttendanceSearch}
+            placeholder={t("searchAttendancePlaceholder")}
+            recentKey="member-attendance"
+            resultCount={pageSwitching ? 0 : meta.total}
+            chips={[
+              {
+                key: "status", label: t("statusColumn"), value: attendanceFilter, defaultValue: "all", onChange: setAttendanceFilter,
+                options: [
+                  { value: "all", label: t("allRecords") },
+                  { value: "complete", label: t("completeInOut") },
+                  { value: "incomplete", label: t("incompleteInOut") },
+                  { value: "missed", label: t("missedNoRecord") },
+                ],
+              },
+              ...(showMembershipFilter ? [{
+                key: "membership", label: t("fltMembership"), value: membershipFilter, defaultValue: "all", onChange: setMembershipFilter,
+                options: [
+                  { value: "all", label: t("allMembershipsOption") },
+                  ...userMemberships.slice().sort((a, b) => a.name.localeCompare(b.name)).map((m) => ({ value: String(m.id), label: m.name })),
+                ],
+              }] : []),
+            ] as MailChip[]}
+            extra={<DatePicker value={selectedDate} onChange={setSelectedDate} className="h-11 pl-4 pr-4 py-2.5" dark />}
+          />
+          <div className="dash-card rep-plain res-filter tight-after mt-4 space-y-3 rounded-[32px] p-4 sm:p-5 max-sm:hidden">
+            <GmailFilter
+              ariaLabel={t("mailFilters")}
+              search={attendanceSearch}
+              onSearch={setAttendanceSearch}
+              placeholder={t("searchAttendancePlaceholder")}
+              summary={[
+                attendanceFilter !== "all" ? String(statusOptions.find((o) => o.value === attendanceFilter)?.label ?? "") : "",
+                membershipFilter !== "all" ? String(userMemberships.find((m) => String(m.id) === membershipFilter)?.name ?? "") : "",
+                selectedDate ? new Date(selectedDate).toLocaleDateString(locale, { year: "numeric", month: "short", day: "numeric" }) : "",
+              ].filter(Boolean).join(" · ")}
+              clearLabel={t("clearLabel")}
+              applyLabel={t("applyLabel")}
+              onReset={() => { setAttendanceFilter("all"); setMembershipFilter("all"); setSelectedDate(""); }}
+              rows={[
+                { key: "status", label: t("statusColumn"), kind: "select" as const, value: attendanceFilter, onChange: setAttendanceFilter, options: statusOptions },
                 ...(showMembershipFilter ? [{
-                  key: "membership", label: t("fltMembership"), value: membershipFilter, onChange: setMembershipFilter, searchable: true, minWidthClass: "min-w-[220px]",
+                  key: "membership", label: t("fltMembership"), kind: "select" as const, value: membershipFilter, onChange: setMembershipFilter,
                   options: [
                     { value: "all", label: t("allMembershipsOption") },
                     ...userMemberships.slice().sort((a, b) => a.name.localeCompare(b.name)).map((m) => ({ value: String(m.id), label: m.name })),
                   ],
                 }] : []),
+                { key: "date", label: t("fltDateChip"), kind: "node" as const, node: (
+                  <DatePicker value={selectedDate} onChange={setSelectedDate} className="h-9 px-3" dark align="right" />
+                ) },
               ]}
-              count={loading || pageSwitching ? undefined : { shown: meta.total, total: allTotal }}
-              extraChips={selectedDate ? [{ key: "date", label: `${t("fltDateChip")}: ${new Date(selectedDate).toLocaleDateString(locale, { year: "numeric", month: "short", day: "numeric" })}`, onRemove: () => setSelectedDate("") }] : []}
-              onClearExtras={() => setSelectedDate("")}
-            >
-              <div className="h-11 shrink-0">
-                <DatePicker value={selectedDate} onChange={setSelectedDate} className="h-11 pl-4 pr-4 py-2.5" dark />
-              </div>
-            </FilterBar>
+            />
+            {!(loading || pageSwitching) && <p className="px-1 text-xs text-white/60">{t("fltShowing").replace("{shown}", String(meta.total)).replace("{total}", String(allTotal))}</p>}
           </div>
 
           {/* PAGINATION - ← 1 → STYLE (SINGLE NUMBER, RIGHT ALIGNED) */}
@@ -557,7 +599,7 @@ export default function AttendanceView({ attendanceRecords, highlightText, allEv
                   ←
                 </button>
 
-                <span className="h-8 w-8 rounded-full bg-gradient-to-br from-[#0B0F14] to-[#18212B] text-white border border-white/10 shadow-md flex items-center justify-center text-sm font-bold">
+                <span className="h-8 w-8 rounded-full bg-[#3B5B8F] !text-white flex items-center justify-center text-sm font-bold">
                   {currentPage}
                 </span>
 
@@ -589,12 +631,12 @@ export default function AttendanceView({ attendanceRecords, highlightText, allEv
               </div>
             ))
           ) : filteredAttendance.length === 0 ? (
-            <div className="dash-card rounded-[28px] flex flex-col items-center justify-center h-48 text-center px-4"><Filter className="h-8 w-8 text-white/20 mb-2" /><p className="text-white/50">{t("noAttendanceMatch")}</p></div>
+            <div className="flex flex-col items-start px-1 py-2 text-left"><p className="text-white/50 text-[13px] font-light">{t("noAttendanceMatch")}</p></div>
           ) : (
             paginatedAttendance.map((rec) => {
               const st = attendanceStatus(rec);
               const tone = st === 'complete' || st === 'ongoing'
-                ? { icon: <CheckCircle2 className="h-5 w-5" />, ring: 'bg-[#2E8E82]/15 text-[#2E8E82] border-[#2E8E82]/30' }
+                ? { icon: <CheckCircle2 className="h-5 w-5" />, ring: 'bg-[#A3C0BC]/15 text-[#A3C0BC] border-[#A3C0BC]/30' }
                 : st === 'incomplete'
                 ? { icon: <Clock3 className="h-5 w-5" />, ring: 'bg-[#F5C451]/20 text-[#B8860B] border-[#F5C451]/40' }
                 : st === 'upcoming'
@@ -604,35 +646,37 @@ export default function AttendanceView({ attendanceRecords, highlightText, allEv
               const where = tc(rec.location, language as any);
               return (
               <div key={rec.id}
-                className="dash-row dash-row-white relative rounded-[24px] px-4 sm:px-5 py-3 sm:py-3 transition-all duration-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                className="dash-row dash-row-white relative rounded-[18px] px-4 sm:px-5 py-2.5 transition-all duration-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4 max-sm:gap-0">
                 <div className="flex flex-1 min-w-0 items-start gap-3.5">
-                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${tone.ring}`}>{tone.icon}</span>
+                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border hidden ${tone.ring}`}>{tone.icon}</span>
                   <div className="min-w-0 flex-1">
-                    <h3 className="text-[15px] font-bold text-white break-words max-lg:pr-20">{title ? highlightText(title, attendanceSearch) : '—'}</h3>
-                    <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-white/50 max-sm:flex-col max-sm:items-start">
-                      {rec.eventDate && <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5 shrink-0" />{formatEventDateTime(rec.eventDate)}{formatEndTime(rec.eventEnd)}</span>}
-                      {where && <span className="inline-flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5 shrink-0" />{where}</span>}
+                    <h3 className="text-[14px] font-bold text-white break-words pr-20">{title ? highlightText(title, attendanceSearch) : '—'}</h3>
+                    <p className="mt-1 flex flex-col items-start gap-y-0 text-[13px] text-white/50">
+                      {rec.eventDate && <span className="hidden"><CalendarDays className="h-3.5 w-3.5 shrink-0" />{formatEventDateTime(rec.eventDate)}{formatEndTime(rec.eventEnd)}</span>}
+                      {rec.eventDate && <span>{plainDate(rec.eventDate)}</span>}
+                      <span>{t("timeInLabel")} {formatTimeOnly(rec.timeIn) || "—"} · {t("timeOutLabel")} {formatTimeOnly(rec.timeOut) || "—"}</span>
+                      {where && <span className="hidden"><MapPin className="h-3.5 w-3.5 shrink-0" />{where}</span>}
                     </p>
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 lg:pl-0 max-lg:grid max-lg:grid-cols-2 max-lg:gap-2 max-lg:border-t max-lg:border-white/10 max-lg:pt-3">
-                  <div className="whitespace-nowrap max-lg:flex max-lg:items-center max-lg:justify-start max-lg:gap-1 max-lg:rounded-xl max-lg:bg-white/[0.04] max-lg:px-3 max-lg:py-2">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 lg:pl-0 max-lg:grid max-lg:grid-cols-2 max-lg:gap-2 max-lg:border-t max-lg:border-white/10 max-lg:pt-3 max-sm:border-0 max-sm:p-0 max-sm:block">
+                  <div className="whitespace-nowrap max-lg:flex max-lg:items-center max-lg:justify-start max-lg:gap-1 max-lg:rounded-xl max-lg:bg-white/[0.04] max-lg:px-3 max-lg:py-2 hidden">
                     <span className="text-[13px] text-white/50 max-sm:text-xs">{t("timeInLabel")}</span>
                     <span className={`ml-1.5 inline-block whitespace-nowrap text-[13px] max-sm:text-[11px] font-semibold px-2.5 max-sm:px-2 py-0.5 rounded-full border ${rec.timeIn ? '!text-white bg-gradient-to-r from-[#0B0F14] to-[#18212B] border-transparent' : 'text-white/30 bg-white/[0.05] border-white/10 italic'}`}>
                       {formatTimeOnly(rec.timeIn) || '—'}
                     </span>
                   </div>
-                  <div className="whitespace-nowrap max-lg:flex max-lg:items-center max-lg:justify-start max-lg:gap-1 max-lg:rounded-xl max-lg:bg-white/[0.04] max-lg:px-3 max-lg:py-2">
+                  <div className="whitespace-nowrap max-lg:flex max-lg:items-center max-lg:justify-start max-lg:gap-1 max-lg:rounded-xl max-lg:bg-white/[0.04] max-lg:px-3 max-lg:py-2 hidden">
                     <span className="text-[13px] text-white/50 max-sm:text-xs">{t("timeOutLabel")}</span>
                     <span className={`ml-1.5 inline-block whitespace-nowrap text-[13px] max-sm:text-[11px] font-semibold px-2.5 max-sm:px-2 py-0.5 rounded-full border ${rec.timeOut ? '!text-white bg-gradient-to-r from-[#0B0F14] to-[#18212B] border-transparent' : 'text-white/30 bg-white/[0.05] border-white/10 italic'}`}>
                       {formatTimeOnly(rec.timeOut) || '—'}
                     </span>
                   </div>
-                  <span className={`whitespace-nowrap text-[12.5px] max-sm:text-[11px] font-semibold px-3 max-sm:px-2.5 py-1 max-sm:py-0.5 rounded-full border max-lg:absolute max-lg:right-4 max-lg:top-3.5 ${
-                    st === 'complete' ? 'bg-[#4FBEB0]/15 text-[#2E8E82] border-[#2E8E82]/30'
+                  <span className={`whitespace-nowrap text-[12.5px] max-sm:text-[11px] font-semibold px-3 max-sm:px-2.5 py-1 max-sm:py-0.5 rounded-full border absolute right-4 top-3.5 ${
+                    st === 'complete' ? 'bg-[#A3C0BC]/15 text-[#A3C0BC] border-[#A3C0BC]/30'
                     : st === 'incomplete' ? 'bg-[#F5C451]/20 text-[#B8860B] border-[#F5C451]/40'
                     : st === 'upcoming' ? 'bg-[#6BA8FF]/15 text-[#3B82F6] border-[#6BA8FF]/35'
-                    : st === 'ongoing' ? 'bg-[#4FBEB0]/15 text-[#2E8E82] border-[#2E8E82]/30'
+                    : st === 'ongoing' ? 'bg-[#A3C0BC]/15 text-[#A3C0BC] border-[#A3C0BC]/30'
                     : 'bg-red-500/15 text-red-500 border-red-500/30'}`}>
                     {statusLabel(st)}
                   </span>

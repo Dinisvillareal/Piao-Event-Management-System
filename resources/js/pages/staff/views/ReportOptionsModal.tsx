@@ -44,7 +44,7 @@ interface Props {
 
 const STATUS_STYLE: Record<string, string> = {
   Upcoming: "bg-sky-500/15 text-sky-300",
-  Ongoing: "bg-emerald-500/15 text-emerald-300",
+  Ongoing: "bg-emerald-500/15 text-[#6FBFB5]",
   Past: "bg-white/10 text-white/50",
 };
 
@@ -52,7 +52,7 @@ function Box({ checked }: { checked: boolean }) {
   return (
     <span
       className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
-        checked ? "border-[#4FBEB0] bg-[#4FBEB0] text-[#0A0E1A]" : "border-white/25 bg-transparent"
+        checked ? "border-[#A3C0BC] bg-[#4FBEB0] text-[#0A0E1A]" : "border-white/25 bg-transparent"
       }`}
     >
       {checked && <Check className="h-3.5 w-3.5" strokeWidth={3.5} />}
@@ -116,7 +116,7 @@ export default function ReportOptionsModal({
         {/* Header */}
         <div className="flex items-start justify-between gap-4 border-b border-white/10 px-7 py-5">
           <div className="flex items-start gap-3.5">
-            <span className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#4FBEB0]/15 text-[#4FBEB0]">
+            <span className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#A3C0BC]/15 text-[#A3C0BC]">
               {mode === "print" ? <Printer className="h-5 w-5" /> : <Download className="h-5 w-5" />}
             </span>
             <div>
@@ -163,7 +163,7 @@ export default function ReportOptionsModal({
                     type="button"
                     onClick={() => toggleSection(s.key)}
                     className={`flex items-start gap-3 rounded-2xl border px-4 py-3.5 text-left transition-colors ${
-                      on ? "border-[#4FBEB0]/50 bg-[#4FBEB0]/[0.07]" : "border-white/10 bg-white/[0.03] hover:border-white/25 hover:bg-white/[0.06]"
+                      on ? "border-[#A3C0BC]/50 bg-[#A3C0BC]/[0.07]" : "border-white/10 bg-white/[0.03] hover:border-white/25 hover:bg-white/[0.06]"
                     }`}
                   >
                     <span className="mt-0.5"><Box checked={on} /></span>
@@ -190,7 +190,7 @@ export default function ReportOptionsModal({
                       type="button"
                       onClick={() => toggleSection(s.key)}
                       className={`flex items-start gap-3 rounded-2xl border px-4 py-3.5 text-left transition-colors ${
-                        on ? "border-[#4FBEB0]/50 bg-[#4FBEB0]/[0.07]" : "border-white/10 bg-white/[0.03] hover:border-white/25 hover:bg-white/[0.06]"
+                        on ? "border-[#A3C0BC]/50 bg-[#A3C0BC]/[0.07]" : "border-white/10 bg-white/[0.03] hover:border-white/25 hover:bg-white/[0.06]"
                       }`}
                     >
                       <span className="mt-0.5"><Box checked={on} /></span>
@@ -226,7 +226,7 @@ export default function ReportOptionsModal({
                     type="button"
                     onClick={() => onAttendeeFilterChange(o.key)}
                     className={`rounded-full px-4 py-1.5 text-[13px] font-semibold transition ${
-                      attendeeFilter === o.key ? "bg-sage-700 text-white shadow-sm" : "text-white/55 hover:text-white"
+                      attendeeFilter === o.key ? "bg-[#3B5B8F] !text-white" : "text-white/55 hover:text-white"
                     }`}
                   >
                     {o.label}
@@ -250,7 +250,7 @@ export default function ReportOptionsModal({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder={t("rptSearchEvents")}
-                  className="h-11 w-full rounded-full border border-white/10 bg-white/[0.04] pl-10 pr-[4.5rem] text-[15px] text-white placeholder:text-white/30 focus:border-[#4FBEB0]/60 focus:outline-none"
+                  className="h-11 w-full rounded-full border border-white/10 bg-white/[0.04] pl-10 pr-[4.5rem] text-[15px] text-white placeholder:text-white/30 focus:border-[#A3C0BC]/60 focus:outline-none"
                 />
                 {search && (
                   <button
@@ -277,7 +277,7 @@ export default function ReportOptionsModal({
                         type="button"
                         onClick={() => toggleEvent(ev.id)}
                         className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-colors ${
-                          on ? "border-[#4FBEB0]/45 bg-[#4FBEB0]/[0.07]" : "border-white/10 bg-white/[0.02] hover:bg-white/[0.06]"
+                          on ? "border-[#A3C0BC]/45 bg-[#A3C0BC]/[0.07]" : "border-white/10 bg-white/[0.02] hover:bg-white/[0.06]"
                         }`}
                       >
                         <Box checked={on} />
@@ -317,7 +317,7 @@ export default function ReportOptionsModal({
                 type="button"
                 disabled={blocked}
                 onClick={onPrint}
-                className="inline-flex items-center gap-2 rounded-full bg-sage-700 px-6 py-2.5 text-[15px] font-semibold text-white shadow-sm transition hover:bg-sage-800 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex items-center gap-2 rounded-full bg-[#3B5B8F] px-6 py-2.5 text-[15px] font-semibold !text-white transition hover:bg-[#324F7E] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Printer className="h-4 w-4" /> {busy ? t("rptPreparing") : t("rptPrintNow")}
               </button>
@@ -329,13 +329,13 @@ export default function ReportOptionsModal({
                   onClick={() => onDownload("word")}
                   className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-5 py-2.5 text-[15px] font-semibold text-white transition hover:bg-white/[0.12] disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  <FileText className="h-4 w-4 text-[#7DD8CB]" /> {t("downloadAsWordLabel")}
+                  <FileText className="h-4 w-4 text-[#A3C0BC]" /> {t("downloadAsWordLabel")}
                 </button>
                 <button
                   type="button"
                   disabled={blocked}
                   onClick={() => onDownload("pdf")}
-                  className="inline-flex items-center gap-2 rounded-full bg-sage-700 px-5 py-2.5 text-[15px] font-semibold text-white shadow-sm transition hover:bg-sage-800 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#3B5B8F] px-5 py-2.5 text-[15px] font-semibold !text-white transition hover:bg-[#324F7E] disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <FileType className="h-4 w-4" /> {t("downloadAsPdfLabel")}
                 </button>

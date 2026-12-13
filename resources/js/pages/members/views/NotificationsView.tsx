@@ -4,7 +4,7 @@ import { useState, useMemo, useEffect, useRef } from "react";
 import SearchBar from "../../../components/ui/SearchBar";
 import DatePicker from "../../../components/ui/DatePicker";
 import FilterDropdown from "../../../components/ui/FilterDropdown";
-import FilterBar from "../../../components/ui/FilterBar";
+import GmailFilter from "../../../components/ui/GmailFilter";
 import { MailBottomNav, MailLabel, MailRow, MailList, MailSearchPill, MailSearchSheet, MailSentinel, mailDate } from "../../../components/ui/MailUI";
 import { OPEN_PAGE_SEARCH_EVENT } from "../../../components/layout/PhoneChrome";
 import type { MailChip } from "../../../components/ui/MailUI";
@@ -83,7 +83,7 @@ export default function NotificationsView({ highlightText, forceSkeleton = false
        pageSwitchTimer.current = setTimeout(() => setPageSwitching(false), 0);
    };
    useEffect(() => () => { if (pageSwitchTimer.current) clearTimeout(pageSwitchTimer.current); }, []);
-   const itemsPerPage = 10;
+   const itemsPerPage = typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches ? 10 : 50;
 
    // ---- Phones: Gmail-style list (search bar + filter icon on top, rows, infinite scroll) ----
    const isPhone = () => typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches;
@@ -421,9 +421,8 @@ export default function NotificationsView({ highlightText, forceSkeleton = false
        }
        if (notifications.length === 0) {
            return (
-               <div className="dash-tile mt-3 rounded-[28px] border border-dashed border-white/15 p-10 text-center text-white/50">
-                   <Bell size={40} className="mx-auto mb-3 text-white/20" />
-                   <p>{t("noNotificationsMatch")}</p>
+               <div className="mt-3 p-1 text-left text-white/60">
+                   <p className="text-sm">{t("noNotificationsMatch")}</p>
                </div>
            );
        }
@@ -439,7 +438,7 @@ export default function NotificationsView({ highlightText, forceSkeleton = false
                                <MailRow
                                    key={n.id}
                                    avatar={(
-                                       <span className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${isLike ? "bg-red-500/15 text-red-500" : "bg-[#4FBEB0]/15 text-[#2E8E82]"}`}>
+                                       <span className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${isLike ? "bg-red-500/15 text-red-500" : "bg-[#A3C0BC]/15 text-[#A3C0BC]"}`}>
                                            {isLike ? <Heart className="h-5 w-5 fill-red-400" /> : <MessageSquareReply className="h-5 w-5" />}
                                        </span>
                                    )}
@@ -449,6 +448,7 @@ export default function NotificationsView({ highlightText, forceSkeleton = false
                                    date={mailDate(n.created_at, locale)}
                                    read={n.read}
                                    unread={!n.read}
+                                   gmail
                                    onClick={() => handleNotificationClick(n)}
                                />
                            );
@@ -467,13 +467,79 @@ export default function NotificationsView({ highlightText, forceSkeleton = false
                                date={mailDate(n.created_at, locale)}
                                read={n.read}
                                unread={!n.read}
+                               gmail
                                onClick={() => { setMailSearchOpen(false); handleNotificationClick(n); }}
                            />
                        );
                    })}
                </MailList>
-               {currentPage < totalPages && <MailSentinel loading={loadingMore} onVisible={() => { if (loadBusy.current || loading) return; loadBusy.current = true; setCurrentPage((p) => p + 1); }} />}
+               {currentPage < totalPages && isPhone() && <MailSentinel loading={loadingMore} onVisible={() => { if (loadBusy.current || loading) return; loadBusy.current = true; setCurrentPage((p) => p + 1); }} />}
            </>
+       );
+   };
+
+   // Computer: the same plain divided rows as the staff Notifications page. Bold while unseen, normal once seen (Gmail style).
+   const renderDesktopRows = () => {
+       if (loading) return null;
+       if (notifications.length === 0) {
+           return (
+               <div className="mt-3 p-1 text-left text-white/60">
+                   <p className="text-sm">{t("noNotificationsMatch")}</p>
+               </div>
+           );
+       }
+       return (
+           <div>
+               {notifications.map((n) => {
+                   const unseen = !n.read;
+                   const strong = unseen ? "font-bold text-white" : "font-normal text-white";
+                   let who = "";
+                   let title = "";
+                   let message = "";
+                   if (n.type === "feedback_reply") {
+                       const isLike = /liked/i.test(n.title);
+                       const target = /response/i.test(n.title) ? "Response" : "Feedback";
+                       const reply = !isLike ? (n.message || "").split(/\r?\n/).slice(1).join(" ").trim() : "";
+                       title = `${t(`memToast${isLike ? "Like" : "Reply"}${target}`)}${n.event?.name ? ` ${t("memToastOn")} ${n.event.name}` : ""}`;
+                       message = reply ? `\u201C${reply}\u201D` : "";
+                   } else {
+                       const parsed = phoneParts(n);
+                       const cancelledName = n.type === "event_deleted" ? ((n.title || "").split(/Event Cancelled:\s*/i)[1] || "").trim() : "";
+                       title = cancelledName || parsed.title;
+                       message = cancelledName ? [t("notifCancelledMsg"), reasonOf(n) ? t("notifCancelledReason").replace("{reason}", reasonOf(n)) : ""].filter(Boolean).join(" ") : parsed.body;
+                       who = parsed.staff || (isEventDeleted(n) ? t("barangayStaffFallback") : "");
+                   }
+                   return (
+                       <div
+                           key={n.id}
+                           role="button"
+                           tabIndex={0}
+                           onClick={() => handleNotificationClick(n)}
+                           onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleNotificationClick(n); } }}
+                           className="nt-row cursor-pointer relative dash-card rep-plain rounded-none py-4 transition hover:bg-white/[0.04]"
+                       >
+                           <div className="flex items-center justify-between gap-4 w-full">
+                               <div className="min-w-0 flex-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                                   {who && (
+                                       <>
+                                           <span className={`break-words ${unseen ? "font-bold text-white" : "font-normal text-white/55"}`}>{highlightText(who, notificationSearch)}</span>
+                                           <span className="text-white/30">&bull;</span>
+                                       </>
+                                   )}
+                                   <span className={strong}>{highlightText(title, notificationSearch)}</span>
+                                   {message && (
+                                       <>
+                                           <span className="text-white/30">&mdash;</span>
+                                           <span className={`break-words ${unseen ? "font-normal text-white/80" : "font-normal text-white/55"}`}>{highlightText(message, notificationSearch)}</span>
+                                       </>
+                                   )}
+                               </div>
+                               <div className={`shrink-0 text-xs whitespace-nowrap ${unseen ? "font-bold text-white/70" : "font-normal text-white/40"}`}>{formatDateCard(n.created_at)}</div>
+                           </div>
+                       </div>
+                   );
+               })}
+           </div>
        );
    };
 
@@ -505,19 +571,19 @@ export default function NotificationsView({ highlightText, forceSkeleton = false
            {/* Phones: everything below the search bar scrolls here. From tablet up the wrapper disappears. */}
            <div onScroll={onListScroll} className="max-sm:min-h-0 max-sm:flex-1 max-sm:overflow-y-auto max-sm:pb-14 sm:contents">
            {/* Fixed Header - Never scrolls */}
-           <div className="flex-shrink-0 pb-6 max-sm:pb-3">
+           <div className="flex-shrink-0 pb-1 max-sm:pb-3">
                {/* Phones: the "Notifications" / "Feedback" heading under the search bar, same as the staff page
                    (the bottom bar switches between the two). */}
                <div className="sm:hidden">
                    <MailLabel
                        action={mailChips.some((c) => c.value !== c.defaultValue) ? (
-                           <button type="button" onClick={() => mailChips.forEach((c) => c.onChange(c.defaultValue))} className="text-sm font-semibold text-[#2E8E82]">{t("mailClearFilters")}</button>
+                           <button type="button" onClick={() => mailChips.forEach((c) => c.onChange(c.defaultValue))} className="text-sm font-semibold text-[#A3C0BC]">{t("mailClearFilters")}</button>
                        ) : undefined}
                    >
                        {tab === "feedback" ? t("memFeedbackTab") : t("notify")}
                    </MailLabel>
                </div>
-               <div className="dash-card rounded-[32px] p-5 sm:p-6 flex items-center justify-between max-sm:hidden">
+               <div className="dash-card rep-plain rounded-[32px] p-5 sm:p-6 flex items-center justify-between max-sm:hidden">
                    <div>
                        <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl page-title-gradient page-title-fit">{t("notify")}</h1>
                        <p className="mt-1.5 text-sm text-white/55 max-w-xl">
@@ -526,7 +592,7 @@ export default function NotificationsView({ highlightText, forceSkeleton = false
                    </div>
                    {/* Genuinely live -- fetchNotifications(true) silently
                        re-polls every 20s (see effect above). */}
-                   <span className="dash-tile dash-mint hidden sm:inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium" title={t("liveLabel")}>
+                   <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-white/60" title={t("liveLabel")}>
                        <span className="relative flex h-2 w-2">
                            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#4FBEB0] opacity-75" />
                            <span className="relative inline-flex h-2 w-2 rounded-full bg-[#4FBEB0]" />
@@ -545,16 +611,14 @@ export default function NotificationsView({ highlightText, forceSkeleton = false
                            key={p.key}
                            type="button"
                            onClick={() => setTab(p.key)}
-                           className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-bold transition ${
-                               tab === p.key
-                                   ? "bg-gradient-to-r from-[#0B0F14] to-[#18212B] !text-white shadow-sm"
-                                   : "dash-card text-white/60 hover:text-white"
+                           className={`inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full px-4 text-[13px] font-medium transition ${
+                               tab === p.key ? "mail-tab-on" : "text-white hover:bg-white/10"
                            }`}
                        >
                            {p.icon}
                            {p.label}
                            {(p.always || p.count > 0) && (
-                               <span className={`inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full px-1.5 text-[11px] font-bold ${tab === p.key ? "bg-white/20 text-white" : "bg-white/10 text-white/70"}`}>
+                               <span className="mail-pill inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full px-1.5 text-[11px] font-bold">
                                    {loading ? 0 : p.count > 99 ? "99+" : p.count}
                                </span>
                            )}
@@ -562,44 +626,25 @@ export default function NotificationsView({ highlightText, forceSkeleton = false
                    ))}
                </div>
 
-               <div className="mt-4 dash-card tight-after rounded-[32px] p-4 sm:p-5 max-sm:hidden">
-                   <FilterBar
-                       search={{ value: notificationSearch, onChange: setNotificationSearch, placeholder: t("searchNotificationsPlaceholder") }}
-                       filters={[
-                           {
-                               key: "event", label: t("fltEvent"), value: eventFilter, onChange: setEventFilter, options: eventFilterOptions, searchable: true, minWidthClass: "max-w-[240px]",
-                               icon: <Calendar className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4FBEB0] pointer-events-none" />,
-                           },
-                           ...(tab !== "feedback" ? [{
-                               key: "when", label: t("fltWhen"), value: dateFilter, onChange: setDateFilter,
-                               options: [
-                                   { value: "all", label: t("allNotifications") },
-                                   { value: "ongoing", label: t("ongoingBadge") },
-                                   { value: "upcoming", label: t("upcomingOption") },
-                                   { value: "past", label: t("pastOption") },
-                               ],
-                           }] : []),
-                           {
-                               key: "read", label: t("statusColumn"), value: statusFilter, onChange: setStatusFilter,
-                               options: [
-                                   { value: "all", label: t("allStatus") },
-                                   { value: "unread", label: t("unreadOption") },
-                                   { value: "read", label: t("readOption") },
-                               ],
-                           },
+               <div className="mt-4 dash-card rep-plain res-filter tight-after space-y-3 rounded-[32px] p-4 sm:p-5 max-sm:hidden">
+                   <GmailFilter
+                       ariaLabel={t("mailFilters")}
+                       search={notificationSearch}
+                       onSearch={setNotificationSearch}
+                       placeholder={t("searchNotificationsPlaceholder")}
+                       summary={mailChips.map((c) => (c.value !== c.defaultValue ? String(c.options.find((o) => o.value === c.value)?.label ?? "") : "")).concat(selectedDate ? [new Date(selectedDate).toLocaleDateString(locale, { year: "numeric", month: "short", day: "numeric" })] : []).filter(Boolean).join(" · ")}
+                       clearLabel={t("clearLabel")}
+                       applyLabel={t("applyLabel")}
+                       onReset={() => { mailChips.forEach((c) => c.onChange(c.defaultValue)); setSelectedDate(""); }}
+                       rows={[
+                           ...mailChips.map((c) => ({ key: c.key, label: c.label, kind: "select" as const, value: c.value, onChange: c.onChange, options: c.options })),
+                           { key: "date", label: t("fltDateChip"), kind: "node" as const, node: (
+                               <DatePicker value={selectedDate} onChange={setSelectedDate} className="h-9 px-3" dark align="right" />
+                           ) },
                        ]}
-                       count={loading || pageSwitching ? undefined : { shown: filteredNotifications.length }}
-                       extraChips={selectedDate ? [{ key: "date", label: `${t("fltDateChip")}: ${new Date(selectedDate).toLocaleDateString(locale, { year: "numeric", month: "short", day: "numeric" })}`, onRemove: () => setSelectedDate("") }] : []}
-                       onClearExtras={() => setSelectedDate("")}
-                   >
-                       <div className="h-11 shrink-0">
-                           <DatePicker value={selectedDate} onChange={setSelectedDate} className="h-11 pl-4 pr-4 py-2.5" dark />
-                       </div>
-                   </FilterBar>
+                   />
+                   {!(loading || pageSwitching) && <p className="px-1 text-xs text-white/60">{t("fltResults").replace("{n}", String(filteredNotifications.length))}</p>}
                </div>
-
-               <p className="mt-2 text-xs text-white/40 max-sm:hidden">{t("showingPerPage").replace("{n}", String(itemsPerPage))}</p>
-
 
                {/* PAGINATION - ← 1 → STYLE (SINGLE NUMBER, RIGHT ALIGNED) */}
                <div className="flex justify-end mt-4 max-lg:mt-0 max-sm:hidden">
@@ -613,7 +658,7 @@ export default function NotificationsView({ highlightText, forceSkeleton = false
                                ←
                            </button>
 
-                           <span className="h-8 w-8 rounded-full bg-gradient-to-br from-[#0B0F14] to-[#18212B] text-white border border-white/10 shadow-md flex items-center justify-center text-sm font-bold">
+                           <span className="h-8 w-8 rounded-full bg-[#3B5B8F] !text-white flex items-center justify-center text-sm font-bold">
                                {currentPage}
                            </span>
 
@@ -634,111 +679,13 @@ export default function NotificationsView({ highlightText, forceSkeleton = false
            <div className="sm:hidden">{renderPhoneRows()}</div>
            <div className="lg:flex-1 lg:overflow-y-auto pb-24 lg:pb-4 max-sm:hidden">
                <span ref={listTopRef} className="block h-0 w-0 !m-0 scroll-mt-24" />
-               {pageSwitching || loading ? (
+               {pageSwitching ? (
                    <div className="space-y-3">
                        {Array.from({ length: 4 }).map((_, i) => (
                            <Skeleton key={i} className="h-20 rounded-2xl sm:rounded-3xl" />
                        ))}
                    </div>
-               ) : filteredNotifications.length === 0 ? (
-                   <div className="dash-tile rounded-[28px] border border-dashed border-white/15 p-10 text-center text-white/50">
-                       <Bell size={40} className="mx-auto mb-3 text-white/20" />
-                       <p>{t("noNotificationsMatch")}</p>
-                   </div>
-               ) : (
-                   <div className="space-y-3">
-                       {paginatedNotifications.map((n) => {
-                           if (n.type === 'feedback_reply') {
-                               const isLike = /liked/i.test(n.title);
-                               const target = /response/i.test(n.title) ? "Response" : "Feedback";
-                               const lines = (n.message || "").split(/\r?\n/);
-                               const reply = !isLike ? lines.slice(1).join(" ").trim() : "";
-                               return (
-                                   <div
-                                       key={n.id}
-                                       role="button"
-                                       tabIndex={0}
-                                       onClick={() => handleNotificationClick(n)}
-                                       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleNotificationClick(n); } }}
-                                       className={`cursor-pointer relative dash-row dash-row-white rounded-[28px] px-5 sm:px-6 py-5 sm:py-6 hover:-translate-y-1 active:translate-y-0 active:scale-[0.985] active:duration-100 transition-all duration-250 ease-out hover:ring-1 hover:ring-[#4FBEB0]/60 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40 ${
-                                           n.read ? '' : 'ring-1 ring-[#F5C451]/60'
-                                       }`}
-                                   >
-                                       <div className="flex items-center gap-4 w-full">
-                                           <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${isLike ? "bg-red-500/15 text-red-500" : "bg-[#4FBEB0]/15 text-[#2E8E82]"}`}>
-                                               {isLike ? <Heart className="h-5 w-5 fill-red-400" /> : <MessageSquareReply className="h-5 w-5" />}
-                                           </span>
-                                           <div className="min-w-0 flex-1">
-                                               <p className={`truncate text-sm ${n.read ? "font-semibold text-white/80" : "font-bold text-white"}`}>
-                                                   {t(`memToast${isLike ? "Like" : "Reply"}${target}`)}
-                                                   {n.event?.name && <span className="font-normal text-white/60"> {t("memToastOn")} <span className="font-semibold text-white/80">{n.event.name}</span></span>}
-                                               </p>
-                                               {reply && <p className="mt-1 truncate text-sm italic text-white/70">&ldquo;{reply}&rdquo;</p>}
-                                           </div>
-                                           <span className={`shrink-0 text-xs whitespace-nowrap ${n.read ? 'text-white/40' : 'font-bold text-white/70'}`}>{formatDateCard(n.created_at)}</span>
-                                       </div>
-                                   </div>
-                               );
-                           }
-                           const isRead = n.read;
-                           const isDeleted = isEventDeleted(n);
-                           const parsed = parseMessage(n.message);
-                           const cancelledName = n.type === 'event_deleted' ? ((n.title || '').split(/Event Cancelled:\s*/i)[1] || '').trim() : '';
-                           const staffName = parsed.staffName || (isDeleted ? t("barangayStaffFallback") : '');
-                           const title = cancelledName || parsed.title;
-                           const actualMessage = cancelledName ? [t("notifCancelledMsg"), reasonOf(n) ? t("notifCancelledReason").replace("{reason}", reasonOf(n)) : ""].filter(Boolean).join(" ") : parsed.actualMessage;
-
-                           return (
-                               <div
-                                   key={n.id}
-                                   onClick={() => handleNotificationClick(n)}
-                                   className={`cursor-pointer relative dash-row dash-row-white rounded-[28px] px-5 sm:px-6 py-5 sm:py-6 hover:-translate-y-1 active:translate-y-0 active:scale-[0.985] active:duration-100 transition-all duration-250 ease-out hover:ring-1 hover:ring-[#4FBEB0]/60 ${
-                                       isRead ? '' : 'ring-1 ring-[#F5C451]/60'
-                                   }`}
-                               >
-                                   <div className="flex items-center justify-between gap-3 w-full">
-                                       <span className={`hidden sm:flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border ${isRead ? 'bg-[#2E8E82]/15 text-[#2E8E82] border-[#2E8E82]/30' : 'bg-[#F5C451]/20 text-[#B8860B] border-[#F5C451]/40'}`}>
-                                           <Bell className="h-5 w-5" />
-                                       </span>
-                                       {/* Like the staff card: sender + date on the first row, then title and message on one line
-                                           (cut off with "…"). The whole message opens when the card is tapped. */}
-                                       <div className="min-w-0 flex-1">
-                                           <div className="flex items-center justify-between gap-3">
-                                               <p className="min-w-0 truncate text-sm text-white/70">
-                                                   {staffName ? highlightText(staffName, notificationSearch) : ""}
-                                               </p>
-                                               <div className={`shrink-0 text-xs whitespace-nowrap text-right ${
-                                                   !isRead && !isDeleted ? 'font-bold text-white/60' : 'text-white/40'
-                                               }`}>
-                                                   {formatDateCard(n.created_at)}
-                                                   {isRead && (
-                                                       <span className="mt-0.5 flex items-center justify-end gap-1 font-semibold text-[#2E8E82]">
-                                                           <CheckCheck size={13} />
-                                                           {t("notifSeen")}
-                                                       </span>
-                                                   )}
-                                               </div>
-                                           </div>
-                                           <p className="mt-1 truncate text-sm">
-                                               <span className={`font-semibold text-[#7DD8CB] ${!isRead ? 'font-bold' : ''}`}>
-                                                   {highlightText(title, notificationSearch)}
-                                               </span>
-                                               {actualMessage && (
-                                                   <>
-                                                       <span className="mx-1.5 text-white/30">—</span>
-                                                       <span className={`text-white/60 ${!isRead && !isDeleted ? 'font-medium' : ''}`}>
-                                                           {highlightText(actualMessage, notificationSearch)}
-                                                       </span>
-                                                   </>
-                                               )}
-                                           </p>
-                                       </div>
-                                   </div>
-                               </div>
-                           );
-                       })}
-                   </div>
-               )}
+               ) : renderDesktopRows()}
            </div>
 
 
@@ -811,7 +758,7 @@ export default function NotificationsView({ highlightText, forceSkeleton = false
                                <div className="space-y-4 pt-5 border-t border-white/10">
                                    {/* Date */}
                                    <div className="flex items-start gap-3.5 sm:gap-4 text-white/70">
-                                       <Calendar size={20} className="text-[#4FBEB0] max-sm:text-white mt-0.5 flex-shrink-0" />
+                                       <Calendar size={20} className="text-[#A3C0BC] max-sm:text-white mt-0.5 flex-shrink-0" />
                                        <div className="text-[15px] sm:text-base leading-relaxed">
                                            <span className="font-medium text-white">{t("dateColon")}</span>{' '}
                                            <span>{formatEventDate(selectedNotification.event.event_start)}</span>
@@ -820,7 +767,7 @@ export default function NotificationsView({ highlightText, forceSkeleton = false
 
                                    {/* Time */}
                                    <div className="flex items-start gap-3.5 sm:gap-4 text-white/70">
-                                       <Clock size={20} className="text-[#4FBEB0] max-sm:text-white mt-0.5 flex-shrink-0" />
+                                       <Clock size={20} className="text-[#A3C0BC] max-sm:text-white mt-0.5 flex-shrink-0" />
                                        <div className="text-[15px] sm:text-base leading-relaxed">
                                            <span className="font-medium text-white">{t("timeColon")}</span>{' '}
                                            <span>{formatEventTime(selectedNotification.event.event_start)}</span>
@@ -830,7 +777,7 @@ export default function NotificationsView({ highlightText, forceSkeleton = false
                                    {/* Location */}
                                    {selectedNotification.event.location && (
                                        <div className="flex items-start gap-3.5 sm:gap-4 text-white/70">
-                                           <MapPin size={20} className="text-[#4FBEB0] max-sm:text-white mt-0.5 flex-shrink-0" />
+                                           <MapPin size={20} className="text-[#A3C0BC] max-sm:text-white mt-0.5 flex-shrink-0" />
                                            <div className="text-[15px] sm:text-base leading-relaxed">
                                                <span className="font-medium text-white">{t("locationColon")}</span>{' '}
                                                <span>{tc(selectedNotification.event.location, language as any)}</span>
@@ -841,7 +788,7 @@ export default function NotificationsView({ highlightText, forceSkeleton = false
                                    {/* Event Description */}
                                    {selectedNotification.event.description && (
                                        <div className="flex items-start gap-3.5 sm:gap-4 text-white/70">
-                                           <FileText size={20} className="text-[#4FBEB0] max-sm:text-white mt-0.5 flex-shrink-0" />
+                                           <FileText size={20} className="text-[#A3C0BC] max-sm:text-white mt-0.5 flex-shrink-0" />
                                            <div className="text-[15px] sm:text-base leading-relaxed">
                                                <span className="font-medium text-white">{t("eventDetailsColon")}</span>
                                                <p className="text-white/55 mt-1">{tc(selectedNotification.event.description, language as any)}</p>
@@ -855,7 +802,7 @@ export default function NotificationsView({ highlightText, forceSkeleton = false
                            {/* Message Content */}
                            <div className="space-y-2 pt-5 border-t border-white/10">
                                <div className="flex items-start gap-3.5 sm:gap-4 text-white/70">
-                                   <MessageSquare size={20} className="text-[#4FBEB0] max-sm:text-white mt-0.5 flex-shrink-0" />
+                                   <MessageSquare size={20} className="text-[#A3C0BC] max-sm:text-white mt-0.5 flex-shrink-0" />
                                    <div className="text-[15px] sm:text-base leading-relaxed">
                                        <span className="font-medium text-white">{t("messageColon")}</span>
                                        <p className="text-white/70 mt-1">

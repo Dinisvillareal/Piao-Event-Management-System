@@ -94,10 +94,9 @@ export default function ScanView({ events, residents, memberships, loading = fal
   const [scanStamp, setScanStamp] = useState<Date | null>(null);
   const [phoneNow, setPhoneNow] = useState(() => Date.now());
   useEffect(() => {
-    if (!isPhone) return;
     const id = setInterval(() => setPhoneNow(Date.now()), 5000);
     return () => clearInterval(id);
-  }, [isPhone]);
+  }, []);
   const decodeRef = useRef<(raw: string) => void>(() => {});
   const stableDecode = useCallback((raw: string) => decodeRef.current(raw), []);
   const [scan, setScan] = useState<ScanResult | null>(null);
@@ -459,12 +458,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
     [upcomingEvents, eventSearchIds]
   );
 
-  useEffect(() => {
-    if (isPhoneRef.current) return;
-    if (upcomingEvents.length > 0 && (!eventId || !upcomingEvents.some((e: any) => String(e.id) === String(eventId)))) {
-      setEventId(String(upcomingEvents[0].id));
-    }
-  }, [upcomingEvents]);
+  // (The scanner no longer lets staff pick an event: it follows today's event, see phoneToday below.)
 
   const getStatus = (timeIn: string | null, timeOut: string | null): AttendanceEntry['status'] => {
     if (timeIn && timeOut) return "complete";
@@ -574,27 +568,24 @@ export default function ScanView({ events, residents, memberships, loading = fal
 
   // The scanner always shows today's event (or none).
   useEffect(() => {
-    if (!isPhone) return;
     const id = phoneToday ? String(phoneToday.id) : "";
     if (id !== eventId) { setEventId(id); setSessionOn(false); setIsCameraOn(false); }
-  }, [isPhone, phoneToday?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [phoneToday?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The mode follows the clock (Sign In, then Sign Out, never back).
   useEffect(() => {
-    if (!isPhone) return;
     if (phoneWin.phase === "out") setScanMode("out");
     else if (phoneWin.phase === "in") setScanMode("in");
-  }, [isPhone, phoneWin.phase, eventId]);
+  }, [phoneWin.phase, eventId]);
 
   // Nothing is open any more: stop the camera and end the session.
   useEffect(() => {
-    if (!isPhone) return;
     if (phoneWin.phase === "closed" || phoneWin.phase === "none" || phoneWin.phase === "before") {
       setIsCameraOn(false);
       setSessionOn(false);
       setManualOpen(false);
     }
-  }, [isPhone, phoneWin.phase]);
+  }, [phoneWin.phase]);
 
   // A blocked camera drops straight into Manual.
   useEffect(() => {
@@ -792,7 +783,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
         );
         reason = hasAccess
           ? `✅ ${t("eligibleLabel")} ${liveMemberships.join(", ")}`
-          : `❌ ${t("requiresLabel")} ${requiredNames.join(` ${t("orWord")} `)} (${t("hasLabel")} ${liveMemberships.join(", ") || t("noneLabel")})`;
+          : `❌ ${t("requiresLabel")} ${requiredNames.join(` ${t("orWord")} `)}`;
       }
     }
 
@@ -958,6 +949,15 @@ export default function ScanView({ events, residents, memberships, loading = fal
           setScanNote({ kind: 'error', text: t("phScanSignInClosed") });
           return;
         }
+      }
+    }
+
+    // One attendance per person: someone who already signed in (or out) is not recorded a second time.
+    {
+      const existing = (attendance[eventId] ?? []).find((a) => String(a.residentId) === String(target.residentId));
+      if (existing && (scanMode === "in" ? existing.timeIn : existing.timeOut)) {
+        report('error', t("actionFailedTitle"), (scanMode === "in" ? t("scanAlreadySignedIn") : t("scanAlreadySignedOut")).replace("{name}", target.residentName));
+        return;
       }
     }
 
@@ -1164,6 +1164,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
       <PhonePageSearch value={rosterSearch} onChange={setRosterSearch} placeholder={t("search")} recentKey="staff-scan-roster" onOpen={() => setPhoneTab("roster")} />
       {phoneTab === "scan" && (
         <div className="space-y-4">
+          {phoneToday && <p className="px-1 text-[14px] font-bold uppercase tracking-wide text-white">{t("phScanTodayEvent")}</p>}
           <div className="dash-card rounded-[28px] p-5">
             {phoneToday ? (
               <>
@@ -1175,7 +1176,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
             ) : null}
 
             <div className={`flex items-start gap-3 ${phoneToday ? "mt-4 border-t border-white/10 pt-4" : ""}`}>
-              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${canStart ? "bg-[#4FBEB0]/15 text-[#7DD8CB]" : "bg-white/10 text-white/60"}`}>
+              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${canStart ? "bg-[#A3C0BC]/15 text-[#A3C0BC]" : "bg-white/10 text-white/60"}`}>
                 {sessionOn ? <Lock className="h-5 w-5" /> : phase === "none" || phase === "closed" ? <CalendarX className="h-5 w-5" /> : <Clock className="h-5 w-5" />}
               </span>
               <div className="min-w-0">
@@ -1194,23 +1195,9 @@ export default function ScanView({ events, residents, memberships, loading = fal
 
       {phoneTab === "roster" && (
         <div className="space-y-4">
-          <div>
+          <div className="mb-8">
             <p className="text-[15px] font-semibold text-white">{t("attendanceRosterTitle")}</p>
             <p className="mt-0.5 text-[12px] text-white/50">{rosterAll} {t("recordsForThisEvent")}</p>
-          </div>
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-white" />
-            <input
-              value={rosterSearch}
-              onChange={(e) => setRosterSearch(e.target.value)}
-              placeholder={t("search")}
-              className="phone-search dash-tile h-12 w-full rounded-full pl-12 pr-20 text-[13px] text-white placeholder-white/40 focus:outline-none"
-            />
-            {rosterSearch && (
-              <button type="button" onClick={() => setRosterSearch("")} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full border border-white/10 bg-[#0A0E1A] px-3 py-1 text-xs font-bold text-white">
-                {t("clearLabel")}
-              </button>
-            )}
           </div>
           {rosterSwitching ? (
             <div className="space-y-3">
@@ -1224,7 +1211,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
           ) : !rosterAll ? (
             <p className="px-0 py-6 text-left text-[13px] text-white/50">{eventId ? t("noAttendeesYet") : t("phScanNoEventToday")}</p>
           ) : rosterRows.length === 0 ? (
-            <p className="px-0 py-6 text-left text-[13px] text-white/50">{t("noMatchesFoundLabel")}</p>
+            <p className="px-0 py-6 text-left text-[13px] text-white/50 italic">{t("noMatchesFoundLabel")}</p>
           ) : (
             <div className="space-y-3">
               {rosterRows.map((rec, i) => (
@@ -1236,7 +1223,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
                       <span className="flex items-center gap-1"><LogOut className="h-3.5 w-3.5" /> {rec.timeOut ? rec.timeOut : "—"}</span>
                     </div>
                   </div>
-                  <span className={`shrink-0 rounded-full px-3 py-1 text-[11px] ${rec.status === "complete" ? "bg-[#4FBEB0]/15 text-[#7DD8CB]" : rosterStatusLabel(rec) === t("statusPendingLabel") ? "bg-white/10 text-white/60" : "bg-amber-400/15 text-amber-300"}`}>
+                  <span className={`shrink-0 rounded-full px-3 py-1 text-[11px] ${rec.status === "complete" ? "bg-[#A3C0BC]/15 text-[#A3C0BC]" : rosterStatusLabel(rec) === t("statusPendingLabel") ? "bg-white/10 text-white/60" : "bg-amber-400/15 text-amber-300"}`}>
                     {rosterStatusLabel(rec)}
                   </span>
                 </div>
@@ -1293,33 +1280,34 @@ export default function ScanView({ events, residents, memberships, loading = fal
                 onError={(m) => setCameraError(m)}
               />
             </div>
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
               <div className="relative h-64 w-64">
                 <span className="absolute left-0 top-0 h-10 w-10 rounded-tl-2xl border-l-4 border-t-4 border-white" />
                 <span className="absolute right-0 top-0 h-10 w-10 rounded-tr-2xl border-r-4 border-t-4 border-white" />
                 <span className="absolute bottom-0 left-0 h-10 w-10 rounded-bl-2xl border-b-4 border-l-4 border-white" />
                 <span className="absolute bottom-0 right-0 h-10 w-10 rounded-br-2xl border-b-4 border-r-4 border-white" />
               </div>
+              {/* Buttons sit right under the scan frame. */}
+              <div className="pointer-events-auto mt-8 flex items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => { setCheckInMethod("manual"); setManualOpen(true); }}
+                  className="flex h-11 items-center justify-center gap-2 rounded-full bg-black/60 px-6 text-[14px] font-semibold text-white backdrop-blur active:bg-black/75"
+                >
+                  <IdCard className="h-5 w-5" /> {t("phScanManual")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsCameraOn(false)}
+                  className="flex h-11 items-center justify-center gap-2 rounded-full bg-red-600 px-6 text-[14px] font-semibold !text-white shadow-lg active:bg-red-700"
+                >
+                  <X className="h-5 w-5" /> {t("phScanStop")}
+                </button>
+              </div>
             </div>
-            <div className="absolute inset-x-0 top-0 bg-gradient-to-b from-black/70 to-transparent px-5 pb-8 pt-[max(1rem,env(safe-area-inset-top))] text-center text-white">
-              <p className="text-[15px] font-semibold">{scanMode === "in" ? t("phScanSignInStarting") : t("phScanSignOutStarting")}</p>
-              <p className="mt-0.5 text-[12px] text-white/75">{untilText}{leftMin > 0 ? ` · ${t("phScanTimeLeft").replace("{time}", leftText)}` : ""}</p>
-            </div>
-            <div className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-4 bg-gradient-to-t from-black/80 to-transparent px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-10">
-              <button
-                type="button"
-                onClick={() => { setCheckInMethod("manual"); setManualOpen(true); }}
-                className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-white/15 text-[15px] font-semibold text-white backdrop-blur active:bg-white/25"
-              >
-                <IdCard className="h-5 w-5" /> {t("phScanManual")}
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsCameraOn(false)}
-                className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-white text-[15px] font-semibold text-black active:bg-white/90"
-              >
-                <X className="h-5 w-5" /> {t("phScanStop")}
-              </button>
+            <div className="pointer-events-none absolute inset-x-0 top-0 px-5 pt-[max(1rem,env(safe-area-inset-top))] text-center">
+              <p className="text-[16px] font-bold !text-black">{scanMode === "in" ? t("phScanSignInStarting") : t("phScanSignOutStarting")}</p>
+              <p className="mt-0.5 text-[13px] font-medium !text-black">{untilText}{leftMin > 0 ? ` · ${t("phScanTimeLeft").replace("{time}", leftText)}` : ""}</p>
             </div>
           </div>
         </Portal>
@@ -1328,7 +1316,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
       {/* Manual lookup (ID or name). */}
       {manualOpen && (
         <Portal>
-          <div className="fixed inset-0 z-[95] flex flex-col bg-[#0A0E1A]">
+          <div className="manual-lookup fixed inset-0 z-[95] flex flex-col bg-[#0A0E1A]">
             <div className="flex items-center gap-3 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))]">
               <button type="button" onClick={() => { setManualOpen(false); setManualQuery(""); setCheckInMethod("camera"); }} aria-label={t("cancel")} className="dash-tile flex h-10 w-10 items-center justify-center rounded-full text-white">
                 <ArrowLeft className="h-6 w-6" />
@@ -1339,7 +1327,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
               </div>
             </div>
             {cameraError && <p className="mx-4 mb-2 rounded-2xl border border-amber-400/30 bg-amber-400/10 px-4 py-2 text-[12px] text-amber-200">{t("phScanCameraBlocked")}</p>}
-            <div className="relative px-4">
+            <div className="relative px-4 mt-5">
               <Search className="pointer-events-none absolute left-8 top-1/2 h-5 w-5 -translate-y-1/2 text-white" />
               <input
                 autoFocus
@@ -1352,7 +1340,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
             </div>
             <div className="flex-1 space-y-2 overflow-y-auto px-4 pb-8 pt-4">
               {manualLocked && <p className="text-center text-[12px] text-white/50">{manualLockedText}</p>}
-              {!manualLocked && manualQuery.trim() !== "" && manualResults.length === 0 && <p className="text-center text-[12px] text-white/50">{t("noMatchesFoundLabel")}</p>}
+              {!manualLocked && manualQuery.trim() !== "" && manualResults.length === 0 && <p className="text-center text-[12px] text-white/50 italic">{t("noMatchesFoundLabel")}</p>}
               {manualResults.map((r: any) => (
                 <button
                   key={r.id ?? r.user_id ?? r.user_code}
@@ -1374,26 +1362,26 @@ export default function ScanView({ events, residents, memberships, loading = fal
       {/* Scan result: stays until OK, then the camera is ready for the next person. */}
       {scan && (
         <Portal>
-          <div className="fixed inset-0 z-[96] flex items-end justify-center bg-black/70 p-4">
-            <div className={`w-full max-w-sm rounded-[28px] border p-5 ${resultOk ? "border-[#4FBEB0]/30 bg-[#0F1A22]" : "border-red-500/30 bg-[#1A1014]"}`}>
+          <div className="fixed inset-0 z-[96] flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
+            <div className={`scan-result-card w-full max-w-sm rounded-[28px] px-6 py-7 ${resultOk ? "bg-[#0F1A22]" : "bg-[#1A1014]"}`}>
               <div className="flex items-center gap-4">
-                <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-white/10 text-[18px] font-semibold text-white">
+                <div className="flex h-[88px] w-[88px] shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-white/10 text-[26px] font-semibold text-white">
                   {scan.photo ? <img src={scan.photo} alt={scan.residentName} className="h-full w-full object-cover" /> : (scan.residentName || "?").trim().charAt(0).toUpperCase()}
                 </div>
                 <div className="min-w-0">
-                  <p className="flex items-center gap-1.5 text-[16px] font-semibold leading-snug text-white">
-                    {resultOk ? <CheckCircle className="h-5 w-5 shrink-0 text-[#7DD8CB]" /> : <XCircle className="h-5 w-5 shrink-0 text-red-400" />}
+                  <p className="flex items-center gap-1.5 text-[19px] font-semibold leading-snug text-white">
+                    {resultOk ? <CheckCircle className="h-5 w-5 shrink-0 text-[#A3C0BC]" /> : <XCircle className="h-5 w-5 shrink-0 text-red-400" />}
                     <span className="truncate">{scan.residentName}</span>
                   </p>
-                  <p className="mt-0.5 text-[12px] text-white/60">{scan.userCode.replace("-", " - ")} · {scan.role}</p>
+                  <p className="mt-1.5 text-[14px] text-white/60">{scan.userCode.replace("-", " - ")} · {scan.role}</p>
                 </div>
               </div>
-              <p className={`mt-4 text-[14px] font-semibold ${resultOk ? "text-[#7DD8CB]" : "text-red-400"}`}>{scan.hasAccess ? resultSavedLine : t("deniedAttendanceLabel")}</p>
-              {(!scan.hasAccess) && <p className="mt-1 text-[12px] text-white/60">{scan.reason}</p>}
+              <p className={`mt-5 text-[16px] font-semibold ${resultOk ? "text-[#A3C0BC]" : "text-red-400"}`}>{scan.hasAccess ? resultSavedLine : t("deniedAttendanceLabel")}</p>
+              {(!scan.hasAccess) && <p className="mt-1.5 text-[14px] leading-relaxed text-white/60">{scan.reason}</p>}
               <button
                 type="button"
                 onClick={dismissPhoneResult}
-                className="btn-live-navy edit-flat-phone mt-5 flex h-12 w-full items-center justify-center rounded-full border border-[#1E3A5F] bg-[#1E3A5F] text-[15px] font-semibold !text-white active:scale-[0.99]"
+                className="btn-live-navy edit-flat-phone mt-6 flex h-14 w-full items-center justify-center rounded-full border border-[#1E3A5F] bg-[#1E3A5F] text-[15px] font-semibold !text-white active:scale-[0.99]"
               >
                 {t("okLabel")}
               </button>
@@ -1423,7 +1411,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
   if (isPhone) return phoneUI;
 
   return (
-    <div className="-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas p-4 sm:p-8">
+    <div className="-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas scan-desk p-4 sm:p-8">
     <div className="space-y-6">
       <div className="dash-card flex flex-col justify-between gap-4 rounded-[32px] p-5 max-sm:hidden sm:flex-row sm:items-center sm:p-6">
         <div>
@@ -1445,10 +1433,10 @@ export default function ScanView({ events, residents, memberships, loading = fal
             </div>
           </div>
 
-          <div className="p-5 space-y-5">
-            {checkInMethod === "camera" && (
-              bodyLoading && !isCameraOn ? cameraSkeleton : (
-                <div className="dash-tile rounded-[24px] p-4 sm:p-5">
+          <div className="flex flex-col gap-5 p-5">
+            {checkInMethod === "camera" && isCameraOn && (
+              (
+                <div className="dash-tile order-last rounded-[24px] p-4 sm:p-5">
                   {isCameraOn ? (
                     <div className="relative mx-auto h-64 w-full overflow-hidden rounded-2xl border border-white/15 bg-black shadow-lg sm:h-72">
                       <Scanner
@@ -1506,18 +1494,13 @@ export default function ScanView({ events, residents, memberships, loading = fal
             {bodyLoading ? stepsSkeleton : (
             <div className="dash-tile space-y-4 rounded-[24px] p-4 sm:p-5">
               <div ref={eventDropdownRef} className="relative">
-                <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#2E8E82]">{t("selectEventStep1")}</label>
-                <button
-                  type="button"
-                  onClick={() => setEventDropdownOpen((v) => !v)}
-                  className="dash-card flex h-12 w-full items-center justify-between gap-2 rounded-full px-4 text-left text-[14px] sm:px-5 sm:text-[15px] transition hover:border-[#4FBEB0] focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/30"
-                >
-                  <span className={ev ? "truncate font-medium text-white" : "text-white/40"}>
-                    {ev ? ev.title : t("selectEventStep1")}
+                <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#A3C0BC]">{t("phScanTodayEvent")}</label>
+                <div className="dash-card flex h-12 w-full items-center justify-between gap-2 rounded-full px-4 text-left text-[14px] sm:px-5 sm:text-[15px]">
+                  <span className={ev ? "truncate font-normal text-white" : "text-white/50"}>
+                    {ev ? ev.title : t("phScanNoEventToday")}
                   </span>
                   {ev && <span className="ml-auto"><StatusPill e={ev} /></span>}
-                  <ChevronDown className={`h-4 w-4 shrink-0 text-white/40 transition-transform ${eventDropdownOpen ? "rotate-180" : ""}`} />
-                </button>
+                </div>
 
                 {eventDropdownOpen && (
                   <div className="absolute left-0 right-0 top-[calc(100%+6px)] z-30 rounded-2xl border border-white/10 bg-[#0A0E1A] shadow-2xl overflow-hidden">
@@ -1589,33 +1572,9 @@ export default function ScanView({ events, residents, memberships, loading = fal
                 )}
               </div>
 
-              <div>
-                <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#2E8E82]">{t("checkinMethodStep2")}</label>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => { setCheckInMethod("camera"); setManualQuery(""); }}
-                    className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 py-3 text-[12.5px] font-semibold transition-colors sm:px-3 sm:text-[15px] ${
-                      checkInMethod === "camera" ? "flat-blue-phone bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm" : "dash-card text-white/60 hover:text-white"
-                    }`}
-                  >
-                    <ScanLine className="h-4 w-4 max-sm:hidden" /> {t("cameraScanLabel")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { setCheckInMethod("manual"); setIsCameraOn(false); }}
-                    className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 py-3 text-[12.5px] font-semibold transition-colors sm:px-3 sm:text-[15px] ${
-                      checkInMethod === "manual" ? "flat-blue-phone bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm" : "dash-card text-white/60 hover:text-white"
-                    }`}
-                  >
-                    <IdCard className="h-4 w-4 max-sm:hidden" /> <span className="truncate sm:hidden">{t("manualPhysicalIdLabel").split(" · ")[0]}</span><span className="truncate max-sm:hidden">{t("manualPhysicalIdLabel")}</span>
-                  </button>
-                </div>
-              </div>
-              
               {/**LAST WORKING IMPLEMENTATION NOV 26, 2026 */}
               {/* <div>
-                <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#2E8E82]">{t("scanModeStep3")}</label>
+                <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#A3C0BC]">{t("scanModeStep3")}</label>
                 <div className="flex gap-2">
                   <button
                     onClick={() => setScanMode("in")}
@@ -1643,41 +1602,14 @@ export default function ScanView({ events, residents, memberships, loading = fal
               </div> */}
 
               <div>
-                <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#2E8E82]">{t("scanModeStep3")}</label>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setScanMode("in")}
-                    className={`flex-1 rounded-full px-3 py-3 text-[14px] font-semibold transition-colors sm:text-[15px] ${
-                      scanMode === "in"
-                        ? "flat-blue-phone bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm hover:brightness-125"
-                        : "dash-card text-white/60 hover:text-white"
-                    }`}
-                  >
-                    {t("signInWord")}
-                  </button>
-                  
-                  <button
-                    type="button"
-                    onClick={() => setScanMode("out")}
-                    disabled={!isSignOutOpen}
-                    title={!isSignOutOpen && selectedEvent?.event_end ? `${t("opensAtLabel")} ${formatEventOptionDateTime(selectedEvent.event_end)}` : undefined}
-                    className={`flex-1 rounded-full px-3 py-3 text-[14px] font-semibold transition-colors sm:text-[15px] ${
-                      scanMode === "out"
-                        ? "bg-gold-400 text-[#08130F] shadow-sm hover:bg-gold-500"
-                        : !isSignOutOpen
-                          ? "dash-card text-white/30 cursor-not-allowed opacity-50"
-                          : "dash-card text-white/60 hover:text-white"
-                    }`}
-                  >
-                    {t("signOutWord")}
-                  </button>
-
+                <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#A3C0BC]">{t("scanModeStep3").replace(/^\d+\.\s*/, "")}</label>
+                <div className="dash-card flex h-12 w-full items-center rounded-full px-4 text-[14px] text-white sm:px-5 sm:text-[15px]">
+                  {scanMode === "in" ? t("signInWord") : t("signOutWord")}
                 </div>
               </div>
 
               <div className="pt-4 border-t border-white/10">
-                <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#2E8E82]">
+                <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#A3C0BC]">
                   {windowNotYetOpen
                     ? (scanMode === "in" ? t("signInOpeningTimeLabel") : t("signOutOpeningTimeLabel"))
                     : (scanMode === "in" ? t("signInClosingTimeLabel") : t("signOutClosingTimeLabel"))}
@@ -1703,6 +1635,24 @@ export default function ScanView({ events, residents, memberships, loading = fal
                       ? `${t("closesAtLabel")} ${formatEventOptionDateTime(`${String(selectedEvent.event_end || selectedEvent.event_start || selectedEvent.date).slice(0, 10)} 23:59:00`)}`
                       : t("noClosingTimeSet")}
                 </div>
+              </div>
+
+              <div className="flex gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => { setCheckInMethod("camera"); setManualQuery(""); setIsCameraOn(true); }}
+                  disabled={!selectedEvent || !!windowNotYetOpen}
+                  className="scan-cam-btn flex min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-3 py-3 text-[15px] font-normal transition disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <ScanLine className="h-4 w-4" /> {t("cameraScanLabel")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setCheckInMethod("manual"); setIsCameraOn(false); }}
+                  className="file-btn flex min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-3 py-3 text-[15px] font-normal transition"
+                >
+                  <IdCard className="h-4 w-4" /> <span className="truncate">{t("manualPhysicalIdLabel")}</span>
+                </button>
               </div>
             </div>
             )}
@@ -1740,13 +1690,13 @@ export default function ScanView({ events, residents, memberships, loading = fal
                     <button
                       key={r.id ?? r.user_id ?? r.real_id}
                       onClick={() => handleManualSelect(r)}
-                      className="dash-card w-full flex items-center justify-between rounded-2xl px-4 py-3 text-left hover:border-[#4FBEB0] transition"
+                      className="dash-card w-full flex items-center justify-between rounded-2xl px-4 py-3 text-left transition"
                     >
                       <div>
                         <p className="font-semibold text-white text-[15px]">{highlightMatches(`${r.first_name ?? ""} ${r.last_name ?? ""}`.trim(), manualQuery)}</p>
                         <p className="text-sm text-white/40">{highlightMatches(r.user_code, manualQuery)}</p>
                       </div>
-                      <span className="text-sm font-bold text-[#2E8E82]">{t("selectArrowLabel")}</span>
+                      <span className="text-sm font-bold text-[#A3C0BC]">{t("selectArrowLabel")}</span>
                     </button>
                   ))}
                   {!manualLocked && !manualQuery.trim() && (
@@ -1768,7 +1718,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
             </div>
             <div className="p-5">
               {bodyLoading ? resultSkeleton : !scan ? (
-                <div className="dash-tile rounded-[24px] border border-dashed border-white/15 p-8 text-center text-sm text-white/50">
+                <div className="dash-tile rounded-[24px] border border-dashed border-white/15 p-8 text-center text-sm text-white/50 italic">
                   {t("noScanPerformedYet")}
                 </div>
               ) : (
@@ -1776,7 +1726,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
                   className={`rounded-2xl border p-5 transition-colors ${
                     scan.hasAccess
                       ? scanMode === "in"
-                        ? "border-[#4FBEB0]/30 bg-[#4FBEB0]/10"
+                        ? "border-[#A3C0BC]/30 bg-[#A3C0BC]/10"
                         : "border-gold-400/30 bg-gold-400/10"
                       : "border-red-500/25 bg-red-500/10"
                   }`}
@@ -1795,11 +1745,11 @@ export default function ScanView({ events, residents, memberships, loading = fal
                     <div className="flex-1 pt-1">
                       <div className="flex items-start gap-2">
                         {scan.hasAccess
-                          ? (scanMode === "in" ? <CheckCircle className="text-[#7DD8CB] shrink-0 mt-0.5 h-5 w-5" /> : <CheckCircle className="text-gold-300 shrink-0 mt-0.5 h-5 w-5" />)
+                          ? (scanMode === "in" ? <CheckCircle className="text-[#A3C0BC] shrink-0 mt-0.5 h-5 w-5" /> : <CheckCircle className="text-gold-300 shrink-0 mt-0.5 h-5 w-5" />)
                           : <XCircle className="text-red-400 shrink-0 mt-0.5 h-5 w-5" />
                         }
                         <div className="flex flex-col items-start text-left">
-                          <p className={`text-xl font-bold leading-tight ${scan.hasAccess ? scanMode === "in" ? "text-[#7DD8CB]" : "text-gold-300" : "text-red-400"}`}>
+                          <p className={`text-xl font-bold leading-tight ${scan.hasAccess ? scanMode === "in" ? "text-[#A3C0BC]" : "text-gold-300" : "text-red-400"}`}>
                             {scan.hasAccess ? scan.residentName : t("deniedAttendanceLabel")}
                           </p>
                           {scan.hasAccess && (
@@ -1816,7 +1766,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
                             {scan.reason}
                           </p>
                           {scanNote && (
-                            <p className={`mt-2 text-sm font-bold ${scanNote.kind === 'success' ? 'text-[#7DD8CB]' : scanNote.kind === 'error' ? 'text-red-400' : 'text-gold-300'}`}>
+                            <p className={`mt-2 text-sm font-bold ${scanNote.kind === 'success' ? 'text-[#A3C0BC]' : scanNote.kind === 'error' ? 'text-red-400' : 'text-gold-300'}`}>
                               {scanNote.text}
                             </p>
                           )}
@@ -1862,21 +1812,18 @@ export default function ScanView({ events, residents, memberships, loading = fal
             <div className="border-b border-white/10 p-5">
               <h2 className="text-base font-bold text-white">{t("attendanceRosterTitle")}</h2>
               <p className="mt-0.5 text-sm text-white/50">{rosterAll} {t("recordsForThisEvent")}</p>
-              <div className="relative mt-3">
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" />
+              <div className="gm-bar mt-3 flex h-12 w-full items-center gap-3 rounded-full pl-4 pr-2 transition">
+                <Search className="h-5 w-5 shrink-0" />
                 <input
                   value={rosterSearch}
                   onChange={(e) => setRosterSearch(e.target.value)}
                   placeholder={t("search")}
-                  className="dash-tile h-10 w-full rounded-full pl-10 pr-20 text-[15px] text-white placeholder-white/30 focus:outline-none focus:ring-2 focus:ring-sage-700/20 focus:border-sage-400"
+                  aria-label={t("search")}
+                  className="gm-input min-w-0 flex-1 bg-transparent text-[14px] font-normal focus:outline-none"
                 />
                 {rosterSearch && (
-                  <button
-                    type="button"
-                    onClick={() => setRosterSearch("")}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full border border-white/10 bg-[#0A0E1A] px-3 py-1 text-xs font-bold text-white transition hover:bg-[#161C2E]"
-                  >
-                    {t("clearLabel")}
+                  <button type="button" onClick={() => setRosterSearch("")} aria-label={t("clearLabel")} className="gm-icon-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
+                    <X className="h-4 w-4" />
                   </button>
                 )}
               </div>
@@ -1904,7 +1851,7 @@ export default function ScanView({ events, residents, memberships, loading = fal
                   return <p className="dash-tile rounded-[24px] border border-dashed border-white/15 p-6 text-center text-sm text-white/50 max-sm:!rounded-none max-sm:!border-0 max-sm:!bg-transparent max-sm:!px-0 max-sm:!py-0 max-sm:!shadow-none max-sm:!text-left">{t("noAttendeesYet")}</p>;
                 }
                 if (!list.length) {
-                  return <p className="dash-tile rounded-[24px] border border-dashed border-white/15 p-6 text-center text-sm text-white/50 max-sm:!rounded-none max-sm:!border-0 max-sm:!bg-transparent max-sm:!px-0 max-sm:!py-0 max-sm:!shadow-none max-sm:!text-left">{t("noMatchesFoundLabel")}</p>;
+                  return <p className="dash-tile rounded-[24px] border border-dashed border-white/15 p-6 text-center text-sm text-white/50 max-sm:!rounded-none max-sm:!border-0 max-sm:!bg-transparent max-sm:!px-0 max-sm:!py-0 max-sm:!shadow-none max-sm:!text-left italic">{t("noMatchesFoundLabel")}</p>;
                 }
                 return (
                   <div className="space-y-3">
@@ -1913,11 +1860,11 @@ export default function ScanView({ events, residents, memberships, loading = fal
                         <div>
                           <p className="text-base font-semibold text-white">{start + i + 1}. {highlightMatches(rec.residentName, rosterSearch)}</p>
                           <div className="flex gap-4 mt-1 text-[13px] text-white/50 font-medium">
-                            <span className="flex items-center gap-1 text-[#2E8E82]"><LogIn className="h-3.5 w-3.5" /> {rec.timeIn ? highlightMatches(rec.timeIn, rosterSearch) : "—"}</span>
+                            <span className="flex items-center gap-1 text-[#A3C0BC]"><LogIn className="h-3.5 w-3.5" /> {rec.timeIn ? highlightMatches(rec.timeIn, rosterSearch) : "—"}</span>
                             <span className="flex items-center gap-1 text-gold-300"><LogOut className="h-3.5 w-3.5" /> {rec.timeOut ? highlightMatches(rec.timeOut, rosterSearch) : "—"}</span>
                           </div>
                         </div>
-                        <span className={`rounded-full px-3 py-1 text-xs font-semibold ${rec.status === "complete" ? "bg-[#4FBEB0]/15 text-[#7DD8CB]" : rosterStatusLabel(rec) === t("statusPendingLabel") ? "bg-white/10 text-white/60" : "bg-amber-400/15 text-amber-300"}`}>
+                        <span className={`rounded-full px-3 py-1 text-xs font-semibold ${rec.status === "complete" ? "bg-[#A3C0BC]/15 text-[#A3C0BC]" : rosterStatusLabel(rec) === t("statusPendingLabel") ? "bg-white/10 text-white/60" : "bg-amber-400/15 text-amber-300"}`}>
                           {highlightMatches(rosterStatusLabel(rec), rosterSearch)}
                         </span>
                       </div>

@@ -60,7 +60,7 @@ export default function FormSelect({ value, onChange, children, className = "", 
       disabled={disabled}
       searchable={searchable ?? options.length > 8}
       wrapperClassName="w-full"
-      className={`w-full h-[54px] px-5 !text-base font-sans !bg-white/10 ${hasError ? "!border-red-500" : "!border-white/25"} focus:!border-[#4FBEB0]/70 focus:ring-[#4FBEB0]/40 ${disabled ? "opacity-60 cursor-not-allowed" : ""}`}
+      className={`w-full h-[54px] px-5 !text-base font-sans !bg-white/10 ${hasError ? "!border-red-500" : "!border-white/25"} focus:!border-[#A3C0BC]/70 focus:ring-[#A3C0BC]/40 ${disabled ? "opacity-60 cursor-not-allowed" : ""}`}
     />
   );
 }

@@ -133,13 +133,13 @@ export { TEAL, TEAL_LIGHT, ORANGE };
  * light theme and the `print:` variants recolour them like every other label.
  * ──────────────────────────────────────────────────────────────────────────── */
 
-export const CHART_COLORS = ["#35a597", "#b98a22", "#3987e5", "#d9654f", "#9085e9"] as const;
+export const CHART_COLORS = ["#A3C0BC", "#C0D2D3", "#3987e5", "#d9654f", "#9085e9"] as const; // Aquaverde, a lighter Rain (soft sage-blue paint colours), blue, coral, violet
 /** The dashed "previous period" line -- a neutral, so it never competes with a data hue. */
 export const CHART_PREVIOUS = "#8d96ab";
 /** "Who is who" charts (gender, shares, age) use the report teal and its tints, so every graphic looks the same. */
 export const CHART_SOFT = ["#BFE6E0", "#D9F0EC", "#9FD6CD", "#E8F6F3", "#CDEAE5"] as const;
 /** The same teal family one step deeper -- the main bar colour first, then lighter and darker tints for more segments. */
-export const CHART_SOFT_DEEP = ["#35a597", "#86d1c6", "#1f7a70", "#b5e4dc", "#5bbfb0"] as const;
+export const CHART_SOFT_DEEP = ["#A3C0BC", "#BBCFCC", "#8BAEAA", "#CFDEDB", "#7DA19C"] as const; // Aquaverde first, then lighter and deeper tints
 export const CHART_SOFT_NEUTRAL = "#B7C0CF";
 
 const inkSoft = "text-white/45 print:text-gray-500";

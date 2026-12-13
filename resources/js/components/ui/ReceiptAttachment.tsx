@@ -61,7 +61,7 @@ export default function ReceiptAttachment({ file, url, onPreview, onReplace, onR
               onClick={onPreview}
               title={t("photoPreviewBtn")}
               aria-label={t("photoPreviewBtn")}
-              className="h-16 w-16 overflow-hidden rounded-xl border border-[#4FBEB0]/40 bg-[#4FBEB0]/10 text-[#7DD8CB] flex items-center justify-center hover:border-[#7DD8CB] transition"
+              className="h-16 w-16 overflow-hidden rounded-xl border border-[#A3C0BC]/40 bg-[#A3C0BC]/10 text-[#A3C0BC] flex items-center justify-center transition"
             >
               {thumb && !thumbFailed ? (
                 <img src={thumb} alt="" onError={() => setThumbFailed(true)} className="h-full w-full object-cover" />
@@ -85,7 +85,7 @@ export default function ReceiptAttachment({ file, url, onPreview, onReplace, onR
             <button
               type="button"
               onClick={onPreview}
-              className="block max-w-full truncate text-left text-base font-semibold text-[#7DD8CB] hover:underline"
+              className="block max-w-full truncate text-left text-base font-semibold text-[#A3C0BC] hover:underline"
             >
               {name}
             </button>

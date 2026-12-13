@@ -40,7 +40,7 @@
 //   return (
 //     <div
 //       style={{ width: size, height: size }}
-//       className="flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/10 bg-[#123A38] text-[#7DD8CB] font-bold"
+//       className="flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/10 bg-[#123A38] text-[#A3C0BC] font-bold"
 //     >
 //       {logo ? <img src="/logo-removebg-preview.png" alt="" className="h-full w-full object-contain p-1" /> : <span style={{ fontSize: size * 0.34 }}>{initials}</span>}
 //     </div>
@@ -80,7 +80,7 @@
 //     <div className="flex gap-2.5">
 //       <Avatar logo size={28} />
 //       <div className="min-w-0 flex-1">
-//         <div className="rounded-2xl border border-white/15 bg-white/[0.06] px-3.5 pb-2 pt-2.5 focus-within:border-[#4FBEB0]/70 focus-within:ring-2 focus-within:ring-[#4FBEB0]/30">
+//         <div className="rounded-2xl border border-white/15 bg-white/[0.06] px-3.5 pb-2 pt-2.5 focus-within:border-[#A3C0BC]/70 focus-within:ring-2 focus-within:ring-[#A3C0BC]/30">
 //           <textarea
 //             value={value}
 //             onChange={(e) => onChange(e.target.value)}
@@ -101,7 +101,7 @@
 //               onClick={onSend}
 //               disabled={sendDisabled || busy}
 //               aria-label={t("respSendReply")}
-//               className="flex h-7 w-7 items-center justify-center rounded-full text-[#7DD8CB] transition hover:bg-white/10 disabled:opacity-40"
+//               className="flex h-7 w-7 items-center justify-center rounded-full text-[#A3C0BC] transition hover:bg-white/10 disabled:opacity-40"
 //             >
 //               <Send className="h-4 w-4" />
 //             </button>
@@ -249,13 +249,13 @@
 //                 <Avatar logo size={28} />
 //                 <div className="min-w-0 flex-1">
 //                   <div className="relative inline-block max-w-full">
-//                     <div className="rounded-2xl bg-[#4FBEB0]/[0.12] px-3.5 py-2">
+//                     <div className="rounded-2xl bg-[#A3C0BC]/[0.12] px-3.5 py-2">
 //                       <p className="flex flex-wrap items-center gap-1.5 text-[13px] font-semibold text-white">
 //                         {isStaff && by ? `${by.first_name} ${by.last_name}` : t("cmtBarangayStaff")}
 //                         {isStaff ? (
-//                           <span className="rounded-full bg-[#4FBEB0]/20 px-1.5 py-px text-[11px] font-bold uppercase tracking-wide text-[#7DD8CB]">{t("cmtStaff")}</span>
+//                           <span className="rounded-full bg-[#A3C0BC]/20 px-1.5 py-px text-[11px] font-bold uppercase tracking-wide text-[#A3C0BC]">{t("cmtStaff")}</span>
 //                         ) : (
-//                           <BadgeCheck className="h-3.5 w-3.5 text-[#7DD8CB]" aria-label={t("cmtStaff")} />
+//                           <BadgeCheck className="h-3.5 w-3.5 text-[#A3C0BC]" aria-label={t("cmtStaff")} />
 //                         )}
 //                       </p>
 //                       <p className="mt-1 whitespace-pre-wrap break-words text-sm text-white/85">{item.staff_reply}</p>
@@ -523,8 +523,8 @@ export default function FeedbackComment({
           <div className="min-w-0 flex-1">
             <div className="rounded-2xl bg-white/[0.03] border border-white/10 px-4 py-3">
               <div className="flex items-center gap-2">
-                <BadgeCheck className="h-3.5 w-3.5 text-[#4FBEB0]" />
-                <span className="text-xs font-semibold text-[#4FBEB0]">
+                <BadgeCheck className="h-3.5 w-3.5 text-[#A3C0BC]" />
+                <span className="text-xs font-semibold text-[#A3C0BC]">
                   {entry.replied_by
                     ? `${entry.replied_by.first_name} ${entry.replied_by.last_name}`
                     : entry.repliedBy
@@ -592,7 +592,7 @@ export default function FeedbackComment({
             onChange={(e) => setReplyDraft(e.target.value)}
             rows={2}
             maxLength={500}
-            className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-sm text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40"
+            className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-sm text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/40"
             placeholder={t("staffReplyPlaceholder") || "Write a reply…"}
           />
           <div className="flex justify-end gap-2">

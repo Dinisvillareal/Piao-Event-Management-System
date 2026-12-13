@@ -66,11 +66,14 @@ import { matchesSearch } from "../../../lib/search";
 import DefaultAvatar from "../../../components/ui/DefaultAvatar";
 import { HEADER_BACK_EVENT, OPEN_PAGE_SEARCH_EVENT } from "../../../components/layout/PhoneChrome";
 import PhonePageSearch from "../../../components/ui/PhonePageSearch";
+import GmailFilter from "../../../components/ui/GmailFilter";
 import { useLanguage } from "../../../i18n/LanguageContext";
 
 import { tc } from "../../../lib/contentTranslations";
 import ArchiveReasonDialog from "../../../components/ui/ArchiveReasonDialog";
 import { useCappedLoading } from "../../../hooks/useCappedLoading";
+import { rs } from "../../../lib/redStar";
+import ActionMenu, { type ActionMenuItem } from "../../../components/ui/ActionMenu";
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface Membership {
   id: number;
@@ -129,7 +132,7 @@ function ExportBox({ checked }: { checked: boolean }) {
   return (
     <span
       className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
-        checked ? "border-[#4FBEB0] bg-[#4FBEB0] text-[#0A0E1A]" : "border-white/25 bg-transparent"
+        checked ? "border-[#A3C0BC] bg-[#4FBEB0] text-[#0A0E1A]" : "border-white/25 bg-transparent"
       }`}
     >
       {checked && <Check className="h-3.5 w-3.5" strokeWidth={3.5} />}
@@ -258,12 +261,12 @@ const safeParseJson = async (res: Response): Promise<any> => {
 // DashboardView.tsx) -- kept in sync so a membership badge and a budget
 // bar in the same slot always read as the same color.
 const BADGE_COLORS = [
-  "bg-[#4FBEB0]/15 text-[#7DD8CB]",
+  "bg-[#A3C0BC]/15 text-[#A3C0BC]",
   "bg-gold-400/15 text-gold-300",
-  "bg-[#2E8E82]/15 text-[#7DD8CB]",
+  "bg-[#A3C0BC]/15 text-[#A3C0BC]",
   "bg-gold-500/15 text-gold-200",
   "bg-white/10 text-white/70",
-  "bg-[#4FBEB0]/10 text-[#4FBEB0]",
+  "bg-[#A3C0BC]/10 text-[#A3C0BC]",
   "bg-gold-400/10 text-gold-400",
   "bg-white/[0.08] text-white/60",
 ];
@@ -382,14 +385,14 @@ export default function ResidentsView({ isHeadStaff = false }: { isHeadStaff?: b
     mq.addEventListener("change", on);
     return () => mq.removeEventListener("change", on);
   }, []);
-  const itemsPerPage = isPhone ? 20 : 10;
+  const itemsPerPage = 20;
   const [phoneRows, setPhoneRows] = useState<ResidentRow[]>([]);
 
   const [showAddForm, setShowAddForm] = useState(false);
   const [viewRecord, setViewRecord] = useState<string | null>(null);
   // Phones: while a resident's profile is open, the top bar shows a back arrow (instead of the menu button).
   useEffect(() => {
-    window.dispatchEvent(new CustomEvent(HEADER_BACK_EVENT, { detail: { onBack: viewRecord ? () => setViewRecord(null) : null, onSearch: viewRecord ? () => window.dispatchEvent(new Event(OPEN_PAGE_SEARCH_EVENT)) : null } }));
+    window.dispatchEvent(new CustomEvent(HEADER_BACK_EVENT, { detail: { onBack: viewRecord ? () => setViewRecord(null) : null, label: viewRecord ? t("resResidentProfile") : "", onSearch: viewRecord ? () => window.dispatchEvent(new Event(OPEN_PAGE_SEARCH_EVENT)) : null } }));
     return () => { window.dispatchEvent(new CustomEvent(HEADER_BACK_EVENT, { detail: { onBack: null, onSearch: null } })); };
   }, [viewRecord]);
   const [showQrPanel, setShowQrPanel] = useState(false);
@@ -397,6 +400,7 @@ export default function ResidentsView({ isHeadStaff = false }: { isHeadStaff?: b
   const [showQrDownloadSuccess, setShowQrDownloadSuccess] = useState(false);
   const [attendanceHistory, setAttendanceHistory] = useState<AttendanceRecord[]>([]);
   const [attHistSearch, setAttHistSearch] = useState("");
+  useEffect(() => { setAttHistSearch(""); }, [viewRecord]);
   const [attendanceLoading, setAttendanceLoading] = useState(false);
   const qrCanvasRef = useRef<HTMLCanvasElement>(null);
   const [qrCardUrl, setQrCardUrl] = useState<string | null>(null);
@@ -1276,6 +1280,116 @@ export default function ResidentsView({ isHeadStaff = false }: { isHeadStaff?: b
     }
   };
 
+  // ─── Quick add: a status or a membership straight from the profile (no Edit form) ──
+  const [quickAdd, setQuickAdd] = useState<{ kind: "status" | "membership"; id: string } | null>(null);
+  const [quickAddIds, setQuickAddIds] = useState<number[]>([]);
+  const [quickAddBusy, setQuickAddBusy] = useState(false);
+
+  const openQuickAdd = (kind: "status" | "membership", id: string) => {
+    setQuickAddIds([]);
+    setQuickAdd({ kind, id });
+  };
+
+  const toggleQuickAdd = (id: number) => {
+    setQuickAddIds((cur) => {
+      if (cur.includes(id)) return cur.filter((x) => x !== id);
+      if (quickAdd?.kind === "status") {
+        // Only one employment status applies at a time.
+        const cat = (x: number) => csCategoryOf(currentStatuses.find((c) => c.id === x)?.category);
+        if (cat(id) === "employment") return [...cur.filter((x) => cat(x) !== "employment"), id];
+      }
+      return [...cur, id];
+    });
+  };
+
+  const performQuickAdd = async () => {
+    if (!quickAdd || quickAddBusy || quickAddIds.length === 0) return;
+    const rec = residentsData.find((x) => x.id === quickAdd.id);
+    if (!rec) return;
+    const catOf = (x: number) => csCategoryOf(currentStatuses.find((c) => c.id === x)?.category);
+
+    let statusIds = [...(rec.currentStatusIds ?? [])];
+    let memIds = availableMemberships.filter((m) => membershipListFor(rec).includes(m.name)).map((m) => m.id);
+    if (quickAdd.kind === "status") {
+      const addsEmployment = quickAddIds.some((x) => catOf(x) === "employment");
+      statusIds = statusIds.filter((x) => !(addsEmployment && catOf(x) === "employment"));
+      statusIds = [...statusIds, ...quickAddIds];
+    } else {
+      memIds = [...memIds, ...quickAddIds.filter((x) => !memIds.includes(x))];
+    }
+
+    const fd = new FormData();
+    fd.append("_method", "PUT");
+    fd.append("first_name", rec.firstName);
+    fd.append("middle_name", rec.middleName);
+    fd.append("suffix", rec.suffix ?? "");
+    fd.append("barangay_position", rec.barangayPosition ?? "");
+    fd.append("last_name", rec.lastName);
+    fd.append("contact_number", rec.contactNumber.replace(/\D/g, ""));
+    fd.append("role", rec.role);
+    fd.append("has_account", rec.hasAccount ? "1" : "0");
+    fd.append("birth_date", rec.birthDate || "");
+    fd.append("address", rec.address || "");
+    fd.append("civil_status_id", rec.civilStatusId ? String(rec.civilStatusId) : "");
+    if (statusIds.length > 0) statusIds.forEach((x) => fd.append("current_status_ids[]", String(x)));
+    else fd.append("current_status_ids", "");
+    fd.append("gender", rec.gender || "");
+    fd.append("household_id", rec.household?.id ? String(rec.household.id) : "");
+    fd.append("is_household_head", rec.isHouseholdHead ? "1" : "0");
+    if (memIds.length > 0) memIds.forEach((x) => fd.append("membership_ids[]", String(x)));
+    else fd.append("membership_ids", "");
+
+    setQuickAddBusy(true);
+    try {
+      const res = await fetch(`/users/${rec.real_id}`, {
+        method: "POST",
+        headers: { Accept: "application/json", "X-CSRF-TOKEN": csrfToken() },
+        body: fd,
+      });
+      if (!res.ok) {
+        const body = await safeParseJson(res);
+        setQuickAdd(null);
+        if (body.errors) {
+          setApiErrorTitle(t("validationErrorTitle"));
+          setApiError(Object.values(body.errors).flat().join(" "));
+        } else {
+          setApiErrorTitle(t("errorTitle"));
+          setApiError(body.message ?? t("updateRecordFailed"));
+        }
+        return;
+      }
+      setQuickAdd(null);
+      setShowUpdateSuccess(true);
+      fetchResidents();
+    } catch (e) {
+      console.error("Quick add error:", e);
+      setQuickAdd(null);
+      setApiErrorTitle(t("errorTitle"));
+      setApiError(t("networkErrorTryAgain"));
+    } finally {
+      setQuickAddBusy(false);
+    }
+  };
+
+  // The three-dots menu on the profile: every action for one resident in one place.
+  const residentMenuItems = (r: ResidentRow): ActionMenuItem[] => {
+    const icon = "h-[18px] w-[18px]";
+    const items: ActionMenuItem[] = [
+      { key: "status", label: t("addStatusLabel"), icon: <ListChecks className={icon} />, onClick: () => openQuickAdd("status", r.id) },
+      { key: "membership", label: t("addMembership"), icon: <Users className={icon} />, onClick: () => openQuickAdd("membership", r.id) },
+      { key: "edit", label: t("editRecordTitle"), icon: <Pencil className={icon} />, onClick: () => { setEditFromProfile(r.id); setEditRecord(r.id); } },
+    ];
+    if (r.role === "Resident") {
+      items.push(
+        r.hasAccount
+          ? { key: "account", label: t("actPrintNewBtn"), icon: <KeyRound className={icon} />, onClick: () => setSlipConfirmFor(r.real_id) }
+          : { key: "account", label: t("resAddAccount"), icon: <UserPlus className={icon} />, onClick: () => setAddAccountFor(r.id) }
+      );
+    }
+    items.push({ key: "archive", label: t("archiveActivityOption"), icon: <Archive className={icon} />, danger: true, onClick: () => setDeleteRecord(r.id) });
+    return items;
+  };
+
   // ─── ADD ACCOUNT (one step): POST /users/{id}/portal-account ──────────────
   const performAddAccount = async () => {
     const rec = residentsData.find((x) => x.id === addAccountFor);
@@ -1739,7 +1853,7 @@ const handleDeleteResident = async (reason: string) => {
           {currentStatuses.length > 0 && (
             <span
               className={`inline-flex items-center rounded-full text-[11px] font-semibold px-2.5 py-1 transition-colors ${
-                selected.length > 0 ? "bg-[#4FBEB0]/10 text-[#7DD8CB]" : "bg-white/[0.05] text-white/40"
+                selected.length > 0 ? "bg-[#A3C0BC]/10 text-[#A3C0BC]" : "bg-white/[0.05] text-white/40"
               }`}
             >
               {selected.length > 0 ? t("resNSelected").replace("{n}", String(selected.length)) : t("resNoneSelected")}
@@ -1769,7 +1883,7 @@ const handleDeleteResident = async (reason: string) => {
                         onClick={() => toggle(cs)}
                         className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-[15px] font-medium transition-colors ${
                           on
-                            ? "border-[#4FBEB0]/60 bg-[#4FBEB0]/20 text-[#7DD8CB]"
+                            ? "border-[#A3C0BC]/60 bg-[#A3C0BC]/20 text-[#A3C0BC]"
                             : "border-white/20 bg-white/[0.04] text-white/80 hover:bg-white/10 hover:text-white"
                         }`}
                       >
@@ -1804,7 +1918,7 @@ const handleDeleteResident = async (reason: string) => {
                 {requirements.map((r) => {
                   const met = selected.includes(r.status!.id);
                   return (
-                    <li key={r.name} className={`flex items-start gap-2 text-sm ${met ? "text-[#7DD8CB]" : "text-amber-300"}`}>
+                    <li key={r.name} className={`flex items-start gap-2 text-sm ${met ? "text-[#A3C0BC]" : "text-amber-300"}`}>
                       <span className="mt-0.5">{met ? <Check className="h-4 w-4" /> : <ShieldCheck className="h-4 w-4" />}</span>
                       <span>
                         {t("csRequiredBy")
@@ -1846,13 +1960,13 @@ const handleDeleteResident = async (reason: string) => {
       <div className="space-y-4">
         <div
           className={`rounded-2xl border px-5 py-4 transition ${
-            form.hasAccount ? "border-[#4FBEB0]/30 bg-[#4FBEB0]/[0.06]" : "border-white/10 bg-white/[0.04]"
+            form.hasAccount ? "border-[#A3C0BC]/30 bg-[#A3C0BC]/[0.06]" : "border-white/10 bg-white/[0.04]"
           }`}
         >
           <div className="flex items-center gap-3">
             <span
               className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition ${
-                form.hasAccount ? "bg-[#4FBEB0]/20 text-[#7DD8CB]" : "bg-white/[0.06] text-white/45"
+                form.hasAccount ? "bg-[#A3C0BC]/20 text-[#A3C0BC]" : "bg-white/[0.06] text-white/45"
               }`}
             >
               <ShieldCheck className="h-5 w-5" />
@@ -1864,7 +1978,7 @@ const handleDeleteResident = async (reason: string) => {
             <div className="flex shrink-0 items-center gap-2.5">
               <span
                 className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide ${
-                  form.hasAccount ? "bg-[#4FBEB0]/15 text-[#7DD8CB]" : "bg-white/[0.07] text-white/50"
+                  form.hasAccount ? "bg-[#A3C0BC]/15 text-[#A3C0BC]" : "bg-white/[0.07] text-white/50"
                 }`}
               >
                 {form.hasAccount ? t("portalAccessOn") : t("portalAccessOff")}
@@ -1876,8 +1990,8 @@ const handleDeleteResident = async (reason: string) => {
                 aria-label={t("portalAccessLabel")}
                 disabled={disabled}
                 onClick={() => setForm({ hasAccount: !form.hasAccount })}
-                className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4FBEB0]/50 disabled:cursor-not-allowed disabled:opacity-60 ${
-                  form.hasAccount ? "border-[#4FBEB0] bg-[#4FBEB0]" : "border-white/20 bg-white/10"
+                className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#A3C0BC]/50 disabled:cursor-not-allowed disabled:opacity-60 ${
+                  form.hasAccount ? "border-[#A3C0BC] bg-[#4FBEB0]" : "border-white/20 bg-white/10"
                 }`}
               >
                 <span
@@ -1963,7 +2077,7 @@ const handleDeleteResident = async (reason: string) => {
           <p className="text-sm font-bold uppercase tracking-wide text-gold-300">{t("reportTypeMembership")}</p>
           <span
             className={`inline-flex items-center rounded-full text-[11px] font-semibold px-2.5 py-1 transition-colors ${
-              count > 0 ? "bg-[#4FBEB0]/10 text-[#7DD8CB]" : "bg-white/[0.05] text-white/40"
+              count > 0 ? "bg-[#A3C0BC]/10 text-[#A3C0BC]" : "bg-white/[0.05] text-white/40"
             }`}
           >
             {count > 0 ? t("resNSelected").replace("{n}", String(count)) : t("resNoneSelected")}
@@ -1976,7 +2090,7 @@ const handleDeleteResident = async (reason: string) => {
             {selectedMemberships.map((mem) => (
               <span
                 key={mem.id}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#4FBEB0]/20 text-[#7DD8CB] pl-4 pr-2 py-2 text-base font-medium shadow-sm"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#A3C0BC]/20 text-[#A3C0BC] pl-4 pr-2 py-2 text-base font-medium shadow-sm"
               >
                 {tc(mem.name, language as any)}
                 <button
@@ -2000,7 +2114,7 @@ const handleDeleteResident = async (reason: string) => {
               value={membershipSearch}
               onChange={(e) => setMembershipSearch(e.target.value)}
               placeholder={t("resSearchMembershipPrograms")}
-              className="phone-search h-11 max-sm:h-12 w-full rounded-full border border-white/10 bg-white/[0.03] pl-11 max-sm:pl-12 pr-[4.5rem] text-sm max-sm:text-[15px] text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20 focus:border-[#4FBEB0]/50"
+              className="phone-search h-11 max-sm:h-12 w-full rounded-full border border-white/10 bg-white/[0.03] pl-11 max-sm:pl-12 pr-[4.5rem] text-sm max-sm:text-[15px] text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/20 focus:border-[#A3C0BC]/50"
             />
             {membershipSearch && (
               <button
@@ -2031,7 +2145,7 @@ const handleDeleteResident = async (reason: string) => {
                 onClick={() => toggleMembership(mem.id, isEdit)}
                 className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-base font-medium text-white hover:bg-white/20 hover:border-white/30 transition-colors"
               >
-                <Plus className="h-3.5 w-3.5 text-[#4FBEB0]" />
+                <Plus className="h-3.5 w-3.5 text-[#A3C0BC]" />
                 {tc(mem.name, language as any)}
               </button>
             ))}
@@ -2062,16 +2176,16 @@ const handleDeleteResident = async (reason: string) => {
       });
     return (
       <div
-        className={`rounded-2xl border p-5 sm:p-6 transition-colors bg-white/10 ${
-          preview ? "border-[#4FBEB0]/50" : formErrors.photo ? "border-red-500" : "border-white/25"
+        className={`rounded-2xl border p-4 transition-colors bg-white/10 ${
+          preview ? "border-[#A3C0BC]/50" : formErrors.photo ? "border-red-500" : "border-white/25"
         }`}
       >
         <div className="min-w-0">
-          <p className="text-base font-bold uppercase tracking-wide text-white">
+          <p className="text-sm font-bold uppercase tracking-wide text-white">
             {t("idPhotoFieldLabel")}{" "}
             <span className="text-white/50 font-medium normal-case">({t("optionalLabel")})</span>
           </p>
-          <p className="mt-1 text-sm text-white/60 italic">{t("resPhotoHint")}</p>
+          <p className="mt-0.5 text-[13px] text-white/60 italic">{t("resPhotoHint")}</p>
         </div>
 
         <input
@@ -2082,71 +2196,61 @@ const handleDeleteResident = async (reason: string) => {
           className="hidden"
         />
 
-        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3">
-          <div className="flex min-w-0 flex-1 basis-56 items-center gap-3">
-            <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${preview ? "bg-[#4FBEB0]/15 text-[#7DD8CB]" : "border border-dashed border-white/25 bg-white/[0.03] text-white/40"}`}>
-              {preview ? <ImageIcon className="h-5 w-5" /> : <ImagePlus className="h-5 w-5" />}
-            </div>
-            <div className="min-w-0">
-              {preview ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={openPreview}
-                    className="block max-w-full truncate text-left text-base font-semibold text-[#7DD8CB] hover:underline"
-                  >
-                    {displayName}
-                  </button>
-                  <p className="text-sm text-white/50">
-                    {file ? `${t("photoImageKind")} · ${file.size >= 1048576 ? (file.size / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(file.size / 1024)) + " KB"}` : t("savedPhotoLabel")}
-                  </p>
-                </>
-              ) : (
-                <p className="text-base text-white/50">{t("resNoPhotoYet")}</p>
-              )}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <label
-              htmlFor={inputId}
-              title={preview ? t("photoReplaceBtn") : t("resChooseFile")}
-              aria-label={preview ? t("photoReplaceBtn") : t("resChooseFile")}
-              className={`cursor-pointer ${preview ? "max-sm:h-10 max-sm:min-w-10 max-sm:justify-center max-sm:gap-0 max-sm:px-0 max-sm:py-0" : ""} ${
-                preview
-                  ? "inline-flex items-center rounded-full border border-white/25 px-5 py-2.5 text-base font-semibold text-white hover:bg-white/15 transition"
-                  : "inline-flex items-center gap-1.5 rounded-full border border-[#4FBEB0]/40 px-5 py-2.5 text-base font-semibold text-[#7DD8CB] hover:bg-[#4FBEB0]/10 transition"
-              }`}
-            >
-              {preview ? <RefreshCw className="hidden h-4 w-4 max-sm:block" /> : <ImagePlus className="h-4 w-4" />}
-              <span className={preview ? "max-sm:hidden" : ""}>{preview ? t("photoReplaceBtn") : t("resChooseFile")}</span>
-            </label>
-            {preview && (
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="min-w-0 flex-1 basis-56">
+            {preview ? (
               <>
                 <button
                   type="button"
                   onClick={openPreview}
-                  title={t("photoPreviewBtn")}
-                  aria-label={t("photoPreviewBtn")}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-full border border-white/25 px-5 py-2.5 text-base font-semibold text-white hover:bg-white/15 transition max-sm:h-10 max-sm:w-10 max-sm:gap-0 max-sm:p-0"
+                  className="block max-w-full truncate text-left text-base font-semibold text-white hover:underline"
                 >
-                  <Eye className="hidden h-4 w-4 max-sm:block" />
-                  <span className="max-sm:hidden">{t("photoPreviewBtn")}</span>
+                  {displayName}
                 </button>
+                <p className="text-sm text-white/50">
+                  {file ? `${t("photoImageKind")} · ${file.size >= 1048576 ? (file.size / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(file.size / 1024)) + " KB"}` : t("savedPhotoLabel")}
+                </p>
+              </>
+            ) : (
+              <p className="text-sm text-white/50">{t("resNoPhotoYet")}</p>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {preview ? (
+              <>
+                <button
+                  type="button"
+                  onClick={openPreview}
+                  className="file-btn inline-flex items-center justify-center rounded-full px-4 py-1.5 text-sm font-semibold transition"
+                >
+                  {t("photoPreviewBtn")}
+                </button>
+                <label
+                  htmlFor={inputId}
+                  className="file-btn inline-flex cursor-pointer items-center justify-center rounded-full px-4 py-1.5 text-sm font-semibold transition"
+                >
+                  {t("photoReplaceBtn")}
+                </label>
                 <button
                   type="button"
                   onClick={() => handleRemovePhoto(isEdit)}
-                  title={t("photoDeleteBtn")}
-                  aria-label={t("photoDeleteBtn")}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-full border border-red-500/30 px-5 py-2.5 text-base font-semibold text-red-400 hover:bg-red-500/10 transition max-sm:h-10 max-sm:w-10 max-sm:gap-0 max-sm:p-0"
+                  className="file-btn file-btn-red inline-flex items-center justify-center rounded-full px-4 py-1.5 text-sm font-semibold transition"
                 >
-                  <Trash2 className="h-4 w-4" /> <span className="max-sm:hidden">{t("photoDeleteBtn")}</span>
+                  {t("photoDeleteBtn")}
                 </button>
               </>
+            ) : (
+              <label
+                htmlFor={inputId}
+                className="attach-btn inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold transition"
+              >
+                <ImagePlus className="h-4 w-4" /> {t("resChooseFile")}
+              </label>
             )}
           </div>
         </div>
-        <p className="mt-3 text-sm text-white/50">{t("fileHintImage")}</p>
+        <p className="mt-2 text-[13px] text-white/50">{t("fileHintImage")}</p>
 
         {formErrors.photo && (
           <p className="text-red-400 text-xs mt-2 font-medium">⚠ {formErrors.photo}</p>
@@ -2216,7 +2320,7 @@ const handleDeleteResident = async (reason: string) => {
       />
       <div className="space-y-6">
       {/* Header */}
-      <div className="dash-card flex flex-col gap-3 rounded-[32px] p-5 max-sm:hidden sm:flex-row sm:items-center sm:justify-between sm:p-6">
+      <div className="dash-card rep-plain flex flex-col gap-3 rounded-[32px] p-5 max-sm:hidden sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div>
           <h1
             className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl page-title-gradient"
@@ -2228,7 +2332,7 @@ const handleDeleteResident = async (reason: string) => {
         <button
           onClick={handleOpenAddForm}
           disabled={loading || pageSwitching}
-          className="btn-live-navy group inline-flex max-sm:w-full max-sm:justify-between items-center gap-3 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] pl-6 pr-2 py-2 text-base font-semibold text-white shadow-sm transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] hover:shadow-md shrink-0 disabled:pointer-events-none disabled:opacity-50"
+          className="rep-generate btn-live-navy group inline-flex max-sm:w-full max-sm:justify-between items-center gap-3 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] pl-6 pr-2 py-2 text-base font-semibold text-white shadow-sm transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] hover:shadow-md shrink-0 disabled:pointer-events-none disabled:opacity-50"
         >
           {t("resRegisterResident")}
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15 transition-colors duration-500 ease-out group-hover:bg-white/25">
@@ -2251,19 +2355,20 @@ const handleDeleteResident = async (reason: string) => {
       {/* Filters + the list they filter: one joined block on phones so it is clear what the filters act on. */}
       <div className="flex flex-col gap-6 max-sm:gap-3 res-nogap">
       {/* Quick tabs + search / filters / sort / chips */}
-      <div className="res-filter dash-card space-y-4 rounded-[32px] p-4 sm:p-6">
+      <div className="res-filter rep-plain dash-card space-y-4 rounded-[32px] p-4 sm:p-6">
+        <div className="sm:hidden">
         <FilterBar
-          tabsOnPhone={false}
-          tabs={
-            <QuickTabs
-              value={membershipFilter}
-              onChange={(k) => { setMembershipFilter(k as typeof membershipFilter); goToPage(1); }}
-              tabs={[
-                { key: "all", label: t("allRecordsOption"), count: tabTotals.all, icon: <Users /> },
-                { key: "members", label: t("tabMembers"), count: membersCount, icon: <UserCheck /> },
-                { key: "not-members", label: t("resNotYetMembers"), count: tabTotals.not_members, icon: <UserX /> },
-              ]}
-            />
+            tabsOnPhone={false}
+            tabs={
+              <QuickTabs
+                value={membershipFilter}
+                onChange={(k) => { setMembershipFilter(k as typeof membershipFilter); goToPage(1); }}
+                tabs={[
+                  { key: "all", label: t("allRecordsOption"), count: tabTotals.all, icon: <Users /> },
+                  { key: "members", label: t("tabMembers"), count: membersCount, icon: <UserCheck /> },
+                  { key: "not-members", label: t("resNotYetMembers"), count: tabTotals.not_members, icon: <UserX /> },
+                ]}
+              />
           }
           search={{ value: residentSearch, onChange: setResidentSearch, placeholder: (typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches) ? t("searchResidentsShort") : t("searchByIdNameContactPlaceholder") }}
           filters={residentFilterDefs}
@@ -2272,6 +2377,41 @@ const handleDeleteResident = async (reason: string) => {
           extraChips={residentTabChips}
           onClearExtras={() => setMembershipFilter("all")}
         />
+        </div>
+        {/* Desktop: same look as the phone -- plain tabs, then the Gmail-style search bar with a filter panel (like Reports). */}
+        <div className="max-sm:hidden space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            {[
+              { key: "all", label: t("allRecordsOption"), count: tabTotals.all },
+              { key: "members", label: t("tabMembers"), count: membersCount },
+              { key: "not-members", label: t("resNotYetMembers"), count: tabTotals.not_members },
+            ].map((tab) => {
+              const on = membershipFilter === tab.key;
+              return (
+                <button key={tab.key} type="button" aria-current={on ? "page" : undefined} onClick={() => { if (!on) { setMembershipFilter(tab.key as typeof membershipFilter); goToPage(1); } }}
+                  className={`flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors ${on ? "mail-tab-on" : "text-white hover:bg-white/10"}`}>
+                  <span>{tab.label}</span>
+                  {tab.count > 0 && <span className="mail-pill flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold leading-none">{tab.count}</span>}
+                </button>
+              );
+            })}
+          </div>
+          <GmailFilter
+            ariaLabel={t("mailFilters")}
+            search={residentSearch}
+            onSearch={setResidentSearch}
+            placeholder={t("search")}
+            summary={[...residentFilterDefs.map((d) => (String(d.value ?? "") !== "all" ? d.options.find((o) => o.value === String(d.value ?? ""))?.label ?? "" : "")), residentSortOptions.find((o) => o.value === sortKey && o.value !== "recent")?.label ?? ""].filter(Boolean).join(" · ") || t("mailFilters")}
+            clearLabel={t("clearLabel")}
+            applyLabel={t("applyLabel")}
+            onReset={() => { residentFilterDefs.forEach((d) => d.onChange("all")); setSortKey("recent"); }}
+            rows={[
+              ...residentFilterDefs.map((d) => ({ key: d.key, label: d.label, kind: "select" as const, value: String(d.value ?? ""), onChange: (v: string) => d.onChange(v), options: d.options.map((o) => ({ value: o.value, label: o.label })) })),
+              { key: "sort", label: t("fltSortBy"), kind: "select" as const, value: sortKey, onChange: (v: string) => setSortKey(v as any), options: residentSortOptions.map((o) => ({ value: o.value, label: o.label })) },
+            ]}
+          />
+          <p className="px-1 text-xs text-white/60">{t("fltShowing").replace("{shown}", String(pageMeta.total)).replace("{total}", String(membershipFilter === "all" ? tabTotals.all : membershipFilter === "members" ? membersCount : tabTotals.not_members))}</p>
+        </div>
       </div>
 
       {/* Phones: the current tab name (top left) and Excel / PDF (top right), above the list. */}
@@ -2285,9 +2425,9 @@ const handleDeleteResident = async (reason: string) => {
           onClick={() => openExportDialog("excel")}
           disabled={loading || pageSwitching || tabTotals.all === 0}
           aria-label={t("resExportExcelTitle")}
-          className="inline-flex items-center gap-1.5 rounded-full border border-white/20 px-3.5 py-1.5 text-[13px] font-semibold text-white disabled:opacity-40"
+          className="inline-flex items-center gap-1.5 rounded-full border border-white/20 px-3.5 py-1.5 text-[13px] font-normal text-white disabled:opacity-40"
         >
-          <FileSpreadsheet className="h-3.5 w-3.5 text-[#7DD8CB]" />
+          <FileSpreadsheet className="h-3.5 w-3.5 text-[#A3C0BC]" />
           {t("resExportExcel")}
         </button>
         <button
@@ -2295,7 +2435,7 @@ const handleDeleteResident = async (reason: string) => {
           onClick={() => openExportDialog("pdf")}
           disabled={loading || pageSwitching || tabTotals.all === 0}
           aria-label={t("resExportPdfTitle")}
-          className="inline-flex items-center gap-1.5 rounded-full border border-white/20 px-3.5 py-1.5 text-[13px] font-semibold text-white disabled:opacity-40"
+          className="inline-flex items-center gap-1.5 rounded-full border border-white/20 px-3.5 py-1.5 text-[13px] font-normal text-white disabled:opacity-40"
         >
           <FileText className="h-3.5 w-3.5 text-gold-300" />
           {t("resExportPdf")}
@@ -2304,11 +2444,11 @@ const handleDeleteResident = async (reason: string) => {
       </div>
 
       {/* Table */}
-      <div className="dash-card overflow-hidden rounded-[32px]">
+      <div className="dash-card rep-plain overflow-hidden rounded-[32px]">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3 sm:px-5 border-b border-white/10">
           <div className="flex items-center gap-2.5">
             <p className="whitespace-nowrap text-xs max-sm:text-[12px] font-bold uppercase tracking-wide text-white">{t("residentsMasterList")}</p>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#4FBEB0]/10 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[#7DD8CB]">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#A3C0BC]/10 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[#A3C0BC]">
               <span className="relative flex h-1.5 w-1.5">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#4FBEB0] opacity-75"></span>
                 <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#4FBEB0]"></span>
@@ -2324,9 +2464,9 @@ const handleDeleteResident = async (reason: string) => {
                 onClick={() => openExportDialog("excel")}
                 disabled={loading || pageSwitching || tabTotals.all === 0}
                 title={t("resExportExcelTitle")}
-                className="inline-flex items-center gap-2 dash-tile rounded-full px-4 py-2 text-[13px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/20 px-3.5 py-1.5 text-[13px] font-normal text-white disabled:cursor-not-allowed disabled:opacity-40"
               >
-                <FileSpreadsheet className="h-4 w-4 text-[#7DD8CB]" />
+                <FileSpreadsheet className="h-4 w-4 text-[#A3C0BC]" />
                 {t("resExportExcel")}
               </button>
               <button
@@ -2334,7 +2474,7 @@ const handleDeleteResident = async (reason: string) => {
                 onClick={() => openExportDialog("pdf")}
                 disabled={loading || pageSwitching || tabTotals.all === 0}
                 title={t("resExportPdfTitle")}
-                className="inline-flex items-center gap-2 dash-tile rounded-full px-4 py-2 text-[13px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/20 px-3.5 py-1.5 text-[13px] font-normal text-white disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <FileText className="h-4 w-4 text-gold-300" />
                 {t("resExportPdf")}
@@ -2363,12 +2503,12 @@ const handleDeleteResident = async (reason: string) => {
                     return (
                       <li key={r.id}>
                         <button type="button" onClick={() => setViewRecord(r.id)} className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-white/[0.06]">
-                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/10 bg-[#123A38] text-xs font-bold text-[#7DD8CB] max-sm:bg-white/10 max-sm:text-white">{initialsFor(r.firstName, r.lastName)}</span>
+                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/10 bg-[#123A38] text-xs font-bold text-[#A3C0BC] max-sm:bg-white/10 max-sm:text-white">{initialsFor(r.firstName, r.lastName)}</span>
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-[14px] font-semibold max-sm:font-normal text-white">{highlightText(withSuffix(`${r.firstName} ${r.lastName}`, r.suffix), residentSearch)}</span>
                             <span className="block truncate font-mono text-[12.5px] text-white/45">{r.id}{r.age !== null ? ` · ${r.age}` : ""}</span>
                           </span>
-                          <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium ${active ? "bg-[#4FBEB0]/10 text-[#7DD8CB]" : "bg-white/[0.06] text-white/45"}`}>
+                          <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium ${active ? "bg-[#A3C0BC]/10 text-[#A3C0BC]" : "bg-white/[0.06] text-white/45"}`}>
                             <span className={`h-1.5 w-1.5 rounded-full ${active ? "bg-[#4FBEB0]" : "bg-white/30"}`} />
                             {active ? t("resActiveMember") : t("resNotAMember")}
                           </span>
@@ -2428,11 +2568,11 @@ const handleDeleteResident = async (reason: string) => {
                     >
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-3 min-w-0">
-                          <div className="h-10 w-10 shrink-0 rounded-full bg-[#123A38] border border-white/10 flex items-center justify-center text-xs font-bold text-[#7DD8CB] max-sm:bg-white/10 max-sm:text-white transition-transform duration-200 group-hover:scale-105">
+                          <div className="h-10 w-10 shrink-0 rounded-full bg-white/10 border border-white/10 flex items-center justify-center text-xs font-bold text-white transition-transform duration-200 group-hover:scale-105">
                             {initialsFor(r.firstName, r.lastName)}
                           </div>
                           <div className="min-w-0">
-                            <p className="font-semibold text-white truncate">{highlightText(withSuffix(`${r.firstName} ${r.lastName}`, r.suffix), residentSearch)}</p>
+                            <p className="font-normal text-white truncate">{highlightText(withSuffix(`${r.firstName} ${r.lastName}`, r.suffix), residentSearch)}</p>
                             <p className="flex items-center gap-2 text-xs text-white/40 font-mono">
                               {r.id}
                               {r.barangayPosition && (
@@ -2450,7 +2590,7 @@ const handleDeleteResident = async (reason: string) => {
                       <td className="py-3 px-4">
                         <span
                           className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[13px] font-medium ${
-                            active ? "bg-[#4FBEB0]/10 text-[#7DD8CB]" : "bg-white/[0.06] text-white/45"
+                            active ? "bg-[#A3C0BC]/10 text-[#A3C0BC]" : "bg-white/[0.06] text-white/45"
                           }`}
                         >
                           <span className={`h-1.5 w-1.5 rounded-full ${active ? "bg-[#4FBEB0]" : "bg-white/30"}`} />
@@ -2548,7 +2688,7 @@ const handleDeleteResident = async (reason: string) => {
             t("resAccount"),
             r.hasAccount ? (
               <span className="inline-flex items-center gap-2">
-                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#4FBEB0]/15 text-[#7DD8CB]">{t("yesLabel")}</span>
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#A3C0BC]/15 text-[#A3C0BC]">{t("yesLabel")}</span>
                 <span className="text-xs font-normal text-white/50">{r.id}</span>
               </span>
             ) : (
@@ -2556,10 +2696,42 @@ const handleDeleteResident = async (reason: string) => {
             ),
           ],
         ];
+        // ── Profile search: what each row / the header can be found by (labels, values and common words) ──
+        const q = attHistSearch.trim();
+        const searching = q !== "";
+        let birthLong = "";
+        if (r.birthDate && /^\d{4}-\d{2}-\d{2}/.test(r.birthDate)) {
+          const bd = new Date(`${r.birthDate.slice(0, 10)}T00:00:00`);
+          if (!Number.isNaN(bd.getTime())) birthLong = bd.toLocaleDateString(locale, { month: "long", day: "numeric", year: "numeric" });
+        }
+        const identitySearch: string[] = [
+          `${r.contactNumber} phone mobile cellphone number`,
+          `${r.birthDate ?? ""} ${r.birthDate ? formatDateShort(r.birthDate, locale) : ""} ${birthLong} birthday born birth`,
+          `${r.age ?? ""} ${r.ageGroup ?? ""} years old`,
+          `${r.gender ?? ""} ${r.gender ? (r.gender === "Male" ? t("maleOption") : t("femaleOption")) : ""} sex`,
+          `${r.civilStatus ?? ""} ${r.civilStatus ? tc(r.civilStatus, language as any) : ""}`,
+        ];
+        const homeSearch: string[] = [
+          `${r.address ?? ""} address purok`,
+          `${r.household?.code ?? ""} ${r.isHouseholdHead ? `head ${t("headBadgeLabel")}` : ""} household family`,
+          `${size > 0 ? size : ""} members household size`,
+          `${r.role} ${r.role === "Resident" ? t("residentOption") : r.role === "Staff" ? t("staffOption") : ""}`,
+          `${r.hasAccount ? `${t("yesLabel")} ${r.id}` : t("noLabel")} account login portal`,
+        ];
+        const identityTitleHit = searching && matchesSearch(q, t("resPersonalInfo"), t("resInfoIdentity"));
+        const homeTitleHit = searching && matchesSearch(q, t("resPersonalInfo"), t("resInfoHome"));
+        const shownIdentity = identityRows.filter((row, i) => !searching || identityTitleHit || matchesSearch(q, row[0], identitySearch[i]));
+        const shownHome = homeRows.filter((row, i) => !searching || homeTitleHit || matchesSearch(q, row[0], homeSearch[i]));
+        const attMatches = searching
+          ? attendanceHistory.filter((a) => matchesSearch(q, a.isEventDeleted ? t("resDeletedEvent") : a.eventTitle, a.eventDate ? formatDateShort(a.eventDate, locale) : "", attendanceStatusLabel(a.status), t("resAttendanceHistory")))
+          : [];
+        const headerHit = searching && matchesSearch(q, `${r.firstName} ${r.middleName} ${r.lastName} ${r.suffix ?? ""}`, r.id, allMems, r.currentStatuses.map((c) => c.label), t("reportTypeMembership"), t("statusColumn"), r.barangayPosition ?? "");
+        const profileMatchCount = shownIdentity.length + shownHome.length + attMatches.length + (headerHit ? 1 : 0);
+
         // Caption over a boxed value, two per row (the reference "Personal Info" layout).
-        const InfoGroup = ({ title, rows }: { title: string; rows: [string, React.ReactNode][] }) => (
+        const InfoGroup = ({ title, rows }: { title: string; rows: [string, React.ReactNode][] }) => rows.length === 0 ? null : (
           <div>
-            <p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/45">{title}</p>
+            <p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/70">{title}</p>
             <dl className="grid grid-cols-1 gap-x-4 gap-y-4 max-sm:gap-y-0 sm:grid-cols-2">
               {rows.map(([label, value]) => (
                 <div key={label} className="min-w-0 max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-4 max-sm:border-b max-sm:border-white/10 max-sm:py-2.5">
@@ -2599,63 +2771,6 @@ const handleDeleteResident = async (reason: string) => {
                   >
                     <ChevronLeft className="h-4 w-4" /> {t("resBackToList")}
                   </button>
-                  <div className="flex items-center gap-2 sm:flex-wrap sm:gap-2.5">
-                    {r.deleted_at === null && (
-                      <button
-                        onClick={() => setDeleteRecord(r.id)}
-                        aria-label={t("archiveActivityOption")}
-                        title={t("archiveActivityOption")}
-                        className="mono-phone group inline-flex items-center gap-3 rounded-full border border-red-600 bg-red-600 py-1.5 pl-5 pr-1.5 max-sm:h-11 max-sm:w-11 max-sm:justify-center max-sm:gap-0 max-sm:!p-0 text-[15px] font-semibold text-white shadow-md transition-all duration-500 ease-out hover:border-red-700 hover:bg-red-700 active:scale-95"
-                      >
-                        <span className="max-sm:hidden">{t("archiveActivityOption")}</span>
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 transition-colors duration-500 ease-out group-hover:bg-white/25 max-sm:!bg-transparent">
-                          <Archive className="h-[18px] w-[18px] text-white" />
-                        </span>
-                      </button>
-                    )}
-                    {r.deleted_at === null && r.hasAccount && r.role === "Resident" && (
-                      <button
-                        onClick={() => setSlipConfirmFor(r.real_id)}
-                        aria-label={t("actPrintNewBtn")}
-                        title={t("actPrintNewBtn")}
-                        className="mono-phone group inline-flex items-center gap-3 rounded-full border border-slate-300 bg-white py-1.5 pl-5 pr-1.5 max-sm:h-11 max-sm:w-11 max-sm:justify-center max-sm:gap-0 max-sm:!p-0 text-[15px] font-semibold text-slate-900 shadow-md transition-all duration-500 ease-out hover:bg-slate-50 active:scale-95"
-                      >
-                        <span className="max-sm:hidden">{t("actPrintNewBtn")}</span>
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-900/10 max-sm:!bg-transparent">
-                          <KeyRound className="h-[18px] w-[18px] text-slate-900" />
-                        </span>
-                      </button>
-                    )}
-                    {r.deleted_at === null && !r.hasAccount && r.role === "Resident" && (
-                      <button
-                        onClick={() => setAddAccountFor(r.id)}
-                        aria-label={t("resAddAccount")}
-                        title={t("resAddAccount")}
-                        className="mono-phone group inline-flex items-center gap-3 rounded-full border border-slate-300 bg-white py-1.5 pl-5 pr-1.5 max-sm:h-11 max-sm:w-11 max-sm:justify-center max-sm:gap-0 max-sm:!p-0 text-[15px] font-semibold text-slate-900 shadow-md transition-all duration-500 ease-out hover:border-slate-400 hover:bg-slate-100 active:scale-95"
-                      >
-                        <span className="max-sm:hidden">{t("resAddAccount")}</span>
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-900/10 transition-colors duration-500 ease-out group-hover:bg-slate-900/15 max-sm:!bg-transparent">
-                          <UserPlus className="h-[18px] w-[18px] text-slate-900" />
-                        </span>
-                      </button>
-                    )}
-                    {r.deleted_at === null && (
-                      <button
-                        onClick={() => {
-                          setEditFromProfile(r.id);
-                          setEditRecord(r.id);
-                        }}
-                        aria-label={t("editRecordTitle")}
-                        title={t("editRecordTitle")}
-                        className="btn-live-navy mono-phone group inline-flex items-center gap-3 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] py-1.5 pl-5 pr-1.5 max-sm:h-11 max-sm:w-11 max-sm:justify-center max-sm:gap-0 max-sm:!p-0 text-[15px] font-semibold text-white shadow-md transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] active:scale-95 max-sm:gap-0 max-sm:p-1.5"
-                      >
-                        <span className="max-sm:hidden">{t("editRecordTitle")}</span>
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 transition-colors duration-500 ease-out group-hover:bg-white/25 max-sm:!bg-transparent">
-                          <Pencil className="h-[18px] w-[18px] text-white" />
-                        </span>
-                      </button>
-                    )}
-                  </div>
                 </div>
 
                 <h1 className="mt-5 font-display text-2xl font-extrabold tracking-tight text-white sm:text-3xl max-sm:hidden">{t("resProfileTitle")}</h1>
@@ -2667,7 +2782,9 @@ const handleDeleteResident = async (reason: string) => {
                 )}
 
                 {/* ── Phones: Facebook-style profile header -- cover, round photo on its edge, name, one action row ── */}
-                <div className="-mt-5 sm:hidden">
+                <div className="lg:mt-6 lg:grid lg:grid-cols-[minmax(340px,32%)_minmax(0,1fr)] lg:items-start lg:gap-10">
+                <div className="-mt-5 sm:mt-6 lg:mt-0">
+                  <div className="sm:flex sm:items-center sm:gap-6 lg:block">
                   <button
                     type="button"
                     onClick={() => {
@@ -2675,15 +2792,16 @@ const handleDeleteResident = async (reason: string) => {
                       else if (r.deleted_at === null) startProfilePhotoEdit(r.id);
                     }}
                     aria-label={r.photo ? t("photoPreviewBtn") : t("addPhotoLabel")}
-                    className="fb-avatar relative mx-auto mt-2 block h-[104px] w-[104px] shrink-0 overflow-hidden rounded-full bg-[#123A38]"
+                    className="fb-avatar relative mx-auto mt-2 block h-[104px] w-[104px] shrink-0 overflow-hidden rounded-full bg-[#123A38] sm:mx-0 sm:mt-0 sm:h-[120px] sm:w-[120px] lg:mx-auto lg:h-[140px] lg:w-[140px]"
                   >
                     {r.photo ? <img src={r.photo} alt="" className="h-full w-full object-cover" /> : <DefaultAvatar className="h-full w-full" title={`${r.firstName} ${r.lastName}`} />}
                   </button>
 
-                  <h2 className="mt-3 break-words text-center text-[22px] font-bold leading-tight text-white">
+                  <div className="min-w-0 sm:flex-1">
+                  <h2 className="mt-3 break-words text-center text-[22px] font-bold leading-tight text-white sm:mt-0 sm:text-left lg:mt-4 lg:text-center">
                     {withSuffix(`${r.firstName} ${r.middleName} ${r.lastName}`.replace(/\s+/g, " "), r.suffix)}
                   </h2>
-                  <p className="mt-1 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[13px] text-white/60">
+                  <p className="mt-1 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[13px] text-white/60 sm:justify-start lg:justify-center">
                     <span className="font-mono">{r.id}</span>
                     <span aria-hidden="true">·</span>
                     <span className="inline-flex items-center gap-1.5">
@@ -2698,7 +2816,7 @@ const handleDeleteResident = async (reason: string) => {
                     )}
                   </p>
 
-                  <div className="mt-4 flex items-center gap-2">
+                  <div className="mt-4 flex items-center gap-2 sm:max-w-sm lg:max-w-none">
                     <button
                       type="button"
                       onClick={() => setShowQrPanel(true)}
@@ -2706,46 +2824,9 @@ const handleDeleteResident = async (reason: string) => {
                     >
                       <QrCode className="h-4 w-4 shrink-0" /> <span className="truncate">{t("resViewQr")}</span>
                     </button>
-                    {r.deleted_at === null && (
-                      <button
-                        type="button"
-                        onClick={() => { setEditFromProfile(r.id); setEditRecord(r.id); }}
-                        aria-label={t("editRecordTitle")}
-                        className="mono-phone flex h-10 w-10 shrink-0 items-center justify-center rounded-full border"
-                      >
-                        <Pencil className="h-[18px] w-[18px]" />
-                      </button>
-                    )}
-                    {r.deleted_at === null && r.hasAccount && r.role === "Resident" && (
-                      <button
-                        type="button"
-                        onClick={() => setSlipConfirmFor(r.real_id)}
-                        aria-label={t("actPrintNewBtn")}
-                        className="mono-phone flex h-10 w-10 shrink-0 items-center justify-center rounded-full border"
-                      >
-                        <KeyRound className="h-[18px] w-[18px]" />
-                      </button>
-                    )}
-                    {r.deleted_at === null && !r.hasAccount && r.role === "Resident" && (
-                      <button
-                        type="button"
-                        onClick={() => setAddAccountFor(r.id)}
-                        aria-label={t("resAddAccount")}
-                        className="mono-phone flex h-10 w-10 shrink-0 items-center justify-center rounded-full border"
-                      >
-                        <UserPlus className="h-[18px] w-[18px]" />
-                      </button>
-                    )}
-                    {r.deleted_at === null && (
-                      <button
-                        type="button"
-                        onClick={() => setDeleteRecord(r.id)}
-                        aria-label={t("archiveActivityOption")}
-                        className="mono-phone flex h-10 w-10 shrink-0 items-center justify-center rounded-full border"
-                      >
-                        <Archive className="h-[18px] w-[18px]" />
-                      </button>
-                    )}
+                    {r.deleted_at === null && <ActionMenu items={residentMenuItems(r)} ariaLabel={t("moreActionsLabel")} />}
+                  </div>
+                  </div>
                   </div>
 
                   {(attendanceLoading || attendanceHistory.length > 0) && (
@@ -2802,9 +2883,9 @@ const handleDeleteResident = async (reason: string) => {
                   </dl>
                 </div>
 
-                <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(380px,34%)_minmax(0,1fr)] lg:items-start">
+                <div className="mt-6 max-sm:mt-2 grid grid-cols-1 gap-6 lg:mt-0">
                   {/* ── Left: profile card -- photo as the cover, details on frosted panels ── */}
-                  <aside className="relative overflow-hidden rounded-3xl border border-white/10 bg-white/[0.03] max-sm:hidden">
+                  <aside className="hidden">
                     {/* Cover photo, fading into the card (mask, so it works in light and dark) */}
                     <div
                       className="absolute inset-x-0 top-0 h-[430px] bg-[#123A38] max-sm:hidden"
@@ -2832,7 +2913,7 @@ const handleDeleteResident = async (reason: string) => {
                         }
                         title={t("photoPreviewBtn")}
                         aria-label={t("photoPreviewBtn")}
-                        className="group absolute right-4 top-4 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/70 text-white backdrop-blur transition hover:bg-[#4FBEB0] hover:text-[#0A0E1A] max-sm:hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4FBEB0]"
+                        className="group absolute right-4 top-4 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/70 text-white backdrop-blur transition max-sm:hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-[#A3C0BC]"
                       >
                         <Eye className="h-5 w-5" />
                       </button>
@@ -2843,7 +2924,7 @@ const handleDeleteResident = async (reason: string) => {
                         onClick={() => startProfilePhotoEdit(r.id)}
                         title={t("addPhotoLabel")}
                         aria-label={t("addPhotoLabel")}
-                        className="group absolute right-4 top-4 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/70 text-white backdrop-blur transition hover:bg-[#4FBEB0] hover:text-[#0A0E1A] max-sm:hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4FBEB0]"
+                        className="group absolute right-4 top-4 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/70 text-white backdrop-blur transition max-sm:hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-[#A3C0BC]"
                       >
                         <ImagePlus className="h-5 w-5" />
                       </button>
@@ -2871,7 +2952,7 @@ const handleDeleteResident = async (reason: string) => {
                         <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
                           <span
                             className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold ${
-                              active ? "bg-[#4FBEB0]/15 text-[#7DD8CB]" : "bg-white/[0.08] text-white/55"
+                              active ? "bg-[#A3C0BC]/15 text-[#A3C0BC]" : "bg-white/[0.08] text-white/55"
                             }`}
                           >
                             <span className={`h-1.5 w-1.5 rounded-full ${active ? "bg-[#4FBEB0]" : "bg-white/30"}`} />
@@ -2931,7 +3012,7 @@ const handleDeleteResident = async (reason: string) => {
                             <p className="mb-2.5 mt-4 border-t border-white/15 pt-4 text-center text-xs font-bold uppercase tracking-wider text-white/50">{t("statusColumn")}</p>
                             <div className="flex flex-wrap justify-center gap-2">
                               {r.currentStatuses.map((cs) => (
-                                <span key={cs.id} className="rounded-full bg-[#4FBEB0]/10 px-3.5 py-1.5 text-sm font-medium text-[#7DD8CB]">
+                                <span key={cs.id} className="rounded-full bg-[#A3C0BC]/10 px-3.5 py-1.5 text-sm font-medium text-[#A3C0BC]">
                                   {tc(cs.label, language as any)}
                                 </span>
                               ))}
@@ -2940,39 +3021,71 @@ const handleDeleteResident = async (reason: string) => {
                         )}
                       </div>
 
-                      <button
-                        onClick={() => setShowQrPanel(true)}
-                        className="profile-glass-btn budget-edit-flat inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-[15px] font-bold"
-                      >
-                        <QrCode className="h-5 w-5" /> {t("resViewQr")}
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => setShowQrPanel(true)}
+                          className="profile-glass-btn budget-edit-flat inline-flex min-w-0 flex-1 items-center justify-center gap-2 rounded-full px-5 py-3 text-[15px] font-bold"
+                        >
+                          <QrCode className="h-5 w-5" /> {t("resViewQr")}
+                        </button>
+                        {r.deleted_at === null && <ActionMenu items={residentMenuItems(r)} ariaLabel={t("moreActionsLabel")} className="profile-glass-btn budget-edit-flat h-12 w-12" />}
+                      </div>
                     </div>
                   </aside>
 
                   {/* ── Right: details ── */}
                   <div className="min-w-0 space-y-6">
-                    <section className="phone-flat rounded-3xl border border-white/10 bg-white/[0.03] p-6 sm:p-7">
+                    <div className="max-w-2xl max-sm:hidden">
+                      <div className="gm-bar flex h-12 w-full items-center gap-3 rounded-full pl-4 pr-2 transition">
+                        <Search className="h-5 w-5 shrink-0" />
+                        <input
+                          type="text"
+                          value={attHistSearch}
+                          onChange={(e) => setAttHistSearch(e.target.value)}
+                          placeholder={t("searchProfilePlaceholder")}
+                          aria-label={t("searchProfilePlaceholder")}
+                          className="gm-input min-w-0 flex-1 bg-transparent text-[14px] font-normal focus:outline-none"
+                        />
+                        {attHistSearch && (
+                          <button type="button" onClick={() => setAttHistSearch("")} aria-label={t("clearLabel")} className="gm-icon-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
+                            <XIcon className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <PhonePageSearch
+                      value={attHistSearch}
+                      onChange={setAttHistSearch}
+                      placeholder={t("searchProfilePlaceholder")}
+                      recentKey="staff-resident-profile"
+                      resultCount={searching ? profileMatchCount : undefined}
+                    />
+                    {searching && (
+                      <div className="flex items-center justify-between gap-3 text-sm text-white/60">
+                        <p className="min-w-0 truncate">{t("profileResultsFor").replace("{n}", String(profileMatchCount)).replace("{q}", q)}</p>
+                        <button type="button" onClick={() => setAttHistSearch("")} className="file-btn inline-flex shrink-0 items-center justify-center rounded-full px-4 py-1.5 text-sm font-semibold transition">{t("clearLabel")}</button>
+                      </div>
+                    )}
+                    {searching && profileMatchCount === 0 && (
+                      <p className="text-base italic text-white/40">{t("noProfileMatch").replace("{q}", q)}</p>
+                    )}
+                    {(!searching || shownIdentity.length + shownHome.length > 0) && (
+                    <section className="phone-flat !p-0">
                       <h2 className="mb-5 border-b border-white/15 pb-3 text-sm font-bold uppercase tracking-wider text-white/80">
                         {t("resPersonalInfo")}
                       </h2>
                       <div className="space-y-7">
-                        <InfoGroup title={t("resInfoIdentity")} rows={identityRows} />
-                        <InfoGroup title={t("resInfoHome")} rows={homeRows} />
+                        <InfoGroup title={t("resInfoIdentity")} rows={shownIdentity} />
+                        <InfoGroup title={t("resInfoHome")} rows={shownHome} />
                       </div>
                     </section>
+                    )}
 
-                    <section className="phone-flat rounded-3xl border border-white/10 bg-white/[0.03] p-6 sm:p-7">
+                    {(!searching || attMatches.length > 0) && (
+                    <section className="phone-flat !p-0">
                       <h2 className="mb-5 border-b border-white/15 pb-3 text-sm font-bold uppercase tracking-wider text-white/80">
                         {t("resAttendanceHistory")}
                       </h2>
-                      {!attendanceLoading && attendanceHistory.length > 0 && (
-                        <>
-                          <div className="mb-4 max-sm:hidden">
-                            <SearchBar dark value={attHistSearch} onChange={setAttHistSearch} placeholder={t("searchAttendancePlaceholder")} />
-                          </div>
-                          <PhonePageSearch value={attHistSearch} onChange={setAttHistSearch} placeholder={t("searchAttendancePlaceholder")} recentKey="staff-resident-attendance" />
-                        </>
-                      )}
                       {attendanceLoading ? (
                         <div className="space-y-2">
                           {Array.from({ length: 3 }).map((_, i) => (
@@ -2987,14 +3100,11 @@ const handleDeleteResident = async (reason: string) => {
                         </div>
                       ) : attendanceHistory.length === 0 ? (
                         <p className="text-base italic text-white/40">{t("resNoAttendanceYet")}</p>
-                      ) : attHistSearch.trim() && !attendanceHistory.some((a) => matchesSearch(attHistSearch, a.isEventDeleted ? t("resDeletedEvent") : a.eventTitle, a.eventDate ? formatDateShort(a.eventDate, locale) : "", attendanceStatusLabel(a.status))) ? (
+                      ) : searching && attMatches.length === 0 ? (
                         <p className="text-base italic text-white/40">{t("noAttendanceMatch")}</p>
                       ) : (
                         <div className="space-y-2">
-                          {(attHistSearch.trim()
-                            ? attendanceHistory.filter((a) => matchesSearch(attHistSearch, a.isEventDeleted ? t("resDeletedEvent") : a.eventTitle, a.eventDate ? formatDateShort(a.eventDate, locale) : "", attendanceStatusLabel(a.status)))
-                            : attendanceHistory.slice(0, 8)
-                          ).map((a) => (
+                          {(searching ? attMatches : attendanceHistory.slice(0, 8)).map((a) => (
                             <div key={a.id} className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-5 py-3 text-base transition hover:bg-white/[0.05] max-sm:rounded-none max-sm:border-0 max-sm:border-b max-sm:bg-transparent max-sm:px-0 max-sm:py-2.5 max-sm:text-[14px]">
                               <div className="min-w-0">
                                 <p className="truncate font-medium text-white">{a.isEventDeleted ? t("resDeletedEvent") : a.eventTitle}</p>
@@ -3002,7 +3112,7 @@ const handleDeleteResident = async (reason: string) => {
                               </div>
                               <span
                                 className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-[12.5px] font-semibold ${
-                                  String(a.status).toLowerCase() === "complete" ? "bg-[#4FBEB0]/15 text-[#7DD8CB]"
+                                  String(a.status).toLowerCase() === "complete" ? "bg-[#A3C0BC]/15 text-[#A3C0BC]"
                                   : String(a.status).toLowerCase() === "incomplete" ? "bg-gold-400/15 text-gold-300"
                                   : "bg-red-500/15 text-red-400"
                                 }`}
@@ -3014,7 +3124,9 @@ const handleDeleteResident = async (reason: string) => {
                         </div>
                       )}
                     </section>
+                    )}
                   </div>
+                </div>
                 </div>
               </div>
             </div>
@@ -3112,7 +3224,7 @@ const handleDeleteResident = async (reason: string) => {
         <>
         <SlideOutGhost />
         <div className="staff-drawer-backdrop bg-black/80 z-50" />
-        <div className="resident-form-panel slide-over-in staff-drawer-panel fixed z-50 bg-[#0A0E1A] overflow-y-auto">
+        <div className="resident-form-panel slide-over-in staff-drawer-panel drawer-phone-look fixed z-50 bg-[#0A0E1A] overflow-y-auto">
           <img
             src="/logo-removebg-preview.png"
             alt=""
@@ -3124,7 +3236,7 @@ const handleDeleteResident = async (reason: string) => {
             <button
               type="button"
               onClick={handleCancelAdd}
-              className="dash-tile inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-white/80 hover:text-white transition mb-8 max-sm:mb-5 max-sm:h-10 max-sm:w-10 max-sm:min-h-0 max-sm:justify-center max-sm:gap-0 max-sm:!p-0"
+              className="dash-tile self-start inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-white/80 hover:text-white transition mb-8 max-sm:mb-5 max-sm:h-10 max-sm:w-10 max-sm:min-h-0 max-sm:justify-center max-sm:gap-0 max-sm:!p-0"
               aria-label={t("cancel")}
             >
               <ChevronLeft className="h-4 w-4 max-sm:hidden" /><ArrowLeft className="hidden h-6 w-6 max-sm:block" aria-hidden="true" /><span className="max-sm:hidden">{t("cancel")}</span>
@@ -3133,7 +3245,7 @@ const handleDeleteResident = async (reason: string) => {
             <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-white text-center tracking-tight">
               {t("addNewRecordTitle")}
             </h1>
-            <p className="mt-3 text-base text-white/60 text-center max-w-md mx-auto">
+            <p className="mt-3 text-base text-white/60 text-center max-w-md mx-auto font-normal max-sm:!font-light">
               {t("resAddFormIntro")}
             </p>
 
@@ -3147,14 +3259,14 @@ const handleDeleteResident = async (reason: string) => {
                     {(["firstName", "middleName", "lastName"] as const).map((field) => (
                       <div key={field}>
                         <label className="block text-base font-semibold text-white mb-1.5">
-                          {field === "firstName" ? t("firstNameRequiredLabel") : field === "middleName" ? t("middleNameLabel") : t("lastNameRequiredLabel")}
+                          {rs(field === "firstName" ? t("firstNameRequiredLabel") : field === "middleName" ? t("middleNameLabel") : t("lastNameRequiredLabel"))}
                         </label>
                         <input
                           type="text"
                           required={field !== "middleName"}
                           value={newResident[field]}
                           onChange={(e) => setNewResident((p) => ({ ...p, [field]: capitalizeName(e.target.value) }))}
-                          className={`w-full rounded-full border px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40 focus:border-[#4FBEB0]/70 ${
+                          className={`w-full rounded-full border px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 add-field focus:outline-none ${
                             formErrors[field] ? "border-red-500" : "border-white/25"
                           }`}
                         />
@@ -3173,25 +3285,24 @@ const handleDeleteResident = async (reason: string) => {
                     </div>
 
                     <div>
-                      <label className="block text-base font-semibold text-white mb-1.5">{t("roleRequiredLabel")}</label>
+                      <label className="block text-base font-semibold text-white mb-1.5">{rs(t("roleRequiredLabel"))}</label>
                       <div
                         aria-readonly="true"
                         className="flex w-full items-center rounded-full border border-white/25 bg-white/10 px-5 py-3.5 text-base text-white"
                       >
                         <span>{t("residentOption")}</span>
                       </div>
-                      <p className="mt-1.5 text-xs text-white/45">{t("secRoleLockedNote")}</p>
                       {formErrors.role && <p className="text-red-400 text-xs mt-1">{formErrors.role}</p>}
                     </div>
 
                     <div>
-                      <label className="block text-base font-semibold text-white mb-1.5">{t("contactNumberRequiredLabel")}</label>
+                      <label className="block text-base font-semibold text-white mb-1.5">{rs(t("contactNumberRequiredLabel"))}</label>
                       <input
                         type="text"
                         required
                         value={newResident.contactNumber}
                         onChange={(e) => setNewResident((p) => ({ ...p, contactNumber: formatContactNumber(e.target.value) }))}
-                        className={`w-full rounded-full border px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40 focus:border-[#4FBEB0]/70 ${
+                        className={`w-full rounded-full border px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 add-field focus:outline-none ${
                           formErrors.contactNumber ? "border-red-500" : "border-white/25"
                         }`}
                         placeholder="09XX-XXX-XXXX"
@@ -3239,7 +3350,7 @@ const handleDeleteResident = async (reason: string) => {
                         value={newResident.address}
                         onChange={(e) => setNewResident((p) => ({ ...p, address: e.target.value }))}
                         placeholder={t("purokPlaceholder")}
-                        className="w-full rounded-full border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40 focus:border-[#4FBEB0]/70"
+                        className="w-full rounded-full border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 add-field focus:outline-none"
                       />
                     </div> */}
 
@@ -3266,7 +3377,7 @@ const handleDeleteResident = async (reason: string) => {
                             setNewResident((p) => ({ ...p, civilStatusId: e.target.value ? Number(e.target.value) : null }));
                             setFormErrors((p) => ({ ...p, civilStatusId: "" }));
                           }}
-                          className={`w-full appearance-none rounded-full border px-5 py-3.5 pr-11 text-base bg-white/10 font-sans focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40 focus:border-[#4FBEB0]/70 ${
+                          className={`w-full appearance-none rounded-full border px-5 py-3.5 pr-11 text-base bg-white/10 font-sans add-field focus:outline-none ${
                             newResident.civilStatusId ? "text-white" : "text-white/50"
                           } ${formErrors.civilStatusId ? "border-red-500" : "border-white/25"}`}
                         >
@@ -3288,7 +3399,7 @@ const handleDeleteResident = async (reason: string) => {
                             setNewResident((p) => ({ ...p, gender: e.target.value }));
                             setFormErrors((p) => ({ ...p, gender: "" }));
                           }}
-                          className={`w-full appearance-none rounded-full border px-5 py-3.5 pr-11 text-base bg-white/10 font-sans focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40 focus:border-[#4FBEB0]/70 ${
+                          className={`w-full appearance-none rounded-full border px-5 py-3.5 pr-11 text-base bg-white/10 font-sans add-field focus:outline-none ${
                             newResident.gender ? "text-white" : "text-white/50"
                           } ${formErrors.gender ? "border-red-500" : "border-white/25"}`}
                         >
@@ -3356,7 +3467,7 @@ const handleDeleteResident = async (reason: string) => {
         <>
         <SlideOutGhost />
         <div className="staff-drawer-backdrop bg-black/80 z-50" />
-        <div className="resident-form-panel slide-over-in staff-drawer-panel fixed z-50 bg-[#0A0E1A] overflow-y-auto">
+        <div className="resident-form-panel slide-over-in staff-drawer-panel drawer-phone-look fixed z-50 bg-[#0A0E1A] overflow-y-auto">
           <img
             src="/logo-removebg-preview.png"
             alt=""
@@ -3368,7 +3479,7 @@ const handleDeleteResident = async (reason: string) => {
             <button
               type="button"
               onClick={handleCancelEdit}
-              className="dash-tile inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-white/80 hover:text-white transition mb-8 max-sm:mb-5 max-sm:h-10 max-sm:w-10 max-sm:min-h-0 max-sm:justify-center max-sm:gap-0 max-sm:!p-0"
+              className="dash-tile self-start inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-white/80 hover:text-white transition mb-8 max-sm:mb-5 max-sm:h-10 max-sm:w-10 max-sm:min-h-0 max-sm:justify-center max-sm:gap-0 max-sm:!p-0"
               aria-label={t("cancel")}
             >
               <ChevronLeft className="h-4 w-4 max-sm:hidden" /><ArrowLeft className="hidden h-6 w-6 max-sm:block" aria-hidden="true" /><span className="max-sm:hidden">{t("cancel")}</span>
@@ -3405,7 +3516,7 @@ const handleDeleteResident = async (reason: string) => {
                     {(["firstName", "middleName", "lastName"] as const).map((field) => (
                       <div key={field}>
                         <label className="block text-base font-semibold text-white mb-1.5">
-                          {field === "firstName" ? t("firstNameRequiredLabel") : field === "middleName" ? t("middleNameLabel") : t("lastNameRequiredLabel")}
+                          {rs(field === "firstName" ? t("firstNameRequiredLabel") : field === "middleName" ? t("middleNameLabel") : t("lastNameRequiredLabel"))}
                         </label>
                         <input
                           type="text"
@@ -3414,7 +3525,7 @@ const handleDeleteResident = async (reason: string) => {
                           onChange={(e) =>
                             setEditingResident((p) => p ? { ...p, [field]: capitalizeName(e.target.value) } : p)
                           }
-                          className={`w-full rounded-full border px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40 focus:border-[#4FBEB0]/70 ${
+                          className={`w-full rounded-full border px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/40 focus:border-[#A3C0BC]/70 ${
                             formErrors[field] ? "border-red-500" : "border-white/25"
                           }`}
                         />
@@ -3433,14 +3544,14 @@ const handleDeleteResident = async (reason: string) => {
                     </div>
 
                     <div>
-                      <label className="block text-base font-semibold text-white mb-1.5">{t("roleRequiredLabel")}</label>
+                      <label className="block text-base font-semibold text-white mb-1.5">{rs(t("roleRequiredLabel"))}</label>
                       <div className="relative">
                         <FormSelect
                           required
                           value={editingResident.role}
                           disabled={!canEditRole}
                           onChange={(e) => setEditingResident((p) => p ? { ...p, role: e.target.value } : p)}
-                          className={`w-full appearance-none rounded-full border px-5 py-3.5 pr-11 text-base bg-white/10 text-white font-sans focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40 focus:border-[#4FBEB0]/70 ${
+                          className={`w-full appearance-none rounded-full border px-5 py-3.5 pr-11 text-base bg-white/10 text-white font-sans focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/40 focus:border-[#A3C0BC]/70 ${
                             formErrors.role ? "border-red-500" : "border-white/25"
                           }`}
                         >
@@ -3459,7 +3570,7 @@ const handleDeleteResident = async (reason: string) => {
                     </div>
 
                     <div>
-                      <label className="block text-base font-semibold text-white mb-1.5">{t("contactNumberRequiredLabel")}</label>
+                      <label className="block text-base font-semibold text-white mb-1.5">{rs(t("contactNumberRequiredLabel"))}</label>
                       <input
                         type="text"
                         required
@@ -3467,7 +3578,7 @@ const handleDeleteResident = async (reason: string) => {
                         onChange={(e) =>
                           setEditingResident((p) => p ? { ...p, contactNumber: formatContactNumber(e.target.value) } : p)
                         }
-                        className={`w-full rounded-full border px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40 focus:border-[#4FBEB0]/70 ${
+                        className={`w-full rounded-full border px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/40 focus:border-[#A3C0BC]/70 ${
                           formErrors.contactNumber ? "border-red-500" : "border-white/25"
                         }`}
                         placeholder="09XX-XXX-XXXX"
@@ -3517,7 +3628,7 @@ const handleDeleteResident = async (reason: string) => {
                         value={editingResident.address}
                         onChange={(e) => setEditingResident((p) => p ? { ...p, address: e.target.value } : p)}
                         placeholder={t("purokPlaceholder")}
-                        className="w-full rounded-full border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40 focus:border-[#4FBEB0]/70"
+                        className="w-full rounded-full border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/40 focus:border-[#A3C0BC]/70"
                       />
                     </div> */}
 
@@ -3541,7 +3652,7 @@ const handleDeleteResident = async (reason: string) => {
                         <FormSelect
                           value={editingResident.civilStatusId ?? ""}
                           onChange={(e) => setEditingResident((p) => p ? { ...p, civilStatusId: e.target.value ? Number(e.target.value) : null } : p)}
-                          className="w-full appearance-none rounded-full border border-white/25 px-5 py-3.5 pr-11 text-base bg-white/10 text-white font-sans focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40 focus:border-[#4FBEB0]/70"
+                          className="w-full appearance-none rounded-full border border-white/25 px-5 py-3.5 pr-11 text-base bg-white/10 text-white font-sans focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/40 focus:border-[#A3C0BC]/70"
                         >
                           <option value="" disabled hidden className="bg-[#0A0E1A] text-white">{t("selectOptionLabel")}</option>
                           {civilStatuses.map((cs) => (
@@ -3556,7 +3667,7 @@ const handleDeleteResident = async (reason: string) => {
                         <FormSelect
                           value={editingResident.gender}
                           onChange={(e) => setEditingResident((p) => p ? { ...p, gender: e.target.value } : p)}
-                          className="w-full appearance-none rounded-full border border-white/25 px-5 py-3.5 pr-11 text-base bg-white/10 text-white font-sans focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40 focus:border-[#4FBEB0]/70"
+                          className="w-full appearance-none rounded-full border border-white/25 px-5 py-3.5 pr-11 text-base bg-white/10 text-white font-sans focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/40 focus:border-[#A3C0BC]/70"
                         >
                           <option value="" disabled hidden className="bg-[#0A0E1A] text-white">{t("selectOptionLabel")}</option>
                           <option value="Male" className="bg-[#0A0E1A] text-white">{t("maleOption")}</option>
@@ -3585,12 +3696,12 @@ const handleDeleteResident = async (reason: string) => {
                     {editingResident.householdId && (() => {
                       const picked = householdOptions.find((h) => h.id === editingResident.householdId);
                       return (
-                        <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#4FBEB0]/10 text-[#7DD8CB] text-xs font-medium px-3 py-1">
+                        <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#A3C0BC]/10 text-[#A3C0BC] text-xs font-medium px-3 py-1">
                           🏠 {picked?.code ?? `#${editingResident.householdId}`}
                           <button
                             type="button"
                             onClick={() => setEditingResident((p) => p ? { ...p, householdId: null, isHouseholdHead: false } : p)}
-                            className="ml-1 text-[#7DD8CB]/70 hover:text-[#7DD8CB]"
+                            className="ml-1 text-[#A3C0BC]/70 "
                           >
                             ×
                           </button>
@@ -3604,7 +3715,7 @@ const handleDeleteResident = async (reason: string) => {
                       checked={editingResident.isHouseholdHead}
                       disabled={!editingResident.householdId || !!editFormExistingHead}
                       onChange={(e) => setEditingResident((p) => p ? { ...p, isHouseholdHead: e.target.checked } : p)}
-                      className="w-5 h-5 text-[#4FBEB0] disabled:opacity-40"
+                      className="w-5 h-5 text-[#A3C0BC] disabled:opacity-40"
                     />
                     <span className={`font-medium ${editingResident.householdId && !editFormExistingHead ? "text-white" : "text-white/60"}`}>{t("headOfHouseholdCheckboxLabel")}</span>
                     <span className="text-white/60">
@@ -3773,7 +3884,7 @@ const handleDeleteResident = async (reason: string) => {
                   value={newHouseholdAddress}
                   onChange={(e) => setNewHouseholdAddress(e.target.value)}
                   placeholder={t("purokPlaceholder")}
-                  className="w-full rounded-full border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20 focus:border-[#4FBEB0]/50"
+                  className="w-full rounded-full border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/20 focus:border-[#A3C0BC]/50"
                 />
               </div>
               <div>
@@ -3786,7 +3897,7 @@ const handleDeleteResident = async (reason: string) => {
                   onChange={(e) => setNewHouseholdContact(formatContactNumber(e.target.value))}
                   placeholder="09XX-XXX-XXXX"
                   maxLength={13}
-                  className="w-full rounded-full border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20 focus:border-[#4FBEB0]/50"
+                  className="w-full rounded-full border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/20 focus:border-[#A3C0BC]/50"
                 />
               </div>
               {addHouseholdError && <p className="text-red-400 text-xs">{addHouseholdError}</p>}
@@ -3827,7 +3938,7 @@ const handleDeleteResident = async (reason: string) => {
             {/* Header */}
             <div className="flex items-start justify-between gap-4 border-b border-white/10 px-7 py-5">
               <div className="flex items-start gap-3.5">
-                <span className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#4FBEB0]/15 text-[#4FBEB0]">
+                <span className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#A3C0BC]/15 text-[#A3C0BC]">
                   {exportDialog === "excel" ? <FileSpreadsheet className="h-5 w-5" /> : <FileText className="h-5 w-5" />}
                 </span>
                 <div>
@@ -3867,7 +3978,7 @@ const handleDeleteResident = async (reason: string) => {
                     type="button"
                     onClick={() => setExportApplySearch((v) => !v)}
                     aria-pressed={exportApplySearch}
-                    className={`mt-3 flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-colors ${exportApplySearch ? "border-[#4FBEB0]/50 bg-[#4FBEB0]/[0.07]" : "border-white/10 bg-white/[0.03] hover:border-white/25 hover:bg-white/[0.06]"}`}
+                    className={`mt-3 flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-colors ${exportApplySearch ? "border-[#A3C0BC]/50 bg-[#A3C0BC]/[0.07]" : "border-white/10 bg-white/[0.03] hover:border-white/25 hover:bg-white/[0.06]"}`}
                   >
                     <ExportBox checked={exportApplySearch} />
                     <span className="text-[15px] font-semibold text-white">{t("resExportApplyFilters")}</span>
@@ -3896,7 +4007,7 @@ const handleDeleteResident = async (reason: string) => {
                         type="button"
                         onClick={() => toggleExportCol(c.key)}
                         aria-pressed={on}
-                        className={`flex items-start gap-3 rounded-2xl border px-4 py-3.5 text-left transition-colors ${on ? "border-[#4FBEB0]/50 bg-[#4FBEB0]/[0.07]" : "border-white/10 bg-white/[0.03] hover:border-white/25 hover:bg-white/[0.06]"}`}
+                        className={`flex items-start gap-3 rounded-2xl border px-4 py-3.5 text-left transition-colors ${on ? "border-[#A3C0BC]/50 bg-[#A3C0BC]/[0.07]" : "border-white/10 bg-white/[0.03] hover:border-white/25 hover:bg-white/[0.06]"}`}
                       >
                         <span className="mt-0.5"><ExportBox checked={on} /></span>
                         <span className="min-w-0">
@@ -3917,7 +4028,7 @@ const handleDeleteResident = async (reason: string) => {
                     type="button"
                     onClick={() => setExportMessage((v) => !v)}
                     aria-pressed={exportMessage}
-                    className={`flex items-start gap-3 rounded-2xl border px-4 py-3.5 text-left transition-colors ${exportMessage ? "border-[#4FBEB0]/50 bg-[#4FBEB0]/[0.07]" : "border-white/10 bg-white/[0.03] hover:border-white/25 hover:bg-white/[0.06]"}`}
+                    className={`flex items-start gap-3 rounded-2xl border px-4 py-3.5 text-left transition-colors ${exportMessage ? "border-[#A3C0BC]/50 bg-[#A3C0BC]/[0.07]" : "border-white/10 bg-white/[0.03] hover:border-white/25 hover:bg-white/[0.06]"}`}
                   >
                     <span className="mt-0.5"><ExportBox checked={exportMessage} /></span>
                     <span className="min-w-0">
@@ -3984,7 +4095,7 @@ const handleDeleteResident = async (reason: string) => {
               <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-[28px] border border-white/10 bg-[#0A0E1A] p-7 shadow-2xl sm:p-8" onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex items-center gap-3">
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#4FBEB0]/15 text-[#7DD8CB]">
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#A3C0BC]/15 text-[#A3C0BC]">
                       <UserPlus className="h-5 w-5" />
                     </span>
                     <div>
@@ -4004,7 +4115,7 @@ const handleDeleteResident = async (reason: string) => {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-base font-bold text-white">{fullName}</p>
                     <p className="mt-0.5 text-sm text-white/50">
-                      {t("usernameLabel")}: <span className="font-mono font-semibold text-[#7DD8CB]">{rec.id}</span>
+                      {t("usernameLabel")}: <span className="font-mono font-semibold text-[#A3C0BC]">{rec.id}</span>
                     </p>
                   </div>
                 </div>
@@ -4051,6 +4162,58 @@ const handleDeleteResident = async (reason: string) => {
         );
       })()}
       {activationSlip && <ActivationSlipModal slip={activationSlip} onClose={() => setActivationSlip(null)} />}
+      {(() => {
+        const rec = quickAdd ? residentsData.find((x) => x.id === quickAdd.id) : null;
+        const isStatus = quickAdd?.kind === "status";
+        const options = !rec
+          ? []
+          : isStatus
+          ? currentStatuses.filter((c) => !(rec.currentStatusIds ?? []).includes(c.id)).sort((x, y) => x.label.localeCompare(y.label)).map((c) => ({ id: c.id, label: c.label }))
+          : availableMemberships.filter((m) => !membershipListFor(rec).includes(m.name)).sort((x, y) => x.name.localeCompare(y.name)).map((m) => ({ id: m.id, label: m.name }));
+        return (
+          <ConfirmDialog
+            open={!!quickAdd && !!rec}
+            icon={isStatus ? <ListChecks size={32} /> : <Users size={32} />}
+            title={isStatus ? t("addStatusLabel") : t("addMembership")}
+            body={
+              options.length === 0 ? (
+                <p className="italic">{isStatus ? t("quickAddNoStatuses") : t("quickAddNoMemberships")}</p>
+              ) : (
+                <div>
+                  <p className="mb-4">{isStatus ? t("quickAddStatusBody") : t("quickAddMembershipBody")}</p>
+                  <div className="flex max-h-60 flex-wrap justify-center gap-2 overflow-y-auto" role="group">
+                    {options.map((o) => {
+                      const on = quickAddIds.includes(o.id);
+                      return (
+                        <button
+                          key={o.id}
+                          type="button"
+                          role="checkbox"
+                          aria-checked={on}
+                          onClick={() => toggleQuickAdd(o.id)}
+                          className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${
+                            on ? "bg-[#A3C0BC]/20 text-[#A3C0BC]" : "bg-white/10 text-white"
+                          }`}
+                        >
+                          {on && <Check className="h-3.5 w-3.5" />}
+                          {tc(o.label, language as any)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )
+            }
+            cancelLabel={t("cancelLabel")}
+            confirmLabel={quickAddBusy ? t("savingLabel") : t("quickAddConfirm")}
+            confirmDisabled={quickAddIds.length === 0 || quickAddBusy}
+            closeWithX
+            confirmClassName="bg-[#3B5B8F] hover:bg-[#324F7E] !text-white"
+            onCancel={() => { if (!quickAddBusy) setQuickAdd(null); }}
+            onConfirm={performQuickAdd}
+          />
+        );
+      })()}
       <ConfirmDialog
         open={slipConfirmFor !== null}
         icon={<KeyRound size={32} />}
@@ -4058,6 +4221,7 @@ const handleDeleteResident = async (reason: string) => {
         body={t("actPrintNewBody")}
         cancelLabel={t("cancelLabel")}
         confirmLabel={t("actSlipPrint")}
+        confirmClassName="bg-[#3B5B8F] hover:bg-[#324F7E] !text-white"
         onCancel={() => setSlipConfirmFor(null)}
         onConfirm={performPrintNewSlip}
       />

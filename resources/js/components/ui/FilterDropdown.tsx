@@ -186,7 +186,7 @@ export default function FilterDropdown({
         aria-expanded={open}
         className={`relative flex items-center gap-2 rounded-full border text-sm focus:outline-none focus:ring-2 ${
           dark
-            ? "border-white/10 bg-white/[0.03] focus:border-[#4FBEB0]/50 focus:ring-[#4FBEB0]/20"
+            ? "border-white/10 bg-white/[0.03] focus:border-[#A3C0BC]/50 focus:ring-[#A3C0BC]/20"
             : "border-[#E6E0D3] bg-white focus:border-sage-400 focus:ring-sage-700/20"
         } ${className} ${iconOnlyOnMobile ? "max-sm:!w-11 max-sm:!min-w-0 max-sm:!px-0 max-sm:justify-center" : ""}`}
       >
@@ -236,7 +236,7 @@ export default function FilterDropdown({
                     placeholder={searchPlaceholder ?? t("uiSearchPlaceholder")}
                     className={`w-full rounded-full border pl-8 pr-[4.25rem] py-1.5 text-sm focus:outline-none ${
                       dark
-                        ? "border-white/10 bg-white/[0.06] text-white placeholder-white/30 focus:border-[#4FBEB0]/50"
+                        ? "border-white/10 bg-white/[0.06] text-white placeholder-white/30 focus:border-[#A3C0BC]/50"
                         : "border-[#E6E0D3] bg-sage-50/40 text-[#1A1A1A] placeholder-gray-400 focus:border-sage-400"
                     }`}
                   />
@@ -278,7 +278,7 @@ export default function FilterDropdown({
                           : "cursor-not-allowed text-gray-400"
                         : dark
                         ? value === opt.value
-                          ? "bg-[#4FBEB0]/10 text-[#7DD8CB] font-semibold"
+                          ? "bg-[#A3C0BC]/10 text-[#A3C0BC] font-semibold"
                           : "text-white hover:bg-white/10"
                         : value === opt.value
                           ? "bg-sage-50 text-sage-800 font-semibold"

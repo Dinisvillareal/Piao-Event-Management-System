@@ -68,6 +68,20 @@ export default function DateRangePicker({
     if (open) setPickerTarget("from");
   }, [open]);
 
+  // A click anywhere outside the calendar closes it (the click path is read when the click happens, so picking
+  // a month inside the calendar, which redraws it, never counts as "outside").
+  useEffect(() => {
+    if (!open) return;
+    const handleOutside = (e: MouseEvent) => {
+      const path = e.composedPath();
+      if (path.some((n) => n instanceof Element && n.hasAttribute("data-range-menu"))) return;
+      if (wrapperRef.current && path.includes(wrapperRef.current)) return;
+      setOpen(false);
+    };
+    const timer = window.setTimeout(() => document.addEventListener("click", handleOutside), 0);
+    return () => { window.clearTimeout(timer); document.removeEventListener("click", handleOutside); };
+  }, [open]);
+
 
 
   const applyQuickRange = (f: Date, t: Date) => {
@@ -174,11 +188,11 @@ export default function DateRangePicker({
         onClick={() => setOpen((v) => !v)}
         className={`h-11 inline-flex items-center gap-2 pl-4 pr-3 rounded-full border text-sm transition ${
           dark
-            ? "border-white/25 bg-white/10 text-white/80 hover:border-[#2E8E82]/50"
+            ? "border-white/25 bg-white/10 text-white/80 "
             : "border-[#005f63]/20 bg-white text-gray-700 shadow-sm hover:border-[#005f63]/40"
         }`}
       >
-        <Calendar className={`h-4 w-4 ${dark ? "text-[#2E8E82]" : "text-[#005f63]/70"}`} />
+        <Calendar className={`h-4 w-4 ${dark ? "text-[#A3C0BC]" : "text-[#005f63]/70"}`} />
         <span className={from || to ? (dark ? "font-medium text-white" : "font-medium text-gray-800") : (dark ? "text-white/50" : "text-gray-500")}>{displayLabel}</span>
         <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""} ${dark ? "text-white/40" : "text-gray-400"}`} />
       </button>
@@ -191,6 +205,7 @@ export default function DateRangePicker({
         role="dialog"
         className={`shadow-flat w-[min(92vw,340px)] max-sm:w-[min(88vw,288px)] rounded-[24px] max-sm:rounded-[20px] border shadow-xl p-4 max-sm:p-3 ${dark ? "border-white/10 bg-[#0A0E1A] shadow-2xl" : "border-[#ddd5ca] bg-white"}`}
       >
+        <div data-range-menu>
           <div className="grid grid-cols-2 gap-2 mb-3 max-sm:hidden">
             {quickRanges.map((r) => (
               <button
@@ -199,7 +214,7 @@ export default function DateRangePicker({
                 onClick={r.apply}
                 className={`rounded-full border px-3 py-1.5 max-sm:py-1 text-xs max-sm:text-[11px] font-medium transition ${
                   dark
-                    ? "border-white/15 text-white/60 hover:bg-white/10 hover:border-[#2E8E82]/40 hover:text-[#2E8E82]"
+                    ? "border-white/15 text-white/60 hover:bg-white/10 "
                     : "border-gray-200 text-gray-600 hover:bg-teal-50 hover:border-[#005f63]/30 hover:text-[#005f63]"
                 }`}
               >
@@ -277,6 +292,7 @@ export default function DateRangePicker({
               {applyLabel}
             </button>
           </div>
+        </div>
       </AnchoredMenu>
     </div>
   );

@@ -392,6 +392,7 @@ Route::put('/feedback/{kind}/{id}/reply', [FeedbackController::class, 'reply'])
     Route::get('/events/{eventId}/expenses', [EventExpenseController::class, 'index'])->middleware(EnsureStaff::class);
     Route::post('/events/{eventId}/expenses', [EventExpenseController::class, 'store'])->middleware(EnsureStaff::class);
     Route::put('/events/{eventId}/budget', [EventExpenseController::class, 'updateBudget'])->middleware(EnsureStaff::class);
+    Route::get('/events/{eventId}/change-history', [EventExpenseController::class, 'changeHistory'])->middleware(EnsureStaff::class);
     Route::put('/events/{eventId}/expenses/{expenseId}', [EventExpenseController::class, 'update'])->middleware(EnsureStaff::class);
     Route::delete('/events/{eventId}/expenses/{expenseId}', [EventExpenseController::class, 'destroy'])->middleware(EnsureStaff::class);
 
@@ -418,9 +419,11 @@ Route::put('/feedback/{kind}/{id}/reply', [FeedbackController::class, 'reply'])
     | INTEGRATIONS (adviser: "2 in 1 — Facebook Page")
     |--------------------------------------------------------------------------
     */
+    Route::get('/integrations/facebook/page-link', [IntegrationController::class, 'facebookLink']);
     Route::get('/integrations/facebook', [IntegrationController::class, 'facebookStatus']);
     Route::post('/integrations/facebook', [IntegrationController::class, 'connectFacebook']);
     Route::delete('/integrations/facebook', [IntegrationController::class, 'disconnectFacebook']);
+    Route::put('/integrations/facebook/link', [IntegrationController::class, 'saveFacebookLink']);
 
     /*
     |--------------------------------------------------------------------------

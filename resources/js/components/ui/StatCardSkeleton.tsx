@@ -8,7 +8,7 @@ import Skeleton from "./Skeleton";
  */
 export default function StatCardSkeleton() {
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 space-y-3">
+    <div className="rounded-[22px] bg-white/[0.06] p-5 space-y-3">
       <Skeleton className="h-8 w-2/3" />
       <Skeleton className="h-3 w-1/2" />
       <Skeleton className="h-3 w-3/4" />

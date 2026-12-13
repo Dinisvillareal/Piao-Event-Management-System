@@ -17,6 +17,7 @@ import { makeEventTiming, STATUS_META, type EventTimingInput } from "../../lib/e
 
 import { tc } from "../../lib/contentTranslations";
 import Portal from "../ui/Portal";
+import ChangeHistoryModal, { fetchChangeHistory, formatChangeDate, type ChangeRow } from "./ChangeHistoryModal";
 export type EventOption = EventTimingInput;
 
 /** The money columns hold up to PHP 99,999,999.99 and two decimal places. */
@@ -71,6 +72,10 @@ interface EventBudgetWorkspaceProps {
   readOnly?: boolean;
   /** The approved budget cannot be changed here (view only), but expenses can still be added. */
   budgetViewOnly?: boolean;
+  /** Raise this number to open the "Edit budget" pop-up from outside (the event page's Edit menu). */
+  openEditToken?: number;
+  /** No "Edit budget" button on the card (the event page edits it from its Edit menu instead). */
+  hideBudgetEditButton?: boolean;
 }
 
 /**
@@ -86,7 +91,7 @@ function AddSheet({ on, title, onClose, children }: { on: boolean; title: string
   return (
     <Portal>
       <div className="fixed inset-0 z-[80] flex items-end bg-black/60" onClick={onClose}>
-        <div className="max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl bg-[#0B0F14] px-6 pb-8 pt-5" onClick={(e) => e.stopPropagation()}>
+        <div className="max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl bg-[#0A0E1A] px-6 pb-8 pt-5" onClick={(e) => e.stopPropagation()}>
           <div className="mb-4 flex items-center justify-between">
             <h3 className="text-[16px] font-semibold text-white">{title}</h3>
             <button type="button" onClick={onClose} aria-label="Close" className="p-1 text-white/70"><X className="h-5 w-5" /></button>
@@ -98,7 +103,7 @@ function AddSheet({ on, title, onClose, children }: { on: boolean; title: string
   );
 }
 
-export default function EventBudgetWorkspace({ event, onChanged, onSummary, showHeader = true, reloadToken, onDirtyChange, readOnly = false, budgetViewOnly = false }: EventBudgetWorkspaceProps) {
+export default function EventBudgetWorkspace({ event, onChanged, onSummary, showHeader = true, reloadToken, onDirtyChange, readOnly = false, budgetViewOnly = false, openEditToken = 0, hideBudgetEditButton = false }: EventBudgetWorkspaceProps) {
   const { t, locale, language } = useLanguage();
   const { formatTimeFriendly, parseEventDateTime, getEventStatus, eventStatusLabel, relativeLabel } = makeEventTiming(t);
   const selectedEventId = String(event.id);
@@ -108,6 +113,12 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
   // Budget tab). budgetEdit === null means the dialog is closed.
   const [budgetEdit, setBudgetEdit] = useState<string | null>(null);
   const [showBudgetConfirm, setShowBudgetConfirm] = useState(false);
+  // Why the approved budget is being changed (kept in the event's budget history), and who changed it last.
+  const [reasonChoice, setReasonChoice] = useState<string>("");
+  const [reasonText, setReasonText] = useState("");
+  const [showBudgetHistory, setShowBudgetHistory] = useState(false);
+  const [lastBudgetChange, setLastBudgetChange] = useState<ChangeRow | null>(null);
+  const openTokenSeen = useRef(0);
   const [savingBudget, setSavingBudget] = useState(false);
   // When the numbers were last read from the server (drives the live pill).
   const [lastSynced, setLastSynced] = useState<number | null>(null);
@@ -553,7 +564,7 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
     const box =
       tone === "over" ? "border-red-500/40 bg-red-500/10 text-red-200"
       : tone === "near" ? "border-amber-400/40 bg-amber-400/10 text-amber-200"
-      : "border-[#4FBEB0]/30 bg-[#4FBEB0]/10 text-[#9BE3D8]";
+      : "border-[#A3C0BC]/30 bg-[#A3C0BC]/10 text-[#9BE3D8]";
     const Icon = tone === "over" || tone === "near" ? AlertTriangle : CheckCircle;
     return (
       <div className={`rounded-2xl border px-4 py-3 ${box}`} role="status" aria-live="polite">
@@ -621,7 +632,32 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
       ? t("updatedSecondsAgoLabel").replace("{n}", String(syncedSeconds))
       : t("updatedMinutesAgoLabel").replace("{n}", String(Math.floor(syncedSeconds / 60)));
 
-  const openBudgetEdit = () => setBudgetEdit(approvedNum !== null ? String(approvedNum) : "");
+  const openBudgetEdit = () => {
+    setReasonChoice("");
+    setReasonText("");
+    setBudgetEdit(approvedNum !== null ? String(approvedNum) : "");
+  };
+  const reasonChips = [t("reasonCorrection"), t("reasonExtraCost"), t("reasonApprovedByCaptain"), t("reasonOther")];
+  const budgetReason = reasonChoice === t("reasonOther") ? reasonText.trim() : reasonChoice;
+
+  // Who changed the approved budget last (shown under the Edit button, with a link to the full history).
+  const loadLastBudgetChange = () => {
+    if (!selectedEventId) return;
+    fetchChangeHistory(selectedEventId, "budget").then((rows) => setLastBudgetChange(rows[0] ?? null)).catch(() => setLastBudgetChange(null));
+  };
+  useEffect(() => {
+    loadLastBudgetChange();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedEventId, summary?.approved_budget]);
+
+  // Opened from the event page's Edit menu: wait until the figures are loaded, then open the pop-up once.
+  useEffect(() => {
+    if (openEditToken > 0 && openEditToken !== openTokenSeen.current && summary && canEditBudget) {
+      openTokenSeen.current = openEditToken;
+      openBudgetEdit();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openEditToken, summary]);
   const newBudgetValue = budgetEdit === null || budgetEdit.trim() === "" ? null : Number(budgetEdit);
   const budgetEditInvalid =
     budgetEdit !== null &&
@@ -638,7 +674,7 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
       setError(t("invalidBudgetAmountError"));
       return;
     }
-    if (budgetEditUnchanged) return;
+    if (budgetEditUnchanged || !budgetReason) return;
     setShowBudgetConfirm(true);
   };
 
@@ -646,9 +682,10 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
     setShowBudgetConfirm(false);
     setSavingBudget(true);
     try {
-      const res = await api.put(`/events/${selectedEventId}/budget`, { approved_budget: newBudgetValue });
+      const res = await api.put(`/events/${selectedEventId}/budget`, { approved_budget: newBudgetValue, reason: budgetReason });
       setBudgetEdit(null);
       await loadSummary(selectedEventId, true);
+      loadLastBudgetChange();
       onChanged?.();
       if (res.data?.is_over_budget) {
         setBudgetWarning(t("budgetUpdatedOverWarning").replace("{over}", money(Number(res.data.over_by) || 0)));
@@ -670,7 +707,7 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
     const over = left < 0;
     const pct = newBudgetValue > 0 ? (spentNum / newBudgetValue) * 100 : spentNum > 0 ? 100 : 0;
     const near = !over && pct >= NEAR_LIMIT_PCT;
-    const box = over ? "border-red-500/40 bg-red-500/10 text-red-200" : near ? "border-amber-400/40 bg-amber-400/10 text-amber-200" : "border-[#4FBEB0]/30 bg-[#4FBEB0]/10 text-[#9BE3D8]";
+    const box = over ? "border-red-500/40 bg-red-500/10 text-red-200" : near ? "border-amber-400/40 bg-amber-400/10 text-amber-200" : "border-[#A3C0BC]/30 bg-[#A3C0BC]/10 text-[#9BE3D8]";
     const Icon = over || near ? AlertTriangle : CheckCircle;
     return (
       <div className={`rounded-2xl border px-4 py-3 ${box}`} role="status" aria-live="polite">
@@ -710,7 +747,7 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
               {/* Event header: which event this ledger belongs to, and its status. */}
               <div className="flex items-start justify-between gap-4 flex-wrap">
                 <div className="min-w-0">
-                  <h2 className="font-display text-xl sm:text-2xl font-bold text-white break-words">{selectedEvent?.title}</h2>
+                  <h2 className="font-display text-xl sm:text-2xl font-normal text-white break-words">{selectedEvent?.title}</h2>
                   {selectedDateLine && (
                     <p className="mt-1.5 text-sm text-white/50">
                       {selectedDateLine}
@@ -745,26 +782,26 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
               </div>
               <div className="grid gap-6 xl:grid-cols-[minmax(320px,380px)_minmax(0,1fr)] xl:items-start">
               <aside className={`space-y-4 xl:sticky xl:top-0 ${phoneView === "records" ? "max-sm:hidden" : ""}`}>
-              <div className={`rounded-3xl border p-6 !shadow-[0_14px_34px_rgba(15,23,42,0.18)] ${budgetState === "over" ? "border-red-500/40 bg-red-500/[0.05]" : "dash-card res-filter"}`}>
+              <div className={`rounded-3xl border p-6 ${budgetState === "over" ? "border-red-500/40 bg-red-500/[0.05]" : "dash-card rep-plain res-filter"}`}>
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs font-bold uppercase tracking-wider text-white/60">{t("budgetSpentLabel")}</p>
+                  <p className="text-xs font-normal uppercase tracking-wider text-white/60">{t("budgetSpentLabel")}</p>
                   {budgetState === "over" && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-red-500/15 px-2.5 py-1 text-xs font-bold text-red-300">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-red-500/15 px-2.5 py-1 text-xs font-normal text-red-300">
                       <AlertTriangle className="h-3.5 w-3.5" /> {t("overBudget")}
                     </span>
                   )}
                   {budgetState === "near" && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/15 px-2.5 py-1 text-xs font-bold text-amber-300">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/15 px-2.5 py-1 text-xs font-normal text-amber-300">
                       <AlertTriangle className="h-3.5 w-3.5" /> {t("budgetNearLimit")}
                     </span>
                   )}
                   {budgetState === "ok" && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#4FBEB0]/15 px-2.5 py-1 text-xs font-bold text-[#7DD8CB]">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#A3C0BC]/15 px-2.5 py-1 text-xs font-normal text-[#A3C0BC]">
                       <CheckCircle className="h-3.5 w-3.5" /> {t("budgetOnTrack")}
                     </span>
                   )}
                 </div>
-                <p className="mt-2 font-display text-4xl font-extrabold text-white [font-variant-numeric:tabular-nums]">{money(spentNum)}</p>
+                <p className="mt-2 font-display text-4xl font-normal text-white [font-variant-numeric:tabular-nums]">{money(spentNum)}</p>
                 <p className="mt-1 text-base text-white/70">
                   {t("spentOf")}
                   {approvedNum !== null && ` ${t("ofLabel")} ${money(approvedNum)}`}
@@ -774,23 +811,23 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
                   <>
                     <div className="mt-5 h-2.5 overflow-hidden rounded-full bg-white/10">
                       <div
-                        className={`h-full rounded-full transition-all ${budgetState === "over" ? "bg-red-500" : budgetState === "near" ? "bg-amber-400" : "bg-[#4FBEB0]"}`}
+                        className={`h-full rounded-full transition-all ${budgetState === "over" ? "bg-red-500" : budgetState === "near" ? "bg-amber-400" : "bg-white/70"}`}
                         style={{ width: `${spentPct}%` }}
                       />
                     </div>
-                    <p className="mt-2 text-right text-sm font-semibold text-white/65">{t("budgetUsedPct").replace("{pct}", String(Math.round(usedPctRaw)))}</p>
+                    <p className="mt-2 text-right text-sm font-normal text-white/65">{t("budgetUsedPct").replace("{pct}", String(Math.round(usedPctRaw)))}</p>
 
-                    <dl className="mt-4 divide-y divide-white/10 overflow-hidden rounded-2xl border border-white/10 max-sm:rounded-none max-sm:border-0">
+                    <dl className="mt-4 divide-y divide-white/10 overflow-hidden">
                       {[
                         { label: t("budgetApprovedLabel"), value: money(approvedNum), cls: "text-white" },
                         { label: t("budgetSpentLabel"), value: money(spentNum), cls: budgetState === "over" ? "text-red-300" : "text-white" },
                         budgetState === "over"
                           ? { label: t("budgetOverByLabel"), value: money(overByNum), cls: "text-red-300" }
-                          : { label: t("budgetRemainingLabel"), value: money(remainingNum ?? 0), cls: budgetState === "near" ? "text-amber-300" : "text-[#7DD8CB]" },
+                          : { label: t("budgetRemainingLabel"), value: money(remainingNum ?? 0), cls: budgetState === "near" ? "text-amber-300" : "text-white" },
                       ].map((row) => (
-                        <div key={row.label} className="flex items-center justify-between gap-3 px-4 py-3 max-sm:px-0">
-                          <dt className="text-sm font-semibold text-white/70">{row.label}</dt>
-                          <dd className={`text-lg font-bold [font-variant-numeric:tabular-nums] ${row.cls}`}>{row.value}</dd>
+                        <div key={row.label} className="flex items-center justify-between gap-3 px-0 py-3">
+                          <dt className="text-sm font-normal text-white/70">{row.label}</dt>
+                          <dd className={`text-lg font-normal [font-variant-numeric:tabular-nums] ${row.cls}`}>{row.value}</dd>
                         </div>
                       ))}
                     </dl>
@@ -812,21 +849,26 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
                   <p className="mt-4 text-sm italic text-white/45">{t("noApprovedBudgetYet")}</p>
                 )}
 
-                {canEditBudget && (
+                {canEditBudget && !hideBudgetEditButton && (
                   <button
                     type="button"
                     onClick={openBudgetEdit}
-                    className="profile-glass-btn budget-edit-flat mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-bold"
+                    className="profile-glass-btn budget-edit-flat mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-normal"
                   >
                     <Pencil className="h-4 w-4" /> {approvedNum === null ? t("budgetSetLabel") : t("budgetEditLabel")}
                   </button>
                 )}
+                <p className="mt-3 text-center text-[11px] leading-snug text-white/55 sm:text-[13px]">
+                  {lastBudgetChange && (
+                    <>
+                      {t("lastEditedBy").replace("{name}", lastBudgetChange.by || "—").replace("{date}", formatChangeDate(lastBudgetChange.created_at, language === "en" ? undefined : (language as string)))}
+                      {" · "}
+                    </>
+                  )}
+                  <button type="button" onClick={() => setShowBudgetHistory(true)} className="underline underline-offset-2 hover:text-white">{t("viewHistoryLabel")}</button>
+                </p>
                 {lastSynced !== null && (
-                  <p className="mt-4 flex items-center justify-center gap-1.5 text-sm font-medium text-white/65" title={t("liveLabel")}>
-                    <span className="relative flex h-2 w-2">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#4FBEB0] opacity-75" />
-                      <span className="relative inline-flex h-2 w-2 rounded-full bg-[#4FBEB0]" />
-                    </span>
+                  <p className="mt-4 flex items-center justify-center gap-1.5 text-sm font-normal text-white/65" title={t("liveLabel")}>
                     {syncedLabel}
                   </p>
                 )}
@@ -844,12 +886,12 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
               <section className="min-w-0 space-y-5">
               {/* Add an expense / the records of what was already spent. The form is the default view. */}
               <div className="flex flex-wrap items-center justify-between gap-3 max-sm:justify-start max-sm:gap-x-4 max-sm:gap-y-3">
-                <div className={`mx-auto inline-flex max-w-full items-center gap-1 rounded-full max-sm:hidden sm:mx-0 border border-white/10 bg-white/[0.04] p-1 max-sm:border-0 max-sm:bg-transparent max-sm:p-0`}>
+                <div className={`mx-auto inline-flex max-w-full items-center gap-2 rounded-full max-sm:hidden sm:mx-0`}>
                   <button
                     type="button"
                     onClick={() => setExpenseTab("add")}
-                    className={`inline-flex h-11 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13px] font-semibold transition sm:gap-2 sm:px-5 sm:text-[15px] ${
-                      expenseTab === "add" ? "flat-gray-phone bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm" : "text-white/75 hover:bg-white/[0.08] hover:text-white"
+                    className={`inline-flex h-11 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13px] font-normal transition sm:gap-2 sm:px-5 sm:text-[15px] ${
+                      expenseTab === "add" ? "inv-gray-on" : "text-white hover:bg-white/10"
                     }`}
                   >
                     <Plus className="h-4 w-4" /> {t("addExpenseTitle")}
@@ -857,12 +899,12 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
                   <button
                     type="button"
                     onClick={() => setExpenseTab("records")}
-                    className={`inline-flex h-11 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13px] font-semibold transition sm:gap-2 sm:px-5 sm:text-[15px] ${
-                      expenseTab === "records" ? "flat-gray-phone bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm" : "text-white/75 hover:bg-white/[0.08] hover:text-white"
+                    className={`inline-flex h-11 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13px] font-normal transition sm:gap-2 sm:px-5 sm:text-[15px] ${
+                      expenseTab === "records" ? "inv-gray-on" : "text-white hover:bg-white/10"
                     }`}
                   >
                     <FileText className="h-4 w-4" /> {t("recordsTab")}
-                    <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${expenseTab === "records" ? "bg-white/20" : "bg-white/10"}`}>
+                    <span className="mail-pill rounded-full px-2 py-0.5 text-[12px] font-normal">
                       {summary.expenses.length}
                     </span>
                   </button>
@@ -872,7 +914,7 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
                   onClick={() => { setExportIncludeMessage(true); setConfirmExportCsv(true); }}
                   disabled={summary.expenses.length === 0}
                   title={t("exportCsvLabel")}
-                  className={`inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/15 px-5 text-[15px] font-semibold text-white transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40 max-sm:h-9 max-sm:border-0 max-sm:px-0 max-sm:text-[13px] max-sm:font-medium${phoneView === "budget" ? " max-sm:hidden" : ""}`}
+                  className={`file-btn inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-[13px] font-normal text-white transition disabled:cursor-not-allowed disabled:opacity-40${phoneView === "budget" ? " max-sm:hidden" : ""}`}
                 >
                   <FileSpreadsheet className="h-4 w-4" /> {t("exportCsvLabel")}
                 </button>
@@ -888,22 +930,22 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
               <form
                 onSubmit={handleAddExpense}
                 noValidate
-                className={`dash-card res-filter rounded-2xl p-5 space-y-4 ${isExpenseLocked ? "opacity-60" : ""}`}
+                className={`dash-card rep-plain res-filter rounded-2xl p-5 space-y-4 ${isExpenseLocked ? "opacity-60" : ""}`}
               >
                 <fieldset disabled={isExpenseLocked} className="space-y-4 min-w-0">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-base font-semibold text-white mb-1.5 max-sm:text-[13px] max-sm:font-normal">{t("itemExpenseDescPlaceholder")}</label>
+                      <label className="block text-[13px] font-normal text-white mb-1.5">{t("itemExpenseDescPlaceholder")}</label>
                       <input
                         required
                         value={form.item}
                         onChange={(e) => setForm((p) => ({ ...p, item: e.target.value }))}
                         placeholder={t("itemExpenseDescPlaceholder")}
-                        className="w-full rounded-full border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20 focus:border-[#4FBEB0]/50 max-sm:py-3 max-sm:text-[13px]"
+                        className="w-full rounded-full border border-white/25 px-5 py-3 text-[13px] bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/20 focus:border-[#A3C0BC]/50"
                       />
                     </div>
                     <div>
-                      <label className="block text-base font-semibold text-white mb-1.5 max-sm:text-[13px] max-sm:font-normal">{t("amountPlaceholder")}</label>
+                      <label className="block text-[13px] font-normal text-white mb-1.5">{t("amountPlaceholder")}</label>
                       <NumberStepper
                         required
                         fullWidth
@@ -913,22 +955,22 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
                         value={form.amount}
                         onChange={(v) => setForm((p) => ({ ...p, amount: v }))}
                         placeholder={t("amountPlaceholder")}
-                        className="w-full rounded-full border border-white/25 bg-white/10 pl-5 pr-8 py-2.5 text-sm font-sans text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20 focus:border-[#4FBEB0]/50 max-sm:py-3 max-sm:text-[13px]"
+                        className="w-full rounded-full border border-white/25 bg-white/10 pl-5 pr-8 py-3 text-[13px] font-sans text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/20 focus:border-[#A3C0BC]/50"
                       />
                     </div>
                   </div>
                   {addDelta > 0 && renderImpact(addDelta)}
                   <div>
-                    <label className="block text-base font-semibold text-white mb-1.5 max-sm:text-[13px] max-sm:font-normal">{t("notesLabel")}</label>
+                    <label className="block text-[13px] font-normal text-white mb-1.5">{t("notesLabel")}</label>
                     <textarea
                       value={form.notes}
                       onChange={(e) => setForm((p) => ({ ...p, notes: e.target.value }))}
-                      className="w-full rounded-3xl border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 max-sm:text-[13px] resize-none focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20 focus:border-[#4FBEB0]/50"
+                      className="w-full rounded-3xl border border-white/25 px-5 py-3 text-[13px] bg-white/10 text-white placeholder:text-white/40 resize-none focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/20 focus:border-[#A3C0BC]/50"
                       rows={2}
                     />
                   </div>
                   <div>
-                    <label className="block text-base font-semibold text-white mb-1.5 max-sm:text-[13px] max-sm:font-normal">{t("receiptLabel")}</label>
+                    <label className="block text-[13px] font-normal text-white mb-1.5">{t("receiptLabel")}</label>
                     <ReceiptField
                       items={receiptItems}
                       onChange={setReceiptItems}
@@ -936,19 +978,11 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
                       onError={setError}
                       emptyLabel={t("attachReceiptRequiredLabel")}
                     />
-                    {receiptItems.length === 0 && <p className="mt-1.5 text-[13px] text-[#7DD8CB] max-sm:text-[12px] max-sm:text-white/60">{t("receiptRequiredHint")}</p>}
-                    <p className="mt-1.5 text-[13px] text-white/50 max-sm:text-[12px]">{t("fileHintReceipts")}</p>
+                    {receiptItems.length === 0 && <p className="mt-1.5 text-[12px] text-white/60">{t("receiptRequiredHint")}</p>}
+                    <p className="mt-1.5 text-[12px] text-white/50">{t("fileHintReceipts")}</p>
                   </div>
                   <div className="flex gap-3 pt-1">
-                    <SaveButton size="sm" className="flex-1" active={form.item.trim() !== "" || form.amount.trim() !== "" || form.notes.trim() !== "" || receiptItems.length > 0}>{t("addLabel")}</SaveButton>
-                    <button
-                      type="button"
-                      onClick={resetAddExpenseForm}
-                      disabled={isAddExpenseEmpty}
-                      className="px-6 py-2.5 text-sm rounded-full border border-white/15 text-white hover:bg-white/10 transition disabled:opacity-40 disabled:cursor-not-allowed"
-                    >
-                      {t("clearLabel")}
-                    </button>
+                    <SaveButton size="sm" className="flex-1 ev-flat-blue" active={form.item.trim() !== "" || form.amount.trim() !== "" || form.notes.trim() !== "" || receiptItems.length > 0}>{t("addLabel")}</SaveButton>
                   </div>
                 </fieldset>
               </form>
@@ -958,16 +992,16 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
               {(isPhone ? phoneView === "records" : expenseTab === "records") && (
               <div className="space-y-4">
                 {summary.expenses.length > 0 && (
-                  <div className="dash-card res-filter flex items-center justify-between gap-3 flex-wrap rounded-2xl px-5 py-4 text-base max-sm:text-[13px]">
+                  <div className="dash-card rep-plain res-filter flex items-center justify-between gap-3 flex-wrap rounded-2xl px-5 py-4 text-[13px]">
                     <span className="text-white/75">{t("ledgerCount").replace("{n}", String(summary.expenses.length))}</span>
                     <span className="text-white/75">
                       {t("ledgerTotalSpent")}:{" "}
-                      <span className={`font-bold ${budgetState === "over" ? "text-red-300" : "text-[#7DD8CB]"}`}>{money(spentNum)}</span>
+                      <span className={`font-normal ${budgetState === "over" ? "text-red-300" : "text-white"}`}>{money(spentNum)}</span>
                       {approvedNum !== null && <span className="text-white/60"> / {money(approvedNum)}</span>}
                     </span>
                   </div>
                 )}
-                <div className="max-h-[60vh] overflow-y-auto space-y-3 pr-1 max-sm:max-h-none max-sm:space-y-0 max-sm:divide-y max-sm:divide-white/10 max-sm:pr-0">
+                <div className="max-h-none space-y-0 divide-y divide-white/10 pr-0">
                   {summary.expenses.length === 0 ? (
                     <div className="py-8 text-center max-sm:py-4">
                       <p className="text-sm text-white/40 italic">{t("noExpensesRecorded")}</p>
@@ -991,18 +1025,18 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
                       return (
                         <div
                           key={exp.id}
-                          className={`rounded-2xl border px-5 py-5 max-sm:!rounded-none max-sm:!border-0 max-sm:!bg-transparent max-sm:!px-0 max-sm:!py-4 max-sm:!shadow-none ${meta?.over ? "border-red-500/30 bg-red-500/[0.06]" : "dash-card"}`}
+                          className="px-0 py-4"
                         >
                           <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-                                <p className="text-base font-semibold text-white truncate">{tc(exp.item, language as any)}</p>
+                                <p className="text-base font-normal text-white truncate">{tc(exp.item, language as any)}</p>
                                 {receipts.length > 0 && (
                                   <button
                                     type="button"
                                     onClick={() => openSavedReceipt(receipts, exp.item)}
                                     title={t("viewReceiptLabel")}
-                                    className="inline-flex items-center gap-0.5 text-white/50 hover:text-[#7DD8CB] transition shrink-0"
+                                    className="inline-flex items-center gap-0.5 text-white/50 transition shrink-0"
                                   >
                                     <Paperclip className="h-3.5 w-3.5" />
                                     {receipts.length > 1 && <span className="text-[11px] font-semibold">{receipts.length}</span>}
@@ -1020,14 +1054,14 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
                               {exp.notes && <p className="mt-1 text-sm text-white/70 whitespace-pre-wrap break-words">{tc(exp.notes, language as any)}</p>}
                             </div>
                             <div className="flex items-center gap-1 shrink-0">
-                              <span className={`mr-2 text-lg font-extrabold [font-variant-numeric:tabular-nums] ${meta?.over ? "text-red-300" : "text-[#7DD8CB]"}`}>{money(amt)}</span>
+                              <span className={`mr-2 text-lg font-normal [font-variant-numeric:tabular-nums] ${meta?.over ? "text-red-300" : "text-white"}`}>{money(amt)}</span>
                               {(exp.activity_log_urls?.length ?? 0) > 0 && (
                                 <button
                                   type="button"
                                   onClick={() => setHistoryExpense({ item: exp.item, amount: amt, notes: exp.notes, receipts, entries: exp.activity_log_urls ?? [] })}
                                   title={t("expenseHistoryButton").replace("{n}", String(exp.activity_log_urls?.length ?? 0))}
                                   aria-label={t("expenseHistoryButton").replace("{n}", String(exp.activity_log_urls?.length ?? 0))}
-                                  className="inline-flex items-center gap-1 rounded-full px-2 py-1.5 text-white/60 transition hover:bg-white/10 hover:text-[#7DD8CB]"
+                                  className="inline-flex items-center gap-1 rounded-full px-2 py-1.5 text-white/60 transition hover:bg-white/10 "
                                 >
                                   <History className="h-3.5 w-3.5" />
                                   <span className="text-[11px] font-semibold">{exp.activity_log_urls?.length}</span>
@@ -1082,15 +1116,15 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
           title={t("editExpenseTitle")}
           onClose={() => !savingEdit && handleCloseEditExpense()}
           onSubmit={handleUpdateExpense}
-          footer={<SaveButton className="w-full" active={!(savingEdit || isEditExpenseUnchanged)} title={isEditExpenseUnchanged ? t("noChangesToSaveHint") : undefined}>{savingEdit ? t("savingLabel") : t("saveChanges")}</SaveButton>}
+          footer={<SaveButton className="w-full ev-flat-blue" active={!(savingEdit || isEditExpenseUnchanged)} title={isEditExpenseUnchanged ? t("noChangesToSaveHint") : undefined}>{savingEdit ? t("savingLabel") : t("saveChanges")}</SaveButton>}
         >
           <FormSection title={t("secExpenseDetails")} className="space-y-5">
           <div>
-            <label className="block text-base font-semibold text-white mb-1.5 max-sm:text-[13px] max-sm:font-normal">{t("itemExpenseDescPlaceholder")}</label>
-            <input required value={editForm.item} onChange={(e) => setEditForm((p) => ({ ...p, item: e.target.value }))} className="w-full rounded-full border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20 focus:border-[#4FBEB0]/50" />
+            <label className="block text-[13px] font-normal text-white mb-1.5">{t("itemExpenseDescPlaceholder")}</label>
+            <input required value={editForm.item} onChange={(e) => setEditForm((p) => ({ ...p, item: e.target.value }))} className="w-full rounded-full border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/20 focus:border-[#A3C0BC]/50" />
           </div>
           <div>
-            <label className="block text-base font-semibold text-white mb-1.5 max-sm:text-[13px] max-sm:font-normal">{t("amountPlaceholder")}</label>
+            <label className="block text-[13px] font-normal text-white mb-1.5">{t("amountPlaceholder")}</label>
             {/* Our own up/down buttons instead of the browser's native
                 spinner -- see NumberStepper.tsx for why. */}
             <NumberStepper
@@ -1101,18 +1135,18 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
               step={0.01}
               value={editForm.amount}
               onChange={(v) => setEditForm((p) => ({ ...p, amount: v }))}
-              className="w-full rounded-full border border-white/25 bg-white/10 pl-5 pr-8 py-3.5 text-base font-sans text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20 focus:border-[#4FBEB0]/50"
+              className="w-full rounded-full border border-white/25 bg-white/10 pl-5 pr-8 py-3.5 text-base font-sans text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/20 focus:border-[#A3C0BC]/50"
             />
           </div>
           {Math.abs(editDelta) > 0.004 && renderImpact(editDelta)}
           <div>
-            <label className="block text-base font-semibold text-white mb-1.5 max-sm:text-[13px] max-sm:font-normal">{t("notesLabel")}</label>
-            <textarea value={editForm.notes} onChange={(e) => setEditForm((p) => ({ ...p, notes: e.target.value }))} className="w-full rounded-3xl border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20 focus:border-[#4FBEB0]/50" rows={3} />
+            <label className="block text-[13px] font-normal text-white mb-1.5">{t("notesLabel")}</label>
+            <textarea value={editForm.notes} onChange={(e) => setEditForm((p) => ({ ...p, notes: e.target.value }))} className="w-full rounded-3xl border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/20 focus:border-[#A3C0BC]/50" rows={3} />
           </div>
           </FormSection>
           <FormSection title={t("receiptLabel")} className="space-y-5">
           <div>
-            <label className="block text-base font-semibold text-white mb-1.5 max-sm:text-[13px] max-sm:font-normal">{t("receiptLabel")}</label>
+            <label className="block text-[13px] font-normal text-white mb-1.5">{t("receiptLabel")}</label>
             <ReceiptField
               items={editReceiptItems}
               onChange={setEditReceiptItems}
@@ -1144,7 +1178,7 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
             </p>
             <div className="flex items-baseline justify-between gap-3 text-[15px]">
               <span className="font-semibold text-white">{tc(historyExpense.item, language as any)}</span>
-              <span className="font-bold text-[#7DD8CB] [font-variant-numeric:tabular-nums]">{money(historyExpense.amount)}</span>
+              <span className="font-bold text-[#A3C0BC] [font-variant-numeric:tabular-nums]">{money(historyExpense.amount)}</span>
             </div>
             {historyExpense.notes && <p className="whitespace-pre-wrap break-words text-sm text-white/55">{tc(historyExpense.notes, language as any)}</p>}
             {historyExpense.receipts.length > 0 && (
@@ -1186,7 +1220,7 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
 
       {/* Confirm steps spell out the budget consequence: what remains, or
           exactly how far over budget the change leaves the event. */}
-      <ConfirmDialog
+      <ConfirmDialog confirmClassName={addImpact?.kind === "over" ? undefined : "bg-[#3B5B8F] text-white font-semibold hover:bg-[#324F7E]"}
         open={showAddExpenseConfirm}
         icon={addImpact?.kind === "over" ? <AlertTriangle size={32} /> : <Plus size={32} />}
         tone={addImpact?.kind === "over" ? "danger" : "brand"}
@@ -1204,7 +1238,7 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
         onConfirm={performAddExpense}
       />
 
-      <ConfirmDialog
+      <ConfirmDialog confirmClassName={editImpact?.kind === "over" ? undefined : "bg-[#3B5B8F] text-white font-semibold hover:bg-[#324F7E]"}
         open={showEditExpenseConfirm}
         icon={editImpact?.kind === "over" ? <AlertTriangle size={32} /> : <Pencil size={32} />}
         tone={editImpact?.kind === "over" ? "danger" : "brand"}
@@ -1240,7 +1274,7 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
 
       {/* Same confirm-before/success-after pattern for the expense report
           CSV export button above. */}
-      <ConfirmDialog
+      <ConfirmDialog confirmClassName="bg-[#3B5B8F] text-white font-semibold hover:bg-[#324F7E]"
         open={confirmExportCsv}
         icon={<FileSpreadsheet className="h-9 w-9" />}
         title={t("confirmExportCsvTitle")}
@@ -1253,10 +1287,10 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
               onClick={() => setExportIncludeMessage((v) => !v)}
               aria-pressed={exportIncludeMessage}
               className={`mt-2 flex w-full items-start gap-3 rounded-2xl border px-4 py-3.5 text-left transition-colors ${
-                exportIncludeMessage ? "border-[#4FBEB0]/50 bg-[#4FBEB0]/[0.07]" : "border-white/10 bg-white/[0.03] hover:border-white/25 hover:bg-white/[0.06]"
+                exportIncludeMessage ? "border-[#A3C0BC]/50 bg-[#A3C0BC]/[0.07]" : "border-white/10 bg-white/[0.03] hover:border-white/25 hover:bg-white/[0.06]"
               }`}
             >
-              <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${exportIncludeMessage ? "border-[#4FBEB0] bg-[#4FBEB0] text-[#0A0E1A]" : "border-white/25"}`}>
+              <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${exportIncludeMessage ? "border-[#A3C0BC] bg-[#4FBEB0] text-[#0A0E1A]" : "border-white/25"}`}>
                 {exportIncludeMessage && <Check className="h-3.5 w-3.5" strokeWidth={3.5} />}
               </span>
               <span className="min-w-0">
@@ -1292,53 +1326,96 @@ export default function EventBudgetWorkspace({ event, onChanged, onSummary, show
         extra={(() => {
           const imp = deleteExpense ? computeImpact(-deleteExpense.amount) : null;
           return imp && imp.wasOver && imp.kind === "within" ? (
-            <p className="rounded-xl border border-[#4FBEB0]/30 bg-[#4FBEB0]/10 px-3.5 py-2.5 text-center text-sm text-[#9BE3D8]">
+            <p className="rounded-xl border border-[#A3C0BC]/30 bg-[#A3C0BC]/10 px-3.5 py-2.5 text-center text-sm text-[#9BE3D8]">
               {t("impactBackWithin").replace("{left}", money(imp.leftAfter))}
             </p>
           ) : null;
         })()}
       />
 
-      {/* Approved budget dialog */}
+      {/* Approved budget pop-up: amount + reason, with a link to the history */}
       {budgetEdit !== null && (
-        <FormDrawer
-          title={t("budgetEditTitle")}
-          subtitle={t("budgetEditHint")}
-          onClose={() => !savingBudget && setBudgetEdit(null)}
-          onSubmit={handleBudgetSubmit}
-          footer={<SaveButton className="w-full" active={!(savingBudget || budgetEditUnchanged || budgetEditInvalid)} title={budgetEditUnchanged ? t("noChangesToSaveHint") : undefined}>{savingBudget ? t("savingLabel") : t("saveChanges")}</SaveButton>}
-        >
-          <FormSection title={t("secBudgetDetails")} className="space-y-5">
-          <div>
-            <label className="block text-base font-semibold text-white mb-1.5 max-sm:text-[13px] max-sm:font-normal">{t("budgetEditFieldLabel")}</label>
-            <NumberStepper
-              fullWidth
-              min={0}
-              max={MAX_MONEY}
-              step={0.01}
-              value={budgetEdit}
-              onChange={(v) => setBudgetEdit(v)}
-              placeholder={t("amountPlaceholder")}
-              className="w-full rounded-full border border-white/25 bg-white/10 pl-5 pr-8 py-3.5 text-base font-sans text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20 focus:border-[#4FBEB0]/50"
-            />
-            <p className="mt-2 text-xs text-white/40">{t("budgetClearHint")}</p>
+        <Portal>
+          <div className="fixed inset-0 z-[55] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4" onClick={() => !savingBudget && setBudgetEdit(null)}>
+            <form
+              role="dialog"
+              aria-modal="true"
+              onSubmit={handleBudgetSubmit}
+              onClick={(e) => e.stopPropagation()}
+              className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-y-auto rounded-[32px] border border-white/15 bg-[#0A0E1A] p-6 sm:p-8"
+            >
+              <div className="mb-1 flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-lg font-normal text-white">{t("budgetEditTitle")}</h3>
+                  <p className="mt-1 text-[13px] text-white/50">{t("budgetEditHint")}</p>
+                </div>
+                <button type="button" onClick={() => !savingBudget && setBudgetEdit(null)} aria-label={t("closeLabel")} className="p-1 text-white/70 hover:text-white"><X className="h-5 w-5" /></button>
+              </div>
+
+              <div className="mt-5 space-y-5">
+                <div>
+                  <label className="block text-[13px] font-normal text-white mb-1.5">{t("budgetEditFieldLabel")}</label>
+                  <NumberStepper
+                    fullWidth
+                    min={0}
+                    max={MAX_MONEY}
+                    step={0.01}
+                    value={budgetEdit}
+                    onChange={(v) => setBudgetEdit(v)}
+                    placeholder={t("amountPlaceholder")}
+                    className="w-full rounded-full border border-white/25 bg-white/10 pl-5 pr-8 py-3.5 text-base font-sans text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/20 focus:border-[#A3C0BC]/50"
+                  />
+                  <p className="mt-2 text-xs text-white/40">{t("budgetClearHint")}</p>
+                </div>
+
+                <div className="flex items-center justify-between text-[13px] text-white/60">
+                  <span>{t("budgetSpentLabel")}: <span className="text-white">{money(spentNum)}</span></span>
+                  <span>{t("budgetApprovedLabel")}: <span className="text-white">{approvedNum !== null ? money(approvedNum) : "—"}</span></span>
+                </div>
+                {budgetPreview}
+
+                <div>
+                  <label className="block text-[13px] font-normal text-white mb-2">{t("changeReasonLabel")}</label>
+                  <div className="flex flex-wrap gap-2">
+                    {reasonChips.map((label) => (
+                      <button
+                        key={label}
+                        type="button"
+                        onClick={() => setReasonChoice(label)}
+                        aria-pressed={reasonChoice === label}
+                        className={`rounded-full border px-4 py-2 text-[13px] font-normal transition ${reasonChoice === label ? "inv-gray-on border-transparent text-white" : "border-white/15 text-white/70 hover:bg-white/5"}`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  {reasonChoice === t("reasonOther") && (
+                    <input
+                      type="text"
+                      value={reasonText}
+                      maxLength={255}
+                      onChange={(e) => setReasonText(e.target.value)}
+                      placeholder={t("reasonOtherPlaceholder")}
+                      className="mt-3 w-full rounded-full border border-white/25 bg-white/10 px-5 py-3 text-[14px] font-normal text-white placeholder:text-white/40 focus:outline-none focus:border-white/50"
+                    />
+                  )}
+                  {!budgetEditUnchanged && !budgetReason && <p className="mt-2 text-xs text-white/40">{t("reasonRequiredHint")}</p>}
+                </div>
+              </div>
+
+              <div className="mt-6 space-y-3">
+                <SaveButton className="w-full ev-flat-blue" active={!(savingBudget || budgetEditUnchanged || budgetEditInvalid || !budgetReason)} title={budgetEditUnchanged ? t("noChangesToSaveHint") : undefined}>{savingBudget ? t("savingLabel") : t("saveChanges")}</SaveButton>
+                <button type="button" onClick={() => setShowBudgetHistory(true)} className="file-btn w-full rounded-full px-6 py-3 text-[15px] font-semibold">{t("viewHistoryLabel")}</button>
+              </div>
+            </form>
           </div>
-          <div className="grid grid-cols-2 gap-3 text-xs">
-            <div className="rounded-xl bg-white/[0.04] px-4 py-3">
-              <p className="font-semibold uppercase tracking-wide text-white/45">{t("budgetSpentLabel")}</p>
-              <p className="mt-1 text-base font-bold text-white">{money(spentNum)}</p>
-            </div>
-            <div className="rounded-xl bg-white/[0.04] px-4 py-3">
-              <p className="font-semibold uppercase tracking-wide text-white/45">{t("budgetApprovedLabel")}</p>
-              <p className="mt-1 text-base font-bold text-white">{approvedNum !== null ? money(approvedNum) : "—"}</p>
-            </div>
-          </div>
-          {budgetPreview}
-          </FormSection>
-        </FormDrawer>
+        </Portal>
+      )}
+      {showBudgetHistory && selectedEventId && (
+        <ChangeHistoryModal eventId={selectedEventId} kind="budget" onClose={() => setShowBudgetHistory(false)} />
       )}
 
-      <ConfirmDialog
+      <ConfirmDialog confirmClassName="bg-[#3B5B8F] text-white font-semibold hover:bg-[#324F7E]"
         open={showBudgetConfirm}
         icon={<Pencil size={32} />}
         title={t("confirmBudgetTitle")}

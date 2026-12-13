@@ -33,7 +33,7 @@ interface Props {
 
 const STATUS_STYLE: Record<string, string> = {
   Upcoming: "bg-sky-500/15 text-sky-300",
-  Ongoing: "bg-emerald-500/15 text-emerald-300",
+  Ongoing: "bg-emerald-500/15 text-[#6FBFB5]",
   Past: "bg-white/10 text-white/50",
   Cancelled: "bg-red-500/15 text-red-300",
 };
@@ -43,7 +43,7 @@ const PAGE_H = 1123;
 
 function Box({ checked }: { checked: boolean }) {
   return (
-    <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${checked ? "border-[#4FBEB0] bg-[#4FBEB0] text-[#0A0E1A] max-sm:!border-white/25 max-sm:!bg-transparent max-sm:!text-[#4FBEB0]" : "border-white/25 bg-transparent"}`}>
+    <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${checked ? "border-white/25 bg-transparent text-[#A3C0BC]" : "border-white/25 bg-transparent"}`}>
       {checked && <Check className="h-3.5 w-3.5" strokeWidth={3.5} />}
     </span>
   );
@@ -109,7 +109,7 @@ export default function ReportGenerateDrawer({
         key={s.key}
         type="button"
         onClick={() => toggleSection(s.key)}
-        className={`flex items-start gap-3 rounded-2xl border px-4 py-3.5 text-left transition-colors ${on ? "border-[#4FBEB0]/50 bg-[#4FBEB0]/[0.07] max-sm:!border-white/10 max-sm:!bg-white/[0.03]" : "border-white/10 bg-white/[0.03] hover:border-white/25 hover:bg-white/[0.06]"}`}
+        className={`flex items-start gap-3 rounded-2xl border px-4 py-3.5 text-left transition-colors ${on ? "border-white/10 bg-white/[0.03]" : "border-white/10 bg-white/[0.03] hover:border-white/25 hover:bg-white/[0.06]"}`}
       >
         <span className="mt-0.5"><Box checked={on} /></span>
         <span className="min-w-0">
@@ -125,6 +125,7 @@ export default function ReportGenerateDrawer({
       noLogoOnPhone
       flatOnPhone
       facebookOnPhone
+      phoneLookAlways
       z="z-[9990]"
       title={t("rpDrawerTitle")}
       subtitle={`${reportLabel} · ${t("rpDrawerSub")}`}
@@ -140,7 +141,7 @@ export default function ReportGenerateDrawer({
             type="button"
             disabled={blocked}
             onClick={() => onGenerate(format)}
-            className="inline-flex items-center justify-center gap-2 rounded-full bg-sage-700 px-7 py-3 text-[15px] font-semibold text-white shadow-sm transition hover:bg-sage-800 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex items-center justify-center gap-2 rounded-full bg-[#3B5B8F] px-7 py-3 text-[15px] font-semibold !text-white transition hover:bg-[#324F7E] disabled:cursor-not-allowed disabled:opacity-40"
           >
             <ActionIcon className="h-4 w-4" /> {busy ? t("rptPreparing") : actionLabel}
           </button>
@@ -148,7 +149,7 @@ export default function ReportGenerateDrawer({
       }
     >
       <FormSection title={t("rpCoversHeading")} className="space-y-0">
-        <p className="rounded-2xl border border-[#4FBEB0]/25 bg-[#4FBEB0]/[0.07] px-4 py-3 text-[15px] font-semibold text-[#7DD8CB] max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:px-0 max-sm:py-0 max-sm:!text-sm max-sm:!font-normal rp-scope">
+        <p className="px-0 py-0 text-sm font-normal text-[#A3C0BC] rp-scope">
           {reportLabel} · {scopeText}
         </p>
       </FormSection>
@@ -163,9 +164,9 @@ export default function ReportGenerateDrawer({
                 type="button"
                 onClick={() => setFormat(f.key)}
                 aria-pressed={on}
-                className={`flex items-center gap-3.5 rounded-2xl border px-4 py-3.5 text-left transition-colors ${on ? "border-[#4FBEB0]/60 bg-[#4FBEB0]/[0.09] max-sm:!border-white/10 max-sm:!bg-white/[0.03]" : "border-white/10 bg-white/[0.03] hover:border-white/25 hover:bg-white/[0.06]"}`}
+                className={`flex items-center gap-3.5 rounded-2xl border px-4 py-3.5 text-left transition-colors ${on ? "border-white/10 bg-white/[0.03]" : "border-white/10 bg-white/[0.03] hover:border-white/25 hover:bg-white/[0.06]"}`}
               >
-                <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${on ? "bg-[#4FBEB0]/20 text-[#4FBEB0] max-sm:!bg-white/[0.06]" : "bg-white/[0.06] text-white/60"}`}>
+                <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${on ? "bg-white/[0.06] text-[#A3C0BC]" : "bg-white/[0.06] text-white/60"}`}>
                   <f.icon className="h-5 w-5" />
                 </span>
                 <span className="min-w-0">
@@ -227,7 +228,7 @@ export default function ReportGenerateDrawer({
                 <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-white/40">{t("rptAttendeeFilter")}</p>
                 <div className="inline-flex rounded-full border border-white/10 bg-white/[0.04] p-1">
                   {attendeeOptions.map((o) => (
-                    <button key={o.key} type="button" onClick={() => onAttendeeFilterChange(o.key)} className={`rounded-full px-4 py-1.5 text-[13px] font-semibold transition ${attendeeFilter === o.key ? "bg-sage-700 text-white shadow-sm" : "text-white/55 hover:text-white"}`}>{o.label}</button>
+                    <button key={o.key} type="button" onClick={() => onAttendeeFilterChange(o.key)} className={`rounded-full px-4 py-1.5 text-[13px] font-semibold transition ${attendeeFilter === o.key ? "bg-[#3B5B8F] !text-white" : "text-white/55 hover:text-white"}`}>{o.label}</button>
                   ))}
                 </div>
               </div>
@@ -241,7 +242,7 @@ export default function ReportGenerateDrawer({
               </div>
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/35" />
-                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("rptSearchEvents")} className="h-11 w-full rounded-full border border-white/10 bg-white/[0.04] pl-10 pr-4 text-[15px] text-white placeholder:text-white/30 focus:border-[#4FBEB0]/60 focus:outline-none" />
+                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("rptSearchEvents")} className="h-11 w-full rounded-full border border-white/10 bg-white/[0.04] pl-10 pr-4 text-[15px] text-white placeholder:text-white/30 focus:border-[#A3C0BC]/60 focus:outline-none" />
               </div>
               <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
                 {filteredEvents.length === 0 ? (
@@ -250,7 +251,7 @@ export default function ReportGenerateDrawer({
                   filteredEvents.map((ev) => {
                     const on = recordIds.includes(ev.id);
                     return (
-                      <button key={ev.id} type="button" onClick={() => toggleEvent(ev.id)} className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-colors ${on ? "border-[#4FBEB0]/45 bg-[#4FBEB0]/[0.07] max-sm:!border-white/10 max-sm:!bg-white/[0.03]" : "border-white/10 bg-white/[0.02] hover:bg-white/[0.06]"}`}>
+                      <button key={ev.id} type="button" onClick={() => toggleEvent(ev.id)} className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-colors ${on ? "border-white/10 bg-white/[0.03]" : "border-white/10 bg-white/[0.02] hover:bg-white/[0.06]"}`}>
                         <Box checked={on} />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-[15px] font-semibold text-white max-sm:text-base max-sm:font-normal">{ev.name}</span>

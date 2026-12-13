@@ -143,17 +143,17 @@ export default function ActivateAccountModal({ onClose, initialUserCode = "", on
   };
 
   const field =
-    "w-full rounded-full border border-white/25 bg-white/10 px-5 py-3.5 text-base text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20 focus:border-[#4FBEB0]/50 disabled:opacity-50";
+    "w-full rounded-full border border-white/25 bg-white/10 px-5 py-3.5 text-base text-white placeholder:text-white/40 focus:outline-none focus:border-white/60 disabled:opacity-50";
 
   const dot = (n: 1 | 2, label: string) => {
     const active = step === n;
     const complete = step > n || done;
     return (
       <div className="flex flex-1 items-center gap-2">
-        <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${complete ? "bg-[#4FBEB0] text-[#0A0E1A]" : active ? "bg-white text-[#0A0E1A]" : "bg-white/10 text-white/50"}`}>
+        <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${complete ? "bg-[#1F7A5C] !text-white" : active ? "bg-white text-[#0A0E1A]" : "bg-white/10 text-white/50"}`}>
           {complete ? "✓" : n}
         </span>
-        <span className={`text-xs font-semibold ${active || complete ? "text-white" : "text-white/45"}`}>{label}</span>
+        <span className={`text-[11px] font-semibold ${active || complete ? "text-white" : "text-white/45"}`}>{label}</span>
       </div>
     );
   };
@@ -174,9 +174,9 @@ export default function ActivateAccountModal({ onClose, initialUserCode = "", on
 
           {done ? (
             <div className="mt-6 text-center">
-              <CheckCircle2 className="mx-auto h-12 w-12 text-[#4FBEB0]" />
-              <p className="mt-3 text-base text-[#7DD8CB]">{t("actDone")}</p>
-              <button onClick={onClose} className="mt-6 rounded-full bg-sage-700 px-7 py-3 font-semibold text-white transition hover:bg-sage-800">
+              <CheckCircle2 className="mx-auto h-12 w-12 text-[#1F7A5C]" />
+              <p className="mt-3 text-base text-white/80">{t("actDone")}</p>
+              <button onClick={onClose} className="mt-6 rounded-full bg-[#3B5B8F] px-7 py-3 font-semibold !text-white transition hover:bg-[#324F7E]">
                 {t("actBack")}
               </button>
             </div>
@@ -218,7 +218,7 @@ export default function ActivateAccountModal({ onClose, initialUserCode = "", on
                             autoCapitalize="characters"
                             spellCheck={false}
                             placeholder="••••"
-                            className="min-w-0 flex-1 rounded-2xl border border-white/25 bg-white/10 px-1 py-3.5 text-center font-mono text-lg font-bold tracking-[0.15em] text-white placeholder:text-white/25 focus:border-[#4FBEB0]/60 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20 disabled:opacity-50 sm:text-xl"
+                            className="min-w-0 flex-1 rounded-2xl border border-white/25 bg-white/10 px-1 py-3.5 text-center font-mono text-lg font-bold tracking-[0.15em] text-white placeholder:text-white/25 focus:border-white/60 focus:outline-none disabled:opacity-50 sm:text-xl"
                             disabled={busy}
                           />
                           {i < 2 && <span aria-hidden="true" className="select-none text-2xl font-extrabold leading-none text-[#7DD8CB]">–</span>}
@@ -238,9 +238,9 @@ export default function ActivateAccountModal({ onClose, initialUserCode = "", on
                 </form>
               ) : (
                 <form onSubmit={activate} noValidate className="mt-5 space-y-4">
-                  <div className="flex items-start gap-3 rounded-2xl border border-[#4FBEB0]/30 bg-[#4FBEB0]/10 p-4">
-                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#7DD8CB]" />
-                    <p className="text-sm text-white/85">{t("actVerified").replace("{code}", userCode.trim())}</p>
+                  <div className="flex items-start gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-3 py-2">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#1F7A5C]" />
+                    <p className="text-[13px] text-white/85">{t("actVerified").replace("{code}", userCode.trim())}</p>
                   </div>
                   <PasswordField value={pw} onChange={(v) => { setPw(v); setError(""); }} placeholder={t("actNewPw")} disabled={busy} />
                   {pw.length > 0 && (

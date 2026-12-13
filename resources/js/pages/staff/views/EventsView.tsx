@@ -19,8 +19,11 @@ import PhotoGallery, { PhotoItem } from "../../../components/ui/PhotoGallery";
 import FilterDropdown from "../../../components/ui/FilterDropdown";
 import FilterBar, { type ExtraChip } from "../../../components/ui/FilterBar";
 import QuickTabs from "../../../components/ui/QuickTabs";
+import GmailFilter from "../../../components/ui/GmailFilter";
+import AnchoredMenu from "../../../components/ui/AnchoredMenu";
 import SpeedDial from "../../../components/ui/SpeedDial";
 import { MailBottomNav, MailSearchSheet, type MailChip } from "../../../components/ui/MailUI";
+import ActionMenu from "../../../components/ui/ActionMenu";
 import PhonePageSearch from "../../../components/ui/PhonePageSearch";
 import { OPEN_PAGE_SEARCH_EVENT, HEADER_BACK_EVENT } from "../../../components/layout/PhoneChrome";
 import KpiCard from "../../../components/ui/KpiCard";
@@ -32,6 +35,7 @@ import StatusModal from "../../../components/ui/StatusModal";
 import { type AnnouncementPreviewData } from "../../../components/ui/AnnouncementPreviewModal";
 import NumberStepper from "../../../components/ui/NumberStepper";
 import EventBudgetWorkspace from "../../../components/budget/EventBudgetWorkspace";
+import ChangeHistoryModal from "../../../components/budget/ChangeHistoryModal";
 import Skeleton, { EventCardsSkeleton } from "../../../components/ui/Skeleton";
 import { usePageOpenSkeleton } from "../../../components/ui/StatCardSkeleton";
 import SlideOutGhost from "../../../components/ui/SlideOutGhost";
@@ -42,6 +46,7 @@ import { useLanguage } from "../../../i18n/LanguageContext";
 
 import { tc } from "../../../lib/contentTranslations";
 import { useCappedLoading } from "../../../hooks/useCappedLoading";
+import { rs } from "../../../lib/redStar";
 // What can go on one event's printout / PDF / Word file. Keys must match the
 // backend's allowed attendance sections (ReportController::buildExportPayload).
 const EVENT_REPORT_SECTIONS: SectionDef[] = [
@@ -104,8 +109,8 @@ type BorrowRow = { inventoryItemId: string; quantity: string; units: Record<stri
 let borrowPhotoUid = 0;
 
 const BORROW_CONDITIONS = [
-  { key: "new_quantity", label: "conditionNew", chip: "bg-[#4FBEB0]/20 text-[#7DD8CB]" },
-  { key: "good_quantity", label: "conditionGood", chip: "bg-[#4FBEB0]/10 text-[#7DD8CB]" },
+  { key: "new_quantity", label: "conditionNew", chip: "bg-[#A3C0BC]/20 text-[#A3C0BC]" },
+  { key: "good_quantity", label: "conditionGood", chip: "bg-[#A5E5FF]/15 text-[#A5E5FF]" },
   { key: "fair_quantity", label: "conditionFair", chip: "bg-gold-400/15 text-gold-300" },
   { key: "poor_quantity", label: "conditionPoor", chip: "bg-[#8A3D2C]/25 text-[#E2A088]" },
 ] as const;
@@ -142,25 +147,25 @@ function WeekStrip({ days, selected, onSelect, locale }: { days: Record<string, 
     ? `${start.toLocaleDateString(locale, { month: "long" })} ${start.getFullYear()}`
     : `${start.toLocaleDateString(locale, { month: "short" })} – ${end.toLocaleDateString(locale, { month: "short", year: "numeric" })}`;
   const shift = (n: number) => setStart(new Date(start.getFullYear(), start.getMonth(), start.getDate() + n * 7));
-  const glass = "flex h-10 items-center justify-center rounded-full bg-white/15 text-white ring-1 ring-white/25 transition hover:bg-white/25";
+  const glass = "flex h-9 items-center justify-center rounded-full bg-white/15 text-white ring-1 ring-white/25 transition hover:bg-white/25";
 
   return (
     <div className="dash-card flex flex-col overflow-hidden rounded-[32px]">
-      <div className="relative bg-gradient-to-r from-[#5BBBA6] via-[#2A8A93] to-[#146088] px-5 py-4 text-white sm:px-6">
+      <div className="relative bg-[#3B5B8F] px-4 py-3 text-white">
         <div className="pointer-events-none absolute -left-6 top-0 h-28 w-40 rounded-full bg-white/20 blur-3xl" />
         <div className="pointer-events-none absolute left-1/2 top-0 h-28 w-48 -translate-x-1/2 rounded-full bg-white/15 blur-3xl" />
         <div className="relative flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/30"><Calendar className="h-5 w-5 text-white" /></span>
-            <h2 className="truncate font-display text-xl font-extrabold capitalize tracking-tight text-white sm:text-2xl">{label}</h2>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/30"><Calendar className="h-[18px] w-[18px] text-white" /></span>
+            <h2 className="truncate font-display text-lg font-extrabold capitalize tracking-tight text-white">{label}</h2>
           </div>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => setStart(startOfWeek(new Date()))} className={`${glass} px-4 text-xs font-bold`}>{t("todayLabel")}</button>
-            <button type="button" onClick={() => shift(-1)} aria-label={t("prevWeekAria")} className={`${glass} w-10`}><ChevronLeft className="h-4 w-4" /></button>
-            <button type="button" onClick={() => shift(1)} aria-label={t("nextWeekAria")} className={`${glass} w-10`}><ChevronRight className="h-4 w-4" /></button>
+            <button type="button" onClick={() => setStart(startOfWeek(new Date()))} className={`${glass} px-3.5 text-xs font-bold`}>{t("todayLabel")}</button>
+            <button type="button" onClick={() => shift(-1)} aria-label={t("prevWeekAria")} className={`${glass} w-9`}><ChevronLeft className="h-4 w-4" /></button>
+            <button type="button" onClick={() => shift(1)} aria-label={t("nextWeekAria")} className={`${glass} w-9`}><ChevronRight className="h-4 w-4" /></button>
           </div>
         </div>
-        <div className="relative mt-4 flex items-center">
+        <div className="relative mt-3 flex items-center">
           <span className="h-2.5 w-2.5 rounded-full bg-white" />
           <span className="h-px flex-1 bg-white/40" />
           <span className="h-2.5 w-2.5 rounded-full bg-white/70" />
@@ -169,7 +174,7 @@ function WeekStrip({ days, selected, onSelect, locale }: { days: Record<string, 
         </div>
       </div>
 
-      <div className="grid flex-1 grid-cols-2 content-center gap-y-3 px-3 py-5 sm:grid-cols-4 sm:px-4">
+      <div className="grid flex-1 grid-cols-2 content-center gap-y-2.5 px-3 py-4 sm:grid-cols-4">
         {week.map((d, i) => {
           const key = dayKey(d);
           const count = days[key] ?? 0;
@@ -180,22 +185,22 @@ function WeekStrip({ days, selected, onSelect, locale }: { days: Record<string, 
               <button
                 type="button"
                 onClick={() => onSelect(isSel ? "" : key)}
-                className={`flex w-full flex-col items-center rounded-2xl px-2 py-3 text-center transition active:scale-[0.98] ${
+                className={`flex w-full flex-col items-center rounded-xl px-1 py-2.5 text-center transition active:scale-[0.98] ${
                   isSel
-                    ? "bg-gradient-to-br from-[#5BBBA6] via-[#2A8A93] to-[#146088] text-white shadow-md"
+                    ? "bg-[#3B5B8F] text-white"
                     : isToday
-                      ? "bg-[#2A8A93]/[0.08] text-white shadow-[0_10px_24px_-10px_rgba(20,96,136,0.5)] ring-1 ring-[#2A8A93]/30"
-                      : "text-white hover:bg-[#2A8A93]/[0.07]"
+                      ? "bg-white/[0.06] text-white ring-1 ring-white/20"
+                      : "text-white "
                 }`}
               >
                 <span className="flex items-center justify-center gap-1.5">
-                  <span className="font-display text-4xl font-extrabold leading-none tracking-tight sm:text-5xl">{d.getDate()}</span>
+                  <span className="font-display text-[34px] font-extrabold leading-none tracking-tight">{d.getDate()}</span>
                   <span className="flex flex-col items-start text-left leading-none">
-                    <span className="text-sm font-extrabold uppercase sm:text-base">{d.toLocaleDateString(locale, { month: "short" })}</span>
-                    <span className={`mt-0.5 text-xs font-bold uppercase ${isSel ? "text-white/75" : "text-white/55"}`}>{d.toLocaleDateString(locale, { weekday: "short" })}</span>
+                    <span className="text-[13px] font-extrabold uppercase">{d.toLocaleDateString(locale, { month: "short" })}</span>
+                    <span className={`mt-0.5 text-[11px] font-bold uppercase ${isSel ? "text-white/75" : "text-white/55"}`}>{d.toLocaleDateString(locale, { weekday: "short" })}</span>
                   </span>
                 </span>
-                <span className={`mt-2 text-xs font-medium ${isSel ? "text-white/80" : count ? "text-[#2E8E82]" : "text-white/40"}`}>
+                <span className={`mt-1.5 text-xs font-medium ${isSel ? "text-white/80" : count ? "text-white/70" : "text-white/40"}`}>
                   {count ? `${count} event${count === 1 ? "" : "s"}` : "No events"}
                 </span>
               </button>
@@ -228,7 +233,7 @@ export function EventsView({
   const statusPillClasses = (label: string, dark = false) => {
     if (dark) {
       if (label === "CheckIn") return "bg-sky-400/15 text-sky-300";
-      if (label === "Upcoming") return "bg-[#4FBEB0]/15 text-[#7DD8CB]";
+      if (label === "Upcoming") return "bg-[#A3C0BC]/15 text-[#A3C0BC]";
       if (label === "Ongoing") return "bg-gold-400/15 text-gold-300";
       return "bg-white/10 text-white/50";
     }
@@ -261,6 +266,28 @@ export function EventsView({
   const [selectedDate, setSelectedDate] = useState<string>("");
   // Quick tabs (Today / This week / Has feedback) and sort, on top of the status + membership + date filters.
   const [eventTab, setEventTab] = useState<"all" | "today" | "week" | "feedback">("all");
+  // The event page's Edit menu (Edit all / Edit budget / Edit inventory) and the pop-ups it opens.
+  const [editMenuSlot, setEditMenuSlot] = useState<"" | "a" | "b">("");
+  const editAnchorA = useRef<HTMLDivElement>(null);
+  const editAnchorB = useRef<HTMLDivElement>(null);
+  const [budgetEditToken, setBudgetEditToken] = useState(0);
+  const [inventoryReason, setInventoryReason] = useState("");
+  const [historyOpen, setHistoryOpen] = useState<"" | "inventory">("");
+  useEffect(() => {
+    if (!editMenuSlot) return;
+    const close = (e: MouseEvent) => { if (!(e.target as Element | null)?.closest?.("[data-edit-menu]")) setEditMenuSlot(""); };
+    const timer = window.setTimeout(() => document.addEventListener("click", close), 0);
+    return () => { window.clearTimeout(timer); document.removeEventListener("click", close); };
+  }, [editMenuSlot]);
+  const [showCalendar, setShowCalendar] = useState(false);
+  const calWrapRef = useRef<HTMLDivElement>(null);
+  // The calendar popup closes when you click anywhere outside it.
+  useEffect(() => {
+    if (!showCalendar) return;
+    const close = (e: MouseEvent) => { if (!(e.target as Element | null)?.closest?.("[data-cal-menu]")) setShowCalendar(false); };
+    const timer = window.setTimeout(() => document.addEventListener("click", close), 0);
+    return () => { window.clearTimeout(timer); document.removeEventListener("click", close); };
+  }, [showCalendar]);
   const [eventSort, setEventSort] = useState("default");
   const [pageLoading, setPageLoading] = useCappedLoading(true); // the server page of cards is loading
   const [viewEv, setViewEv] = useState<MyEvent | null>(null);
@@ -1410,7 +1437,7 @@ useEffect(() => {
         const before = originalEventForm ? JSON.parse(originalEventForm) : null;
         if (!before || before.approvedBudget !== newEvent.approvedBudget) {
           budgetChanged = true;
-          await api.put(`/events/${editingEvent.id}/budget`, { approved_budget: newEvent.approvedBudget !== "" ? newEvent.approvedBudget : null });
+          await api.put(`/events/${editingEvent.id}/budget`, { approved_budget: newEvent.approvedBudget !== "" ? newEvent.approvedBudget : null, reason: "Changed in the Edit Event form" });
         }
         if (!before || JSON.stringify(before.borrowedItems) !== JSON.stringify(newEvent.borrowedItems)) {
           const beforeRows: BorrowRow[] = before?.borrowedItems ?? [];
@@ -1428,7 +1455,7 @@ useEffect(() => {
           if (rowsChanged) {
             // Units, rows or a removed photo changed: the server applies it all and writes the photo history.
             equipmentChanged = true;
-            response = await api.put(`/events/${editingEvent.id}/borrowed-items`, { borrowed_items: payload.borrowed_items });
+            response = await api.put(`/events/${editingEvent.id}/borrowed-items`, { borrowed_items: payload.borrowed_items, reason: inventoryReason.trim() || undefined });
           } else if (added.length) {
             // Photos only: nothing about the list or the stock changes.
             photosOnlyChanged = true;
@@ -1538,11 +1565,13 @@ const baseSuccess = !wasEditing
     setFormOpen(true);
   };
 
-  const startEditEvent = (event: MyEvent) => {
+  const startEditEvent = (event: MyEvent, equipmentFocus = false) => {
     if (isSubmitting) return;
     const status = getEventStatus(event);
     if (status.label === "Past") return;
-    setEquipmentOnly(status.label === "Ongoing");
+    // "Edit inventory" opens the same equipment screen a running event uses: only the borrowed items can change.
+    setEquipmentOnly(status.label === "Ongoing" || equipmentFocus);
+    setInventoryReason("");
     setBorrowRules(null);
     setPhotoLog(null);
     setPhotoHistoryItem(null);
@@ -1607,9 +1636,15 @@ const baseSuccess = !wasEditing
 
   // Nothing to submit if editing an event and the form still matches what
   // was loaded (title, schedule, borrowed items, everything).
+  // The announcement channel ticks (SMS / Facebook) are not part of the event itself, so ticking them alone
+  // is not a change: Update stays disabled until something about the event really differs.
+  const withoutChannels = (f: any) => {
+    const { sendSms, postToFacebook, ...rest } = f ?? {};
+    return JSON.stringify(rest);
+  };
   const isEventFormUnchanged = editingEvent
-    ? JSON.stringify(newEvent) === originalEventForm
-    : JSON.stringify(newEvent) === JSON.stringify(blankEventForm); // new event: nothing entered yet
+    ? withoutChannels(newEvent) === withoutChannels(originalEventForm ? JSON.parse(originalEventForm) : null)
+    : withoutChannels(newEvent) === withoutChannels(blankEventForm); // new event: nothing entered yet
 
   // Asks first (yellow warning) when the Add/Edit Event form has unsaved changes.
   const [confirmDiscardEvent, setConfirmDiscardEvent] = useState(false);
@@ -1783,7 +1818,7 @@ const baseSuccess = !wasEditing
     const pending = phase === "Upcoming"
       ? [{ value: "upcoming", label: t("upcomingBadge") }]
       : phase === "Ongoing"
-        ? [{ value: "ongoing", label: t("ongoingBadge") }]
+        ? []
         : [{ value: "missed", label: t("statusMissed") }];
     return [
       { value: "all", label: t("allStatus") },
@@ -1844,7 +1879,11 @@ const baseSuccess = !wasEditing
     if (viewEv) fetchRosterRef.current(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveAttendances]);
-  const paginatedAttendance = rosterRows;
+  // While the event is still ongoing, only people who actually signed in are listed (nobody is shown as "Ongoing" with no scan).
+  const attendanceOngoing = !!viewEv && getEventStatus(viewEv).label === "Ongoing";
+  const paginatedAttendance = attendanceOngoing ? rosterRows.filter((r: any) => r.timeIn || r.timeOut) : rosterRows;
+  // Running event, nobody signed in yet: show a plain line (like the Upcoming tab) instead of an empty table card.
+  const attendanceEmptyOngoing = attendanceOngoing && !rosterLoading && paginatedAttendance.length === 0 && !attendanceSearch.trim() && attendanceStatusFilter === "all";
   const attendanceTotalPages = viewEv ? rosterPages : 0;
 
   const fullAttendanceCountForTab = useMemo(() => {
@@ -2026,25 +2065,50 @@ const baseSuccess = !wasEditing
             { key: "feedback", label: t("feedbackTabLabel"), Icon: Star, count: eventFeedback.length },
           ];
 
-          const eventActions = (
+          const eventActionsFor = (slot: "a" | "b") => (
                 <div className="flex shrink-0 items-center gap-2">
-                  <button
-                    onClick={() => startEditEvent(viewEv)}
-                    disabled={isSubmitting || status.label === "Past"}
-                    title={status.label === "Past" ? t("pastEventLockedHint") : status.label === "Ongoing" ? t("editEquipmentHint") : t("editTitle")}
-                    aria-label={t("editTitle")}
-                    className="btn-live-navy inline-flex shrink-0 whitespace-nowrap items-center justify-center max-sm:h-11 max-sm:w-11 max-sm:p-0 gap-2 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] px-5 py-2.5 text-[15px] font-semibold text-white shadow-sm transition mono-phone hover:border-[#274A77] active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    <Pencil className="h-4 w-4 shrink-0" /> <span className="max-sm:hidden">{t("editTitle")}</span>
-                  </button>
+                  <div ref={slot === "a" ? editAnchorA : editAnchorB} className="relative" data-edit-menu>
+                    <button
+                      type="button"
+                      onClick={() => setEditMenuSlot((v) => (v === slot ? "" : slot))}
+                      disabled={isSubmitting || status.label === "Past"}
+                      title={status.label === "Past" ? t("pastEventLockedHint") : t("editTitle")}
+                      aria-label={t("editTitle")}
+                      aria-haspopup="menu"
+                      aria-expanded={editMenuSlot === slot}
+                      className="file-btn inline-flex shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-full px-5 py-2.5 text-[15px] font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      <span>{t("editTitle")}</span>
+                      <ChevronDown className="h-4 w-4" />
+                    </button>
+                    <AnchoredMenu open={editMenuSlot === slot} anchorRef={slot === "a" ? editAnchorA : editAnchorB} onClose={() => setEditMenuSlot("")} className="w-56 overflow-hidden rounded-2xl border border-white/15 bg-[#0A0E1A] py-1.5">
+                      <div data-edit-menu>
+                        {([
+                          { key: "all", label: t("editAllLabel"), run: () => startEditEvent(viewEv) },
+                          { key: "budget", label: t("editBudgetLabel"), run: () => { setDetailTab("budget"); setBudgetEditToken((n) => n + 1); } },
+                          { key: "inventory", label: t("editInventoryLabel"), run: () => startEditEvent(viewEv, true) },
+                        ]).map((item) => (
+                          <button
+                            key={item.key}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => { setEditMenuSlot(""); item.run(); }}
+                            className="block w-full px-4 py-2.5 text-left text-[14px] font-normal text-white/85 transition hover:bg-white/10 hover:text-white"
+                          >
+                            {item.label}
+                          </button>
+                        ))}
+                      </div>
+                    </AnchoredMenu>
+                  </div>
                   <button
                     onClick={() => setEventToDelete(viewEv.id)}
                     disabled={status.label === "Past"}
                     title={status.label === "Past" ? t("pastEventLockedHint") : status.label === "Ongoing" ? t("cancelRunningEventHint") : t("cancelEventTitle")}
                     aria-label={t("cancelEventTitle")}
-                    className="inline-flex shrink-0 whitespace-nowrap items-center justify-center max-sm:h-11 max-sm:w-11 max-sm:p-0 gap-2 rounded-full border border-red-600 bg-red-600 px-5 py-2.5 text-[15px] font-semibold text-white shadow-sm transition mono-phone hover:border-red-700 hover:bg-red-700 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="file-btn file-btn-red inline-flex shrink-0 whitespace-nowrap items-center justify-center rounded-full px-5 py-2.5 text-[15px] font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed"
                   >
-                    <CalendarX className="h-4 w-4 shrink-0" /> <span className="max-sm:hidden">{t("cancelEventTitle")}</span>
+                    <span>{t("cancelEventTitle")}</span>
                   </button>
                 </div>
           );
@@ -2054,7 +2118,7 @@ const baseSuccess = !wasEditing
             // the list view right below this (and the Dashboard/Residents/
             // Households pages), so the event detail reads as part of the
             // same system instead of the light page it used to be.
-            <div className="-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas tight-top p-4 sm:p-8">
+            <div className={`-m-3 sm:-m-6 min-h-[calc(100dvh-73px)] dash-canvas tight-top p-4 sm:p-8${detailTab === "attendance" ? " slim-side" : ""}`}>
             <div className="space-y-6">
               <div className="flex items-center justify-between gap-3 max-sm:hidden">
                 <button
@@ -2064,44 +2128,43 @@ const baseSuccess = !wasEditing
                 >
                   <ChevronLeft className="h-4 w-4 max-sm:hidden" /><ArrowLeft className="hidden h-6 w-6 max-sm:block" aria-hidden="true" /><span className="max-sm:hidden">{t("backToEventsLabel")}</span>
                 </button>
-                <div className="sm:hidden">{eventActions}</div>
               </div>
 
-              <div className="dash-card res-filter res-nogap max-sm:!mt-0 flex flex-col gap-4 rounded-[32px] p-5 sm:flex-row sm:items-start sm:justify-between sm:p-6">
+              <div className="dash-card rep-plain res-filter res-nogap max-sm:!mt-0 flex flex-col gap-4 rounded-[32px] p-5 sm:flex-row sm:items-start sm:justify-between sm:p-6">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2.5 flex-wrap">
-                    <h1 className="font-display text-3xl font-extrabold tracking-tight text-white break-words max-sm:font-sans max-sm:text-[18px] max-sm:font-semibold max-sm:tracking-normal sm:text-4xl">{viewEv.title}</h1>
+                    <h1 className="font-sans text-[18px] font-semibold tracking-normal text-white break-words">{viewEv.title}</h1>
                     <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold shrink-0 ${statusPillClasses(chipKey(viewEv, status.label), true)}`}>
                       <span className={`h-1.5 w-1.5 rounded-full ${statusDotClasses(chipKey(viewEv, status.label), true)}`} />
                       {eventStatusChipLabel(chipKey(viewEv, status.label))}
                     </span>
                   </div>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-white/50 max-sm:flex-col max-sm:items-start max-sm:text-[12px] max-sm:text-white/60">
-                    <span className="inline-flex items-center gap-1.5"><MapPin className="h-4 w-4 text-[#2E8E82] max-sm:text-white shrink-0" /> {viewEv.location}</span>
+                  <div className="mt-1.5 flex flex-col items-start gap-x-4 gap-y-1 text-[12px] text-white/60">
+                    <span className="inline-flex items-center gap-1.5"><MapPin className="h-4 w-4 text-white shrink-0" /> {viewEv.location}</span>
                     <span className="inline-flex items-center gap-1.5">
-                      <Clock className="h-4 w-4 text-[#2E8E82] max-sm:text-white shrink-0" />
+                      <Clock className="h-4 w-4 text-white shrink-0" />
                       {(viewEv.startDate || viewEv.date)} · {formatTime12Hour(viewEv.startTime)}{viewEv.endTime ? ` – ${formatTime12Hour(viewEv.endTime)}` : ""}
                     </span>
                   </div>
                 </div>
-                <div className="max-sm:hidden">{eventActions}</div>
-                <div className="sm:hidden -mt-1">{eventActions}</div><div className="h-3 sm:hidden" aria-hidden="true" />
+                <div className="max-sm:hidden">{eventActionsFor("a")}</div>
+                <div className="sm:hidden -mt-1">{eventActionsFor("b")}</div><div className="h-3 sm:hidden" aria-hidden="true" />
               </div>
 
-              <div className="dash-tile res-filter flex max-w-full items-center gap-1 overflow-x-auto rounded-full p-1 sm:inline-flex max-sm:justify-start max-sm:gap-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <div className="res-filter flex max-w-full items-center gap-2 overflow-x-auto sm:inline-flex max-sm:justify-start [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {tabs.map((tab) => (
                   <button
                     key={tab.key}
                     title={tab.label}
                     aria-label={tab.label}
                     onClick={() => { if (tab.key !== detailTab) flashDetail(); setDetailTab(tab.key); }}
-                    className={`relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full transition max-sm:h-10 max-sm:flex-none max-sm:px-4 max-sm:text-[13px] sm:px-5 sm:py-2 text-[14px] font-semibold ${
-                      detailTab === tab.key ? "flat-gray-phone bg-gradient-to-r from-[#0B0F14] to-[#18212B] !text-white shadow-sm" : "text-white/60 hover:text-white"
+                    className={`relative inline-flex h-10 flex-none items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 text-[13px] font-medium transition ${
+                      detailTab === tab.key ? "mail-tab-on" : "text-white hover:bg-white/10"
                     }`}
                   >
-                    <span>{tab.label}<span className="max-sm:hidden">{tab.count !== undefined ? ` (${tab.count})` : ""}</span></span>
+                    <span>{tab.label}</span>
                     {tab.count !== undefined && tab.count > 0 && (
-                      <span className={`inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full px-1 text-[10px] font-bold leading-none sm:hidden ${detailTab === tab.key ? "bg-white/25 text-white" : "bg-red-500 !text-white"}`}>{tab.count > 99 ? "99+" : tab.count}</span>
+                      <span className={`inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full px-1 text-[10px] font-bold leading-none bg-red-500 !text-white`}>{tab.count > 99 ? "99+" : tab.count}</span>
                     )}
                   </button>
                 ))}
@@ -2143,42 +2206,42 @@ const baseSuccess = !wasEditing
                       </div>
                     </>
                   )}
-                  <div className={`dash-card res-filter rounded-[32px] p-5 sm:p-6 ${detailSwitching ? "hidden" : ""}`}>
-                    <h3 className="text-[13px] font-bold uppercase tracking-wide text-[#2E8E82] max-sm:text-[12px] max-sm:font-semibold max-sm:text-white mb-2">{t("descriptionLabel")}</h3>
-                    <p className="text-[15px] text-white leading-relaxed whitespace-pre-wrap max-sm:text-[13px]">{viewEv.description || t("noDescription")}</p>
+                  <div className={`dash-card rep-plain res-filter rounded-[32px] p-5 sm:p-6 ${detailSwitching ? "hidden" : ""}`}>
+                    <h3 className="text-[12px] font-semibold uppercase tracking-wide text-white mb-2">{t("descriptionLabel")}</h3>
+                    <p className="text-[13px] text-white leading-relaxed whitespace-pre-wrap">{viewEv.description || t("noDescription")}</p>
                     {viewEv.notificationMessage && (
                       <div className="mt-4 pt-4 border-t border-white/10">
-                        <h4 className="text-[13px] font-bold uppercase tracking-wide text-[#2E8E82] max-sm:text-[12px] max-sm:font-semibold max-sm:text-white mb-1.5">{t("notificationPreview")}</h4>
-                        <p className="text-[15px] text-[#2E8E82] bg-[#4FBEB0]/10 rounded-xl p-3 max-sm:!bg-transparent max-sm:!p-0 max-sm:text-[13px] max-sm:text-white">{viewEv.notificationMessage}</p>
+                        <h4 className="text-[12px] font-semibold uppercase tracking-wide text-white mb-1.5">{t("notificationPreview")}</h4>
+                        <p className="text-[13px] text-white">{viewEv.notificationMessage}</p>
                       </div>
                     )}
                   </div>
 
-                  <div className={`dash-card divide-y divide-white/10 rounded-[24px] px-4 sm:hidden ${detailSwitching ? "hidden" : ""}`}>
+                  <div className={`ev-stats dash-card divide-y divide-white/10 rounded-[24px] px-4 sm:grid sm:grid-cols-3 sm:gap-4 sm:divide-y-0 sm:px-0 ${detailSwitching ? "hidden" : ""}`}>
                     {([
                       { Icon: Users, label: t("coverageStatLabel"), value: coverageDisplay, onClick: undefined as undefined | (() => void) },
                       { Icon: Wallet, label: t("approvedBudgetStatLabel"), value: viewEv.approvedBudget !== null && viewEv.approvedBudget !== undefined ? `₱${Number(viewEv.approvedBudget).toLocaleString()}` : "—", onClick: () => setDetailTab("budget") },
                       { Icon: ClipboardList, label: t("attendeesStatLabel"), value: String(signedInCount), onClick: undefined as undefined | (() => void) },
                     ]).map((row) => (
-                      <button key={row.label} type="button" onClick={row.onClick} disabled={!row.onClick} className="flex w-full items-center gap-3 py-3.5 text-left disabled:cursor-default">
+                      <button key={row.label} type="button" onClick={row.onClick} disabled={!row.onClick} className="ev-stat flex w-full items-center gap-3 py-3.5 text-left disabled:cursor-default sm:flex-col sm:items-start sm:gap-1.5 sm:rounded-[24px] sm:px-6 sm:py-5">
                         <row.Icon className="h-5 w-5 shrink-0 text-white/70" />
-                        <span className="min-w-0 flex-1 text-[13px] text-white/60">{row.label}</span>
-                        <span className="text-[14px] font-semibold text-white">{row.value}</span>
+                        <span className="min-w-0 flex-1 text-[13px] text-white/60 sm:flex-none">{row.label}</span>
+                        <span className="text-[14px] font-semibold text-white sm:text-lg">{row.value}</span>
                       </button>
                     ))}
                   </div>
 
-                  <div className={`report-stagger grid grid-cols-1 gap-4 sm:grid-cols-3 max-sm:hidden ${detailSwitching ? "hidden" : ""}`}>
-                    <KpiCard value={coverageDisplay} label={t("coverageStatLabel")} icon={Users} gradient="" className="!shadow-[0_14px_34px_rgba(15,23,42,0.18)] max-sm:[&_svg]:!text-white" />
+                  <div className={`report-stagger hidden ${detailSwitching ? "hidden" : ""}`}>
+                    <KpiCard value={coverageDisplay} label={t("coverageStatLabel")} icon={Users} gradient="" className="max-sm:[&_svg]:!text-white" />
                     <KpiCard
                       value={viewEv.approvedBudget !== null && viewEv.approvedBudget !== undefined ? `₱${Number(viewEv.approvedBudget).toLocaleString()}` : "—"}
                       label={t("approvedBudgetStatLabel")}
                       icon={Wallet}
                       gradient=""
-                      className="!shadow-[0_14px_34px_rgba(15,23,42,0.18)] max-sm:[&_svg]:!text-white"
+                      className="max-sm:[&_svg]:!text-white"
                       onClick={() => setDetailTab("budget")}
                     />
-                    <KpiCard value={signedInCount} label={t("attendeesStatLabel")} icon={ClipboardList} gradient="" className="!shadow-[0_14px_34px_rgba(15,23,42,0.18)] max-sm:[&_svg]:!text-white" />
+                    <KpiCard value={signedInCount} label={t("attendeesStatLabel")} icon={ClipboardList} gradient="" className="max-sm:[&_svg]:!text-white" />
                   </div>
 
                   <div className={`flex flex-wrap gap-3 max-sm:flex-col ${detailSwitching ? "hidden" : ""}`}>
@@ -2186,14 +2249,14 @@ const baseSuccess = !wasEditing
                       type="button"
                       disabled
                       title={t("featureComingSoonHint")}
-                      className="dash-tile inline-flex items-center gap-2 rounded-full text-white/45 px-5 py-2.5 text-[15px] font-semibold opacity-80 cursor-not-allowed max-sm:order-2 max-sm:h-12 max-sm:w-full max-sm:justify-center max-sm:text-[13px]"
+                      className="dash-tile inline-flex items-center gap-2 rounded-full text-white/45 px-5 py-2.5 text-[14px] font-medium opacity-80 cursor-not-allowed max-sm:order-2 max-sm:h-12 max-sm:w-full max-sm:justify-center max-sm:text-[13px]"
                     >
                       <Megaphone className="h-4 w-4" /> {t("broadcastSmsButton")}
                     </button>
                     <button
                       type="button"
                       onClick={openEventReport}
-                      className="btn-live-navy edit-flat-phone inline-flex items-center gap-2 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] px-5 py-2.5 text-[15px] font-semibold text-white shadow-sm transition hover:border-[#274A77] active:scale-95 max-sm:h-12 max-sm:w-full max-sm:justify-center max-sm:text-[14px]"
+                      className="btn-live-navy edit-flat-phone ev-flat-blue inline-flex items-center gap-2 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] px-5 py-2.5 text-[14px] font-medium text-white transition hover:border-[#274A77] active:scale-95 max-sm:h-12 max-sm:w-full max-sm:justify-center"
                     >
                       <ClipboardList className="h-4 w-4" /> {t("generateReportButton")}
                     </button>
@@ -2267,11 +2330,15 @@ const baseSuccess = !wasEditing
               )}
 
               {detailTab === "attendance" && status.label === "Upcoming" && (
-                <p className="py-10 text-center text-[13px] leading-relaxed text-white/60 sm:text-[15px]">{t("attendanceNotStartedYet")}</p>
+                <p className="py-10 text-center text-[13px] leading-relaxed text-white/60 sm:text-[15px] italic">{t("attendanceNotStartedYet")}</p>
               )}
 
-              {detailTab === "attendance" && status.label !== "Upcoming" && (
-                <div className="dash-card space-y-5 rounded-2xl p-4 max-sm:space-y-0 max-sm:px-4 max-sm:py-0 sm:rounded-[2rem] sm:p-6">
+              {detailTab === "attendance" && attendanceEmptyOngoing && (
+                <p className="py-10 text-center text-[13px] leading-relaxed text-white/60 sm:text-[15px] italic">{t("noAttendanceYet")}</p>
+              )}
+
+              {detailTab === "attendance" && status.label !== "Upcoming" && !attendanceEmptyOngoing && (
+                <div className="dash-card rep-plain phone-flat space-y-5 rounded-2xl p-4 max-sm:space-y-0 max-sm:px-0 max-sm:py-0 sm:rounded-[2rem] sm:p-6">
                   {/* Phones: the header search icon opens this (search + status filter). */}
                   <PhonePageSearch
                     value={attendanceSearch}
@@ -2285,40 +2352,17 @@ const baseSuccess = !wasEditing
                       Households, Memberships and main Events search --
                       the status filter sits alongside it, unchanged. */}
                   <div className="max-sm:hidden">
-                    <div className="flex flex-wrap items-center gap-3">
-                      <div className="relative min-w-0 flex-1 basis-[180px] sm:min-w-[220px]">
-                        <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" />
-                        <input
-                          type="text"
-                          value={attendanceSearch}
-                          onChange={(e) => setAttendanceSearch(e.target.value)}
-                          placeholder={t("searchResidentNamePlaceholder")}
-                          className="phone-search h-11 max-sm:h-12 w-full rounded-full border border-white/10 bg-white/[0.03] pl-11 max-sm:pl-12 pr-[4.5rem] text-sm max-sm:text-[15px] text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20 focus:border-[#4FBEB0]/50"
-                        />
-                        {attendanceSearch && (
-                          <button
-                            type="button"
-                            onClick={() => setAttendanceSearch("")}
-                            aria-label={t("clearSearchAria")}
-                            title={t("clearLabel")}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center justify-center rounded-full border border-white/10 bg-[#0A0E1A] px-3 py-1 text-xs font-bold text-white shadow-sm transition hover:bg-[#161C2E]"
-                          >
-                            {t("clearLabel")}
-                          </button>
-                        )}
-                      </div>
-                      <div className="shrink-0">
-                        <FilterDropdown
-                          value={attendanceStatusFilter}
-                          onChange={setAttendanceStatusFilter}
-                          options={attendanceFilterOptions}
-                          iconOnlyOnMobile
-                          className="h-11 pl-9 pr-8"
-                          icon={<Filter className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4FBEB0] pointer-events-none" />}
-                          dark
-                        />
-                      </div>
-                    </div>
+                    <GmailFilter
+                      ariaLabel={t("mailFilters")}
+                      search={attendanceSearch}
+                      onSearch={setAttendanceSearch}
+                      placeholder={t("search")}
+                      summary={attendanceStatusFilter !== "all" ? String(attendanceFilterOptions.find((o: any) => o.value === attendanceStatusFilter)?.label ?? "") : ""}
+                      clearLabel={t("clearLabel")}
+                      applyLabel={t("applyLabel")}
+                      onReset={() => setAttendanceStatusFilter("all")}
+                      rows={[{ key: "status", label: t("statusColumn"), kind: "select" as const, value: attendanceStatusFilter, onChange: (v: string) => setAttendanceStatusFilter(v as any), options: attendanceFilterOptions.map((o: any) => ({ value: String(o.value), label: String(o.label) })) }]}
+                    />
                   </div>
 
                   <div className="sm:hidden">
@@ -2327,22 +2371,19 @@ const baseSuccess = !wasEditing
                         {Array.from({ length: 5 }).map((_, i) => (<div key={i} className="space-y-2"><Skeleton className="h-4 w-2/3" /><Skeleton className="h-3 w-1/2" /></div>))}
                       </div>
                     ) : paginatedAttendance.length === 0 ? (
-                      <p className="py-4 text-left text-[13px] text-white/60">{t("noMatchingRecords")}</p>
+                      <p className="py-4 text-left text-[13px] text-white/60">{attendanceOngoing && !attendanceSearch.trim() && attendanceStatusFilter === "all" ? t("noAttendanceYet") : t("noMatchingRecords")}</p>
                     ) : (
-                      <ul className="divide-y divide-white/10">
+                      <ul className="space-y-3">
                         {paginatedAttendance.map((record: any, i: number) => {
                           const recStatus = getAttendanceStatus(record);
                           return (
-                            <li key={i} className="py-2">
+                            <li key={i} className="dash-row dash-row-white rounded-[22px] px-4 py-3">
                               <div className="flex items-start justify-between gap-3">
-                                <p className="min-w-0 text-[14px] font-semibold text-white">{highlightAttendanceText(record.residentName, attendanceSearch)}</p>
-                                <span className="shrink-0 rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-medium text-white/80">{attendanceStatusLabel(recStatus.label)}</span>
+                                <p className="min-w-0 text-[15px] font-bold text-white break-words">{highlightAttendanceText(record.residentName, attendanceSearch)}</p>
+                                <span className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${recStatus.label === "Complete" || recStatus.label === "Ongoing" ? "bg-[#A3C0BC]/15 text-[#A3C0BC] border-[#A3C0BC]/30" : recStatus.label === "Incomplete" ? "bg-[#F5C451]/20 text-[#B8860B] border-[#F5C451]/40" : recStatus.label === "Upcoming" ? "bg-[#6BA8FF]/15 text-[#3B82F6] border-[#6BA8FF]/35" : "bg-red-500/15 text-red-500 border-red-500/30"}`}>{attendanceStatusLabel(recStatus.label)}</span>
                               </div>
-                              <p className="mt-0.5 font-mono text-[12px] text-white/50">{record.userCode ? record.userCode : "—"}</p>
-                              <div className="mt-1 flex gap-5 text-[12px] text-white/70">
-                                <span className="flex items-center gap-1.5"><LogIn className="h-3.5 w-3.5 text-white/60" />{record.timeIn ? formatTime12Hour(record.timeIn) : "—"}</span>
-                                <span className="flex items-center gap-1.5"><LogOut className="h-3.5 w-3.5 text-white/60" />{record.timeOut ? formatTime12Hour(record.timeOut) : "—"}</span>
-                              </div>
+                              <p className="mt-1 font-mono text-[13px] text-white/50">{record.userCode ? record.userCode : "—"}</p>
+                              <p className="mt-0.5 text-[13px] text-white/50">{t("timeInColumn")} {record.timeIn ? formatTime12Hour(record.timeIn) : "—"} · {t("timeOutColumn")} {record.timeOut ? formatTime12Hour(record.timeOut) : "—"}</p>
                             </li>
                           );
                         })}
@@ -2375,27 +2416,27 @@ const baseSuccess = !wasEditing
                         ) : paginatedAttendance.length === 0 ? (
                           <tr>
                             <td colSpan={5} className="p-6 text-center text-white/40 italic bg-white/[0.03]">
-                              {t("noMatchingRecords")}
+                              {attendanceOngoing && !attendanceSearch.trim() && attendanceStatusFilter === "all" ? t("noAttendanceYet") : t("noMatchingRecords")}
                             </td>
                           </tr>
                         ) : (
                           paginatedAttendance.map((record: any, i: number) => {
                             const recStatus = getAttendanceStatus(record);
                             let statusColor = "text-white/50 bg-white/10";
-                            if (recStatus.label === "Complete") statusColor = "text-[#7DD8CB] bg-[#4FBEB0]/15";
+                            if (recStatus.label === "Complete") statusColor = "text-[#A3C0BC] bg-[#A3C0BC]/15";
                             if (recStatus.label === "Incomplete") statusColor = "text-gold-300 bg-gold-400/15";
                             if (recStatus.label === "Missed") statusColor = "text-red-400 bg-red-500/15";
                             if (recStatus.label === "Upcoming") statusColor = "text-[#4A90B8] bg-[#146088]/15";
-                            if (recStatus.label === "Ongoing") statusColor = "text-[#7DD8CB] bg-[#4FBEB0]/15";
+                            if (recStatus.label === "Ongoing") statusColor = "text-[#A3C0BC] bg-[#A3C0BC]/15";
 
                             return (
-                              <tr key={i} className="border-t border-white/10 hover:bg-[#4FBEB0]/[0.06] transition-colors">
+                              <tr key={i} className="border-t border-white/10 transition-colors">
                                 <td className="px-5 py-5 font-mono text-[15px] text-white/80">{record.userCode ? highlightAttendanceText(record.userCode, attendanceSearch) : "—"}</td>
                                 <td className="px-5 py-5 text-white">{highlightAttendanceText(record.residentName, attendanceSearch)}</td>
                                 <td className="px-5 py-5 text-white">
                                   {record.timeIn ? (
                                     <span className="flex items-center gap-2">
-                                      <LogIn className="h-[18px] w-[18px] text-[#4FBEB0]" />
+                                      <LogIn className="h-[18px] w-[18px] text-[#A3C0BC]" />
                                       {formatTime12Hour(record.timeIn)}
                                     </span>
                                   ) : "—"}
@@ -2436,7 +2477,7 @@ const baseSuccess = !wasEditing
                           >
                             ←
                           </button>
-                          <span className="h-8 w-8 rounded-full bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm flex items-center justify-center text-sm font-bold">
+                          <span className="h-8 w-8 rounded-full bg-[#3B5B8F] text-white flex items-center justify-center text-sm font-semibold">
                             {attendanceCurrentPage}
                           </span>
                           <button
@@ -2454,12 +2495,18 @@ const baseSuccess = !wasEditing
 
               {detailTab === "inventory" && (
                 <div className="space-y-5">
+                  {(eventInventoryLoading || detailSwitching || eventInventory.items.length === 0) && (
+                    <div className="flex justify-end">
+                      <button type="button" onClick={() => setHistoryOpen("inventory")} className="text-[13px] font-normal text-white/55 underline underline-offset-2 transition hover:text-white">{t("viewHistoryLabel")}</button>
+                    </div>
+                  )}
+                  {historyOpen === "inventory" && <ChangeHistoryModal eventId={viewEv.id} kind="inventory" onClose={() => setHistoryOpen("")} />}
                   {eventInventoryLoading || detailSwitching ? (
                     <div className="dash-card rounded-[28px] p-5 space-y-3">
                       {[0, 1, 2].map((k) => <Skeleton key={k} className="h-16 w-full rounded-xl" />)}
                     </div>
                   ) : eventInventory.items.length === 0 ? (
-                    <div className="dash-card rounded-[28px] p-8 text-center text-white/55">
+                    <div className="dash-card rounded-[28px] p-8 text-center text-white/55 italic">
                       {t("eventInventoryEmpty")}
                     </div>
                   ) : (
@@ -2480,7 +2527,7 @@ const baseSuccess = !wasEditing
                         return (
                           <>
                             {/* Phones: one simple summary, no ring and no boxes. */}
-                            <div className="pb-6 sm:hidden">
+                            <div className="pb-6">
                               <h2 className="text-[16px] font-semibold text-white">
                                 {outAll === 0 ? t("eventInventoryStatusReturned") : `${outAll} ${t("eventInventoryStillOut")}`}
                               </h2>
@@ -2506,12 +2553,12 @@ const baseSuccess = !wasEditing
                               </div>
                             </div>
 
-                            <div className="dash-card rounded-[28px] p-5 max-sm:hidden sm:rounded-[32px] sm:p-8">
+                            <div className="hidden">
                               <div className="flex flex-col items-center gap-5 sm:gap-8 md:flex-row">
                                 <div className="relative flex h-32 w-32 shrink-0 items-center justify-center sm:h-44 sm:w-44">
                                   <svg viewBox="0 0 160 160" className="absolute inset-0 -rotate-90">
                                     <circle cx="80" cy="80" r="68" fill="none" stroke="rgba(46,142,130,0.18)" strokeWidth="14" />
-                                    <circle cx="80" cy="80" r="68" fill="none" stroke="#2E8E82" strokeWidth="14" strokeLinecap="round" strokeDasharray={`${2 * Math.PI * 68 * pctOf(backAll, totalAll) / 100} ${2 * Math.PI * 68}`} />
+                                    <circle cx="80" cy="80" r="68" fill="none" stroke="#A3C0BC" strokeWidth="14" strokeLinecap="round" strokeDasharray={`${2 * Math.PI * 68 * pctOf(backAll, totalAll) / 100} ${2 * Math.PI * 68}`} />
                                   </svg>
                                   <div className="text-center">
                                     <p className="font-display text-3xl font-extrabold leading-none text-white sm:text-4xl">{pctOf(backAll, totalAll)}%</p>
@@ -2519,7 +2566,7 @@ const baseSuccess = !wasEditing
                                   </div>
                                 </div>
                                 <div className="w-full min-w-0 flex-1 text-center md:text-left">
-                                  <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#2E8E82]">{t("eventInventoryProgress")}</p>
+                                  <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#A3C0BC]">{t("eventInventoryProgress")}</p>
                                   <h2 className="mt-1 font-display text-xl font-extrabold leading-tight text-white sm:text-3xl">
                                     {outAll === 0 ? t("eventInventoryStatusReturned") : `${outAll} ${t("eventInventoryStillOut")}`}
                                   </h2>
@@ -2538,8 +2585,8 @@ const baseSuccess = !wasEditing
                                       { label: t("eventInventoryReturned"), value: backAll, Icon: CheckCircle2, warn: false },
                                     ] as const).map(({ label, value, Icon, warn }) => (
                                       <div key={label} className="dash-card flex items-center gap-3 rounded-2xl p-3 text-left !shadow-[0_14px_34px_rgba(15,23,42,0.18)] sm:block sm:p-3.5">
-                                        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${warn ? "bg-[#F5C451]/25" : "bg-[#4FBEB0]/15"}`}>
-                                          <Icon className={`h-[18px] w-[18px] ${warn ? "text-[#B7841A]" : "text-[#2E8E82]"}`} />
+                                        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${warn ? "bg-[#F5C451]/25" : "bg-[#A3C0BC]/15"}`}>
+                                          <Icon className={`h-[18px] w-[18px] ${warn ? "text-[#B7841A]" : "text-[#A3C0BC]"}`} />
                                         </span>
                                         <p className="font-display text-2xl font-extrabold leading-none tabular-nums text-white max-sm:order-last max-sm:ml-auto sm:mt-2.5 sm:text-3xl">{value}</p>
                                         <p className="text-[11px] font-bold uppercase tracking-wide text-white/55 max-sm:flex-1 sm:mt-1">{label}</p>
@@ -2550,7 +2597,8 @@ const baseSuccess = !wasEditing
                               </div>
                             </div>
 
-                            <div className="flex flex-wrap gap-2 max-sm:!mt-14" role="group" aria-label={t("inventoryTabLabel")}>
+                            <div className="flex items-center justify-between gap-3 max-sm:!mt-14">
+                            <div className="flex flex-wrap gap-2" role="group" aria-label={t("inventoryTabLabel")}>
                               {([
                                 ["all", t("eventInventoryFilterAll"), items.length],
                                 ["out", t("eventInventoryFilterOut"), items.length - doneItems],
@@ -2561,17 +2609,19 @@ const baseSuccess = !wasEditing
                                   type="button"
                                   aria-pressed={invFilter === k}
                                   onClick={() => setInvFilter(k)}
-                                  className={`rounded-full px-4 py-1.5 text-sm font-semibold transition max-sm:text-[13px] ${
-                                    invFilter === k ? "flat-gray-phone bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm" : "dash-tile text-white/70 hover:text-white"
+                                  className={`rounded-full px-4 py-1.5 text-[13px] font-medium transition ${
+                                    invFilter === k ? "inv-gray-on" : "text-white hover:bg-white/10"
                                   }`}
                                 >
                                   {label} <span className="ml-1 opacity-70">{n}</span>
                                 </button>
                               ))}
                             </div>
+                            <button type="button" onClick={() => setHistoryOpen("inventory")} className="text-[13px] font-normal text-white/55 underline underline-offset-2 transition hover:text-white">{t("viewHistoryLabel")}</button>
+                            </div>
 
-                            <div className="dash-card divide-y divide-white/10 rounded-2xl px-4 sm:hidden">
-                              {visible.length === 0 && <p className="py-4 text-[13px] text-white/60">{t("eventInventoryFilterEmpty")}</p>}
+                            <div className="dash-card divide-y divide-white/10 rounded-2xl px-4">
+                              {visible.length === 0 && <p className="py-4 text-[13px] text-white/60 italic">{t("eventInventoryFilterEmpty")}</p>}
                               {visible.map((row) => (
                                 <div key={row.inventory_item_id} className="py-3">
                                   <div className="flex items-center gap-3">
@@ -2600,9 +2650,9 @@ const baseSuccess = !wasEditing
                               ))}
                             </div>
 
-                            <div className="grid gap-4 max-sm:hidden xl:grid-cols-2">
+                            <div className="hidden">
                               {visible.length === 0 && (
-                                <div className="dash-card rounded-[28px] p-6 text-center text-white/50 xl:col-span-2">
+                                <div className="dash-card rounded-[28px] p-6 text-center text-white/50 xl:col-span-2 italic">
                                   {t("eventInventoryFilterEmpty")}
                                 </div>
                               )}
@@ -2616,14 +2666,14 @@ const baseSuccess = !wasEditing
                                         <button
                                           type="button"
                                           onClick={() => setInvPhoto({ url: row.photo_url!, name: tc(row.name, language as any), urls: [row.photo_url!] })}
-                                          className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-white/10 transition hover:border-[#4FBEB0]/60"
+                                          className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-white/10 transition "
                                         >
                                           <img src={row.photo_url} alt={row.name} className="h-full w-full object-cover" />
                                           <span className="absolute bottom-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur"><Eye className="h-3 w-3" /></span>
                                         </button>
                                       ) : (
-                                        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[#4FBEB0]/15">
-                                          <Package className="h-6 w-6 text-[#7DD8CB]" />
+                                        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[#A3C0BC]/15">
+                                          <Package className="h-6 w-6 text-[#A3C0BC]" />
                                         </span>
                                       )}
                                       <div className="min-w-0 flex-1">
@@ -2647,7 +2697,7 @@ const baseSuccess = !wasEditing
                                         </span>
                                       )}
                                       <span className={`rounded-full px-3 py-1 text-xs font-bold ${
-                                        row.status === "returned" ? "bg-[#4FBEB0]/15 text-[#7DD8CB]" : row.status === "settled" ? "bg-white/10 text-white/70" : row.status === "partial" ? "bg-gold-400/15 text-gold-300" : "bg-[#8A3D2C]/25 text-[#E2A088]"
+                                        row.status === "returned" ? "bg-[#A3C0BC]/15 text-[#A3C0BC]" : row.status === "settled" ? "bg-white/10 text-white/70" : row.status === "partial" ? "bg-gold-400/15 text-gold-300" : "bg-[#8A3D2C]/25 text-[#E2A088]"
                                       }`}>
                                         {row.status === "returned" ? t("eventInventoryStatusReturned") : row.status === "settled" ? t("eventInventoryStatusSettled") : row.status === "partial" ? t("eventInventoryStatusPartial") : t("eventInventoryStatusBorrowed")}
                                       </span>
@@ -2660,7 +2710,7 @@ const baseSuccess = !wasEditing
                                         const total = k === "out" ? row.out : row.returned;
                                         return (
                                           <div key={k} className="dash-tile inline-flex flex-wrap items-center gap-2 rounded-full py-1.5 pl-1.5 pr-4">
-                                            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#4FBEB0]/15"><KIcon className="h-4 w-4 text-[#2E8E82]" /></span>
+                                            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#A3C0BC]/15"><KIcon className="h-4 w-4 text-[#A3C0BC]" /></span>
                                             <span className="text-xs font-bold uppercase tracking-wide text-white/55">{title}</span>
                                             <span className="font-display text-lg font-extrabold tabular-nums leading-none text-white">{total}</span>
                                             {total > 0 && BORROW_CONDITIONS.filter((c) => (units[c.label.replace("condition", "")] ?? 0) > 0).map((c) => (
@@ -2682,27 +2732,27 @@ const baseSuccess = !wasEditing
                       })()}
 
                       {eventInventory.returns.length > 0 && (
-                        <div className="dash-card rounded-[28px] p-5 sm:p-6 max-sm:rounded-2xl max-sm:px-4 max-sm:py-3">
-                          <h3 className="mb-4 font-display text-xl font-extrabold text-white max-sm:mb-1 max-sm:font-sans max-sm:text-[14px] max-sm:font-semibold">{t("eventInventoryReturnLog")}</h3>
-                          <div className="relative space-y-3 pl-7 max-sm:space-y-0 max-sm:divide-y max-sm:divide-white/10 max-sm:pl-0 max-sm:before:hidden before:absolute before:bottom-2 before:left-[9px] before:top-2 before:w-px before:bg-white/15">
+                        <div className="dash-card rounded-2xl px-4 py-3">
+                          <h3 className="mb-1 font-sans text-[14px] font-semibold text-white">{t("eventInventoryReturnLog")}</h3>
+                          <div className="relative space-y-0 divide-y divide-white/10 pl-0">
                             {eventInventory.returns.map((r) => {
                               const photos = r.evidence_photo_urls ?? [];
                               const itemName = tc(r.name, language as any);
                               return (
-                                <div key={r.id} className="dash-tile relative rounded-2xl p-4 flex items-start gap-4 max-sm:!rounded-none max-sm:!border-0 max-sm:!bg-transparent max-sm:!px-0 max-sm:!shadow-none">
-                                  <span className="absolute -left-[26px] top-6 h-3 w-3 rounded-full border-2 border-white bg-[#2E8E82] shadow max-sm:hidden" />
+                                <div key={r.id} className="relative flex items-start gap-4 py-4">
+                                  <span className="absolute -left-[26px] top-6 h-3 w-3 rounded-full border-2 border-white bg-[#2E8E82] shadow hidden" />
                                   {r.photo_url ? (
                                     <button
                                       type="button"
                                       onClick={() => setInvPhoto({ url: r.photo_url!, name: itemName, urls: [r.photo_url!] })}
-                                      className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-white/10 hover:border-[#4FBEB0]/60 transition"
+                                      className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-white/10 transition"
                                     >
                                       <img src={r.photo_url} alt={r.name} className="h-full w-full object-cover" />
                                     <span className="absolute bottom-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur"><Eye className="h-3 w-3" /></span>
                                     </button>
                                   ) : (
-                                    <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[#4FBEB0]/15">
-                                      <Package className="h-6 w-6 text-[#7DD8CB]" />
+                                    <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[#A3C0BC]/15">
+                                      <Package className="h-6 w-6 text-[#A3C0BC]" />
                                     </span>
                                   )}
                                   <div className="min-w-0 flex-1">
@@ -2722,10 +2772,10 @@ const baseSuccess = !wasEditing
                                     <div className="mt-3">
                                       <p className="text-xs font-bold uppercase tracking-wide text-white/45 mb-1.5">{t("evidencePhotoLabel")}</p>
                                       {photos.length === 0 ? (
-                                        <span className="text-sm text-white/40">{t("eventInventoryNoPhoto")}</span>
+                                        <span className="text-sm text-white/40 italic">{t("eventInventoryNoPhoto")}</span>
                                       ) : (
                                         <div className="relative inline-block shrink-0">
-                                          <div className="h-11 w-11 rounded-full overflow-hidden border border-white/15">
+                                          <div role="button" tabIndex={0} onClick={() => setInvPhoto({ url: photos[0], name: `${itemName} \u00b7 ${t("evidencePhotoLabel")}`, urls: photos })} onKeyDown={(e) => { if (e.key === "Enter") setInvPhoto({ url: photos[0], name: `${itemName} \u00b7 ${t("evidencePhotoLabel")}`, urls: photos }); }} title={t("viewPhotoLabel")} className="cursor-pointer h-11 w-11 rounded-full overflow-hidden border border-white/15">
                                             <img src={photos[0]} alt="" className="h-full w-full object-cover" />
                                           </div>
                                           {photos.length > 1 && (
@@ -2733,14 +2783,6 @@ const baseSuccess = !wasEditing
                                               {photos.length}
                                             </span>
                                           )}
-                                          <button
-                                            type="button"
-                                            onClick={() => setInvPhoto({ url: photos[0], name: `${itemName} \u00b7 ${t("evidencePhotoLabel")}`, urls: photos })}
-                                            title={t("viewPhotoLabel")}
-                                            className="absolute -bottom-1 -right-1 h-4 w-4 rounded-full bg-[#0A0E1A] border border-white/20 text-white/60 hover:text-[#7DD8CB] hover:border-[#4FBEB0]/50 flex items-center justify-center transition"
-                                          >
-                                            <Eye className="h-2.5 w-2.5" />
-                                          </button>
                                         </div>
                                       )}
                                     </div>
@@ -2757,11 +2799,12 @@ const baseSuccess = !wasEditing
               )}
 
               {detailTab === "budget" && (
-                <div className="dash-card res-filter rounded-3xl p-5 sm:p-8">
+                <div className="dash-card rep-plain res-filter rounded-3xl p-5 sm:p-8">
                   <EventBudgetWorkspace
                     event={viewEv}
                     showHeader={false}
-                    budgetViewOnly
+                    openEditToken={budgetEditToken}
+                    hideBudgetEditButton
                     onSummary={handleBudgetSummary}
                     reloadToken={String(viewEv.approvedBudget ?? "")}
                   />
@@ -2770,7 +2813,7 @@ const baseSuccess = !wasEditing
 
               {detailTab === "feedback" && (
                 <div className="space-y-5">
-                  <div className="dash-card mx-auto flex w-fit max-w-full items-center gap-1 rounded-full p-1.5 sm:mx-0">
+                  <div className="mx-auto flex w-fit max-w-full items-center gap-2 sm:mx-0">
                     {([
                       { key: "ratings", label: t("absTabRatings"), count: eventFeedback.length },
                       { key: "reasons", label: t("absTabReasons"), count: eventAbsences.length },
@@ -2779,18 +2822,18 @@ const baseSuccess = !wasEditing
                         key={tab.key}
                         type="button"
                         onClick={() => setFeedbackSubTab(tab.key)}
-                        className={`inline-flex items-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-bold transition sm:px-5 sm:text-sm ${
-                          feedbackSubTab === tab.key ? "flat-gray-phone bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm" : "text-white/60 hover:bg-white/[0.08] hover:text-white"
+                        className={`inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full px-4 text-[13px] font-medium transition ${
+                          feedbackSubTab === tab.key ? "inv-gray-on" : "text-white hover:bg-white/10"
                         }`}
                       >
                         {tab.label}
-                        <span className={`rounded-full px-2 py-0.5 text-[11px] ${feedbackSubTab === tab.key ? "bg-white/20" : "bg-white/10"}`}>{tab.count}</span>
+                        <span className="mail-pill rounded-full px-2 py-0.5 text-[11px] font-bold">{tab.count}</span>
                       </button>
                     ))}
                   </div>
                   <div className={feedbackSubTab === "ratings" ? "space-y-5" : "hidden"}>
                   {feedbackLoading || detailSwitching ? (
-                    <div className="dash-card rounded-[32px] p-6 flex flex-col items-center">
+                    <div className="dash-card rep-plain res-filter rounded-[32px] p-6 flex flex-col items-center">
                       <Skeleton className="h-10 w-16" />
                       <Skeleton className="mt-2 h-3 w-28" />
                       <div className="mt-3 flex justify-center gap-1">
@@ -2801,11 +2844,11 @@ const baseSuccess = !wasEditing
                       <Skeleton className="mt-2 h-3 w-20" />
                     </div>
                   ) : (
-                    <div className="dash-card res-filter rounded-[32px] p-6 sm:p-8">
+                    <div className="dash-card rep-plain res-filter rounded-[32px] p-6 sm:p-8">
                       <div className="flex flex-col items-center gap-8 md:flex-row max-sm:gap-6">
                         <div className="shrink-0 text-center md:w-56">
-                          <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#2E8E82]">{t("averageRatingLabel")}</p>
-                          <p className="mt-2 font-display text-6xl font-extrabold leading-none text-white">{averageRating > 0 ? averageRating.toFixed(1) : "—"}</p>
+                          <p className="text-xs font-normal uppercase tracking-[0.16em] text-white">{t("averageRatingLabel")}</p>
+                          <p className="mt-2 font-sans text-5xl font-light leading-none text-white">{averageRating > 0 ? averageRating.toFixed(1) : "—"}</p>
                           <div className="mt-3 flex justify-center gap-1">
                             {[1, 2, 3, 4, 5].map((n) => {
                               // Whole, half or empty star (4.5 -> four and a half).
@@ -2829,11 +2872,11 @@ const baseSuccess = !wasEditing
                             const pctStar = eventFeedback.length ? Math.round((count / eventFeedback.length) * 100) : 0;
                             return (
                               <div key={star} className="flex items-center gap-3">
-                                <span className="flex w-8 shrink-0 items-center gap-1 text-sm font-bold text-white">{star}<Star className="h-3.5 w-3.5 text-amber-400 fill-amber-400" /></span>
+                                <span className="flex w-8 shrink-0 items-center gap-1 text-sm font-normal text-white">{star}<Star className="h-3.5 w-3.5 text-amber-400 fill-amber-400" /></span>
                                 <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-white/10">
-                                  <div className="h-full rounded-full bg-[#2E8E82] transition-all" style={{ width: `${pctStar}%` }} />
+                                  <div className="h-full rounded-full bg-white/70 transition-all" style={{ width: `${pctStar}%` }} />
                                 </div>
-                                <span className="w-8 shrink-0 text-right text-xs font-semibold tabular-nums text-white/55">{count}</span>
+                                <span className="w-8 shrink-0 text-right text-xs font-normal tabular-nums text-white/55">{count}</span>
                               </div>
                             );
                           })}
@@ -2845,7 +2888,7 @@ const baseSuccess = !wasEditing
                   {feedbackLoading || detailSwitching ? (
                     <div className="space-y-2">
                       {Array.from({ length: 4 }).map((_, i) => (
-                        <div key={i} className="dash-card rounded-[24px] p-4 flex items-start gap-3">
+                        <div key={i} className="dash-card rep-plain res-filter rounded-[24px] p-4 flex items-start gap-3">
                           <Skeleton className="h-10 w-10 rounded-full shrink-0" />
                           <div className="flex-1 space-y-2">
                             <Skeleton className="h-4 w-1/3" />
@@ -2856,14 +2899,14 @@ const baseSuccess = !wasEditing
                       ))}
                     </div>
                   ) : eventFeedback.length === 0 ? (
-                    <p className="dash-card res-filter rounded-[28px] p-8 text-center text-sm italic text-white/50 max-sm:my-8 max-sm:text-[13px]">{t("noFeedbackYetLabel")}</p>
+                    <p className="dash-card rep-plain res-filter rounded-[28px] p-8 text-center text-[13px] italic text-white/50 my-8">{t("noFeedbackYetLabel")}</p>
                   ) : (
-                    <div className="space-y-2 max-sm:space-y-0 max-sm:divide-y max-sm:divide-white/10">
+                    <div className="space-y-0 divide-y divide-white/10">
                       {paginatedFeedback.map((f) => {
                         const name = f.user ? `${f.user.first_name} ${f.user.last_name}` : t("unknownItemLabel");
                         const initials = f.user ? `${f.user.first_name?.charAt(0) ?? ""}${f.user.last_name?.charAt(0) ?? ""}` : "?";
                         return (
-                          <div key={f.id} className="dash-card res-filter rounded-[24px] p-4 sm:p-5">
+                          <div key={f.id} className="dash-card rep-plain res-filter rounded-[24px] p-4 sm:p-5">
                             {/* <FeedbackComment
                               role="staff"
                               kind="rating"
@@ -2879,7 +2922,7 @@ const baseSuccess = !wasEditing
                               }
                               onChange={(patch) => setEventFeedback((prev) => prev.map((x) => (x.id === f.id ? { ...x, ...patch } : x)))}
                             /> */}
-                            <div className="max-sm:py-3">
+                            <div className="py-3">
                             <FeedbackComment
                               entry={f}
                               role="staff"
@@ -2906,7 +2949,7 @@ const baseSuccess = !wasEditing
                               >
                                 ←
                               </button>
-                              <span className="h-8 w-8 rounded-full bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm flex items-center justify-center text-sm font-bold">
+                              <span className="h-8 w-8 rounded-full bg-[#3B5B8F] text-white flex items-center justify-center text-sm font-semibold">
                                 {feedbackCurrentPage}
                               </span>
                               <button
@@ -2926,29 +2969,29 @@ const baseSuccess = !wasEditing
                   {feedbackSubTab === "reasons" && (
                     <div className="space-y-4">
                       {eventAbsences.length > 0 && (
-                        <div className="dash-card res-filter rounded-[28px] p-5 sm:p-6">
-                          <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#2E8E82]">{t("absSummary")}</p>
+                        <div className="dash-card rep-plain res-filter rounded-[28px] p-5 sm:p-6">
+                          <p className="text-xs font-normal uppercase tracking-[0.16em] text-white">{t("absSummary")}</p>
                           <div className="mt-3 flex flex-wrap gap-2">
                             {Object.entries(eventAbsences.reduce<Record<string, number>>((acc, r) => { acc[r.reason] = (acc[r.reason] ?? 0) + 1; return acc; }, {}))
                               .sort((a, b) => b[1] - a[1])
                               .map(([reason, n]) => (
                                 <span key={reason} className="dash-tile inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm text-white">
                                   {t(`absReason_${reason}`)}
-                                  <span className="rounded-full bg-[#4FBEB0]/20 px-2 py-0.5 text-xs font-bold text-[#7DD8CB]">{n}</span>
+                                  <span className="rounded-full bg-[#A3C0BC]/20 px-2 py-0.5 text-xs font-bold text-[#A3C0BC]">{n}</span>
                                 </span>
                               ))}
                           </div>
                         </div>
                       )}
                       {eventAbsences.length === 0 ? (
-                        <p className="dash-card res-filter rounded-[28px] p-8 text-center text-sm italic text-white/50 max-sm:my-8 max-sm:text-[13px]">{t("absNoneYet")}</p>
+                        <p className="dash-card rep-plain res-filter rounded-[28px] p-8 text-center text-[13px] italic text-white/50 my-8">{t("absNoneYet")}</p>
                       ) : (
-                        <div className="space-y-2 max-sm:space-y-0 max-sm:divide-y max-sm:divide-white/10">
+                        <div className="space-y-0 divide-y divide-white/10">
                           {eventAbsences.map((r) => {
                             const name = r.user ? `${r.user.first_name} ${r.user.last_name}` : t("unknownItemLabel");
                             const initials = r.user ? `${r.user.first_name?.charAt(0) ?? ""}${r.user.last_name?.charAt(0) ?? ""}` : "?";
                             return (
-                              <div key={r.id} className="dash-card res-filter rounded-[24px] p-4 sm:p-5">
+                              <div key={r.id} className="dash-card rep-plain res-filter rounded-[24px] p-4 sm:p-5">
                                 {/* <FeedbackComment
                                   role="staff"
                                   kind="absence"
@@ -2958,7 +3001,7 @@ const baseSuccess = !wasEditing
                                   header={<span className="inline-block rounded-full border border-gold-400/30 bg-gold-400/10 px-3 py-0.5 text-xs font-semibold text-gold-300">{t(`absReason_${r.reason}`)}</span>}
                                   onChange={(patch) => setEventAbsences((prev) => prev.map((x) => (x.id === r.id ? { ...x, ...patch } : x)))}
                                 /> */}
-                                <div className="max-sm:py-3">
+                                <div className="py-3">
                                 <FeedbackComment
                                   entry={r}
                                   role="staff"
@@ -2998,7 +3041,7 @@ const baseSuccess = !wasEditing
             ] as const).map(({ tab, status: st, ...o }) => ({ ...o, onSelect: () => { setEventTab(tab); setEventFilter(st); setCurrentPage(1); } }))}
           />
           <div className="space-y-6">
-          <div className="dash-card flex flex-col justify-between gap-4 rounded-[32px] p-5 max-sm:hidden sm:flex-row sm:items-center sm:p-6">
+          <div className="dash-card rep-plain flex flex-col justify-between gap-4 rounded-[32px] p-5 max-sm:hidden sm:flex-row sm:items-center sm:p-6">
             <div>
               <h1
                 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl page-title-gradient page-title-short"
@@ -3007,17 +3050,50 @@ const baseSuccess = !wasEditing
               </h1>
               <p className="mt-1.5 text-sm text-white/50 max-w-xl">{t("eventsPageSubtitle")}</p>
             </div>
-            <button
+<div className="flex flex-wrap items-center gap-3">
+              <div ref={calWrapRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setShowCalendar((v) => !v)}
+                  aria-haspopup="dialog"
+                  aria-expanded={showCalendar}
+                  className="file-btn inline-flex h-[60px] shrink-0 items-center justify-center gap-2 rounded-full px-6 text-base font-normal transition"
+                >
+                  <CalendarRange className="h-5 w-5" /> {showCalendar ? t("hideCalendarLabel") : t("showCalendarLabel")}
+                </button>
+                <AnchoredMenu open={showCalendar} anchorRef={calWrapRef} onClose={() => setShowCalendar(false)} role="dialog" className="w-[470px] overflow-hidden rounded-3xl border border-white/15 bg-[#0A0E1A]">
+                  <div data-cal-menu>
+                    {(() => {
+                      const days: Record<string, number> = {};
+                      for (const ev of localEvents) {
+                        const st = parseEventDateTime(ev.event_start) ?? parseEventDateTime(ev.date) ?? parseEventDateTime(ev.startDate);
+                        if (!st) continue;
+                        const en = parseEventDateTime(ev.event_end) ?? parseEventDateTime(ev.endDate) ?? st;
+                        const cur = new Date(st.getFullYear(), st.getMonth(), st.getDate());
+                        const last = new Date(en.getFullYear(), en.getMonth(), en.getDate());
+                        for (let i = 0; i < 31 && cur <= last; i++) {
+                          const k = dayKey(cur);
+                          days[k] = (days[k] ?? 0) + 1;
+                          cur.setDate(cur.getDate() + 1);
+                        }
+                      }
+                      return <WeekStrip days={days} selected={selectedDate} onSelect={(k) => { setSelectedDate(k); setShowCalendar(false); }} locale={locale} />;
+                    })()}
+                  </div>
+                </AnchoredMenu>
+              </div>
+                        <button
               type="button"
               onClick={openAddEventModal}
               disabled={openSkeleton || loading || pageSwitching}
-              className="btn-live-navy group inline-flex max-sm:w-full max-sm:justify-between items-center gap-3 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] pl-6 pr-2 py-2 text-base font-semibold text-white shadow-sm transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] hover:shadow-md shrink-0 disabled:pointer-events-none disabled:opacity-50"
+              className="btn-live-navy rep-generate group inline-flex max-sm:w-full max-sm:justify-between items-center gap-3 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] pl-6 pr-2 py-2 text-base font-semibold text-white shadow-sm transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] hover:shadow-md shrink-0 disabled:pointer-events-none disabled:opacity-50"
             >
               {t("postEvent")}
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15 transition-colors duration-500 ease-out group-hover:bg-white/25">
                 <Plus className="h-5 w-5 text-white" />
               </span>
             </button>
+            </div>
           </div>
 
           {/* Phones: the post button floats (the title card is gone, like Residents). */}
@@ -3032,31 +3108,15 @@ const baseSuccess = !wasEditing
             <span className="fab-label">{t("fabPost")}</span>
           </button>
 
-          <div className="grid items-stretch gap-5 max-sm:hidden lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-            {(() => {
-              const days: Record<string, number> = {};
-              for (const ev of localEvents) {
-                const st = parseEventDateTime(ev.event_start) ?? parseEventDateTime(ev.date) ?? parseEventDateTime(ev.startDate);
-                if (!st) continue;
-                const en = parseEventDateTime(ev.event_end) ?? parseEventDateTime(ev.endDate) ?? st;
-                const cur = new Date(st.getFullYear(), st.getMonth(), st.getDate());
-                const last = new Date(en.getFullYear(), en.getMonth(), en.getDate());
-                for (let i = 0; i < 31 && cur <= last; i++) {
-                  const k = dayKey(cur);
-                  days[k] = (days[k] ?? 0) + 1;
-                  cur.setDate(cur.getDate() + 1);
-                }
-              }
-              return <WeekStrip days={days} selected={selectedDate} onSelect={setSelectedDate} locale={locale} />;
-            })()}
-            <div className="dash-card rounded-[32px] p-3">
-            <div className="report-stagger grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid items-stretch gap-5 max-sm:hidden">
+            <div className="dash-card rep-plain rounded-[32px] p-3">
+            <div className="report-stagger grid grid-cols-1 gap-3 sm:grid-cols-3">
               {([
                 { key: "ongoing", Key: "Ongoing", icon: Clock },
                 { key: "upcoming", Key: "Upcoming", icon: Calendar },
                 { key: "past", Key: "Past", icon: Archive },
               ] as const).map((c, i) => (
-                <div key={c.key} className={i === 2 ? "sm:col-span-2" : ""}>
+                <div key={c.key}>
                 <KpiCard
                   value={countsLoading ? 0 : statusCounts[c.key]}
                   label={eventStatusLabel(c.Key)}
@@ -3064,7 +3124,6 @@ const baseSuccess = !wasEditing
                   icon={c.icon}
                   gradient=""
                   delay={i * 70}
-                  className="!shadow-[0_14px_34px_rgba(15,23,42,0.18)]"
                   onClick={() => { setEventFilter(c.key); setCurrentPage(1); }}
                 />
                 </div>
@@ -3073,80 +3132,64 @@ const baseSuccess = !wasEditing
             </div>
           </div>
           <div className="space-y-6 res-nogap">
-          <div className="res-filter dash-card space-y-4 rounded-[32px] p-4 max-sm:hidden sm:p-6">
-            <SpeedDial
-              value={eventTab}
-              items={([
-                { key: "all", label: t("tabAll"), icon: LayoutList, count: countsLoading ? 0 : eventTabCounts.all },
-                { key: "today", label: t("tabToday"), icon: CalendarCheck, count: countsLoading ? 0 : eventTabCounts.today },
-                { key: "week", label: t("tabThisWeek"), icon: CalendarRange, count: countsLoading ? 0 : eventTabCounts.week },
-                { key: "feedback", label: t("tabNeedsFeedback"), icon: MessageSquareWarning, count: countsLoading ? 0 : eventTabCounts.feedback },
-              ] as const).map((o) => ({ ...o, onSelect: () => setEventTab(o.key) }))}
-            />
-            <FilterBar
-              tabsOnPhone={false}
-              tabs={
-                <QuickTabs
-                  value={eventTab}
-                  onChange={(k) => setEventTab(k as typeof eventTab)}
-                  tabs={[
-                    { key: "all", label: t("tabAll"), count: countsLoading ? 0 : eventTabCounts.all },
-                    { key: "today", label: t("tabToday"), count: countsLoading ? 0 : eventTabCounts.today },
-                    { key: "week", label: t("tabThisWeek"), count: countsLoading ? 0 : eventTabCounts.week },
-                    { key: "feedback", label: t("tabNeedsFeedback"), count: countsLoading ? 0 : eventTabCounts.feedback },
-                  ]}
-                />
-              }
-              search={{ value: eventSearch, onChange: setEventSearch, placeholder: (typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches) ? t("searchEventsPlaceholderShort") : t("searchEventsPlaceholder") }}
-              filters={[
-                {
-                  key: "status", label: t("statusColumn"), value: eventFilter, onChange: setEventFilter,
-                  options: [
-                    { value: "all", label: `${t("allEvents")} (${countsLoading ? 0 : statusCounts.all})` },
-                    { value: "ongoing", label: `${t("ongoingEvents")} (${countsLoading ? 0 : statusCounts.ongoing})` },
-                    { value: "upcoming", label: `${t("upcomingEvents")} (${countsLoading ? 0 : statusCounts.upcoming})` },
-                    { value: "past", label: `${t("pastEvents")} (${countsLoading ? 0 : statusCounts.past})` },
-                  ],
-                },
-                {
-                  key: "membership", label: t("fltMembership"), value: membershipFilter, onChange: setMembershipFilter, searchable: true, minWidthClass: "min-w-[220px]",
-                  icon: <Users className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4FBEB0] pointer-events-none" />,
-                  options: [
-                    { value: "all", label: t("allMembershipsOption") },
-                    ...memberships.slice().sort((a: any, b: any) => String(a.name).localeCompare(String(b.name))).map((m: any) => ({ value: String(m.id), label: m.name })),
-                  ],
-                },
-              ]}
-              sort={{
-                value: eventSort, onChange: setEventSort,
-                options: [
+          <div className="res-filter rep-plain dash-card space-y-4 rounded-[32px] p-4 max-sm:hidden sm:p-6">
+            <div className="flex flex-wrap items-center gap-2">
+              {([
+                { key: "all", label: t("tabAll"), count: countsLoading ? 0 : eventTabCounts.all },
+                { key: "today", label: t("tabToday"), count: countsLoading ? 0 : eventTabCounts.today },
+                { key: "week", label: t("tabThisWeek"), count: countsLoading ? 0 : eventTabCounts.week },
+                { key: "feedback", label: t("tabNeedsFeedback"), count: countsLoading ? 0 : eventTabCounts.feedback },
+              ] as const).map((tab) => {
+                const on = eventTab === tab.key;
+                return (
+                  <button key={tab.key} type="button" aria-current={on ? "page" : undefined} onClick={() => setEventTab(tab.key)}
+                    className={`flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors ${on ? "mail-tab-on" : "text-white hover:bg-white/10"}`}>
+                    <span>{tab.label}</span>
+                    {tab.count > 0 && <span className="mail-pill flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold leading-none">{tab.count}</span>}
+                  </button>
+                );
+              })}
+            </div>
+            <GmailFilter
+              ariaLabel={t("mailFilters")}
+              search={eventSearch}
+              onSearch={setEventSearch}
+              placeholder={t("search")}
+              summary={[eventFilter !== "all" ? t(eventFilter === "ongoing" ? "ongoingEvents" : eventFilter === "upcoming" ? "upcomingEvents" : "pastEvents") : "", membershipFilter !== "all" ? String(memberships.find((m: any) => String(m.id) === String(membershipFilter))?.name ?? "") : "", selectedDate ? selectedDate : ""].filter(Boolean).join(" · ")}
+              clearLabel={t("clearLabel")}
+              applyLabel={t("applyLabel")}
+              onReset={() => { setEventFilter("all"); setMembershipFilter("all"); setEventSort("default"); setSelectedDate(""); setEventTab("all"); }}
+              rows={[
+                { key: "status", label: t("statusColumn"), kind: "select" as const, value: eventFilter, onChange: (v: string) => setEventFilter(v as any), options: [
+                  { value: "all", label: `${t("allEvents")} (${countsLoading ? 0 : statusCounts.all})` },
+                  { value: "ongoing", label: `${t("ongoingEvents")} (${countsLoading ? 0 : statusCounts.ongoing})` },
+                  { value: "upcoming", label: `${t("upcomingEvents")} (${countsLoading ? 0 : statusCounts.upcoming})` },
+                  { value: "past", label: `${t("pastEvents")} (${countsLoading ? 0 : statusCounts.past})` },
+                ] },
+                { key: "membership", label: t("fltMembership"), kind: "select" as const, value: String(membershipFilter), onChange: (v: string) => setMembershipFilter(v as any), options: [
+                  { value: "all", label: t("allMembershipsOption") },
+                  ...memberships.slice().sort((a: any, b: any) => String(a.name).localeCompare(String(b.name))).map((m: any) => ({ value: String(m.id), label: String(m.name) })),
+                ] },
+                { key: "sort", label: t("fltSortBy"), kind: "select" as const, value: eventSort, onChange: (v: string) => setEventSort(v as any), options: [
                   { value: "default", label: t("sortEventDefault") },
                   { value: "soonest", label: t("sortEventSoonest") },
                   { value: "latest", label: t("sortEventLatest") },
                   { value: "name-az", label: t("sortNameAZ") },
-                ],
-              }}
-              count={{ shown: countsLoading ? 0 : eventMeta.total, total: countsLoading ? 0 : localEvents.length }}
-              extraChips={[
-                ...(eventTab !== "all" ? [{ key: "tab", label: eventTab === "today" ? t("tabToday") : eventTab === "week" ? t("tabThisWeek") : t("tabNeedsFeedback"), onRemove: () => setEventTab("all") }] : []),
-                ...(selectedDate ? [{ key: "date", label: `${t("fltDateChip")}: ${new Date(selectedDate).toLocaleDateString(language === "tl" ? "fil-PH" : language === "ceb" ? "fil-PH" : "en-PH", { year: "numeric", month: "short", day: "numeric" })}`, onRemove: () => setSelectedDate("") }] : []),
-              ] as ExtraChip[]}
-              onClearExtras={() => { setSelectedDate(""); setEventTab("all"); }}
-            >
-              <div className="h-11 w-full shrink-0 sm:w-auto">
-                <DatePicker value={selectedDate} onChange={setSelectedDate} className="h-11 pl-4 pr-4 py-2.5" dark />
-              </div>
-            </FilterBar>
+                ] },
+                { key: "date", label: t("fltDateChip"), kind: "node" as const, node: <DatePicker value={selectedDate} onChange={setSelectedDate} className="h-10 pl-4 pr-4 py-2" dark /> },
+              ]}
+            />
+            <p className="px-1 text-xs text-white/60">{t("fltShowing").replace("{shown}", String(countsLoading ? 0 : eventMeta.total)).replace("{total}", String(countsLoading ? 0 : localEvents.length))}</p>
           </div>
 
           {/* Phones: how many events, and the box / row switch (no pager). */}
           <div className="flex items-center justify-between gap-3 sm:hidden">
             <p className="text-[12px] text-white/50">{t("fltResults").replace("{n}", String(countsLoading ? 0 : eventMeta.total))}</p>
             <div className="flex items-center gap-2">
-              <button type="button" onClick={() => pickEventView(true)} aria-label="Row view" aria-pressed={eventRowView} className={`flex h-10 w-12 items-center justify-center rounded-full transition ${eventRowView ? "bg-[#3B5B8F] text-white" : "bg-white/10 text-white/75"}`}>
+              <button type="button" onClick={() => pickEventView(true)} aria-label={t("rowViewLabel")} aria-pressed={eventRowView} className={`flex h-10 w-12 items-center justify-center rounded-full transition ${eventRowView ? "bg-[#3B5B8F] text-white" : "bg-white/10 text-white/75"}`}>
                 <ListIcon className="h-5 w-5" />
               </button>
-              <button type="button" onClick={() => pickEventView(false)} aria-label="Box view" aria-pressed={!eventRowView} className={`flex h-10 w-12 items-center justify-center rounded-full transition ${!eventRowView ? "bg-[#3B5B8F] text-white" : "bg-white/10 text-white/75"}`}>
+              <button type="button" onClick={() => pickEventView(false)} aria-label={t("boxViewLabel")} aria-pressed={!eventRowView} className={`flex h-10 w-12 items-center justify-center rounded-full transition ${!eventRowView ? "bg-[#3B5B8F] text-white" : "bg-white/10 text-white/75"}`}>
                 <LayoutGrid className="h-5 w-5" />
               </button>
             </div>
@@ -3165,7 +3208,7 @@ const baseSuccess = !wasEditing
                 >
                   ←
                 </button>
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-sm font-bold text-white shadow-sm">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#3B5B8F] text-sm font-semibold text-white">
                   {currentPage}
                 </span>
                 <button
@@ -3183,7 +3226,7 @@ const baseSuccess = !wasEditing
           {pageLoading || openSkeleton ? (
             <EventCardsSkeleton count={6} withImage cols="2xl:grid-cols-2" />
           ) : paginatedEvents.length === 0 ? (
-            <div className="dash-card rounded-[32px] p-10 text-center text-sm text-white/50">
+            <div className="dash-card rounded-[32px] p-10 text-center text-sm text-white/50 italic">
               {t("noEventsMatchStaff")}
             </div>
           ) : (
@@ -3196,7 +3239,7 @@ const baseSuccess = !wasEditing
                   <section key={sectionKey}>
                     <div className="mb-3 flex items-center gap-2.5">
                       <span className={`h-2 w-2 rounded-full ${meta.dot} ${sectionKey === "Ongoing" ? "animate-pulse" : ""}`} />
-                      <h3 className={`text-xs font-bold uppercase tracking-wider ${meta.text} max-sm:!text-white`}>{eventStatusLabel(sectionKey)}</h3>
+                      <h3 className={`text-xs font-bold uppercase tracking-wider ${meta.text} !text-white`}>{eventStatusLabel(sectionKey)}</h3>
                       <span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-white/70">{statusCounts[sectionKey.toLowerCase() as "ongoing" | "upcoming" | "past"]}</span>
                       <span className="h-px flex-1 bg-white/10" />
                       <span className="text-[11px] text-white/35">{t(meta.hint)}</span>
@@ -3226,29 +3269,28 @@ const baseSuccess = !wasEditing
                                 type="button"
                                 onClick={(ev) => { ev.stopPropagation(); startEditEvent(e); }}
                                 disabled={isSubmitting || status.label === "Past"}
-                                aria-label={t("editTitle")}
-                                className="btn-live-navy edit-flat-phone inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white disabled:opacity-40"
+                                className="file-btn inline-flex shrink-0 items-center justify-center rounded-full px-4 py-1.5 text-sm font-semibold transition disabled:opacity-40"
                               >
-                                <Pencil className="h-[18px] w-[18px]" />
+                                {t("editTitle")}
                               </button>
                             </div>
                           )}
                           <div
                             onClick={() => setViewEv(e)}
-                            className={`${eventRowView ? "max-sm:hidden " : ""}dash-card group relative flex cursor-pointer flex-col gap-4 overflow-hidden rounded-[28px] py-5 pl-8 pr-5 max-sm:py-4 max-sm:pl-4 max-sm:pr-4 max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:items-start max-sm:gap-x-3 max-sm:gap-y-3 transition-all duration-300 hover:border-[#4FBEB0]/50 hover:shadow-md sm:flex-row sm:items-center sm:gap-5`}
+                            className={`${eventRowView ? "max-sm:hidden " : ""}dash-card group relative flex cursor-pointer flex-col gap-4 overflow-hidden rounded-[28px] py-5 pl-8 pr-5 max-sm:py-4 max-sm:pl-4 max-sm:pr-4 max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:items-start max-sm:gap-x-3 max-sm:gap-y-3 transition-all duration-300 sm:flex-row sm:items-center sm:gap-5`}
                           >
-                            <span className={`absolute inset-y-0 left-0 w-2 max-sm:hidden ${meta.accent}`} />
+                            <span className={`absolute inset-y-0 left-0 hidden w-2 ${meta.accent}`} />
 
-                            <div className="dash-tile flex h-[76px] w-[76px] max-sm:h-16 max-sm:w-16 shrink-0 flex-col items-center justify-center rounded-2xl">
+                            <div className="dash-tile flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-2xl">
                               <span className="text-xs font-bold uppercase tracking-wider text-[#2E8E82]">
                                 {startDt ? startDt.toLocaleDateString(locale, { month: "short" }) : "—"}
                               </span>
-                              <span className="mt-0.5 font-display text-3xl max-sm:text-[22px] max-sm:font-bold font-extrabold leading-none text-white">{startDt ? startDt.getDate() : "—"}</span>
+                              <span className="mt-0.5 font-display text-[22px] font-bold leading-none text-white">{startDt ? startDt.getDate() : "—"}</span>
                             </div>
 
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-2 max-sm:flex-nowrap max-sm:justify-between">
-                                <h2 className="min-w-0 break-words font-sans text-[14px] font-semibold leading-snug text-white sm:font-display sm:text-[1.125rem] sm:font-extrabold">
+                                <h2 className="min-w-0 break-words font-sans text-[14px] font-semibold leading-snug text-white">
                                   {highlightText(tc(e.title, language as any), eventSearch)}
                                 </h2>
                                 <span className="dash-tile inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold text-white/80">
@@ -3256,14 +3298,14 @@ const baseSuccess = !wasEditing
                                   {eventStatusLabel(chipKey(e, status.label))}
                                 </span>
                               </div>
-                              {rel && <p className={`mt-0.5 text-xs max-sm:text-[11px] font-semibold max-sm:font-normal max-sm:!text-white ${meta.text}`}>{rel}</p>}
-                              <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm max-sm:text-[12px] text-white/55">
+                              {rel && <p className={`mt-0.5 text-[11px] font-normal !text-white ${meta.text}`}>{rel}</p>}
+                              <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[12px] text-white/55">
                                 <span className="inline-flex min-w-0 items-center gap-2">
-                                  <MapPin className="h-3.5 w-3.5 shrink-0 text-[#2E8E82] max-sm:text-current" />
+                                  <MapPin className="h-3.5 w-3.5 shrink-0 text-current" />
                                   <span className="truncate">{highlightText(tc(e.location, language as any), eventSearch)}</span>
                                 </span>
                                 <span className="inline-flex min-w-0 items-center gap-2">
-                                  <Clock className="h-3.5 w-3.5 shrink-0 text-[#2E8E82] max-sm:text-current" />
+                                  <Clock className="h-3.5 w-3.5 shrink-0 text-current" />
                                   <span className="truncate">
                                     {(e.startDate && e.endDate ? (e.startDate === e.endDate ? e.startDate : `${e.startDate} - ${e.endDate}`) : e.date || "")} · {formatTime12Hour(e.startTime)}{e.endTime ? ` – ${formatTime12Hour(e.endTime)}` : ""}
                                   </span>
@@ -3272,27 +3314,28 @@ const baseSuccess = !wasEditing
                             </div>
 
                             <div className="flex shrink-0 items-center justify-between gap-4 border-t border-white/10 pt-3 max-sm:col-span-2 sm:flex-col sm:items-end sm:justify-center sm:gap-2 sm:border-0 sm:pt-0">
-                              <div className="flex flex-col items-start gap-1 text-[13px] max-sm:text-[12px] text-white/55 sm:items-end">
-                                <span className="inline-flex items-center gap-1.5 font-semibold max-sm:font-normal text-white/80"><Users className="h-4 w-4 text-[#2E8E82] max-sm:text-current" /> {signedIn} {t("attendeesCountLabel")}</span>
+                              <div className="flex flex-col items-start gap-1 text-[12px] text-white/55 sm:items-end">
+                                <span className="inline-flex items-center gap-1.5 font-normal text-white/80"><Users className="h-4 w-4 text-current" /> {signedIn} {t("attendeesCountLabel")}</span>
                                 <span className="max-w-[200px] truncate font-medium" title={getCoverageLabel(e)}>{getCoverageLabel(e)}</span>
                               </div>
-                             <div className="flex items-center gap-2">
+                             <div className="flex items-center gap-2" onClick={(ev) => ev.stopPropagation()}>
                                 <button
-                                  onClick={(ev) => { ev.stopPropagation(); startEditEvent(e); }}
+                                  type="button"
+                                  onClick={() => startEditEvent(e)}
                                   disabled={isSubmitting || status.label === "Past"}
-                                  title={status.label === "Past" ? t("pastEventLockedHint") : status.label === "Ongoing" ? t("editEquipmentHint") : t("editTitle")}
-                                  className="btn-live-navy mono-phone flex h-10 w-10 items-center justify-center rounded-xl border border-[#1E3A5F] bg-[#1E3A5F] text-white shadow-sm transition hover:border-[#274A77] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+                                  title={status.label === "Past" ? t("pastEventLockedHint") : status.label === "Ongoing" ? t("editEquipmentHint") : undefined}
+                                  className="file-btn inline-flex items-center justify-center rounded-full px-4 py-1.5 text-sm font-normal transition disabled:opacity-40"
                                 >
-                                  <Pencil className="h-4 w-4 text-white" />
+                                  {t("editTitle")}
                                 </button>
                                 <button
-                                  onClick={(ev) => { ev.stopPropagation(); setEventToDelete(e.id); }}
+                                  type="button"
+                                  onClick={() => setEventToDelete(e.id)}
                                   disabled={status.label === "Past"}
-                                  title={status.label === "Past" ? t("pastEventLockedHint") : status.label === "Ongoing" ? t("cancelRunningEventHint") : t("cancelEventTitle")}
-                                  aria-label={t("cancelEventTitle")}
-                                  className="mono-phone flex h-10 w-10 items-center justify-center rounded-xl border border-red-600 bg-red-600 text-white shadow-sm transition hover:border-red-700 hover:bg-red-700 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+                                  title={status.label === "Past" ? t("pastEventLockedHint") : status.label === "Ongoing" ? t("cancelRunningEventHint") : undefined}
+                                  className="file-btn file-btn-red inline-flex items-center justify-center rounded-full px-4 py-1.5 text-sm font-normal transition disabled:opacity-40"
                                 >
-                                  <CalendarX className="h-4 w-4 text-white" />
+                                  {t("cancelEventTitle")}
                                 </button>
                               </div>
                             </div>
@@ -3348,7 +3391,7 @@ const baseSuccess = !wasEditing
           </div>
         )}
         footer={(
-          <button type="button" onClick={() => setPhoneSearchOpen(false)} className="flex h-12 w-full items-center justify-center rounded-full bg-[#2E8E82] text-base font-semibold !text-white active:brightness-95">
+          <button type="button" onClick={() => setPhoneSearchOpen(false)} className="flex h-12 w-full items-center justify-center rounded-full bg-[#3B5B8F] text-base font-semibold !text-white active:brightness-95">
             {t("fltResults").replace("{n}", String(countsLoading ? 0 : eventMeta.total))}
           </button>
         )}
@@ -3372,7 +3415,7 @@ const baseSuccess = !wasEditing
           `}</style>
           <SlideOutGhost />
           <div className="staff-drawer-backdrop bg-black/80 z-50" />
-          <div className="resident-form-panel event-form-slide-in staff-drawer-panel fixed z-50 bg-[#0A0E1A] overflow-y-auto">
+          <div className="resident-form-panel event-form-slide-in staff-drawer-panel drawer-phone-look fixed z-50 bg-[#0A0E1A] overflow-y-auto">
           <img
             src="/logo-removebg-preview.png"
             alt=""
@@ -3385,7 +3428,7 @@ const baseSuccess = !wasEditing
               type="button"
               onClick={requestCloseEvent}
               disabled={isSubmitting}
-              className="dash-tile inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-white/80 hover:text-white transition mb-8 disabled:opacity-50 max-sm:mb-5 max-sm:h-10 max-sm:w-10 max-sm:min-h-0 max-sm:justify-center max-sm:gap-0 max-sm:!p-0"
+              className="dash-tile inline-flex self-start min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-white/80 hover:text-white transition mb-8 disabled:opacity-50 max-sm:mb-5 max-sm:h-10 max-sm:w-10 max-sm:min-h-0 max-sm:justify-center max-sm:gap-0 max-sm:!p-0"
               aria-label={t("cancelLabel")}
             >
               <ChevronLeft className="h-4 w-4 max-sm:hidden" /><ArrowLeft className="hidden h-6 w-6 max-sm:block" aria-hidden="true" /><span className="max-sm:hidden">{t("cancelLabel")}</span>
@@ -3405,19 +3448,19 @@ const baseSuccess = !wasEditing
                 </h2>
                 <div className="space-y-4">
                   <div>
-                    <label className="block text-base font-semibold text-white mb-1.5">{t("eventTitleRequired")}</label>
+                    <label className="block text-base font-semibold text-white mb-1.5">{rs(t("eventTitleRequired"))}</label>
                     <input
                       type="text"
                       required
                       value={newEvent.title}
                       placeholder={t("eventTitlePlaceholder")}
                       onChange={(e) => setNewEvent({ ...newEvent, title: e.target.value })}
-                      className="w-full rounded-full border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40 focus:border-[#4FBEB0]/70"
+                      className="w-full rounded-full border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/40 focus:border-[#A3C0BC]/70"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-base font-semibold text-white mb-1.5">{t("dateRequired")}</label>
+                    <label className="block text-base font-semibold text-white mb-1.5">{rs(t("dateRequired"))}</label>
                     <DatePicker
                       value={newEvent.date}
                       onChange={(iso) => setNewEvent({ ...newEvent, date: iso })}
@@ -3431,12 +3474,12 @@ const baseSuccess = !wasEditing
                  {/*LAST WORKING IMPLEMENTATION NOV 29, 2026 */}
                   {/* <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-base font-semibold text-white mb-1.5">{t("startTimeRequired")}</label>
+                      <label className="block text-base font-semibold text-white mb-1.5">{rs(t("startTimeRequired"))}</label>
                       <TimePicker required value={newEvent.time} onChange={(v) => handleTimeFieldChange("time", v)} className="px-5 py-3.5" error={!!timeFieldErrors.time} dark />
                       {timeFieldErrors.time && <p className="mt-1 text-sm text-red-400">{timeFieldErrors.time}</p>}
                     </div>
                     <div>
-                      <label className="block text-base font-semibold text-white mb-1.5">{t("endTimeLabel")}</label>
+                      <label className="block text-base font-semibold text-white mb-1.5">{rs(t("endTimeLabel"))}</label>
                       <TimePicker required value={newEvent.endTime} onChange={(v) => handleTimeFieldChange("endTime", v)} className="px-5 py-3.5" error={!!timeFieldErrors.endTime} dark />
                       {timeFieldErrors.endTime && <p className="mt-1 text-sm text-red-400">{timeFieldErrors.endTime}</p>}
                     </div>
@@ -3444,15 +3487,15 @@ const baseSuccess = !wasEditing
 
                   {/* Call time: sign-in/out attendance window, separate from the event's own start/end */}
                   {/* <div className="rounded-2xl border border-dashed border-white/20 bg-white/[0.02] p-4 space-y-3">
-                    <p className="text-xs font-bold uppercase tracking-wide text-white/50">{t("callTimeSectionTitle")}</p>
+                    <p className="text-xs font-bold uppercase tracking-wide text-white/50">{rs(t("callTimeSectionTitle"))}</p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-sm font-medium text-white/70 mb-1">{t("callTimeStartLabel")}</label>
+                        <label className="block text-sm font-medium text-white/70 mb-1">{rs(t("callTimeStartLabel"))}</label>
                         <TimePicker required value={newEvent.callTimeStart} onChange={(v) => handleTimeFieldChange("callTimeStart", v)} className="px-5 py-3.5" error={!!timeFieldErrors.callTimeStart} dark />
                         {timeFieldErrors.callTimeStart && <p className="mt-1 text-sm text-red-400">{timeFieldErrors.callTimeStart}</p>}
                       </div>
                       <div>
-                        <label className="block text-sm font-medium text-white/70 mb-1">{t("callTimeEndLabel")}</label>
+                        <label className="block text-sm font-medium text-white/70 mb-1">{rs(t("callTimeEndLabel"))}</label>
                         <TimePicker required value={newEvent.callTimeEnd} onChange={(v) => handleTimeFieldChange("callTimeEnd", v)} className="px-5 py-3.5" error={!!timeFieldErrors.callTimeEnd} disabled={!newEvent.endTime} title={!newEvent.endTime ? t("setEndTimeFirstHint") : undefined} dark />
                         {timeFieldErrors.callTimeEnd && <p className="mt-1 text-sm text-red-400">{timeFieldErrors.callTimeEnd}</p>}
                       </div>
@@ -3462,20 +3505,20 @@ const baseSuccess = !wasEditing
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-base font-semibold text-white mb-1.5">Sign-In Time *</label>
+                      <label className="block text-base font-semibold text-white mb-1.5">Sign-In Time <span className="req-star">*</span></label>
                       <TimePicker required value={newEvent.time} onChange={(v) => handleTimeFieldChange("time", v)} className="px-5 py-3.5" error={!!timeFieldErrors.time} dark />
                       {timeFieldErrors.time && <p className="mt-1 text-sm text-red-400">{timeFieldErrors.time}</p>}
                     </div>
                     <div>
-                      <label className="block text-base font-semibold text-white mb-1.5">Sign-Out Time *</label>
+                      <label className="block text-base font-semibold text-white mb-1.5">Sign-Out Time <span className="req-star">*</span></label>
                       <TimePicker required value={newEvent.endTime} onChange={(v) => handleTimeFieldChange("endTime", v)} className="px-5 py-3.5" error={!!timeFieldErrors.endTime} dark />
                       {timeFieldErrors.endTime && <p className="mt-1 text-sm text-red-400">{timeFieldErrors.endTime}</p>}
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-base font-semibold text-white mb-1.5">{t("locationRequired")}</label>
-                    <input type="text" required value={newEvent.location} placeholder={t("locationPlaceholder")} onChange={(e) => setNewEvent({ ...newEvent, location: e.target.value })} className="w-full rounded-full border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40 focus:border-[#4FBEB0]/70" />
+                    <label className="block text-base font-semibold text-white mb-1.5">{rs(t("locationRequired"))}</label>
+                    <input type="text" required value={newEvent.location} placeholder={t("locationPlaceholder")} onChange={(e) => setNewEvent({ ...newEvent, location: e.target.value })} className="w-full rounded-full border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/40 focus:border-[#A3C0BC]/70" />
                   
                     {venueConflict && (
                       <div role="alert" className="mt-2 flex items-start gap-2 rounded-2xl border border-red-400/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">
@@ -3504,19 +3547,19 @@ const baseSuccess = !wasEditing
                   <div inert={equipmentOnly} className={`space-y-4 ${equipmentOnly ? "opacity-50" : ""}`}>
                   <div>
                     <label className="block text-base font-semibold text-white mb-1.5">{t("descriptionLabel")}</label>
-                    <textarea value={newEvent.description} placeholder={t("descriptionPlaceholderEvent")} onChange={(e) => setNewEvent({ ...newEvent, description: e.target.value })} className="w-full rounded-3xl border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40 focus:border-[#4FBEB0]/70 resize-none" rows={3} />
+                    <textarea value={newEvent.description} placeholder={t("descriptionPlaceholderEvent")} onChange={(e) => setNewEvent({ ...newEvent, description: e.target.value })} className="w-full rounded-3xl border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/40 focus:border-[#A3C0BC]/70 resize-none" rows={3} />
                   </div>
                   <div>
                     <label className="block text-base font-semibold text-white mb-1.5">{t("messageLabel")}</label>
-                    <textarea value={newEvent.notificationMessage} placeholder={t("messagePlaceholder")} onChange={(e) => setNewEvent({ ...newEvent, notificationMessage: e.target.value })} className="w-full rounded-3xl border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40 focus:border-[#4FBEB0]/70 resize-none" rows={2} />
+                    <textarea value={newEvent.notificationMessage} placeholder={t("messagePlaceholder")} onChange={(e) => setNewEvent({ ...newEvent, notificationMessage: e.target.value })} className="w-full rounded-3xl border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/40 focus:border-[#A3C0BC]/70 resize-none" rows={2} />
                   </div>
                   <div>
-                    <label className="block text-base font-semibold text-white mb-1.5">{t("targetMembersRequired")}</label>
+                    <label className="block text-base font-semibold text-white mb-1.5">{rs(t("targetMembersRequired"))}</label>
                     <div className="relative">
                       <FormSelect
                         value={newEvent.targetMembership}
                         onChange={(e) => setNewEvent({ ...newEvent, targetMembership: e.target.value })}
-                        className="w-full appearance-none rounded-full border border-white/25 px-5 py-3.5 pr-11 text-base bg-white/10 text-white font-sans focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40 focus:border-[#4FBEB0]/70"
+                        className="w-full appearance-none rounded-full border border-white/25 px-5 py-3.5 pr-11 text-base bg-white/10 text-white font-sans focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/40 focus:border-[#A3C0BC]/70"
                       >
                         <option value="all" className="bg-[#0A0E1A] text-white">{t("allResidentsOption")}</option>
                         {memberships.map((m: any) => (<option key={m.id} value={String(m.id)} className="bg-[#0A0E1A] text-white">{m.name}</option>))}
@@ -3537,7 +3580,7 @@ const baseSuccess = !wasEditing
                       value={newEvent.approvedBudget}
                       onChange={(v) => setNewEvent({ ...newEvent, approvedBudget: v })}
                       placeholder={t("approvedBudgetPlaceholder")}
-                      className="w-full rounded-full border border-white/25 pl-5 pr-8 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40 focus:border-[#4FBEB0]/70"
+                      className="w-full rounded-full border border-white/25 pl-5 pr-8 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/40 focus:border-[#A3C0BC]/70"
                     />
                     <p className="mt-1.5 text-sm text-white/60">{t("trackExpensesHint")}</p>
                   </div>
@@ -3552,7 +3595,7 @@ const baseSuccess = !wasEditing
                     </div>
 
                     {equipmentOnly && (
-                      <div className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-[13px] font-medium ${borrowRules?.program_ended ? "border-gold-400/50 bg-gold-400/10 text-gold-300" : "border-[#4FBEB0]/40 bg-[#4FBEB0]/10 text-[#7DD8CB]"}`}>
+                      <div className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-[13px] font-medium ${borrowRules?.program_ended ? "border-gold-400/50 bg-gold-400/10 text-gold-300" : "border-[#A3C0BC]/40 bg-[#A3C0BC]/10 text-[#A3C0BC]"}`}>
                         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                         <span>
                           {borrowRules?.program_ended ? t("borrowRuleProgramEnded") : t("borrowRuleRunning")}
@@ -3574,7 +3617,7 @@ const baseSuccess = !wasEditing
                                 <span className="min-w-[8rem] flex-1 truncate text-sm font-semibold text-white">{getBorrowItemName(row.inventoryItemId)}</span>
                                 {lockWhy && (() => {
                                   const TONES: Record<string, { box: string; Icon: typeof Lock; key: string }> = {
-                                    returned: { box: "bg-[#4FBEB0]/15 text-[#7DD8CB]", Icon: CheckCircle2, key: "borrowLockedStatusReturned" },
+                                    returned: { box: "bg-[#A3C0BC]/15 text-[#A3C0BC]", Icon: CheckCircle2, key: "borrowLockedStatusReturned" },
                                     lost: { box: "bg-red-500/15 text-red-300", Icon: PackageX, key: "borrowLockedStatusLost" },
                                     damaged: { box: "bg-amber-500/15 text-amber-300", Icon: AlertTriangle, key: "borrowLockedStatusDamaged" },
                                   };
@@ -3597,7 +3640,7 @@ const baseSuccess = !wasEditing
                                       onClick={() => setPhotoHistoryItem({ id: row.inventoryItemId, name: getBorrowItemName(row.inventoryItemId) })}
                                       title={t("expenseHistoryButton").replace("{n}", String(n))}
                                       aria-label={t("expenseHistoryButton").replace("{n}", String(n))}
-                                      className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-white/60 transition hover:bg-white/10 hover:text-[#7DD8CB]"
+                                      className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-white/60 transition hover:bg-white/10 "
                                     >
                                       <History className="h-3.5 w-3.5" />
                                       <span className="text-[11px] font-semibold">{n}</span>
@@ -3704,9 +3747,9 @@ const baseSuccess = !wasEditing
                             type="checkbox"
                             checked={newEvent.sendSms}
                             onChange={(e) => setNewEvent({ ...newEvent, sendSms: e.target.checked })}
-                            className="h-4 w-4 accent-[#4FBEB0]"
+                            className="h-4 w-4 accent-[#A3C0BC]"
                           />
-                          <span className="font-medium text-white">Send SMS Broadcast</span>
+                          <span className="font-medium text-white">{t("sendSmsBroadcast")}</span>
                         </label>
 
                         <label className="inline-flex items-center gap-2.5 rounded-2xl border border-white/15 bg-white/5 px-3.5 py-2 text-sm cursor-pointer hover:bg-white/10">
@@ -3714,15 +3757,15 @@ const baseSuccess = !wasEditing
                             type="checkbox"
                             checked={newEvent.postToFacebook}
                             onChange={(e) => setNewEvent({ ...newEvent, postToFacebook: e.target.checked })}
-                            className="h-4 w-4 accent-[#4FBEB0]"
+                            className="h-4 w-4 accent-[#A3C0BC]"
                           />
                           <span className="font-medium text-white">{t("alsoPostToFacebook")}</span>
                         </label>
                       </div>
 
                       {newEvent.sendSms && (
-                        <div className="space-y-1.5 rounded-2xl border border-[#4FBEB0]/30 bg-[#0B0F14]/80 p-3.5">
-                          <div className="flex items-center justify-between text-xs text-[#7DD8CB]">
+                        <div className="space-y-1.5 rounded-2xl border dash-tile border-[#A3C0BC]/30 p-3.5">
+                          <div className="flex items-center justify-between text-xs text-[#A3C0BC]">
                             <span className="font-bold uppercase tracking-wide">Live SMS Preview</span>
                             <span>
                               {liveSmsPreview.length} chars · {Math.max(1, Math.ceil(liveSmsPreview.length / 160))} segment(s)
@@ -3735,7 +3778,7 @@ const baseSuccess = !wasEditing
                       )}
 
                       {newEvent.postToFacebook && (
-                        <div className="space-y-1.5 rounded-2xl border border-sky-400/30 bg-[#0B0F14]/80 p-3.5">
+                        <div className="space-y-1.5 rounded-2xl border dash-tile border-sky-400/30 p-3.5">
                           <div className="flex items-center justify-between text-xs text-sky-300">
                             <span className="font-bold uppercase tracking-wide">Live Facebook Post Preview</span>
                             <span>Barangay Piao Page</span>
@@ -3753,6 +3796,17 @@ const baseSuccess = !wasEditing
 
               <div className="!mt-auto" />
               <div className="sticky bottom-0 z-10 -mx-6 border-t border-white/10 bg-[#0A0E1A] px-6 py-4 sm:-mx-12 sm:px-12">
+                {equipmentOnly && (
+                  <input
+                    type="text"
+                    value={inventoryReason}
+                    maxLength={255}
+                    onChange={(e) => setInventoryReason(e.target.value)}
+                    placeholder={t("changeReasonOptional")}
+                    aria-label={t("changeReasonOptional")}
+                    className="mb-3 w-full rounded-full border border-white/25 bg-white/10 px-5 py-3 text-[14px] font-normal text-white placeholder:text-white/40 focus:outline-none focus:border-white/50"
+                  />
+                )}
                 <button
                   type="submit"
                   disabled={isSubmitting || borrowUploads > 0 || isEventFormUnchanged || (!!venueConflict && !equipmentOnly)}
@@ -3822,9 +3876,9 @@ const baseSuccess = !wasEditing
                     type="checkbox"
                     checked={archiveSendSms}
                     onChange={(e) => setArchiveSendSms(e.target.checked)}
-                    className="h-4 w-4 accent-[#4FBEB0]"
+                    className="h-4 w-4 accent-[#A3C0BC]"
                   />
-                  <span className="font-medium text-white">Send SMS Broadcast</span>
+                  <span className="font-medium text-white">{t("sendSmsBroadcast")}</span>
                 </label>
 
                 <label className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs cursor-pointer hover:bg-white/10">
@@ -3832,15 +3886,15 @@ const baseSuccess = !wasEditing
                     type="checkbox"
                     checked={archivePostFb}
                     onChange={(e) => setArchivePostFb(e.target.checked)}
-                    className="h-4 w-4 accent-[#4FBEB0]"
+                    className="h-4 w-4 accent-[#A3C0BC]"
                   />
                   <span className="font-medium text-white">{t("alsoPostToFacebook")}</span>
                 </label>
               </div>
 
               {archiveSendSms && (
-                <div className="space-y-1 rounded-xl border border-[#4FBEB0]/30 bg-[#0B0F14]/80 p-3">
-                  <div className="flex items-center justify-between text-[11px] text-[#7DD8CB]">
+                <div className="space-y-1 rounded-xl border dash-tile border-[#A3C0BC]/30 p-3">
+                  <div className="flex items-center justify-between text-[11px] text-[#A3C0BC]">
                     <span className="font-bold uppercase">Live SMS Preview</span>
                     <span>{liveArchiveSmsPreview.length} chars</span>
                   </div>
@@ -3849,7 +3903,7 @@ const baseSuccess = !wasEditing
               )}
 
               {archivePostFb && (
-                <div className="space-y-1 rounded-xl border border-sky-400/30 bg-[#0B0F14]/80 p-3">
+                <div className="space-y-1 rounded-xl border dash-tile border-sky-400/30 p-3">
                   <div className="flex items-center justify-between text-[11px] text-sky-300">
                     <span className="font-bold uppercase">Live Facebook Preview</span>
                     <span>Barangay Piao Page</span>

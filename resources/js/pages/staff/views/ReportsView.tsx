@@ -8,6 +8,7 @@ import api, { apiErrorMessage } from "../../../lib/api";
 import DateRangePicker from "../../../components/ui/DateRangePicker";
 import FilterDropdown from "../../../components/ui/FilterDropdown";
 import { MailBottomNav, MailSearchSheet, type MailChip } from "../../../components/ui/MailUI";
+import GmailFilter from "../../../components/ui/GmailFilter";
 import FilterBar, { type FilterDef } from "../../../components/ui/FilterBar";
 import QuickTabs from "../../../components/ui/QuickTabs";
 import StatusModal from "../../../components/ui/StatusModal";
@@ -160,7 +161,7 @@ const ALL_SECTIONS = (): Record<ReportType, string[]> => ({
 
 const EVENT_STATUS_PILL: Record<string, string> = {
   Upcoming: "bg-sky-500/15 text-sky-300 print:bg-sky-50 print:text-sky-700",
-  Ongoing: "bg-emerald-500/15 text-emerald-300 print:bg-emerald-50 print:text-emerald-700",
+  Ongoing: "bg-emerald-500/15 text-[#6FBFB5] print:bg-emerald-50 print:text-emerald-700",
   Past: "bg-white/10 text-white/50 print:bg-gray-100 print:text-gray-500",
   Cancelled: "bg-red-500/15 text-red-300 print:bg-red-50 print:text-red-700",
 };
@@ -168,7 +169,7 @@ const EVENT_STATUS_PILL: Record<string, string> = {
 const BUDGET_STATUS_PILL: Record<string, { cls: string; key: string }> = {
   "Over budget": { cls: "bg-red-500/15 text-red-300 print:bg-red-50 print:text-red-600", key: "rptBSOver" },
   "Near limit": { cls: "bg-amber-500/15 text-amber-300 print:bg-amber-50 print:text-amber-700", key: "rptBSNear" },
-  "Within budget": { cls: "bg-[#4FBEB0]/15 text-[#7DD8CB] print:bg-teal-50 print:text-teal-700", key: "rptBSWithin" },
+  "Within budget": { cls: "bg-[#A3C0BC]/15 text-[#A3C0BC] print:bg-teal-50 print:text-teal-700", key: "rptBSWithin" },
 };
 
 /** True on phones and tablets (including iPadOS, which reports itself as a Mac). */
@@ -193,8 +194,8 @@ const statSize = (v: any) => {
 };
 
 const ATTENDANCE_PILL: Record<string, string> = {
-  Present: "bg-emerald-500/15 text-emerald-300",
-  Complete: "bg-emerald-500/15 text-emerald-300",
+  Present: "bg-emerald-500/15 text-[#6FBFB5]",
+  Complete: "bg-emerald-500/15 text-[#6FBFB5]",
   Incomplete: "bg-amber-500/15 text-amber-300",
   Absent: "bg-red-500/15 text-red-300",
   Expected: "bg-sky-500/15 text-sky-300",
@@ -677,8 +678,8 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
   // condition badges look identical between the two pages.
   const conditionLabel = (c: string) => (["New", "Good", "Fair", "Poor", "Lost", "Damaged"].includes(c) ? t("condition" + c) : c);
   const conditionColor: Record<string, string> = {
-    New: "bg-[#4FBEB0]/20 text-[#7DD8CB] print:bg-teal-50 print:text-teal-700",
-    Good: "bg-[#4FBEB0]/10 text-[#7DD8CB] print:bg-emerald-50 print:text-emerald-700",
+    New: "bg-[#A3C0BC]/20 text-[#A3C0BC] print:bg-teal-50 print:text-teal-700",
+    Good: "bg-[#A3C0BC]/10 text-[#A3C0BC] print:bg-emerald-50 print:text-emerald-700",
     Fair: "bg-gold-400/15 text-gold-300 print:bg-amber-50 print:text-amber-700",
     Poor: "bg-[#8A3D2C]/25 text-[#E2A088] print:bg-orange-50 print:text-orange-700",
     Lost: "bg-red-500/15 text-red-400 print:bg-red-50 print:text-red-600",
@@ -980,7 +981,7 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
     setDateTo(r.to);
   };
 
-  const filterIcon = (Icon: any) => <Icon className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4FBEB0] pointer-events-none" />;
+  const filterIcon = (Icon: any) => <Icon className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A3C0BC] pointer-events-none" />;
   const membershipOptions = [
     { value: "", label: tUI("allMembershipsOption") },
     ...memberships.slice().sort((a, b) => a.name.localeCompare(b.name)).map((m) => ({ value: String(m.id), label: m.name })),
@@ -1094,7 +1095,7 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
               </div>
             </div>
             <div className="shrink-0 text-right leading-tight">
-              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#4FBEB0]">{t("printSystemName")}</p>
+              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#A3C0BC]">{t("printSystemName")}</p>
               <p className="mt-2 text-[9px] text-[#667777]">{t("printGeneratedOnLabel")}</p>
               <p className="text-[10px] font-semibold text-[#005f63]">{printedOn}</p>
               <p className="text-[10px] font-semibold text-[#005f63]">{printedAtTime}</p>
@@ -1120,7 +1121,7 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
           )}
         </div>
 
-        <div className="reports-outer max-sm:-mb-2 dash-card rounded-[32px] p-5 sm:p-6 print:hidden">
+        <div className="reports-outer max-sm:-mb-2 dash-card rep-plain rounded-[32px] p-5 sm:p-6 print:hidden">
         {/* Phones: just a "Reports" label with the filter pill (Gmail style) instead of the big title card. */}
         <div className="flex items-center justify-between gap-3 px-2 pt-3 sm:hidden">
           <p className="min-w-0 truncate text-sm text-white/70">{view === "history" ? tUI("rpHistoryTab") : t(REPORT_TYPES.find((r) => r.key === reportType)?.labelKey ?? "reports")}</p>
@@ -1129,7 +1130,7 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
               type="button"
               onClick={() => setFiltersOpen(true)}
               aria-label={t("mailFilters")}
-              className={`mail-pill flex h-10 shrink-0 items-center gap-3 rounded-full pl-4 pr-3.5 text-sm active:brightness-95 ${reportChips.some((c) => c.value !== c.defaultValue) || reportSearch.trim() !== "" ? "!text-[#2E8E82] font-semibold" : "text-white/80"}`}
+              className={`mail-pill flex h-10 shrink-0 items-center gap-3 rounded-full pl-4 pr-3.5 text-sm active:brightness-95 ${reportChips.some((c) => c.value !== c.defaultValue) || reportSearch.trim() !== "" ? "!text-[#A3C0BC] font-semibold" : "text-white/80"}`}
             >
               <span className="max-w-[9rem] truncate">{usesDates ? (presetTabs.find((x) => x.key === activePreset)?.label ?? t("mailFilters")) : t("mailFilters")}</span>
               <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z" /></svg>
@@ -1155,7 +1156,7 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
                 type="button"
                 onClick={() => { setDrawerFormat("pdf"); setDrawerOpen(true); }}
                 disabled={loading || isEmpty}
-                className="btn-live-navy group inline-flex items-center justify-between gap-3 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] pl-6 pr-2 py-2 text-base font-semibold !text-white max-sm:w-full sm:gap-3.5 sm:pl-7 sm:text-[17px] shadow-md transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] active:scale-95 disabled:pointer-events-none disabled:opacity-50"
+                className="rep-generate btn-live-navy group inline-flex items-center justify-between gap-3 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] pl-6 pr-2 py-2 text-base font-semibold !text-white max-sm:w-full sm:gap-3.5 sm:pl-7 sm:text-[17px] shadow-md transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] active:scale-95 disabled:pointer-events-none disabled:opacity-50"
               >
                 {tUI("rpGenerate")}
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15 transition-colors duration-500 ease-out group-hover:bg-white/25">
@@ -1189,8 +1190,8 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
               aria-label={t(rt.labelKey)}
               className={`inline-flex h-11 shrink-0 max-sm:h-12 max-sm:w-12 max-sm:justify-center max-sm:px-0 snap-start items-center gap-2 whitespace-nowrap rounded-full px-4 text-[13px] font-semibold transition-colors sm:h-11 sm:px-5 sm:text-[14px] ${
                 view === "report" && reportType === rt.key
-                  ? "bg-[#2E8E82] !text-white shadow-sm hover:bg-[#267a70]"
-                  : "dash-tile text-white/70 hover:text-white"
+                  ? "mail-tab-on"
+                  : "text-white hover:bg-white/10"
               }`}
             >
               <rt.icon className="h-4 w-4 max-sm:h-5 max-sm:w-5" /> <span className="max-sm:hidden">{t(rt.labelKey)}</span>
@@ -1202,8 +1203,8 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
             aria-label={tUI("rpHistoryTab")}
             className={`inline-flex h-11 shrink-0 max-sm:h-12 max-sm:w-12 max-sm:justify-center max-sm:px-0 snap-start items-center gap-2 whitespace-nowrap rounded-full px-4 text-[13px] font-semibold transition-colors sm:h-11 sm:px-5 sm:text-[14px] ${
               view === "history"
-                ? "bg-[#2E8E82] !text-white shadow-sm hover:bg-[#267a70]"
-                : "dash-tile text-white/70 hover:text-white"
+                ? "mail-tab-on"
+                : "text-white hover:bg-white/10"
             }`}
           >
             <HistoryIcon className="h-4 w-4 max-sm:h-5 max-sm:w-5" /> <span className="max-sm:hidden">{tUI("rpHistoryTab")}</span>
@@ -1213,19 +1214,23 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
         {/* Step 2 per UC-10: one tidy toolbar -- period on top (quick choices on
             the left, exact dates on the right), the report's own filters below. */}
         {view === "report" && (
-          <div className="mt-5 dash-card rounded-[32px] p-4 max-sm:hidden sm:p-6 print:hidden">
-            <div className="sm:mt-0 sm:block">
-            {usesDates && (
-              <div className="max-sm:hidden">
-              <>
-                <div className="flex flex-col gap-x-4 gap-y-3 sm:flex-row sm:flex-wrap sm:items-center">
-                  <div className="flex min-w-0 flex-col gap-x-3 gap-y-2 sm:flex-row sm:flex-wrap sm:items-center">
-                    <span className="shrink-0 text-xs font-semibold uppercase tracking-wide text-white/45 sm:w-14">{tUI("rpPeriodLabel")}</span>
-                    <div className="no-scrollbar max-w-full overflow-x-auto sm:overflow-visible">
-                      <QuickTabs variant="segmented" value={activePreset} onChange={applyPreset} tabs={presetTabs} />
-                    </div>
-                  </div>
-                  <div className="min-w-0 sm:ml-auto sm:shrink-0 max-sm:[&>*]:w-full max-sm:[&_button]:w-full max-sm:[&_button]:justify-between">
+          <div className="mt-5 dash-card rep-plain rounded-[32px] p-4 max-sm:hidden sm:p-6 print:hidden">
+            <GmailFilter
+              ariaLabel={tUI("rpFiltersLabel")}
+              search={reportSearch}
+              onSearch={setReportSearch}
+              placeholder={t("search")}
+              summary={[
+                ...(usesDates ? [presetTabs.find((x) => x.key === activePreset)?.label ?? ""] : []),
+                ...filterDefs.map((d) => d.options.find((o) => o.value === String(d.value ?? ""))?.label ?? ""),
+              ].filter(Boolean).join(" · ") || tUI("rpFiltersLabel")}
+              clearLabel={tUI("clearLabel")}
+              applyLabel={tUI("applyLabel")}
+              onReset={() => { if (usesDates) applyPreset("month"); filterDefs.forEach((d) => d.onChange(String(d.defaultValue ?? ""))); }}
+              rows={[
+                ...(usesDates ? [
+                  { key: "period", label: tUI("rpPeriodLabel"), kind: "select" as const, value: activePreset, onChange: (v: string) => applyPreset(v), options: presetTabs.map((x) => ({ value: x.key, label: x.label })) },
+                  { key: "dates", label: `${tUI("fromLabel")} – ${tUI("toLabel")}`, kind: "node" as const, node: (
                     <DateRangePicker
                       from={dateFrom}
                       to={dateTo}
@@ -1241,17 +1246,11 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
                       applyLabel={tUI("applyLabel")}
                       dark
                     />
-                  </div>
-                </div>
-                <div className="my-4 h-px bg-white/10" />
-              </>
-              </div>
-            )}
-            <div className="flex flex-col gap-x-3 gap-y-2 sm:flex-row sm:flex-wrap sm:items-start">
-              <span className="max-sm:hidden flex shrink-0 items-center text-xs font-semibold uppercase tracking-wide text-white/45 sm:h-11 sm:w-14">{tUI("rpFiltersLabel")}</span>
-              <FilterBar className="min-w-0 flex-1" filters={filterDefs} />
-            </div>
-            </div>
+                  ) },
+                ] : []),
+                ...filterDefs.map((d) => ({ key: d.key, label: d.label, kind: "select" as const, value: String(d.value ?? ""), onChange: (v: string) => d.onChange(v), options: d.options.map((o) => ({ value: o.value, label: o.label })) })),
+              ]}
+            />
             <div className="mt-4 flex flex-col gap-y-1.5 border-t border-white/10 pt-3 text-xs text-white/45 max-sm:mt-3 max-sm:border-t-0 max-sm:pt-0 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-4">
               <span className="font-semibold text-white/70 sm:font-normal sm:text-white/45">{loading ? "" : tUI("fltResults").replace("{n}", String(rowCount))}</span>
               {previous && !loading && <span className="flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5 shrink-0 sm:hidden" />{tUI("rpComparedWith").replace("{range}", prevRangeLabel)}</span>}
@@ -1321,24 +1320,24 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
           <div className="min-w-0 space-y-6 print:space-y-3">
           <div className={`kpi-strip report-stagger grid gap-4 grid-cols-2 xl:grid-cols-4 print:grid-cols-4 print:gap-3 ${ph("summary")}`}>
             <div className="print:break-inside-avoid rounded-[30px] print:rounded-2xl print:p-3.5 dash-card !shadow-[0_14px_34px_rgba(15,23,42,0.18)] print:!shadow-none p-5 text-white">
-              <Users className="h-5 w-5 text-[#2E8E82]" />
+              <Users className="h-5 w-5 text-[#A3C0BC]" />
               <h2 className={`mt-2 font-black whitespace-nowrap ${statSize(summary.registered_residents)}`}><AnimatedNumber value={summary.registered_residents} delay={0} /></h2>
               <p className="mt-1 text-xs font-semibold uppercase tracking-wide">{t("rpKpiRegistered")}</p>
             </div>
             <div className="print:break-inside-avoid rounded-[30px] print:rounded-2xl print:p-3.5 dash-card !shadow-[0_14px_34px_rgba(15,23,42,0.18)] print:!shadow-none p-5 text-white">
-              <TrendingUp className="h-5 w-5 text-[#2E8E82]" />
+              <TrendingUp className="h-5 w-5 text-[#A3C0BC]" />
               <h2 className="mt-2 text-3xl font-black print:text-2xl"><AnimatedNumber value={summary.attendance_percentage} delay={70} decimals={1} />%</h2>
               <p className="mt-1 text-xs font-semibold uppercase tracking-wide">{t("attendanceRateLabel")}</p>
               <KpiDelta t={tUI} cur={summary.attendance_percentage} prev={prevSummary?.attendance_percentage} mode="points" tip={prevTip(`${prevSummary?.attendance_percentage ?? 0}%`)} />
             </div>
             <div className="print:break-inside-avoid rounded-[30px] print:rounded-2xl print:p-3.5 dash-card !shadow-[0_14px_34px_rgba(15,23,42,0.18)] print:!shadow-none p-5 text-white">
-              <CalendarDays className="h-5 w-5 text-[#2E8E82]" />
+              <CalendarDays className="h-5 w-5 text-[#A3C0BC]" />
               <h2 className={`mt-2 font-black whitespace-nowrap ${statSize(summary.total_events)}`}><AnimatedNumber value={summary.total_events} delay={140} /></h2>
               <p className="mt-1 text-xs font-semibold uppercase tracking-wide">{t("rpKpiEventsHeld")}</p>
               <KpiDelta t={tUI} cur={summary.total_events} prev={prevSummary?.total_events} mode="percent" tip={prevTip(prevSummary?.total_events ?? 0)} />
             </div>
             <div className="print:break-inside-avoid rounded-[30px] print:rounded-2xl print:p-3.5 dash-card !shadow-[0_14px_34px_rgba(15,23,42,0.18)] print:!shadow-none p-5 text-white">
-              <CalendarCheck className="h-5 w-5 text-[#2E8E82]" />
+              <CalendarCheck className="h-5 w-5 text-[#A3C0BC]" />
               <h2 className={`mt-2 font-black whitespace-nowrap ${statSize(summary.active_people)}`}><AnimatedNumber value={summary.active_people ?? 0} delay={210} /></h2>
               <p className="mt-1 text-xs font-semibold uppercase tracking-wide">{t("rpKpiActive")}</p>
               <p className="mt-1 text-[11px] text-white/50 print:text-gray-500">{t("rpKpiActiveOf").replace("{n}", String((summary.active_people ?? 0) + (summary.inactive_people ?? 0)))}</p>
@@ -1375,7 +1374,7 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
                       key={k}
                       type="button"
                       onClick={() => setAttendeeFilter(k)}
-                      className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${attendeeFilter === k ? "bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white shadow-sm" : "text-white/55 hover:text-white"}`}
+                      className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${attendeeFilter === k ? "flat-seg bg-gradient-to-r from-[#0B0F14] to-[#18212B] text-white" : "text-white/55 hover:text-white"}`}
                     >
                       {t(label)}
                     </button>
@@ -1418,7 +1417,7 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
                       </div>
                       <div className="hidden shrink-0 items-center gap-6 text-center sm:flex">
                         <div><p className="text-lg font-black text-white">{ev.eligible}</p><p className="text-[10px] uppercase tracking-wide text-white/40">{t("rptStatRegistered")}</p></div>
-                        <div><p className="text-lg font-black text-emerald-300">{ev.attended}</p><p className="text-[10px] uppercase tracking-wide text-white/40">{t("rptStatPresent")}</p></div>
+                        <div><p className="text-lg font-black text-[#6FBFB5]">{ev.attended}</p><p className="text-[10px] uppercase tracking-wide text-white/40">{t("rptStatPresent")}</p></div>
                         <div><p className="text-lg font-black text-red-300">{ev.absent ?? Math.max(0, ev.eligible - ev.attended)}</p><p className="text-[10px] uppercase tracking-wide text-white/40">{t("rptStatAbsent")}</p></div>
                       </div>
                       <ChevronDown className={`h-5 w-5 shrink-0 text-white/50 transition-transform ${open ? "rotate-180" : ""}`} />
@@ -1444,7 +1443,7 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
                 const rows = attendeeCache[cacheKey(String(ev.id))] ?? [];
                 return (
                   <div key={ev.id} className="mt-5">
-                    <div className="mb-1.5 flex items-end justify-between gap-4 border-b-2 border-[#4FBEB0] pb-1.5 print:break-after-avoid">
+                    <div className="mb-1.5 flex items-end justify-between gap-4 border-b-2 border-[#A3C0BC] pb-1.5 print:break-after-avoid">
                       <div className="min-w-0">
                         <p className="text-sm font-black text-black">{ev.name}</p>
                         <p className="text-[10px] text-[#222]">
@@ -1467,12 +1466,12 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
         <>
           <div className={`kpi-strip report-stagger grid gap-4 grid-cols-1 sm:grid-cols-2 print:grid-cols-2 print:gap-3 ${ph("summary")}`}>
             <div className="print:break-inside-avoid rounded-[30px] print:rounded-2xl print:p-3.5 dash-card !shadow-[0_14px_34px_rgba(15,23,42,0.18)] print:!shadow-none p-5 text-white">
-              <Award className="h-5 w-5 text-[#2E8E82]" />
+              <Award className="h-5 w-5 text-[#A3C0BC]" />
               <h2 className={`mt-2 font-black whitespace-nowrap ${statSize(membershipSummary.total_memberships)}`}><AnimatedNumber value={membershipSummary.total_memberships} delay={0} /></h2>
               <p className="mt-1 text-xs font-semibold uppercase tracking-wide">{t("totalMembershipsLabel")}</p>
             </div>
             <div className="print:break-inside-avoid rounded-[30px] print:rounded-2xl print:p-3.5 dash-card !shadow-[0_14px_34px_rgba(15,23,42,0.18)] print:!shadow-none p-5 text-white">
-              <Users className="h-5 w-5 text-[#2E8E82]" />
+              <Users className="h-5 w-5 text-[#A3C0BC]" />
               <h2 className={`mt-2 font-black whitespace-nowrap ${statSize(membershipSummary.total_assignments)}`}><AnimatedNumber value={membershipSummary.total_assignments} delay={70} /></h2>
               <p className="mt-1 text-xs font-semibold uppercase tracking-wide">{t("totalEnrolledResidentsLabel")}</p>
             </div>
@@ -1492,7 +1491,7 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
                     <p className="mt-1 text-[11px] text-white/55 print:text-gray-600">{t("rpMemTurnout").replace("{rate}", String(m.attendance_rate)).replace("{n}", String(m.events_held ?? 0))}</p>
                   )}
                   {(m.eligible_age_bracket || m.eligible_civil_status || m.eligible_gender) && (
-                    <p className="mt-2 text-[11px] text-[#7DD8CB] bg-[#4FBEB0]/15 border border-[#4FBEB0]/30 rounded-full px-2.5 py-1 inline-block print:text-teal-700 print:bg-teal-50 print:border-teal-200">
+                    <p className="mt-2 text-[11px] text-[#A3C0BC] bg-[#A3C0BC]/15 border border-[#A3C0BC]/30 rounded-full px-2.5 py-1 inline-block print:text-teal-700 print:bg-teal-50 print:border-teal-200">
                       {t("requiresLabelShort")} {[m.eligible_age_bracket, m.eligible_civil_status, m.eligible_gender].filter(Boolean).join(" • ")}
                     </p>
                   )}
@@ -1506,25 +1505,25 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
           <div className={`space-y-4 print:space-y-3 ${ph("summary")}`}>
             <div className="kpi-strip report-stagger grid gap-4 grid-cols-2 lg:grid-cols-4 print:grid-cols-4 print:gap-3">
               <div className="print:break-inside-avoid rounded-[30px] print:rounded-2xl print:p-3.5 dash-card !shadow-[0_14px_34px_rgba(15,23,42,0.18)] print:!shadow-none p-5 text-white">
-                <Wallet className="h-5 w-5 text-[#2E8E82]" />
+                <Wallet className="h-5 w-5 text-[#A3C0BC]" />
                 <h2 className={`mt-2 font-black whitespace-nowrap ${statSize(peso(budgetSummary.total_approved_budget))}`}><AnimatedNumber value={budgetSummary.total_approved_budget} format={peso} decimals={2} delay={0} /></h2>
                 <p className="mt-1 text-xs font-semibold uppercase tracking-wide">{t("totalApprovedBudgetLabel")}</p>
               <KpiDelta t={tUI} cur={budgetSummary.total_approved_budget} prev={prevSummary?.total_approved_budget} mode="percent" good="neutral" tip={prevTip(peso(prevSummary?.total_approved_budget))} />
               </div>
               <div className="print:break-inside-avoid rounded-[30px] print:rounded-2xl print:p-3.5 dash-card !shadow-[0_14px_34px_rgba(15,23,42,0.18)] print:!shadow-none p-5 text-white">
-                <TrendingUp className="h-5 w-5 text-[#2E8E82]" />
+                <TrendingUp className="h-5 w-5 text-[#A3C0BC]" />
                 <h2 className={`mt-2 font-black whitespace-nowrap ${statSize(peso(budgetSummary.total_expenses))}`}><AnimatedNumber value={budgetSummary.total_expenses} format={peso} decimals={2} delay={70} /></h2>
                 <p className="mt-1 text-xs font-semibold uppercase tracking-wide">{t("totalSpentLabel")}</p>
               <KpiDelta t={tUI} cur={budgetSummary.total_expenses} prev={prevSummary?.total_expenses} mode="percent" good="neutral" tip={prevTip(peso(prevSummary?.total_expenses))} />
               </div>
               <div className="print:break-inside-avoid rounded-[30px] print:rounded-2xl print:p-3.5 dash-card !shadow-[0_14px_34px_rgba(15,23,42,0.18)] print:!shadow-none p-5 text-white">
-                <CalendarDays className="h-5 w-5 text-[#2E8E82]" />
+                <CalendarDays className="h-5 w-5 text-[#A3C0BC]" />
                 <h2 className={`mt-2 font-black whitespace-nowrap ${statSize(peso(budgetSummary.total_remaining))}`}><AnimatedNumber value={budgetSummary.total_remaining} format={peso} decimals={2} delay={140} /></h2>
                 <p className="mt-1 text-xs font-semibold uppercase tracking-wide">{t("remainingBudgetLabel")}</p>
               <KpiDelta t={tUI} cur={budgetSummary.total_remaining} prev={prevSummary?.total_remaining} mode="percent" tip={prevTip(peso(prevSummary?.total_remaining))} />
               </div>
               <div className="print:break-inside-avoid rounded-[30px] print:rounded-2xl print:p-3.5 dash-card !shadow-[0_14px_34px_rgba(15,23,42,0.18)] print:!shadow-none p-5 text-white">
-                <Users className="h-5 w-5 text-[#2E8E82]" />
+                <Users className="h-5 w-5 text-[#A3C0BC]" />
                 <h2 className={`mt-2 font-black whitespace-nowrap ${statSize(budgetSummary.cost_per_attendee == null ? "—" : peso(budgetSummary.cost_per_attendee))}`}>
                   {budgetSummary.cost_per_attendee == null ? "—" : <AnimatedNumber value={budgetSummary.cost_per_attendee} format={peso} decimals={2} delay={210} />}
                 </h2>
@@ -1540,7 +1539,7 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
           <div className={`rounded-[30px] border p-5 ${overBudgetList.length > 0 ? "border-red-500/25 bg-red-500/[0.06] print:border-red-200 print:bg-white" : "border-white/10 bg-white/[0.03] print:border-[#ddd5ca] print:bg-white"} ${ph("overBudget")}`}>
             <div className="mb-4 flex items-start justify-between gap-3 print:break-after-avoid">
               <div className="flex items-start gap-3">
-                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl print:hidden ${overBudgetList.length > 0 ? "bg-red-500/15 text-red-300" : "bg-[#4FBEB0]/15 text-[#4FBEB0]"}`}>
+                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl print:hidden ${overBudgetList.length > 0 ? "bg-red-500/15 text-red-300" : "bg-[#A3C0BC]/15 text-[#A3C0BC]"}`}>
                   {overBudgetList.length > 0 ? <AlertTriangle className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" />}
                 </span>
                 <div>
@@ -1553,14 +1552,14 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
               )}
             </div>
             {overBudgetList.length === 0 ? (
-              <p className="rounded-2xl border border-[#4FBEB0]/25 bg-[#4FBEB0]/[0.07] px-4 py-3 text-sm text-[#7DD8CB] print:border-teal-100 print:bg-teal-50 print:text-teal-700">{t("rptNoOverBudget")}</p>
+              <p className="rounded-2xl border border-[#A3C0BC]/25 bg-[#A3C0BC]/[0.07] px-4 py-3 text-sm text-[#A3C0BC] print:border-teal-100 print:bg-teal-50 print:text-teal-700">{t("rptNoOverBudget")}</p>
             ) : (
               <div className="space-y-2.5">
                 {overBudgetList.map((ev: any) => (
                   <div key={ev.id} className="print:break-inside-avoid rounded-2xl border border-red-500/20 bg-white/[0.04] p-4 print:border-red-100 print:bg-red-50/60">
                     <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
                       <div className="min-w-0">
-                        <button type="button" onClick={() => openEvent(ev.id, "budget")} title={tUI("rpOpenBudget")} className="block max-w-full truncate text-left font-bold text-white transition hover:text-[#7DD8CB] hover:underline print:text-[#005f63] print:no-underline">{ev.name}</button>
+                        <button type="button" onClick={() => openEvent(ev.id, "budget")} title={tUI("rpOpenBudget")} className="block max-w-full truncate text-left font-bold text-white transition hover:underline print:text-[#005f63] print:no-underline">{ev.name}</button>
                         <p className="mt-0.5 text-xs text-white/45 print:text-gray-500">{ev.date} · {t(`rptStatus${ev.event_status}`)}</p>
                       </div>
                       <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
@@ -1587,7 +1586,7 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
                 return (
                   <div key={ev.id} className={`print:break-inside-avoid rounded-2xl border p-5 ${ev.is_over_budget ? "border-red-500/25 bg-red-500/10 print:border-red-200 print:bg-red-50" : "border-white/10 bg-white/[0.04] print:border-gray-100 print:bg-gray-50"}`}>
                     <div className="flex items-start justify-between gap-2">
-                      <button type="button" onClick={() => openEvent(ev.id, "budget")} title={tUI("rpOpenBudget")} className="min-w-0 truncate text-left font-bold text-white text-base transition hover:text-[#7DD8CB] hover:underline print:text-[#005f63] print:no-underline">{ev.name}</button>
+                      <button type="button" onClick={() => openEvent(ev.id, "budget")} title={tUI("rpOpenBudget")} className="min-w-0 truncate text-left font-bold text-white text-base transition hover:underline print:text-[#005f63] print:no-underline">{ev.name}</button>
                       <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${st.cls}`}>{t(st.key)}</span>
                     </div>
                     <p className="text-[13px] text-white/40 mt-1 print:text-gray-500">{ev.date} · {t(`rptStatus${ev.event_status}`)}</p>
@@ -1600,7 +1599,7 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
                       </div>
                       <span className="shrink-0 text-sm font-bold text-white/80 print:text-gray-700">{ev.utilization}%</span>
                     </div>
-                    <p className={`text-xs font-semibold mt-2 ${ev.is_over_budget ? "text-red-400 print:text-red-600" : "text-[#7DD8CB] print:text-teal-700"}`}>
+                    <p className={`text-xs font-semibold mt-2 ${ev.is_over_budget ? "text-red-400 print:text-red-600" : "text-[#A3C0BC] print:text-teal-700"}`}>
                       {ev.is_over_budget ? t("overBudgetByLabel") : t("remainingLabel")} {peso(Math.abs(ev.remaining))}
                     </p>
                   </div>
@@ -1659,7 +1658,7 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
                           <div><p className="text-base font-black text-gold-300">{peso(ev.total_expenses)}</p><p className="text-[10px] uppercase tracking-wide text-white/40">{t("rptSpent")}</p></div>
                           {hasBudget && (
                             <div>
-                              <p className={`text-base font-black ${ev.is_over_budget ? "text-red-400" : "text-[#7DD8CB]"}`}>{peso(Math.abs(ev.remaining))}</p>
+                              <p className={`text-base font-black ${ev.is_over_budget ? "text-red-400" : "text-[#A3C0BC]"}`}>{peso(Math.abs(ev.remaining))}</p>
                               <p className="text-[10px] uppercase tracking-wide text-white/40">{ev.is_over_budget ? t("rptOverBy") : t("remainingLabel")}</p>
                             </div>
                           )}
@@ -1679,7 +1678,7 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
               <h3 className="text-lg font-black uppercase tracking-wide text-[#005f63] print:break-after-avoid">{t("rptExpensesTitle")}</h3>
               {printExpenseEvents.map((ev: any) => (
                 <div key={ev.id} className="mt-5">
-                  <div className="mb-1.5 flex items-end justify-between gap-4 border-b-2 border-[#4FBEB0] pb-1.5 print:break-after-avoid">
+                  <div className="mb-1.5 flex items-end justify-between gap-4 border-b-2 border-[#A3C0BC] pb-1.5 print:break-after-avoid">
                     <div className="min-w-0">
                       <p className="text-sm font-black text-[#005f63]">{ev.name}</p>
                       <p className="text-[10px] text-[#667777]">{ev.date} · {t(`rptStatus${ev.event_status}`)}</p>
@@ -1735,23 +1734,23 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
         <>
           <div className={`kpi-strip report-stagger grid gap-4 grid-cols-2 lg:grid-cols-4 print:grid-cols-4 print:gap-3 ${ph("summary")}`}>
             <div className="print:break-inside-avoid rounded-[30px] print:rounded-2xl print:p-3.5 dash-card !shadow-[0_14px_34px_rgba(15,23,42,0.18)] print:!shadow-none p-5 text-white">
-              <Package className="h-5 w-5 text-[#2E8E82]" />
+              <Package className="h-5 w-5 text-[#A3C0BC]" />
               <h2 className={`mt-2 font-black whitespace-nowrap ${statSize(inventorySummary.total_items)}`}><AnimatedNumber value={inventorySummary.total_items} delay={0} /></h2>
               <p className="mt-1 text-xs font-semibold uppercase tracking-wide">{t("totalInventoryItemsLabel")}</p>
             </div>
             <div className="print:break-inside-avoid rounded-[30px] print:rounded-2xl print:p-3.5 dash-card !shadow-[0_14px_34px_rgba(15,23,42,0.18)] print:!shadow-none p-5 text-white">
-              <TrendingUp className="h-5 w-5 text-[#2E8E82]" />
+              <TrendingUp className="h-5 w-5 text-[#A3C0BC]" />
               <h2 className={`mt-2 font-black whitespace-nowrap ${statSize(inventorySummary.total_quantity)}`}><AnimatedNumber value={inventorySummary.total_quantity} delay={70} /></h2>
               <p className="mt-1 text-xs font-semibold uppercase tracking-wide">{t("totalQuantityLabel")}</p>
             </div>
             <div className="print:break-inside-avoid rounded-[30px] print:rounded-2xl print:p-3.5 dash-card !shadow-[0_14px_34px_rgba(15,23,42,0.18)] print:!shadow-none p-5 text-white">
-              <CheckCircle2 className="h-5 w-5 text-[#2E8E82]" />
+              <CheckCircle2 className="h-5 w-5 text-[#A3C0BC]" />
               <h2 className={`mt-2 font-black whitespace-nowrap ${statSize(inventorySummary.usable_units ?? 0)}`}><AnimatedNumber value={inventorySummary.usable_units ?? 0} delay={140} /></h2>
               <p className="mt-1 text-xs font-semibold uppercase tracking-wide">{t("rpKpiUsable")}</p>
               <p className="mt-1 text-[11px] text-white/50 print:text-gray-500">{t("rpUsableNote").replace("{p}", String(inventorySummary.usable_percentage ?? 0))}</p>
             </div>
             <div className="print:break-inside-avoid rounded-[30px] print:rounded-2xl print:p-3.5 dash-card !shadow-[0_14px_34px_rgba(15,23,42,0.18)] print:!shadow-none p-5 text-white">
-              <AlertTriangle className="h-5 w-5 text-[#2E8E82]" />
+              <AlertTriangle className="h-5 w-5 text-[#A3C0BC]" />
               <h2 className={`mt-2 font-black whitespace-nowrap ${statSize(inventorySummary.lost_units ?? 0)}`}><AnimatedNumber value={inventorySummary.lost_units ?? 0} delay={210} /></h2>
               <p className="mt-1 text-xs font-semibold uppercase tracking-wide">{t("lostUnitsLabel")}</p>
               {Number(inventorySummary.damaged_units ?? 0) > 0 && (
@@ -1864,12 +1863,12 @@ export default function ReportsView({ memberships = [], events = [] }: ReportsVi
                 {searchNoMatch && <span>{t("dashNoMatches")}</span>}
               </div>
               {(reportChips.some((c) => c.value !== c.defaultValue) || reportSearch.trim() !== "") && (
-                <button type="button" onClick={() => { reportChips.forEach((c) => c.onChange(c.defaultValue)); setReportSearch(""); }} className="self-start text-sm font-semibold text-[#2E8E82]">{t("mailClearFilters")}</button>
+                <button type="button" onClick={() => { reportChips.forEach((c) => c.onChange(c.defaultValue)); setReportSearch(""); }} className="self-start text-sm font-semibold text-[#A3C0BC]">{t("mailClearFilters")}</button>
               )}
             </div>
           )}
           footer={(
-            <button type="button" onClick={() => setFiltersOpen(false)} className="flex h-12 w-full items-center justify-center rounded-full bg-[#2E8E82] text-base font-semibold !text-white active:brightness-95">
+            <button type="button" onClick={() => setFiltersOpen(false)} className="flex h-12 w-full items-center justify-center rounded-full bg-[#3B5B8F] text-base font-semibold !text-white active:brightness-95">
               {loading ? t("search") : tUI("fltResults").replace("{n}", String(rowCount))}
             </button>
           )}

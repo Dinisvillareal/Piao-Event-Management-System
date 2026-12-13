@@ -10,6 +10,7 @@ export const residentsTranslations: Dict = {
   resNotAMember: { en: "Not a member", tl: "Hindi miyembro", ceb: "Dili miyembro" },
   resActive: { en: "Active", tl: "Aktibo", ceb: "Aktibo" },
   resProfileTitle: { en: "Residents Profile", tl: "Profile ng Residente", ceb: "Profile sa Residente" },
+  resResidentProfile: { en: "Resident Profile", tl: "Profile ng Residente", ceb: "Profile sa Residente" },
   resPersonalInfo: { en: "Personal Information", tl: "Personal na Impormasyon", ceb: "Personal nga Impormasyon" },
   resBasicInfo: { en: "Basic Information", tl: "Pangunahing Impormasyon", ceb: "Batakang Impormasyon" },
   resBirthdate: { en: "Birthdate", tl: "Petsa ng kapanganakan", ceb: "Petsa sa pagkatawo" },

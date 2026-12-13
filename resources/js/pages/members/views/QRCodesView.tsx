@@ -380,7 +380,7 @@
 //                   <svg className="w-16 h-16 text-white/15 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 //                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
 //                   </svg>
-//                   <p className="text-white/50 text-lg">{t("noMatchingMemberships")}</p>
+//                   <p className="text-white/50 text-lg italic">{t("noMatchingMemberships")}</p>
 //                   <p className="text-white/30 text-sm mt-1">{t("tryDifferentSearch")}</p>
 //                 </div>
 //               ) : (
@@ -807,7 +807,7 @@
 //               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
 //             </svg>
 //             <h3 className="text-xl font-semibold text-white/70 mb-2">{t("noMembershipsYet")}</h3>
-//             <p className="text-white/40 text-center max-w-md">{t("noMembershipsBody")}</p>
+//             <p className="text-white/40 text-center max-w-md italic">{t("noMembershipsBody")}</p>
 //             <div className="mt-6 text-sm text-white/50 bg-white/[0.05] px-4 py-2 rounded-lg">{t("needAssistance")}</div>
 //           </div>
 //         ) : displayMemberships.length === 0 && searchQuery ? (
@@ -815,7 +815,7 @@
 //             <svg className="w-16 h-16 text-white/15 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 //               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
 //             </svg>
-//             <p className="text-white/50 text-lg">{t("noMatchingMemberships")}</p>
+//             <p className="text-white/50 text-lg italic">{t("noMatchingMemberships")}</p>
 //             <p className="text-white/30 text-sm mt-1">{t("tryDifferentSearch")}</p>
 //           </div>
 //         ) : (
@@ -867,7 +867,7 @@ import SearchBar from "../../../components/ui/SearchBar";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog";
 import StatusModal from "../../../components/ui/StatusModal";
 import { QRCodeCanvas } from "qrcode.react";
-import { QrCode, Download, BadgeCheck } from "lucide-react";
+import { QrCode, Download, BadgeCheck, Search, X } from "lucide-react";
 import { useLanguage } from "../../../i18n/LanguageContext";
 import Skeleton from "../../../components/ui/Skeleton";
 import { tc } from "../../../lib/contentTranslations";
@@ -876,11 +876,15 @@ import IdCardFlip from "../../../components/ui/IdCardFlip";
 import { useBarangayOfficials } from "../../../lib/barangayOfficials";
 import PagerSkeleton from "../../../components/ui/PagerSkeleton";
 import { useCappedLoading } from "../../../hooks/useCappedLoading";
+import PhonePageSearch from "../../../components/ui/PhonePageSearch";
+import { MailBottomNav } from "../../../components/ui/MailUI";
 
 export default function QRCodesView({ highlightText, userId, userCode, fullName, forceSkeleton = false }: any) {
   const { t, language } = useLanguage();
   // Barangay Captain printed on the back of the ID card (set under Residents -> Barangay Position).
   const captainName = useBarangayOfficials().captain?.name ?? "";
+  // Phones: the page is split into two tabs (like the staff pages) instead of one long page under a title card.
+  const [phoneTab, setPhoneTab] = useState<"qr" | "memberships">("qr");
   const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSwitchingRaw, setPageSwitching] = useState(false);
@@ -1031,14 +1035,26 @@ export default function QRCodesView({ highlightText, userId, userCode, fullName,
     return JSON.stringify({ user_code: userCode, name: fullName });
   }, [userId, userCode, fullName]);
 
+  const phoneTabs = (
+    <MailBottomNav
+      ariaLabel={t("myQrAndMemberships")}
+      value={phoneTab}
+      items={[
+        { key: "qr", label: t("myQrCodeTab"), icon: QrCode, onSelect: () => setPhoneTab("qr") },
+        { key: "memberships", label: t("myMembershipsTab"), icon: BadgeCheck, onSelect: () => setPhoneTab("memberships") },
+      ]}
+    />
+  );
+
   if (loading || forceSkeleton) {
     // Mirrors the loaded layout class-for-class (same wrappers, gutter, sticky
     // column widths, spacing and card ratio) so every block sits exactly where
     // its real counterpart will land and nothing shifts when the data arrives.
     return (
-      <div className="h-full dash-canvas p-4 sm:p-8 flex flex-col max-sm:!pt-[calc(76px+1rem)]">
-        <div className="flex-shrink-0 pb-6">
-          <div className="dash-card rounded-[32px] p-5 sm:p-6">
+      <div className="h-full dash-canvas p-4 max-sm:px-6 sm:p-8 flex flex-col max-sm:!pt-[calc(76px+1rem)]">
+        {phoneTabs}
+        <div className="flex-shrink-0 pb-6 max-sm:hidden">
+          <div className="dash-card rep-plain rounded-[32px] p-5 sm:p-6">
             <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl page-title-gradient page-title-fit">{t("myQrAndMemberships")}</h1>
             <p className="mt-1.5 text-sm text-white/55 max-w-xl">{t("qrPageSubtitle")}</p>
           </div>
@@ -1072,7 +1088,7 @@ export default function QRCodesView({ highlightText, userId, userCode, fullName,
                   0 {t("membershipsFoundCount")} — {t("showingLabel")} {itemsPerPage} {t("perPage")}
                 </p>
               </div>
-              <div className="mt-4 min-h-[500px]">
+              <div className="mt-4 max-sm:min-h-[500px]">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {Array.from({ length: 6 }).map((_, k) => (
                     <Skeleton key={k} className="h-32 rounded-2xl" />
@@ -1099,11 +1115,11 @@ export default function QRCodesView({ highlightText, userId, userCode, fullName,
   }
 
   return (
-    <div className="h-full dash-canvas p-4 sm:p-8 flex flex-col max-sm:!pt-[calc(76px+1rem)]"> 
-    {/* <div className="h-[calc(100dvh-73px)] bg-[#0A0E1A] p-4 sm:p-8 flex flex-col overflow-hidden"> */}
-      {/* Fixed header: title + subtitle */}
-      <div className="flex-shrink-0 pb-6">
-        <div className="dash-card rounded-[32px] p-5 sm:p-6">
+    <div className="h-full dash-canvas p-4 max-sm:px-6 sm:p-8 flex flex-col max-sm:!pt-[calc(76px+1rem)]"> 
+      {phoneTabs}
+      {/* Fixed header: title + subtitle (desktop only; phones use the tabs above) */}
+      <div className="flex-shrink-0 pb-6 max-sm:hidden">
+        <div className="dash-card rep-plain rounded-[32px] p-5 sm:p-6">
           <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl page-title-gradient page-title-fit">{t("myQrAndMemberships")}</h1>
           <p className="mt-1.5 text-sm text-white/55 max-w-xl">{t("qrPageSubtitle")}</p>
         </div>
@@ -1142,7 +1158,7 @@ export default function QRCodesView({ highlightText, userId, userCode, fullName,
                 <button
                   type="button"
                   onClick={() => setShowDownloadConfirm(true)}
-                  className="group inline-flex min-w-[260px] items-center justify-center gap-4 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] btn-live-navy pl-6 pr-1.5 py-1.5 text-base font-semibold !text-white shadow-sm transition-all duration-300 ease-out hover:border-[#274A77] hover:bg-[#274A77] hover:shadow-md"
+                  className="group inline-flex min-w-[260px] items-center justify-center gap-4 rounded-full border border-[#3B5B8F] bg-[#3B5B8F] hover:bg-[#324F7E] pl-6 pr-1.5 py-1.5 text-base font-semibold !text-white transition-all duration-300 ease-out hover:border-[#274A77] hover:bg-[#274A77] hover:shadow-md"
                 >
                   {t("downloadQrCode")}
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/20 transition-colors duration-300 ease-out group-hover:bg-white/30">
@@ -1160,7 +1176,8 @@ export default function QRCodesView({ highlightText, userId, userCode, fullName,
             </div></Portal>
           )}
 
-          <div className="w-full lg:w-[460px] lg:shrink-0 lg:sticky lg:top-4 max-lg:order-1">
+          <div className={`w-full lg:w-[460px] lg:shrink-0 lg:sticky lg:top-4 max-lg:order-1 ${phoneTab !== "qr" ? "max-sm:!hidden" : ""}`}>
+            <p className="mb-4 mt-3 px-1 text-sm leading-relaxed text-white/55 sm:hidden">{t("qrTabDescription")}</p>
             <div className="flex flex-col items-center dash-card rounded-[28px] p-5 sm:p-6">
               {/* Hi-res QR, off-screen, used only to paint the ID card */}
               {qrData && (
@@ -1203,9 +1220,9 @@ export default function QRCodesView({ highlightText, userId, userCode, fullName,
               <button
                 onClick={() => setShowDownloadConfirm(true)}
                 disabled={!qrData}
-                className={`group mt-4 inline-flex w-full items-center justify-center gap-3 rounded-full border pl-5 pr-1.5 py-1.5 text-[15px] font-semibold shadow-sm transition-all duration-500 ease-out ${
+                className={`group mt-4 inline-flex w-full items-center justify-center gap-3 rounded-full border pl-5 pr-1.5 py-1.5 text-[15px] font-semibold transition-all duration-500 ease-out ${
                   qrData
-                    ? 'btn-live-navy border-[#1E3A5F] bg-[#1E3A5F] !text-white hover:shadow-lg cursor-pointer'
+                    ? 'border-[#3B5B8F] bg-[#3B5B8F] !text-white hover:bg-[#324F7E] cursor-pointer'
                     : 'border-white/10 bg-white/10 text-white/30 cursor-not-allowed'
                 }`}
               >
@@ -1221,24 +1238,30 @@ export default function QRCodesView({ highlightText, userId, userCode, fullName,
               `min-h` on the grid region prevents the page height from
               changing when switching between pages with different card
               counts, which would otherwise cause the layout to jump. */}
-          <div className="w-full lg:flex-1 lg:min-w-0 max-lg:contents">
+          <div className={`w-full lg:flex-1 lg:min-w-0 lg:max-w-[736px] max-lg:contents ${phoneTab !== "memberships" ? "max-sm:!hidden" : ""}`}>
             {allMemberships.length > 0 && (
               <>
-                <div className="dash-card rounded-[32px] p-4 sm:p-6 max-lg:order-3 max-lg:w-full max-lg:-mt-3">
-                  <div data-phone-filterbar>
-                    <SearchBar
-                      value={searchQuery}
-                      onChange={setSearchQuery}
-                      placeholder={t("searchMembershipsPlaceholder")}
-                      dark
-                    />
+                <div className="max-lg:order-3 max-lg:w-full max-lg:-mt-3 max-sm:hidden">
+                  <div className="gm-bar flex h-12 w-full items-center gap-3 rounded-full pl-4 pr-2">
+                    <Search className="h-5 w-5 shrink-0" />
+                    <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder={t("searchMembershipsPlaceholder")} aria-label={t("searchMembershipsPlaceholder")} className="gm-input min-w-0 flex-1 bg-transparent text-[14px] font-normal focus:outline-none" />
+                    {searchQuery && (
+                      <button type="button" onClick={() => setSearchQuery("")} aria-label="Clear" className="gm-icon-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-full"><X className="h-4 w-4" /></button>
+                    )}
                   </div>
                 </div>
-                <h2 className="mt-5 flex items-center gap-2.5 font-display text-lg font-extrabold text-white max-lg:order-2 max-lg:mt-4 max-lg:w-full">
+                <PhonePageSearch
+                  value={searchQuery}
+                  onChange={setSearchQuery}
+                  placeholder={t("searchMembershipsPlaceholder")}
+                  recentKey="member-memberships"
+                  resultCount={pageSwitching ? 0 : totalItems}
+                />
+                <h2 className="mt-5 flex items-center gap-2.5 font-display text-lg font-extrabold text-white max-lg:order-2 max-lg:mt-4 max-lg:w-full hidden">
                   <span className="h-5 w-1.5 rounded-full bg-gradient-to-b from-[#4FBEB0] to-[#F5C451]" />
                   {t("memberships")}
                 </h2>
-                <div className="mt-2 flex items-center justify-between gap-3 flex-wrap max-lg:order-4 max-lg:w-full max-lg:-mt-3">
+                <div className="mt-2 flex items-center justify-between gap-3 flex-wrap max-lg:order-4 max-lg:w-full max-lg:-mt-3 max-sm:!mt-4">
                   <p className="text-xs text-white/40">
                     {pageSwitching ? 0 : totalItems} {t("membershipsFoundCount")} — {t("showingLabel")} {itemsPerPage} {t("perPage")}
                   </p>
@@ -1246,7 +1269,7 @@ export default function QRCodesView({ highlightText, userId, userCode, fullName,
                     <div className="flex items-center gap-2">
                       <button onClick={() => goToPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}
                         className="h-8 w-8 dash-tile rounded-full text-white/70 text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed transition-all active:scale-95">←</button>
-                      <span className="h-8 w-8 rounded-full bg-gradient-to-br from-[#0B0F14] to-[#18212B] text-white border border-white/10 shadow-md flex items-center justify-center text-sm font-bold">{currentPage}</span>
+                      <span className="h-8 w-8 rounded-full bg-[#3B5B8F] !text-white flex items-center justify-center text-sm font-bold">{currentPage}</span>
                       <button onClick={() => goToPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}
                         className="h-8 w-8 dash-tile rounded-full text-white/70 text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed transition-all active:scale-95">→</button>
                     </div>
@@ -1255,7 +1278,7 @@ export default function QRCodesView({ highlightText, userId, userCode, fullName,
               </>
             )}
 
-            <div className="mt-4 min-h-[500px] max-lg:order-5 max-lg:w-full max-lg:-mt-3">
+            <div className="mt-4 max-sm:min-h-[500px] max-lg:order-5 max-lg:w-full max-lg:-mt-3">
               {pageSwitching ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {Array.from({ length: 6 }).map((_, i) => (
@@ -1263,47 +1286,46 @@ export default function QRCodesView({ highlightText, userId, userCode, fullName,
                   ))}
                 </div>
               ) : allMemberships.length === 0 ? (
-                <div className="dash-card flex flex-col items-center justify-center h-96 rounded-[28px]">
-                  <svg className="w-24 h-24 text-white/15 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <div className="flex flex-col items-center justify-center py-16 max-sm:py-10">
+                  <svg className="w-16 h-16 max-sm:w-12 max-sm:h-12 text-white/15 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
                   </svg>
-                  <h3 className="text-xl font-semibold text-white/70 mb-2">{t("noMembershipsYet")}</h3>
-                  <p className="text-white/40 text-center max-w-md px-4">{t("noMembershipsBody")}</p>
-                  <div className="mt-6 text-sm text-white/50 bg-white/[0.05] px-4 py-2 rounded-lg">{t("needAssistance")}</div>
+                  <h3 className="text-base max-sm:text-[14px] font-normal text-white/70 mb-2">{t("noMembershipsYet")}</h3>
+                  <p className="text-sm max-sm:text-[13px] text-white/40 text-center max-w-md px-4">{t("noMembershipsBody")}</p>
+                  <div className="mt-5 text-[13px] max-sm:text-xs text-white/45 text-center px-4">{t("needAssistance")}</div>
                 </div>
               ) : displayMemberships.length === 0 && searchQuery ? (
-                <div className="dash-card flex flex-col items-center justify-center h-64 rounded-[28px]">
+                <div className="flex flex-col items-center justify-center py-12 max-sm:py-8">
                   <svg className="w-16 h-16 text-white/15 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                   </svg>
-                  <p className="text-white/50 text-lg">{t("noMatchingMemberships")}</p>
-                  <p className="text-white/30 text-sm mt-1">{t("tryDifferentSearch")}</p>
+                  <p className="text-white/50 text-sm max-sm:text-[13px]">{t("noMatchingMemberships")}</p>
+                  <p className="text-white/30 text-xs mt-1">{t("tryDifferentSearch")}</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-[repeat(auto-fill,minmax(280px,360px))]">
                   {displayMemberships.map((m: any) => (
                     <div
                       key={m.id}
-                      className="dash-card rounded-[28px] overflow-hidden hover:-translate-y-0.5 transition-all duration-200 flex flex-col min-h-[168px]"
+                      className="dash-card rounded-[22px] sm:rounded-[26px] overflow-hidden flex flex-col"
                     >
-                      <div className="p-6 sm:p-7 flex-1">
-                        <div className="flex items-start gap-3.5">
-                          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#2E8E82] text-white shadow-sm">
-                            <BadgeCheck className="h-5 w-5" />
+                      <div className="p-4 sm:p-6 flex-1">
+                        <div className="flex items-start gap-3 sm:gap-4">
+                          <span className="flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-xl sm:rounded-2xl bg-[#A3C0BC] text-[#0F172A]">
+                            <BadgeCheck className="h-[18px] w-[18px] sm:h-5 sm:w-5" />
                           </span>
                           <div className="min-w-0 flex-1 self-center">
-                            <h2 className="text-base font-bold leading-snug text-white break-words">
+                            <h2 className="text-[14px] sm:text-base font-bold leading-snug text-white break-words">
                               {highlightText(tc(m.name, language as any), searchQuery)}
                             </h2>
                           </div>
                         </div>
                         {m.description && (
-                          <p className="mt-4 text-sm leading-relaxed text-white/55 break-words">
+                          <p className="mt-2.5 sm:mt-4 text-[13px] sm:text-sm leading-relaxed text-white/55 break-words">
                             {highlightText(tc(m.description, language as any), searchQuery)}
                           </p>
                         )}
                       </div>
-                      <div className="h-1 bg-gradient-to-r from-[#2E8E82] via-[#4FBEB0] to-[#F5C451] opacity-80" />
                     </div>
                   ))}
                 </div>

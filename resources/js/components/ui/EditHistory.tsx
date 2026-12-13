@@ -71,7 +71,7 @@ export default function EditHistory({
       <button
         type="button"
         onClick={openModal}
-        className="inline-flex items-center gap-1 text-[11px] font-medium text-white/45 hover:text-[#7DD8CB] hover:underline transition"
+        className="inline-flex items-center gap-1 text-[11px] font-medium text-white/45 hover:underline transition"
       >
         <History className="h-3 w-3" /> {t("fbEdited")}
       </button>
@@ -102,7 +102,7 @@ export default function EditHistory({
                   versions.map((v, i) => (
                     <div key={i} className="rounded-xl border border-white/10 bg-white/[0.04] p-3.5">
                       <div className="mb-2 flex items-center justify-between gap-2">
-                        <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide ${v.current ? "bg-[#4FBEB0]/20 text-[#7DD8CB]" : "bg-white/10 text-white/55"}`}>
+                        <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide ${v.current ? "bg-[#A3C0BC]/20 text-[#A3C0BC]" : "bg-white/10 text-white/55"}`}>
                           {v.current ? t("fbCurrentVersion") : i === versions.length - 1 ? t("fbOriginalVersion") : t("fbEarlierVersion")}
                         </span>
                         <span className="text-[11px] text-white/45">{fmt(v.at)}</span>

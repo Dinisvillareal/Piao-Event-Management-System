@@ -44,7 +44,7 @@ export function ExportBox({ checked }: { checked: boolean }) {
   return (
     <span
       className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
-        checked ? "border-[#4FBEB0] bg-[#4FBEB0] text-[#0A0E1A]" : "border-white/25 bg-transparent"
+        checked ? "border-[#A3C0BC] bg-[#4FBEB0] text-[#0A0E1A]" : "border-white/25 bg-transparent"
       }`}
     >
       {checked && <Check className="h-3.5 w-3.5" strokeWidth={3.5} />}
@@ -54,7 +54,7 @@ export function ExportBox({ checked }: { checked: boolean }) {
 
 const presetBtn = "rounded-full border border-white/12 bg-white/[0.04] px-3 py-1.5 text-[12.5px] font-semibold text-white/70 sm:px-3.5 sm:text-[13px] transition hover:border-white/30 hover:bg-white/10 hover:text-white";
 const optionBase = "flex items-start gap-3 rounded-2xl border px-3.5 py-3 text-left transition-colors sm:px-4 sm:py-3.5";
-const optionOn = "border-[#4FBEB0]/50 bg-[#4FBEB0]/[0.07]";
+const optionOn = "border-[#A3C0BC]/50 bg-[#A3C0BC]/[0.07]";
 const optionOff = "border-white/10 bg-white/[0.03] hover:border-white/25 hover:bg-white/[0.06]";
 
 export default function ExportReportDialog({
@@ -110,7 +110,7 @@ export default function ExportReportDialog({
           {/* Header */}
           <div className="flex items-start justify-between gap-3 border-b border-white/10 px-4 py-4 sm:gap-4 sm:px-7 sm:py-5">
             <div className="flex min-w-0 items-start gap-3 sm:gap-3.5">
-              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#4FBEB0]/15 text-[#4FBEB0] sm:h-11 sm:w-11 sm:rounded-2xl">
+              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#A3C0BC]/15 text-[#A3C0BC] sm:h-11 sm:w-11 sm:rounded-2xl">
                 {format === "excel" ? <FileSpreadsheet className="h-5 w-5" /> : <FileText className="h-5 w-5" />}
               </span>
               <div className="min-w-0">

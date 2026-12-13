@@ -116,7 +116,7 @@ export default function SuffixSelect({
       fullWidth
       dark
       wrapperClassName="w-full"
-      className="w-full h-[54px] px-5 !text-base font-sans !bg-white/10 !border-white/25 focus:!border-[#4FBEB0]/70 focus:ring-[#4FBEB0]/40"
+      className="w-full h-[54px] px-5 !text-base font-sans !bg-white/10 !border-white/25 focus:!border-[#A3C0BC]/70 focus:ring-[#A3C0BC]/40"
       footer={
         <div>
           <div className="flex items-center gap-2 pb-1">
@@ -127,7 +127,7 @@ export default function SuffixSelect({
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); requestAdd(); } }}
               placeholder={t("suffixAddPlaceholder")}
-              className="min-w-0 flex-1 rounded-full border border-white/10 bg-white/[0.06] px-3.5 py-2 text-sm text-white placeholder-white/30 focus:border-[#4FBEB0]/50 focus:outline-none"
+              className="min-w-0 flex-1 rounded-full border border-white/10 bg-white/[0.06] px-3.5 py-2 text-sm text-white placeholder-white/30 focus:border-[#A3C0BC]/50 focus:outline-none"
             />
             <button
               type="button"

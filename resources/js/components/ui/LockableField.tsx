@@ -42,14 +42,14 @@ export default function LockableField({
   const shared =
     "w-full rounded-2xl border px-5 py-3 text-base transition focus:outline-none " +
     (unlocked
-      ? "border-white/20 bg-white/10 text-white placeholder:text-white/40 focus:ring-2 focus:ring-[#4FBEB0]/40"
+      ? "border-white/20 bg-white/10 text-white placeholder:text-white/40 focus:ring-2 focus:ring-[#A3C0BC]/40"
       : "cursor-not-allowed border-white/10 bg-white/[0.04] text-white/60");
 
   return (
     <div className={className}>
       <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
         <label htmlFor={id} className="flex flex-wrap items-center gap-x-2 text-base font-semibold text-white">
-          {label}{required && " *"}
+          {label}{required && <> <span className="req-star">*</span></>}
           {optional && optionalLabel && <span className="whitespace-nowrap text-xs font-medium text-white/45">({optionalLabel})</span>}
         </label>
         {unlocked ? (
@@ -65,7 +65,7 @@ export default function LockableField({
             type="button"
             onClick={onUnlock}
             aria-controls={id}
-            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#4FBEB0]/40 px-3 py-1 text-xs font-semibold text-[#7DD8CB] transition hover:bg-[#4FBEB0]/10"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border attach-btn border-white/40 px-3 py-1 text-xs font-semibold text-white transition "
           >
             <Pencil size={13} aria-hidden /> {editLabel}
           </button>
@@ -107,7 +107,7 @@ export default function LockableField({
           </p>
         )}
         {unlocked && maxLength ? (
-          <span className={`tabular-nums ${changed ? "text-[#7DD8CB]" : "text-white/40"}`}>{value.length}/{maxLength}</span>
+          <span className={`tabular-nums ${changed ? "text-[#A3C0BC]" : "text-white/40"}`}>{value.length}/{maxLength}</span>
         ) : null}
       </div>
     </div>

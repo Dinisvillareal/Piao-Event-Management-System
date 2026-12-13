@@ -5,13 +5,14 @@ import SaveButton from "../ui/SaveButton";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import NumberStepper from "../ui/NumberStepper";
 import SimplePager from "../ui/SimplePager";
-import FilterBar from "../ui/FilterBar";
+import GmailFilter from "../ui/GmailFilter";
 import DateRangePicker from "../ui/DateRangePicker";
 import PhotoGallery, { type PhotoItem, photoItemsFromUrls, appendPhotoFields, photoItemsChanged } from "../ui/PhotoGallery";
 import { LogRowsSkeleton } from "../ui/Skeleton";
 import api, { apiErrorMessage } from "../../lib/api";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { tc } from "../../lib/contentTranslations";
+import { rs } from "../../lib/redStar";
 
 // Marks lost units as found. Units are only reported lost from an event's loan
 // (Returns -> Report Lost), so this is the way back for those units: they go
@@ -57,25 +58,25 @@ interface UnitLog {
 
 const LABELS = ["New", "Good", "Fair", "Poor"] as const;
 const CHIP: Record<string, string> = {
-  New: "bg-[#4FBEB0]/20 text-[#7DD8CB]",
-  Good: "bg-[#4FBEB0]/10 text-[#7DD8CB]",
-  Fair: "bg-gold-400/15 text-gold-300",
-  Poor: "bg-[#8A3D2C]/25 text-[#E2A088]",
+  New: "bg-white/10 text-white",
+  Good: "bg-white/10 text-white",
+  Fair: "bg-white/10 text-white",
+  Poor: "bg-red-500/15 text-red-400",
 };
 const KEY: Record<string, string> = { New: "conditionNew", Good: "conditionGood", Fair: "conditionFair", Poor: "conditionPoor" };
 const ACTION_STYLE: Record<LogAction, string> = {
-  added: "bg-[#4FBEB0]/15 text-[#7DD8CB]",
-  adjusted: "bg-sky-400/15 text-sky-300",
-  lost: "bg-red-500/15 text-red-300",
-  found: "bg-[#4FBEB0]/15 text-[#7DD8CB]",
-  damaged: "bg-amber-500/15 text-amber-300",
-  repaired: "bg-[#4FBEB0]/15 text-[#7DD8CB]",
+  added: "bg-white/10 text-white",
+  adjusted: "bg-white/10 text-white",
+  lost: "bg-red-500/15 text-red-400",
+  found: "bg-white/10 text-white",
+  damaged: "bg-white/10 text-white",
+  repaired: "bg-white/10 text-white",
 };
 const zero = (): Record<string, number> => ({ New: 0, Good: 0, Fair: 0, Poor: 0 });
 const sum = (u: Record<string, number>) => Object.values(u).reduce((a, b) => a + (Number(b) || 0), 0);
 
 
-const INPUT_CLASS = "border-white/25 bg-white/10 focus:border-[#4FBEB0]/50 focus:ring-[#4FBEB0]/20"
+const INPUT_CLASS = "border-white/25 bg-white/10 focus:border-[#A3C0BC]/50 focus:ring-[#A3C0BC]/20"
   + " w-full rounded-full border pl-5 pr-8 py-3.5 text-base font-sans text-white placeholder:text-white/40 focus:outline-none focus:ring-2";
 
 /**
@@ -91,7 +92,7 @@ function FoundCards({ units, caps, onChange }: { units: Record<string, number>; 
   const setOne = (l: string, v: number) => onChange({ ...units, [l]: Math.max(0, Math.min(caps[l] ?? 0, Math.floor(v) || 0)) });
   return (
     <div>
-      <label className="mb-2 block text-base font-semibold text-white">{t("foundConditionLabel")} *</label>
+      <label className="mb-2 block text-base font-semibold text-white">{t("foundConditionLabel")} <span className="req-star">*</span></label>
       <p className="mb-3 text-sm text-white/45">{t("foundSameCondition")}</p>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-3">
         {shown.map((l) => {
@@ -101,7 +102,7 @@ function FoundCards({ units, caps, onChange }: { units: Record<string, number>; 
           return (
             <div
               key={l}
-              className={`space-y-2.5 rounded-2xl border p-3 transition-colors ${full ? "border-[#4FBEB0]/50 bg-[#4FBEB0]/[0.07]" : n > 0 ? "border-white/25 bg-white/[0.05]" : "border-white/10 bg-white/[0.03]"}`}
+              className={`space-y-2.5 rounded-2xl border p-3 transition-colors ${full ? "border-white/40 bg-white/[0.06]" : n > 0 ? "border-white/25 bg-white/[0.05]" : "border-white/10 bg-white/[0.03]"}`}
             >
               <div className="flex items-center justify-between gap-2">
                 <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${CHIP[l]}`}>{t(KEY[l])}</span>
@@ -109,7 +110,7 @@ function FoundCards({ units, caps, onChange }: { units: Record<string, number>; 
               </div>
               <NumberStepper min={0} max={cap} fullWidth value={String(n)} onChange={(v) => setOne(l, Number(v))} className={INPUT_CLASS} />
               <div className="flex items-center justify-between gap-2 text-xs [font-variant-numeric:tabular-nums]">
-                <span className={full ? "inline-flex items-center gap-1 font-semibold text-[#7DD8CB]" : "text-white/50"}>
+                <span className={full ? "inline-flex items-center gap-1 font-normal text-white" : "text-white/50"}>
                   {full && <CheckCircle2 className="h-3.5 w-3.5" />}
                   {t("foundOfMax").replace("{n}", String(n)).replace("{max}", String(cap))}
                 </span>
@@ -132,14 +133,14 @@ function FoundCards({ units, caps, onChange }: { units: Record<string, number>; 
             <button
               type="button"
               onClick={() => onChange(total >= max ? zero() : { ...zero(), ...Object.fromEntries(shown.map((x) => [x, caps[x]])) })}
-              className="text-xs font-semibold text-[#7DD8CB] hover:underline"
+              className="text-xs font-normal text-white underline underline-offset-2"
             >
               {total >= max ? t("foundClearAll") : t("foundAllFound")}
             </button>
           )}
         </div>
         <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
-          <div className="h-full rounded-full bg-[#4FBEB0] transition-all" style={{ width: `${max > 0 ? Math.min(100, (total / max) * 100) : 0}%` }} />
+          <div className="h-full rounded-full bg-white/70 transition-all" style={{ width: `${max > 0 ? Math.min(100, (total / max) * 100) : 0}%` }} />
         </div>
       </div>
     </div>
@@ -454,8 +455,9 @@ export default function UnitsModal({
     <>
       <FormDrawer
         z="z-[60]"
+        phoneLookAlways
         title={t("unitsTitle")}
-        subtitle={<span className="text-[#7DD8CB]">{tc(item.name, language as any)}</span>}
+        subtitle={<span className="text-white/70">{tc(item.name, language as any)}</span>}
         onClose={requestClose}
         footer={
           tabs.length === 0 ? (
@@ -468,7 +470,7 @@ export default function UnitsModal({
         }
       >
         {tabs.length === 0 && (
-          <p className="rounded-2xl border border-white/10 bg-white/[0.03] px-5 py-6 text-center text-base text-white/55 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:px-0 max-sm:py-0 max-sm:!text-left">{t("unitsNothing")}</p>
+          <p className="px-0 py-0 text-left text-base text-white/55">{t("unitsNothing")}</p>
         )}
         {tabs.length > 0 && (
           <>
@@ -479,7 +481,7 @@ export default function UnitsModal({
                     key={a}
                     type="button"
                     onClick={() => switchTo(a)}
-                    className={`rounded-full px-6 py-2.5 text-base font-semibold transition ${action === a ? "bg-white text-[#0A0E1A]" : "border border-white/20 text-white/70 hover:bg-white/10"}`}
+                    className={`rounded-full px-5 py-2.5 text-[14px] font-medium transition ${action === a ? "mail-tab-on" : "text-white hover:bg-white/10"}`}
                   >
                     {tabLabel[a]}
                   </button>
@@ -497,7 +499,7 @@ export default function UnitsModal({
                 />
               ) : (
                 <div>
-                  <label className="mb-2 block text-base font-semibold text-white">{t("repairedConditionLabel")} *</label>
+                  <label className="mb-2 block text-base font-semibold text-white">{t("repairedConditionLabel")} <span className="req-star">*</span></label>
                   <ConditionCards
                     units={units}
                     caps={Object.fromEntries(LABELS.map((x) => [x, capFor(x)]))}
@@ -510,16 +512,16 @@ export default function UnitsModal({
               )}
               {action !== "found" && damage && (
                 <div className="grid grid-cols-2 gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-center">
-                  <div><p className="text-xs text-white/45">{t("damagedSummaryWaiting")}</p><p className="text-lg font-bold text-amber-300">{damage.waiting}</p></div>
-                  <div><p className="text-xs text-white/45">{t("damagedSummaryRepaired")}</p><p className="text-lg font-bold text-emerald-300">{damage.repaired}</p></div>
+                  <div><p className="text-xs text-white/45">{t("damagedSummaryWaiting")}</p><p className="text-lg font-normal text-white">{damage.waiting}</p></div>
+                  <div><p className="text-xs text-white/45">{t("damagedSummaryRepaired")}</p><p className="text-lg font-normal text-white">{damage.repaired}</p></div>
                 </div>
               )}
               {action === "found" && summary && (
                 <div className="space-y-2 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3">
                   <div className="grid grid-cols-3 gap-3 text-center">
-                    <div><p className="text-xs text-white/45">{t("foundSummaryLost")}</p><p className="text-lg font-bold text-white">{summary.lost}</p></div>
-                    <div><p className="text-xs text-white/45">{t("foundSummaryRecovered")}</p><p className="text-lg font-bold text-emerald-300">{summary.recovered}</p></div>
-                    <div><p className="text-xs text-white/45">{t("foundSummaryMissing")}</p><p className="text-lg font-bold text-rose-300">{summary.missing}</p></div>
+                    <div><p className="text-xs text-white/45">{t("foundSummaryLost")}</p><p className="text-lg font-normal text-white">{summary.lost}</p></div>
+                    <div><p className="text-xs text-white/45">{t("foundSummaryRecovered")}</p><p className="text-lg font-normal text-white">{summary.recovered}</p></div>
+                    <div><p className="text-xs text-white/45">{t("foundSummaryMissing")}</p><p className="text-lg font-normal text-red-400">{summary.missing}</p></div>
                   </div>
                   <p className="text-xs leading-relaxed text-white/45">{t("foundItemLevelNote")}</p>
                 </div>
@@ -534,7 +536,7 @@ export default function UnitsModal({
                   value={statement}
                   onChange={(e) => setStatement(e.target.value)}
                   placeholder={t("repairedStatementPlaceholder")}
-                  className="w-full resize-none rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-base text-white placeholder:text-white/40 focus:border-[#4FBEB0]/50 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/20"
+                  className="w-full resize-none rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-base text-white placeholder:text-white/40 focus:border-[#A3C0BC]/50 focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/20"
                 />
               </FormSection>
             )}
@@ -559,45 +561,46 @@ export default function UnitsModal({
         {(logTotal > 0 || logs.length > 0 || logsLoading) && (
           <FormSection title={t("unitsHistory")} className="space-y-3">
             {showLogFilters && (
-              <FilterBar
-                search={{ value: logQuery, onChange: setLogQuery, placeholder: t("unitsLogSearch") }}
-                filters={[{
-                  key: "kind", label: t("unitsHistory"), value: logKind, defaultValue: "all", onChange: setLogKind,
-                  options: [
-                    { value: "all", label: t("unitsLogAllKinds") },
-                    ...(["added", "adjusted", "lost", "found", "damaged", "repaired"] as LogAction[]).map((k) => ({ value: k, label: logLabel[k] })),
-                  ],
-                }]}
-                count={{ shown: logMatching, total: logTotal }}
-                extraChips={(logFrom || logTo) ? [{ key: "date", label: [logFrom, logTo].filter(Boolean).filter((d, k, a) => a.indexOf(d) === k).join(" – "), onRemove: () => { setLogFrom(""); setLogTo(""); } }] : []}
-                onClearExtras={() => { setLogFrom(""); setLogTo(""); }}
-                childrenLabel={t("fltDateChip")}
-              >
-                <div className="min-w-0 [&>*]:w-full [&_button]:w-full [&_button]:min-h-[44px] [&_button]:justify-between">
-                  <DateRangePicker
-                    from={logFrom}
-                    to={logTo}
-                    onChange={(f, to) => { setLogFrom(f); setLogTo(to); }}
-                    fromLabel={t("fromLabel")}
-                    toLabel={t("toLabel")}
-                    allDatesLabel={t("allDatesLabel")}
-                    todayLabel={t("todayLabel")}
-                    thisWeekLabel={t("dateRangeThisWeek")}
-                    thisMonthLabel={t("thisMonthLabel")}
-                    thisYearLabel={t("thisYearLabel")}
-                    clearLabel={t("clearLabel")}
-                    applyLabel={t("applyLabel")}
-                    dark
-                  />
-                </div>
-              </FilterBar>
+              <>
+              <GmailFilter
+                ariaLabel={t("mailFilters")}
+                search={logQuery}
+                onSearch={setLogQuery}
+                placeholder={t("unitsLogSearch")}
+                summary={[logKind !== "all" ? String([{ value: "all", label: t("unitsLogAllKinds") }, ...(["added", "adjusted", "lost", "found", "damaged", "repaired"] as LogAction[]).map((k) => ({ value: k, label: logLabel[k] }))].find((o) => o.value === logKind)?.label ?? "") : "", (logFrom || logTo) ? [logFrom, logTo].filter(Boolean).filter((d, k, a) => a.indexOf(d) === k).join(" – ") : ""].filter(Boolean).join(" · ")}
+                clearLabel={t("clearLabel")}
+                applyLabel={t("applyLabel")}
+                onReset={() => { setLogKind("all"); setLogFrom(""); setLogTo(""); }}
+                rows={[
+                  { key: "kind", label: t("unitsHistory"), kind: "select" as const, value: logKind, onChange: (v: string) => setLogKind(v as any), options: [{ value: "all", label: t("unitsLogAllKinds") }, ...(["added", "adjusted", "lost", "found", "damaged", "repaired"] as LogAction[]).map((k) => ({ value: k, label: logLabel[k] }))] },
+                  { key: "date", label: t("fltDateChip"), kind: "node" as const, node: (
+                    <DateRangePicker
+                      from={logFrom}
+                      to={logTo}
+                      onChange={(f, to) => { setLogFrom(f); setLogTo(to); }}
+                      fromLabel={t("fromLabel")}
+                      toLabel={t("toLabel")}
+                      allDatesLabel={t("allDatesLabel")}
+                      todayLabel={t("todayLabel")}
+                      thisWeekLabel={t("dateRangeThisWeek")}
+                      thisMonthLabel={t("thisMonthLabel")}
+                      thisYearLabel={t("thisYearLabel")}
+                      clearLabel={t("clearLabel")}
+                      applyLabel={t("applyLabel")}
+                      dark
+                    />
+                  ) },
+                ]}
+              />
+              <p className="px-1 text-xs text-white/60">{t("fltShowing").replace("{shown}", String(logMatching)).replace("{total}", String(logTotal))}</p>
+              </>
             )}
             {logsLoading && <LogRowsSkeleton />}
-            {!logsLoading && logs.length === 0 && <p className="rounded-2xl border border-dashed border-white/15 px-4 py-6 text-center text-sm text-white/55 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:px-0 max-sm:py-0 max-sm:!text-left">{t("fltNoMatches")}</p>}
-            <ul className={`space-y-3 ${logsLoading ? "hidden" : ""}`}>
+            {!logsLoading && logs.length === 0 && <p className="px-0 py-0 text-left text-sm text-white/55">{t("fltNoMatches")}</p>}
+            <ul className={`${logsLoading ? "hidden" : ""}`}>
               {pagedLogs.map((l) => (
-                <li key={l.id} className={`flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm ${l.undone_at ? "opacity-60" : ""}`}>
-                  <span className={`mt-0.5 shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold ${ACTION_STYLE[l.action]}`}>{l.action === "adjusted" ? "\u00B1" : l.action === "added" ? "+" : ""}{l.quantity}{l.action === "adjusted" || l.action === "added" ? " " : "\u00D7 "}{logLabel[l.action]}</span>
+                <li key={l.id} className={`flex items-start gap-3 border-b border-white/10 px-0 py-4 text-sm ${l.undone_at ? "opacity-60" : ""}`}>
+                  <span className={`mt-0.5 shrink-0 rounded-full px-2.5 py-0.5 text-xs font-normal ${ACTION_STYLE[l.action]}`}>{l.action === "adjusted" ? "\u00B1" : l.action === "added" ? "+" : ""}{l.quantity}{l.action === "adjusted" || l.action === "added" ? " " : "\u00D7 "}{logLabel[l.action]}</span>
                   <div className="min-w-0 flex-1 text-white/60 max-sm:text-white">
                     <p className="[font-variant-numeric:tabular-nums]">
                       {l.units
@@ -670,8 +673,9 @@ export default function UnitsModal({
       {editLog && (
         <FormDrawer
           z="z-[70]"
+          phoneLookAlways
           title={t("unitEditTitle")}
-          subtitle={<span className="text-[#7DD8CB]">{tc(item.name, language as any)}</span>}
+          subtitle={<span className="text-white/70">{tc(item.name, language as any)}</span>}
           onClose={requestEditClose}
           footer={
             <div className="space-y-3">
@@ -683,7 +687,7 @@ export default function UnitsModal({
                   type="button"
                   onClick={() => setUndoLog(editLog)}
                   disabled={editBusy}
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#E2A088] transition hover:text-white disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 text-sm font-normal text-red-400 transition hover:text-white disabled:opacity-50"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   {t("unitMoveBackBtn")}
@@ -755,7 +759,7 @@ export default function UnitsModal({
         body={
           <div className="space-y-3 text-left">
             <p className="text-center">{t(voidingDamage ? "voidDamagedBody" : "voidLostBody").replace("{n}", String(voidLog?.quantity ?? 0)).replace("{item}", tc(item.name, language as any))}</p>
-            <label className="block text-xs font-semibold text-white/70">{t("voidReasonLabel")}</label>
+            <label className="block text-xs font-semibold text-white/70">{rs(t("voidReasonLabel"))}</label>
             <textarea
               rows={3}
               maxLength={255}

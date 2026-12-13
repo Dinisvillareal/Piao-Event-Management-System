@@ -104,7 +104,7 @@ export default function ActivityLog({
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#7DD8CB] transition hover:text-white"
+        className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#A3C0BC] transition hover:text-white"
       >
         {open ? t("activityHide") : t("activityShow")}
         <ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} />
@@ -140,10 +140,10 @@ export default function ActivityLog({
             </div>
           </div>
           <div className="flex items-center justify-between gap-3 text-[13px]">
-            <p className={filtersOn ? "font-semibold text-[#7DD8CB]" : "text-white/45"} aria-live="polite">
+            <p className={filtersOn ? "font-semibold text-[#A3C0BC]" : "text-white/45"} aria-live="polite">
               {t("fltShowing").replace("{shown}", String(list.length)).replace("{total}", String(all.length))}
             </p>
-            {filtersOn && <button type="button" onClick={clearFilters} className="font-semibold text-[#7DD8CB] hover:underline">{t("fltClearAll")}</button>}
+            {filtersOn && <button type="button" onClick={clearFilters} className="font-semibold text-[#A3C0BC] hover:underline">{t("fltClearAll")}</button>}
           </div>
         </div>
         {busy && <LogRowsSkeleton rows={Math.min(3, Math.max(1, list.length))} />}

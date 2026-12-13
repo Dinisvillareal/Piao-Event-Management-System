@@ -459,8 +459,9 @@ export default function StaffDashboard() {
           onNavigate={(k) => setActive(k as any)}
           inMemberArea={active in STAFF_TO_MEMBER_TAB}
           hideOnPhone={active === "dashboard"}
+          facebookLink={active === "notify" || active === "memberNotify"}
           pageSearch={["reports", "memberships", "events", "notify", "inventory", "returns", "budget", "activitylogs", "archive", "scan", "memberAttendance", "memberEvents", "memberNotify", "staffaccounts"].includes(String(active))}
-          hideSearch={active === "residents" || active === "households" || active === "myaccount"}
+          hideSearch={active === "residents" || active === "households" || active === "myaccount" || active === "notify" || active === "memberNotify"}
           title={(() => {
             // Name of the page that is open, shown in the phone header (same wording as the side menu).
             const key = String(active);

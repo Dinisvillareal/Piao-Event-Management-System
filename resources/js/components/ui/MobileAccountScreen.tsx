@@ -108,10 +108,10 @@ export default function MobileAccountScreen({
                 role="option"
                 aria-selected={selected}
                 onClick={() => setLanguage(l.code, { userId })}
-                className={`flex h-12 w-full items-center justify-between rounded-full px-4 text-left text-base ${selected ? "bg-[#4FBEB0]/15 font-semibold" : "font-medium"} text-white active:brightness-95`}
+                className={`flex h-12 w-full items-center justify-between rounded-full px-4 text-left text-base ${selected ? "bg-[#A3C0BC]/15 font-semibold" : "font-medium"} text-white active:brightness-95`}
               >
                 <span>{l.label}</span>
-                {selected && <Check className="h-5 w-5 text-[#4FBEB0]" />}
+                {selected && <Check className="h-5 w-5 text-[#A3C0BC]" />}
               </button>
             );
           })}

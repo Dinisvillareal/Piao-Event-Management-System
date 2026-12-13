@@ -112,16 +112,16 @@ export default function Calendar({ value, onSelect, min, max, dark = false }: Ca
           <button
             type="button"
             onClick={() => setViewDate(new Date(year - 1, month, 1))}
-            className={`h-8 w-8 max-sm:h-7 max-sm:w-7 flex items-center justify-center rounded-full active:scale-95 transition ${dark ? "text-[#2E8E82] hover:bg-white/10" : "text-[#005f63] hover:bg-teal-50"}`}
+            className={`h-8 w-8 max-sm:h-7 max-sm:w-7 flex items-center justify-center rounded-full active:scale-95 transition ${dark ? "text-[#A3C0BC] hover:bg-white/10" : "text-[#005f63] hover:bg-teal-50"}`}
             aria-label={t("uiPrevYear")}
           >
             <ChevronLeft size={18} />
           </button>
-          <span className={`text-sm font-bold ${dark ? "text-[#2E8E82]" : "text-[#005f63]"}`}>{year}</span>
+          <span className={`text-sm font-bold ${dark ? "text-[#A3C0BC]" : "text-[#005f63]"}`}>{year}</span>
           <button
             type="button"
             onClick={() => setViewDate(new Date(year + 1, month, 1))}
-            className={`h-8 w-8 max-sm:h-7 max-sm:w-7 flex items-center justify-center rounded-full active:scale-95 transition ${dark ? "text-[#2E8E82] hover:bg-white/10" : "text-[#005f63] hover:bg-teal-50"}`}
+            className={`h-8 w-8 max-sm:h-7 max-sm:w-7 flex items-center justify-center rounded-full active:scale-95 transition ${dark ? "text-[#A3C0BC] hover:bg-white/10" : "text-[#005f63] hover:bg-teal-50"}`}
             aria-label={t("uiNextYear")}
           >
             <ChevronRight size={18} />
@@ -164,7 +164,7 @@ export default function Calendar({ value, onSelect, min, max, dark = false }: Ca
         <button
           type="button"
           onClick={() => setViewDate(new Date(year, month - 1, 1))}
-          className={`h-8 w-8 max-sm:h-7 max-sm:w-7 flex items-center justify-center rounded-full active:scale-95 transition ${dark ? "text-[#2E8E82] hover:bg-white/10" : "text-[#005f63] hover:bg-teal-50"}`}
+          className={`h-8 w-8 max-sm:h-7 max-sm:w-7 flex items-center justify-center rounded-full active:scale-95 transition ${dark ? "text-[#A3C0BC] hover:bg-white/10" : "text-[#005f63] hover:bg-teal-50"}`}
           aria-label={t("uiPrevMonth")}
         >
           <ChevronLeft size={18} />
@@ -172,7 +172,7 @@ export default function Calendar({ value, onSelect, min, max, dark = false }: Ca
         <button
           type="button"
           onClick={() => setViewMode("year")}
-          className={`flex items-center gap-1 rounded-full px-2 py-1 text-sm font-bold transition ${dark ? "text-[#2E8E82] hover:bg-white/10" : "text-[#005f63] hover:bg-teal-50"}`}
+          className={`flex items-center gap-1 rounded-full px-2 py-1 text-sm font-bold transition ${dark ? "text-[#A3C0BC] hover:bg-white/10" : "text-[#005f63] hover:bg-teal-50"}`}
           title={t("uiJumpToYear")}
         >
           {monthLabel}
@@ -181,7 +181,7 @@ export default function Calendar({ value, onSelect, min, max, dark = false }: Ca
         <button
           type="button"
           onClick={() => setViewDate(new Date(year, month + 1, 1))}
-          className={`h-8 w-8 max-sm:h-7 max-sm:w-7 flex items-center justify-center rounded-full active:scale-95 transition ${dark ? "text-[#2E8E82] hover:bg-white/10" : "text-[#005f63] hover:bg-teal-50"}`}
+          className={`h-8 w-8 max-sm:h-7 max-sm:w-7 flex items-center justify-center rounded-full active:scale-95 transition ${dark ? "text-[#A3C0BC] hover:bg-white/10" : "text-[#005f63] hover:bg-teal-50"}`}
           aria-label={t("uiNextMonth")}
         >
           <ChevronRight size={18} />
@@ -212,7 +212,7 @@ export default function Calendar({ value, onSelect, min, max, dark = false }: Ca
                   !inMonth ? (dark ? "text-white/20" : "text-gray-300") : (dark ? "text-white" : "text-gray-700"),
                   disabled ? "opacity-30 cursor-not-allowed" : (dark ? "hover:bg-white/10 cursor-pointer" : "hover:bg-teal-50 cursor-pointer"),
                   isSelected ? (dark ? "!bg-[#2E8E82] !text-white font-bold shadow-sm" : "!bg-[#005f63] !text-white font-bold shadow-sm") : "",
-                  isToday && !isSelected ? (dark ? "ring-1 ring-inset ring-[#2E8E82]/50" : "ring-1 ring-inset ring-[#005f63]/50") : "",
+                  isToday && !isSelected ? (dark ? "ring-1 ring-inset ring-[#A3C0BC]/50" : "ring-1 ring-inset ring-[#005f63]/50") : "",
                 ].join(" ")}
               >
                 {date.getDate()}

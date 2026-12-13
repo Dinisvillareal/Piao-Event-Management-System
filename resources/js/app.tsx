@@ -44,10 +44,12 @@ import ForcedPasswordChange from "./components/auth/ForcedPasswordChange";
 import { LanguageProvider } from "./i18n/LanguageContext";
 import { loadContentTranslations } from "./lib/contentTranslations";
 import { startResponsiveTables } from "./lib/responsiveTables";
+import { startScrollReveal } from "./lib/scrollReveal";
 
 // Fire-and-forget; components will show English until it resolves.
 loadContentTranslations();
 startResponsiveTables();
+startScrollReveal();
 
 const rootElement = document.getElementById("app");
 

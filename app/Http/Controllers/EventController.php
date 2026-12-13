@@ -9,6 +9,7 @@ use App\Models\Event;
 use App\Models\User;
 use App\Models\Notification;
 use App\Models\EventAttendance;
+use App\Models\EventChange;
 use App\Models\EventInventoryItem;
 use App\Models\EventInventoryRelease;
 use App\Models\EventInventoryReleaseUndo;
@@ -892,6 +893,8 @@ class EventController extends Controller
         }
         $lendPhotosBefore = $this->lendPhotoPaths($event);
 
+        $oldApprovedBudget = $event->approved_budget;
+
         DB::beginTransaction();
 
         try {
@@ -907,6 +910,14 @@ class EventController extends Controller
                 'notification_message' => $request->notification_message,
                 'approved_budget'      => $request->approved_budget,
             ]);
+
+            // The approved budget changed through the full Edit form: keep it in the budget history too.
+            $newApprovedBudget = $event->approved_budget;
+            if (($oldApprovedBudget === null) !== ($newApprovedBudget === null)
+                || ($oldApprovedBudget !== null && (float) $oldApprovedBudget !== (float) $newApprovedBudget)) {
+                $money = fn ($n) => $n === null ? 'none' : 'PHP ' . number_format((float) $n, 2);
+                EventChange::record((int) $event->id, 'budget', 'Approved budget changed from ' . $money($oldApprovedBudget) . ' to ' . $money($newApprovedBudget), 'Changed in the Edit Event form');
+            }
 
             // Undo the event's previous borrow (returns quantity to Inventory),
             // then apply whatever the form submitted now -- simplest way to
@@ -1698,6 +1709,7 @@ class EventController extends Controller
             'borrowed_items.*.conditions.*'      => 'integer|min:0|max:1000000',
             'borrowed_items.*.photo_paths'    => 'nullable|array|max:5',
             'borrowed_items.*.photo_paths.*'  => 'string|max:255',
+            'reason'                          => 'nullable|string|max:255',
         ]);
 
         $event = Event::withoutTrashed()->findOrFail($id);
@@ -1835,6 +1847,38 @@ class EventController extends Controller
         }
 
         $this->createLog('Update', 'Inventory', "Changed the borrowed equipment of event: {$event->name}");
+
+        // A short, readable line for the event's inventory history: what was added, removed or changed in quantity.
+        try {
+            $before = [];
+            foreach ($existing as $itemId => $row) {
+                $before[(int) $itemId] = (int) ($row->quantity ?? 0);
+            }
+            $after = [];
+            foreach ($request->borrowed_items ?? [] as $bi) {
+                $after[(int) $bi['inventory_item_id']] = (int) ($bi['quantity'] ?? 0);
+            }
+            $ids = array_values(array_unique(array_merge(array_keys($before), array_keys($after))));
+            $nameOf = InventoryItem::withTrashed()->whereIn('id', $ids)->pluck('name', 'id');
+            $parts = [];
+            foreach ($ids as $itemId) {
+                $b = $before[$itemId] ?? 0;
+                $a = $after[$itemId] ?? 0;
+                $label = $nameOf[$itemId] ?? 'Item';
+                if ($b === 0 && $a > 0) {
+                    $parts[] = "Added {$a} {$label}";
+                } elseif ($a === 0 && $b > 0) {
+                    $parts[] = "Removed {$label}";
+                } elseif ($a !== $b) {
+                    $parts[] = "{$label}: {$b} to {$a}";
+                }
+            }
+            if ($parts) {
+                EventChange::record((int) $event->id, 'inventory', implode('; ', $parts), $request->input('reason'));
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return response()->json([
             'message' => 'Borrowed equipment updated.',

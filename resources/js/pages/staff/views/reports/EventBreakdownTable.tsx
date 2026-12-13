@@ -76,7 +76,7 @@ export default function EventBreakdownTable({
                   className={`border-t border-white/10 align-middle transition hover:bg-white/[0.04] print:break-inside-avoid print:border-gray-200 print:hover:bg-transparent ${visible.has(ev.id) ? "" : "hidden print:table-row"}`}
                 >
                   <td className="max-w-[280px] px-4 py-4 max-sm:max-w-[30vw] max-sm:px-2 max-sm:py-3 print:max-w-none print:overflow-hidden print:px-2 print:py-2">
-                    <button type="button" onClick={() => onOpen(ev.id)} title={t("rpOpenEvent")} className="block max-w-full truncate text-left text-base max-sm:text-[14px] font-bold text-white transition hover:text-[#7DD8CB] hover:underline print:overflow-visible print:whitespace-normal print:break-words print:text-[12px] print:leading-snug print:text-[#005f63] print:no-underline">
+                    <button type="button" onClick={() => onOpen(ev.id)} title={t("rpOpenEvent")} className="block max-w-full truncate text-left text-base max-sm:text-[14px] font-bold text-white transition hover:underline print:overflow-visible print:whitespace-normal print:break-words print:text-[12px] print:leading-snug print:text-[#005f63] print:no-underline">
                       {ev.name}
                     </button>
                     {ev.location && <span className="mt-0.5 block truncate text-[13px] max-sm:text-[12px] text-white/40 print:overflow-visible print:whitespace-normal print:break-words print:text-[10px] print:leading-snug print:text-gray-500">{ev.location}</span>}

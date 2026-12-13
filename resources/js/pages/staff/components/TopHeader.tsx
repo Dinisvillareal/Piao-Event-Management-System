@@ -7,6 +7,7 @@ import HeaderPreferences from "../../../components/ui/HeaderPreferences";
 import UserAvatar from "../../../components/ui/UserAvatar";
 import useMyPhoto from "../../../hooks/useMyPhoto";
 import NotificationBell from "./NotificationBell";
+import FacebookLinkButton from "../../../components/ui/FacebookLinkButton";
 import { useLanguage } from "../../../i18n/LanguageContext";
 import { useSecurityUnread, useStaffAlertsUnread } from "../../../lib/staffAlertsStore";
 
@@ -28,22 +29,32 @@ interface TopHeaderProps {
   pageSearch?: boolean;
   /** Phones: this page has its own search box, so the header shows no search icon. */
   hideSearch?: boolean;
+  /** Phones: show the Facebook button (Notifications page). */
+  facebookLink?: boolean;
 }
 
-export default function TopHeader({ memberName, role, onMenuClick, userId, userCode, isHeadStaff, onNavigate, inMemberArea = false, title, hideOnPhone = false, pageSearch = false, hideSearch = false }: TopHeaderProps) {
+export default function TopHeader({ memberName, role, onMenuClick, userId, userCode, isHeadStaff, onNavigate, inMemberArea = false, title, hideOnPhone = false, pageSearch = false, hideSearch = false, facebookLink = false }: TopHeaderProps) {
   const { t } = useLanguage();
   const photo = useMyPhoto();
   const securityUnread = useSecurityUnread();
   const feedbackUnread = useStaffAlertsUnread();
   const [open, setOpen] = useState(false);
+  // A click anywhere (inside the menu or outside it) closes the menu.
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setOpen(false);
+    const timer = window.setTimeout(() => document.addEventListener("click", close), 0);
+    return () => { window.clearTimeout(timer); document.removeEventListener("click", close); };
+  }, [open]);
   // Phones get a full account screen (like Gmail's); tablet and desktop keep the dropdown.
   const [screen, setScreen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   // A detail screen (e.g. one event) puts a back arrow here instead of the menu button.
   const [backFn, setBackFn] = useState<(() => void) | null>(null);
   const [searchFn, setSearchFn] = useState<(() => void) | null>(null);
+  const [backLabel, setBackLabel] = useState("");
   useEffect(() => {
-    const on = (e: Event) => { const d = (e as CustomEvent).detail; const fn = d?.onBack; setBackFn(typeof fn === "function" ? () => fn : null); const sf = d?.onSearch; setSearchFn(typeof sf === "function" ? () => sf : null); };
+    const on = (e: Event) => { const d = (e as CustomEvent).detail; const fn = d?.onBack; setBackFn(typeof fn === "function" ? () => fn : null); setBackLabel(typeof d?.label === "string" ? d.label : ""); const sf = d?.onSearch; setSearchFn(typeof sf === "function" ? () => sf : null); };
     window.addEventListener(HEADER_BACK_EVENT, on);
     return () => window.removeEventListener(HEADER_BACK_EVENT, on);
   }, []);
@@ -61,11 +72,11 @@ export default function TopHeader({ memberName, role, onMenuClick, userId, userC
   return (
     <div className={`staff-top-header print:hidden ${hideOnPhone ? "max-sm:hidden" : ""} flex items-center justify-between border-b border-white/10 bg-[#0A0E1A] px-3 sm:px-6 h-[73px] box-border gap-2`}>
       <div className="flex min-w-0 flex-1 items-center gap-2">
-        {backFn && (<button type="button" onClick={() => backFn()} aria-label={t("cancel")} className="sm:hidden shrink-0 -ml-2 inline-flex h-11 w-11 items-center justify-center rounded-full text-white active:bg-white/10"><ArrowLeft className="h-7 w-7" strokeWidth={2} /></button>)}
+        {backFn && (<button type="button" onClick={() => backFn()} aria-label={t("cancel")} className={`sm:hidden shrink-0 -ml-2 inline-flex h-11 items-center justify-center gap-1 rounded-full text-white active:bg-white/10 ${backLabel ? "pl-2 pr-3" : "w-11"}`}><ArrowLeft className="h-7 w-7" strokeWidth={2} />{backLabel && <span className="text-base font-semibold">{backLabel}</span>}</button>)}
         <button onClick={onMenuClick} aria-label={t("openMenuAria")} className={`xl:hidden shrink-0 -ml-2 inline-flex h-10 w-10 items-center justify-center rounded-full text-white/60 hover:bg-white/10 max-sm:h-11 max-sm:w-11 max-sm:text-white max-sm:hover:bg-transparent max-sm:active:bg-white/10${backFn ? " max-sm:hidden" : ""}`}>
           <Menu className="h-5 w-5 max-sm:h-8 max-sm:w-8" strokeWidth={2} />
         </button>
-        <SquareMenu className="h-5 w-5 shrink-0 text-[#7DD8CB] max-sm:hidden" />
+        <SquareMenu className="h-5 w-5 shrink-0 text-[#A3C0BC] max-sm:hidden" />
         {title ? (
           <p className={`m-0 min-w-0 truncate text-base font-semibold leading-snug text-white sm:hidden${backFn ? " max-sm:hidden" : ""}`}>{title}</p>
         ) : (
@@ -77,6 +88,7 @@ export default function TopHeader({ memberName, role, onMenuClick, userId, userC
         {/* Phones: language and theme live on the account screen instead. */}
         <div className="max-sm:hidden"><HeaderPreferences userId={userId} /></div>
         <div className="sm:ml-1 max-sm:hidden"><NotificationBell /></div>
+        {facebookLink && <FacebookLinkButton />}
         {/* Phones: the search icon (same as the Overview) opens the menu with its search box ready. */}
         <button
           type="button"
@@ -96,7 +108,7 @@ export default function TopHeader({ memberName, role, onMenuClick, userId, userC
             onClick={() => { if (window.matchMedia("(max-width: 639px)").matches) setScreen(true); else setOpen((v) => !v); }}
             aria-haspopup="menu"
             aria-expanded={open}
-            className="flex items-center gap-2.5 rounded-full py-1 pl-1 pr-1.5 transition hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40 sm:pr-3 max-sm:hidden"
+            className="flex items-center gap-2.5 rounded-full py-1 pl-1 pr-1.5 transition hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/40 sm:pr-3 max-sm:hidden"
           >
             <span className="relative">
               <UserAvatar src={photo} className="h-8 w-8" title={memberName} />
@@ -114,7 +126,7 @@ export default function TopHeader({ memberName, role, onMenuClick, userId, userC
                 <UserAvatar src={photo} className="h-11 w-11" title={memberName} />
                 <div className="min-w-0">
                   <p className="truncate text-base font-bold text-white">{memberName}</p>
-                  {userCode && <p className="text-sm font-semibold text-[#7DD8CB]">{userCode}</p>}
+                  {userCode && <p className="text-sm font-semibold text-[#A3C0BC]">{userCode}</p>}
                   {isHeadStaff ? (
                     <p className="mt-0.5"><span className="inline-flex items-center gap-1 rounded-full bg-gold-400/20 px-2 py-0.5 text-[11px] font-bold text-gold-300"><Crown className="h-3 w-3" /> {t("secHeadStaff")}</span></p>
                   ) : (
@@ -148,7 +160,7 @@ export default function TopHeader({ memberName, role, onMenuClick, userId, userC
             name={memberName}
             subtitle={(
               <>
-                {userCode && <p className="font-semibold text-[#2E8E82]">{userCode}</p>}
+                {userCode && <p className="font-semibold text-[#A3C0BC]">{userCode}</p>}
                 {isHeadStaff ? <p>{t("secHeadStaff")}</p> : <p className="capitalize">{role}</p>}
               </>
             )}

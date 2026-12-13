@@ -20,7 +20,7 @@ interface TimelineStatBarProps {
 
 const toneAccentText: Record<string, string> = {
   gold: "text-gold-600",
-  teal: "text-[#2E8E82]",
+  teal: "text-[#A3C0BC]",
   danger: "text-[#8A3D2C]",
 };
 

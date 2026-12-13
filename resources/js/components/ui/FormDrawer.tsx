@@ -25,6 +25,7 @@ export default function FormDrawer({
   flatOnPhone = false,
   facebookOnPhone = false,
   smallTitleOnPhone = false,
+  phoneLookAlways = false,
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
@@ -43,9 +44,11 @@ export default function FormDrawer({
   facebookOnPhone?: boolean;
   /** Phones: a smaller title and description at the top. */
   smallTitleOnPhone?: boolean;
+  /** Use the phone text styling (title, headings, sizes, weights) on every screen size. */
+  phoneLookAlways?: boolean;
 }) {
   const { t } = useLanguage();
-  const panelClass = `resident-form-panel slide-over-in staff-drawer-panel fixed ${z} flex flex-col overflow-hidden bg-[#0A0E1A]${flatOnPhone ? " shadow-flat" : ""}${facebookOnPhone ? " max-sm:!top-0" : ""}${smallTitleOnPhone ? " drawer-title-sm" : ""}`;
+  const panelClass = `resident-form-panel slide-over-in staff-drawer-panel${phoneLookAlways ? " drawer-phone-look" : ""} fixed ${z} flex flex-col overflow-hidden bg-[#0A0E1A]${flatOnPhone ? " shadow-flat" : ""}${facebookOnPhone ? " max-sm:!top-0" : ""}${smallTitleOnPhone ? " drawer-title-sm" : ""}`;
   const inner = (
     <>
       <img
@@ -67,15 +70,10 @@ export default function FormDrawer({
           <h1 className={`text-center font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl${facebookOnPhone ? " max-sm:!text-left max-sm:!font-sans max-sm:!font-medium max-sm:!tracking-normal max-sm:!text-[22px]" : ""}`}>{title}</h1>
           {subtitle && <p className={`mx-auto mt-3 max-w-md text-center text-base text-white/60${facebookOnPhone ? " max-sm:mx-0 max-sm:mt-1.5 max-sm:max-w-none max-sm:text-left max-sm:!text-[13px] max-sm:!font-normal" : ""}`}>{subtitle}</p>}
           <div className={`mt-10 space-y-10${facebookOnPhone ? " max-sm:mt-6 max-sm:space-y-7" : ""}`}>{children}</div>
-          {/* Phones: the Save button sits at the end of the form and scrolls with it (it is not pinned). */}
-          {footer && <div className="mt-8 border-t border-white/10 pt-4 sm:hidden">{footer}</div>}
+          {/* The Save button sits at the end of the form and scrolls with it (it is not pinned), on phones and computers. */}
+          {footer && <div className="mt-8 border-t border-white/10 pt-4">{footer}</div>}
         </div>
       </div>
-      {footer && (
-        <div className="relative z-10 shrink-0 border-t border-white/10 bg-[#0A0E1A] px-6 py-4 sm:px-12 max-sm:hidden">
-          <div className={`mx-auto w-full ${wide ? "max-w-[1280px]" : "max-w-5xl"}`}>{footer}</div>
-        </div>
-      )}
     </>
   );
   // Always rendered at the top of <body>, so the panel and its dimmed backdrop

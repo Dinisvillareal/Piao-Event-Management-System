@@ -91,7 +91,7 @@ export default function FilterBar({ search, filters = [], sort, count, extraChip
   // One or two dropdowns fit beside the search box on a single row.
   const stacked = filters.length + (sort ? 1 : 0) > 2;
   const triggerCls = stacked ? "h-11 w-full pl-10 pr-8" : "h-11 w-full pl-10 pr-8 sm:w-auto sm:min-w-[11rem] sm:shrink-0";
-  const iconCls = "absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4FBEB0] pointer-events-none";
+  const iconCls = "absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A3C0BC] pointer-events-none";
 
   const searchBox = search && (
     <div className={stacked ? "min-w-[240px] flex-1 basis-full sm:basis-0" : "min-w-[220px] flex-1 basis-64"}>
@@ -107,9 +107,9 @@ export default function FilterBar({ search, filters = [], sort, count, extraChip
       aria-expanded={open}
       className="dash-tile flex h-11 w-full basis-full items-center justify-between gap-3 rounded-full px-4 text-sm font-semibold text-white sm:hidden"
     >
-      <span className="flex items-center gap-2"><Filter className="h-4 w-4 text-[#2E8E82]" />{t("rpFiltersLabel")}</span>
+      <span className="flex items-center gap-2"><Filter className="h-4 w-4 text-[#A3C0BC]" />{t("rpFiltersLabel")}</span>
       <span className="flex items-center gap-2">
-        {active.length > 0 && <span className="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-[#2E8E82] px-1.5 text-[11px] font-bold !text-white">{active.length}</span>}
+        {active.length > 0 && <span className="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-[#3B5B8F] px-1.5 text-[11px] font-bold !text-white">{active.length}</span>}
         <ChevronDown className={`h-4 w-4 text-white/60 transition-transform ${open ? "rotate-180" : ""}`} />
       </span>
     </button>
@@ -209,7 +209,7 @@ export default function FilterBar({ search, filters = [], sort, count, extraChip
       <div data-phone-filterbar className={className}>
         <MailSearchPill flush withIcon chips={mailChips} value={search.value} placeholder={search.placeholder} onOpen={() => setOpen(true)} onClear={() => search.onChange("")} />
         {(countText || extraChips.length > 0) && (
-          <p className={`mt-2 px-2 text-[11px] ${anyActive ? "font-semibold text-[#2E8E82]" : "text-white/60"}`} aria-live="polite">{countText}{extraChips.length > 0 ? ` · ${extraChips.map((c) => c.label).join(", ")}` : ""}</p>
+          <p className={`mt-2 px-2 text-[11px] ${anyActive ? "font-semibold text-[#A3C0BC]" : "text-white/60"}`} aria-live="polite">{countText}{extraChips.length > 0 ? ` · ${extraChips.map((c) => c.label).join(", ")}` : ""}</p>
         )}
         <MailSearchSheet
           open={open}
@@ -232,7 +232,7 @@ export default function FilterBar({ search, filters = [], sort, count, extraChip
               {extraChips.length > 0 && (
                 <div className="flex flex-wrap gap-2">
                   {extraChips.map((c) => (
-                    <span key={c.key} className="inline-flex items-center gap-1 rounded-lg border border-[#2E8E82] bg-[#2E8E82]/15 py-1 pl-3 pr-1.5 text-sm font-medium text-white">
+                    <span key={c.key} className="inline-flex items-center gap-1 rounded-lg border border-[#A3C0BC] bg-[#A3C0BC]/15 py-1 pl-3 pr-1.5 text-sm font-medium text-white">
                       {c.label}
                       <button type="button" onClick={c.onRemove} aria-label={`${t("fltRemove")}: ${c.label}`} className="flex h-5 w-5 items-center justify-center rounded-full active:bg-white/15"><X className="h-3.5 w-3.5" /></button>
                     </span>
@@ -243,8 +243,8 @@ export default function FilterBar({ search, filters = [], sort, count, extraChip
           ) : undefined}
           footer={(
             <div className="flex items-center justify-between gap-3">
-              <button type="button" onClick={clearAll} disabled={!anyActive} className="px-2 text-sm font-semibold text-[#2E8E82] disabled:opacity-40">{t("fltClearAll")}</button>
-              <button type="button" onClick={() => setOpen(false)} className="h-11 rounded-full bg-[#2E8E82] px-7 text-sm font-bold !text-white active:scale-95">{countText || t("doneLabel")}</button>
+              <button type="button" onClick={clearAll} disabled={!anyActive} className="px-2 text-sm font-semibold text-[#A3C0BC] disabled:opacity-40">{t("fltClearAll")}</button>
+              <button type="button" onClick={() => setOpen(false)} className="h-11 rounded-full bg-[#3B5B8F] px-7 text-sm font-bold !text-white active:scale-95">{countText || t("doneLabel")}</button>
             </div>
           )}
         />
@@ -278,14 +278,14 @@ export default function FilterBar({ search, filters = [], sort, count, extraChip
       {(count || chips.length > 0) && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2" aria-live="polite">
           {count && (
-            <p className={`text-[13px] ${anyActive ? "font-semibold text-[#7DD8CB]" : "text-white/45"}`}>
+            <p className={`text-[13px] ${anyActive ? "font-semibold text-[#A3C0BC]" : "text-white/45"}`}>
               {count.total === undefined
                 ? t("fltResults").replace("{n}", String(count.shown))
                 : t("fltShowing").replace("{shown}", String(count.shown)).replace("{total}", String(count.total))}
             </p>
           )}
           {chips.map((c) => (
-            <span key={c.key} className="inline-flex items-center gap-1 rounded-full border border-[#4FBEB0]/30 bg-[#4FBEB0]/10 py-1 pl-3 pr-1.5 text-xs font-semibold text-[#7DD8CB]">
+            <span key={c.key} className="inline-flex items-center gap-1 rounded-full border border-[#A3C0BC]/30 bg-[#A3C0BC]/10 py-1 pl-3 pr-1.5 text-xs font-semibold text-[#A3C0BC]">
               {c.label}
               <button
                 type="button"

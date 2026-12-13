@@ -41,7 +41,7 @@ export default function SpeedDial({ items, value, className = "" }: { items: Spe
               <span className={`rounded-full px-4 py-2.5 text-sm font-semibold shadow-lg ${on ? "bg-gradient-to-r from-[#0B0F14] to-[#18212B] !text-white" : "dash-card text-white"}`}>
                 {it.label}{it.count !== undefined && <span className={`ml-2 ${on ? "!text-white/70" : "text-white/50"}`}>{it.count}</span>}
               </span>
-              <span className={`relative flex h-12 w-12 items-center justify-center rounded-full shadow-lg ${on ? "bg-gradient-to-br from-[#0B0F14] to-[#18212B] !text-white" : "dash-card text-[#2E8E82]"}`}>
+              <span className={`relative flex h-12 w-12 items-center justify-center rounded-full shadow-lg ${on ? "bg-gradient-to-br from-[#0B0F14] to-[#18212B] !text-white" : "dash-card text-[#A3C0BC]"}`}>
                 <it.icon className="h-5 w-5" />
               </span>
             </button>

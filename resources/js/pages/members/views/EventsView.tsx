@@ -312,7 +312,7 @@
 //                   { value: "past", label: t("pastEvents") },
 //                 ]}
 //                 className="h-11 pl-10 pr-8 shrink-0"
-//                 icon={<Filter className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4FBEB0] pointer-events-none" />}
+//                 icon={<Filter className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A3C0BC] pointer-events-none" />}
 //                 dark
 //               />
 
@@ -325,7 +325,7 @@
 //                 ]}
 //                 className="h-11 min-w-[220px] pl-10 pr-8 shrink-0"
 //                 panelWidthPx={280}
-//                 icon={<Filter className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4FBEB0] pointer-events-none" />}
+//                 icon={<Filter className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A3C0BC] pointer-events-none" />}
 //                 dark
 //                 searchable
 //                 searchPlaceholder={t("search")}
@@ -435,7 +435,7 @@
 //                         <div className="mt-4 flex flex-wrap items-center gap-2">
 //                           {memNames.length > 0 ? (
 //                             <>
-//                               <span className="rounded-full bg-[#4FBEB0]/15 px-3 py-1 text-xs font-semibold text-[#7DD8CB] border border-[#4FBEB0]/25">
+//                               <span className="rounded-full bg-[#A3C0BC]/15 px-3 py-1 text-xs font-semibold text-[#A3C0BC] border border-[#A3C0BC]/25">
 //                                 {t("forLabel")} {memNames.join(", ")}
 //                               </span>
 //                               <span className="rounded-full bg-white/[0.06] px-3 py-1 text-xs font-semibold text-white/50 border border-white/10">
@@ -443,7 +443,7 @@
 //                               </span>
 //                             </>
 //                           ) : (
-//                             <span className="rounded-full bg-[#4FBEB0]/15 px-3 py-1 text-xs font-semibold text-[#7DD8CB] border border-[#4FBEB0]/25">
+//                             <span className="rounded-full bg-[#A3C0BC]/15 px-3 py-1 text-xs font-semibold text-[#A3C0BC] border border-[#A3C0BC]/25">
 //                               {t("openEventAllResidents")}
 //                             </span>
 //                           )}
@@ -470,7 +470,7 @@
 //                             <div className="mt-4 pt-4 border-t border-white/10">
 //                               {isReviewing ? (
 //                                 <div>
-//                                   <p className="text-xs font-bold uppercase tracking-wide text-[#7DD8CB] mb-2">{t("rateThisEventLabel")}</p>
+//                                   <p className="text-xs font-bold uppercase tracking-wide text-[#A3C0BC] mb-2">{t("rateThisEventLabel")}</p>
 //                                   <div className="flex items-center gap-1">
 //                                     {[1, 2, 3, 4, 5].map((n) => (
 //                                       <button
@@ -490,7 +490,7 @@
 //                                     onChange={(ev) => setReviewComment(ev.target.value)}
 //                                     placeholder={t("optionalCommentPlaceholder")}
 //                                     rows={2}
-//                                     className="mt-2 w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-sm text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40 focus:border-[#4FBEB0]/70"
+//                                     className="mt-2 w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-sm text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/40 focus:border-[#A3C0BC]/70"
 //                                   />
 //                                   {reviewError && <p className="mt-1 text-xs text-red-400">{reviewError}</p>}
 //                                   <div className="mt-2 flex gap-2">
@@ -511,7 +511,7 @@
 //                                 <div>
 //                                   <div className="flex items-center justify-between gap-2">
 //                                     <div className="min-w-0">
-//                                       <p className="text-xs font-bold uppercase tracking-wide text-[#7DD8CB] mb-1.5">{t("yourRatingLabel")}</p>
+//                                       <p className="text-xs font-bold uppercase tracking-wide text-[#A3C0BC] mb-1.5">{t("yourRatingLabel")}</p>
 //                                       <div className="flex items-center gap-1">
 //                                         {[1, 2, 3, 4, 5].map((n) => (
 //                                           <Star key={n} size={16} className={feedback.rating >= n ? "text-gold-400 fill-gold-400 shrink-0" : "text-white/15 shrink-0"} />
@@ -529,7 +529,7 @@
 //                                     </button>
 //                                   </div>
 //                                   {justSubmittedEventId === e.id && (
-//                                     <p className="mt-2 flex items-center gap-1 text-xs font-medium text-[#7DD8CB]">
+//                                     <p className="mt-2 flex items-center gap-1 text-xs font-medium text-[#A3C0BC]">
 //                                       <CheckCircle className="h-3.5 w-3.5" /> {t("feedbackSavedConfirmation")}
 //                                     </p>
 //                                   )}
@@ -572,7 +572,7 @@
 // import SearchBar from "../../../components/ui/SearchBar";
 // import DatePicker from "../../../components/ui/DatePicker";
 // import FilterDropdown from "../../../components/ui/FilterDropdown";
-// import FilterBar from "../../../components/ui/FilterBar";
+// import GmailFilter from "../../../components/ui/GmailFilter";
 // import Skeleton from "../../../components/ui/Skeleton";
 // import { useLanguage } from "../../../i18n/LanguageContext";
 // import { tc } from "../../../lib/contentTranslations";
@@ -1086,7 +1086,7 @@
 //                     const timeOnly = `${formatTime(e.date)}${endTimeOnly ? ` – ${endTimeOnly}` : ""}`;
 
 //                     return (
-//                       <div key={e.id} data-event-id={e.id} className={`relative rounded-3xl border-l-4 border-gold-400 border-y border-r p-5 transition-all duration-500 ${flashId === e.id ? "border-[#4FBEB0] bg-[#4FBEB0]/10 ring-2 ring-[#4FBEB0]/60" : "border-white/10 bg-white/[0.04] hover:bg-white/[0.06]"}`}>
+//                       <div key={e.id} data-event-id={e.id} className={`relative rounded-3xl border-l-4 border-gold-400 border-y border-r p-5 transition-all duration-500 ${flashId === e.id ? "border-[#A3C0BC] bg-[#A3C0BC]/10 ring-2 ring-[#A3C0BC]/60" : "border-white/10 bg-white/[0.04] hover:bg-white/[0.06]"}`}>
 //                         <div className="absolute top-4 right-4 flex items-center gap-1.5">
 //                           <span className={`w-2.5 h-2.5 rounded-full ${isUpcoming ? "bg-gold-400" : "bg-[#4FBEB0]"}`} />
 //                           <span className="text-xs font-medium text-white/50">{isUpcoming ? t("upcomingBadge") : t("pastBadge")}</span>
@@ -1100,7 +1100,7 @@
 //                         <div className="mt-4 flex flex-wrap items-center gap-2">
 //                           {memNames.length > 0 ? (
 //                             <>
-//                               <span className="rounded-full bg-[#4FBEB0]/15 px-3 py-1 text-xs font-semibold text-[#7DD8CB] border border-[#4FBEB0]/25">
+//                               <span className="rounded-full bg-[#A3C0BC]/15 px-3 py-1 text-xs font-semibold text-[#A3C0BC] border border-[#A3C0BC]/25">
 //                                 {t("forLabel")} {memNames.join(", ")}
 //                               </span>
 //                               <span className="rounded-full bg-white/[0.06] px-3 py-1 text-xs font-semibold text-white/50 border border-white/10">
@@ -1108,7 +1108,7 @@
 //                               </span>
 //                             </>
 //                           ) : (
-//                             <span className="rounded-full bg-[#4FBEB0]/15 px-3 py-1 text-xs font-semibold text-[#7DD8CB] border border-[#4FBEB0]/25">
+//                             <span className="rounded-full bg-[#A3C0BC]/15 px-3 py-1 text-xs font-semibold text-[#A3C0BC] border border-[#A3C0BC]/25">
 //                               {t("openEventAllResidents")}
 //                             </span>
 //                           )}
@@ -1126,7 +1126,7 @@
 //                             <div className="mt-4 pt-4 border-t border-white/10">
 //                               {isReviewing ? (
 //                                 <div>
-//                                   <p className="text-xs font-bold uppercase tracking-wide text-[#7DD8CB] mb-2">{t("rateThisEventLabel")}</p>
+//                                   <p className="text-xs font-bold uppercase tracking-wide text-[#A3C0BC] mb-2">{t("rateThisEventLabel")}</p>
 //                                   <div className="flex items-center gap-1">
 //                                     {[1, 2, 3, 4, 5].map((n) => (
 //                                       <button key={n} type="button"
@@ -1139,7 +1139,7 @@
 //                                   </div>
 //                                   <textarea value={reviewComment} onChange={(ev) => setReviewComment(ev.target.value)}
 //                                     placeholder={t("optionalCommentPlaceholder")} rows={2}
-//                                     className="mt-2 w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-sm text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40 focus:border-[#4FBEB0]/70" />
+//                                     className="mt-2 w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-sm text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/40 focus:border-[#A3C0BC]/70" />
 //                                   {reviewError && <p className="mt-1 text-xs text-red-400">{reviewError}</p>}
 //                                   <div className="mt-2 flex gap-2">
 //                                     <button type="button" onClick={() => setConfirmReviewEventId(e.id)} disabled={reviewRating < 1 || submittingReview || !reviewDirty}
@@ -1182,7 +1182,7 @@
 //                                       <>
 //                                         {canEdit(feedback) && <p className="mt-1 px-1 text-[11px] text-white/40">{t("fbEditUntil").replace("{time}", fmtTime(feedback.edit_until!))}</p>}
 //                                         {justSubmittedEventId === e.id && (
-//                                           <p className="mt-1 flex items-center gap-1 px-1 text-xs font-medium text-[#7DD8CB]">
+//                                           <p className="mt-1 flex items-center gap-1 px-1 text-xs font-medium text-[#A3C0BC]">
 //                                             <CheckCircle className="h-3.5 w-3.5" /> {t("feedbackSavedConfirmation")}
 //                                           </p>
 //                                         )}
@@ -1215,7 +1215,7 @@
 //                             <div className="mt-4 pt-4 border-t border-white/10">
 //                               {editing ? (
 //                                 <div>
-//                                   <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#7DD8CB]">
+//                                   <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#A3C0BC]">
 //                                     <HelpCircle className="h-3.5 w-3.5" /> {t("absTitle")}
 //                                   </p>
 //                                   <p className="mt-1 text-xs text-white/45">{t("absSubtitle")}</p>
@@ -1228,7 +1228,7 @@
 //                                           key={k}
 //                                           type="button"
 //                                           onClick={() => { if (reasonEventId !== e.id) startReason(e.id); setReasonKey(k); }}
-//                                           className={`rounded-full border px-3.5 py-1.5 text-sm font-medium transition ${on ? "border-[#4FBEB0] bg-[#4FBEB0]/15 text-[#7DD8CB]" : "border-white/15 text-white/65 hover:bg-white/10"}`}
+//                                           className={`rounded-full border px-3.5 py-1.5 text-sm font-medium transition ${on ? "border-[#A3C0BC] bg-[#A3C0BC]/15 text-[#A3C0BC]" : "border-white/15 text-white/65 hover:bg-white/10"}`}
 //                                         >
 //                                           {t(`absReason_${k}`)}
 //                                         </button>
@@ -1243,7 +1243,7 @@
 //                                         placeholder={t("absCommentPlaceholder")}
 //                                         rows={2}
 //                                         maxLength={500}
-//                                         className="mt-3 w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-sm text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40 focus:border-[#4FBEB0]/70"
+//                                         className="mt-3 w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-sm text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/40 focus:border-[#A3C0BC]/70"
 //                                       />
 //                                       {reasonError && <p className="mt-1 text-xs text-red-400">{reasonError}</p>}
 //                                       <div className="mt-2 flex gap-2">
@@ -1349,6 +1349,7 @@ import {
   Trash2,
   CalendarDays,
   MapPin,
+  Clock,
 } from "lucide-react";
 import FeedbackComment from "../../../components/ui/FeedbackComment";
 import type { ResponseFields } from "../../../components/ui/FeedbackComment";
@@ -1357,7 +1358,9 @@ import SearchBar from "../../../components/ui/SearchBar";
 import DatePicker from "../../../components/ui/DatePicker";
 import FilterDropdown from "../../../components/ui/FilterDropdown";
 import PhonePageSearch from "../../../components/ui/PhonePageSearch";
-import FilterBar from "../../../components/ui/FilterBar";
+import Portal from "../../../components/ui/Portal";
+import { MailBottomNav, type MailChip } from "../../../components/ui/MailUI";
+import GmailFilter from "../../../components/ui/GmailFilter";
 import Skeleton, { EventCardsSkeleton } from "../../../components/ui/Skeleton";
 import { useLanguage } from "../../../i18n/LanguageContext";
 import { tc } from "../../../lib/contentTranslations";
@@ -1473,7 +1476,14 @@ export default function EventsView({
     []
   );
 
-  const itemsPerPage = 6;
+  // Phones show the whole list in one scroll (no pager); larger screens keep 6 per page.
+  const [itemsPerPage, setItemsPerPage] = useState(() => (typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches ? 100 : 100));
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 639px)");
+    const apply = () => setItemsPerPage(100);
+    mq.addEventListener("change", apply);
+    return () => mq.removeEventListener("change", apply);
+  }, []);
 
   const [reviewingEventId, setReviewingEventId] = useState<number | null>(null);
 
@@ -1680,6 +1690,20 @@ export default function EventsView({
     }
   };
 
+  // Tapping an event card opens a plain-words pop-up: what, when, where, details, who it is for.
+  const [detailEvent, setDetailEvent] = useState<Event | null>(null);
+  const longDate = (v?: string | null) => {
+    if (!v) return "";
+    const d = new Date(v);
+    return isNaN(d.getTime()) ? "" : d.toLocaleDateString(undefined, { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+  };
+  const eventMemberNames = (ev: Event): string[] =>
+    Array.isArray(ev.memberships) && ev.memberships.length > 0
+      ? ev.memberships.map((m) => m.name)
+      : Array.isArray(ev.membership_ids)
+      ? (ev.membership_ids.map((id) => allMemberships.find((m) => m.id === id)?.name).filter(Boolean) as string[])
+      : [];
+
   const formatTime = (dateTimeStr: string): string => {
     if (!dateTimeStr) return "";
     const date = new Date(dateTimeStr);
@@ -1836,92 +1860,98 @@ export default function EventsView({
     onFocusHandled?.();
   }, [focusEventId, onFocusHandled]);
 
+  const whenOptions = [
+    { value: "all", label: t("allEvents") },
+    { value: "upcoming", label: t("upcomingEvents") },
+    { value: "past", label: t("pastEvents") },
+  ];
+
   return (
     <div
       ref={listTopRef}
-      className="h-[calc(100dvh-73px)] overflow-y-auto dash-canvas p-4 sm:p-8"
+      className="h-[calc(100dvh-73px)] overflow-y-auto dash-canvas p-4 max-sm:px-6 sm:p-8 max-sm:!pt-[calc(76px+1rem)]"
     >
-      <div className="space-y-6">
-        <div className="pb-2">
+      {/* Phones: tabs on top (like the staff Events page) instead of the title card and filter card. */}
+      <MailBottomNav
+        ariaLabel={t("eventsAndAttendance")}
+        value={eventFilter}
+        items={[
+          { key: "all", label: t("allEvents"), icon: CalendarDays, onSelect: () => setEventFilter("all") },
+          { key: "upcoming", label: t("upcomingEvents"), icon: CalendarDays, onSelect: () => setEventFilter("upcoming") },
+          { key: "past", label: t("pastEvents"), icon: CalendarDays, onSelect: () => setEventFilter("past") },
+        ]}
+      />
+      <PhonePageSearch
+        value={eventSearch}
+        onChange={setEventSearch}
+        placeholder={t("searchEventsPlaceholder")}
+        recentKey="member-events"
+        resultCount={pageSwitching || pageLoading ? 0 : eventMeta.total}
+        chips={[{
+          key: "membership", label: t("fltMembership"), value: membershipFilter, defaultValue: "all", onChange: setMembershipFilter,
+          options: [
+            { value: "all", label: t("allMembershipsOption") },
+            ...userMemberships.slice().sort((a, b) => a.name.localeCompare(b.name)).map((m) => ({ value: String(m.id), label: m.name })),
+          ],
+        }] as MailChip[]}
+        extra={<DatePicker value={dateFilter} onChange={setDateFilter} placeholder={t("filterByDate")} dark className="h-11 pl-4 pr-4 py-2.5" />}
+      />
+      <p className="mb-3 px-1 text-xs text-white/50 sm:hidden">{t("fltResults").replace("{n}", String(pageSwitching || pageLoading ? 0 : eventMeta.total))}</p>
+      <div className="space-y-6 max-sm:space-y-0">
+        <div className="pb-2 max-sm:hidden">
           <div className="w-full">
-            <div className="dash-card rounded-[32px] p-5 sm:p-6">
+            <div className="dash-card rep-plain rounded-[32px] p-5 sm:p-6">
               <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl page-title-gradient page-title-fit">{t("eventsAndAttendance")}</h1>
               <p className="mt-1.5 text-sm text-white/55 max-w-xl">{t("eventsSubtitle")}</p>
             </div>
 
-            <div className="dash-card tight-after mt-4 rounded-[32px] p-4 sm:p-5">
-              <PhonePageSearch value={eventSearch} onChange={setEventSearch} placeholder={t("searchEventsPlaceholder")} recentKey="member-events" />
-              <FilterBar
-                search={{ value: eventSearch, onChange: setEventSearch, placeholder: t("searchEventsPlaceholder") }}
-                filters={[
+            <div className="dash-card rep-plain res-filter tight-after mt-4 space-y-3 rounded-[32px] p-4 sm:p-5">
+              <GmailFilter
+                ariaLabel={t("mailFilters")}
+                search={eventSearch}
+                onSearch={setEventSearch}
+                placeholder={t("searchEventsPlaceholder")}
+                summary={[
+                  eventFilter !== "all" ? String(whenOptions.find((o) => o.value === eventFilter)?.label ?? "") : "",
+                  membershipFilter !== "all" ? String(userMemberships.find((m) => String(m.id) === membershipFilter)?.name ?? "") : "",
+                  dateFilter ? new Date(dateFilter).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "",
+                ].filter(Boolean).join(" · ")}
+                clearLabel={t("clearLabel")}
+                applyLabel={t("applyLabel")}
+                onReset={() => { setEventFilter("all"); setMembershipFilter("all"); setDateFilter(""); }}
+                rows={[
+                  { key: "when", label: t("statusColumn"), kind: "select" as const, value: eventFilter, onChange: setEventFilter, options: whenOptions },
                   {
-                    key: "when", label: t("statusColumn"), value: eventFilter, onChange: setEventFilter,
-                    options: [
-                      { value: "all", label: t("allEvents") },
-                      { value: "upcoming", label: t("upcomingEvents") },
-                      { value: "past", label: t("pastEvents") },
-                    ],
-                  },
-                  {
-                    key: "membership", label: t("fltMembership"), value: membershipFilter, onChange: setMembershipFilter, searchable: true, minWidthClass: "min-w-[220px]",
+                    key: "membership", label: t("fltMembership"), kind: "select" as const, value: membershipFilter, onChange: setMembershipFilter,
                     options: [
                       { value: "all", label: t("allMembershipsOption") },
                       ...userMemberships.slice().sort((a, b) => a.name.localeCompare(b.name)).map((m) => ({ value: String(m.id), label: m.name })),
                     ],
                   },
+                  { key: "date", label: t("fltDateChip"), kind: "node" as const, node: (
+                    <DatePicker value={dateFilter} onChange={setDateFilter} placeholder={t("filterByDate")} dark className="h-9 px-3" align="right" />
+                  ) },
                 ]}
-                count={pageSwitching || pageLoading || forceSkeleton ? undefined : { shown: eventMeta.total, total: visibleTotal }}
-                extraChips={dateFilter ? [{ key: "date", label: `${t("fltDateChip")}: ${new Date(dateFilter).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}`, onRemove: () => setDateFilter("") }] : []}
-                onClearExtras={() => setDateFilter("")}
-              >
-                <div className="h-11 w-full shrink-0 sm:w-[200px]">
-                  <DatePicker value={dateFilter} onChange={setDateFilter} placeholder={t("filterByDate")} dark className="h-11 pl-4 pr-4 py-2.5" />
-                </div>
-              </FilterBar>
+              />
+              {!(pageSwitching || pageLoading || forceSkeleton) && <p className="px-1 text-xs text-white/60">{t("fltShowing").replace("{shown}", String(eventMeta.total)).replace("{total}", String(visibleTotal))}</p>}
             </div>
 
-            {totalPages > 1 && (
-              <div className="flex justify-end mt-4">
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => goToPage((p) => Math.max(1, (p as number) - 1))}
-                    disabled={currentPage === 1}
-                    className="h-8 w-8 dash-tile rounded-full text-white/70 text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed transition-all active:scale-95"
-                  >
-                    ←
-                  </button>
-
-                  <span className="h-8 w-8 rounded-full bg-gradient-to-br from-[#0B0F14] to-[#18212B] text-white border border-white/10 shadow-md flex items-center justify-center text-sm font-bold">
-                    {currentPage}
-                  </span>
-
-                  <button
-                    onClick={() => goToPage((p) => Math.min(totalPages, (p as number) + 1))}
-                    disabled={currentPage === totalPages}
-                    className="h-8 w-8 dash-tile rounded-full text-white/70 text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed transition-all active:scale-95"
-                  >
-                    →
-                  </button>
-                </div>
-              </div>
-            )}
           </div>
         </div>
 
-        <div className="pl-1">
+        <div className="sm:pl-1">
           {pageSwitching || pageLoading || forceSkeleton ? (
             <EventCardsSkeleton count={4} />
           ) : filteredEvents.length === 0 ? (
-            <div className="dash-card rounded-[28px] flex flex-col items-center justify-center h-48 text-center px-4"><Filter className="h-8 w-8 text-white/20 mb-2" /><p className="text-white/50">{t("noEventsMatch")}</p></div>
+            <div className="flex flex-col items-start px-1 py-2 text-left"><p className="text-white/50 text-[13px] font-light">{t("noEventsMatch")}</p></div>
           ) : (
             <div className="space-y-8">
               {Object.entries(groupedEvents).map(([dateLabel, eventsInGroup]) => (
                 <div key={dateLabel}>
                   <h3 className="mb-4 flex items-center gap-3 border-b border-white/10 pb-3 text-lg font-bold text-white">
-                    <span className="h-6 w-1.5 rounded-full bg-gradient-to-b from-[#4FBEB0] to-[#F5C451]" />
-                    {dateLabel === THIS_WEEK_KEY ? t("thisWeekLabel") : dateLabel}
+                    {dateLabel === THIS_WEEK_KEY ? t("thisWeekLabel").replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, "") : dateLabel}
                   </h3>
-                  <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3">
                     {eventsInGroup.map((e) => {
                       const today = new Date();
                       const isUpcoming = new Date(e.date) >= today;
@@ -1946,61 +1976,70 @@ export default function EventsView({
                       return (
                         <div
                           key={e.id}
-                          className="dash-row dash-row-white relative rounded-[28px] p-5 sm:p-6 hover:-translate-y-0.5 transition-all duration-200"
+                          role="button"
+                          tabIndex={0}
+                          onClick={(ev) => {
+                            if ((ev.target as HTMLElement).closest("button, a, input, textarea, select, [data-no-open]")) return;
+                            setDetailEvent(e);
+                          }}
+                          onKeyDown={(ev) => { if (ev.key === "Enter" && ev.target === ev.currentTarget) setDetailEvent(e); }}
+                          className="cursor-pointer dash-row dash-row-white relative rounded-[22px] px-5 py-3 max-sm:px-4 transition-all duration-200"
                         >
-                          <div className={`absolute top-4 right-4 flex items-center gap-1.5 rounded-full border px-2.5 py-1 ${
-                              isUpcoming ? "bg-[#F5C451]/20 border-[#F5C451]/40" : "bg-[#4FBEB0]/15 border-[#2E8E82]/30"
-                            }`}>
-                            <span
-                              className={`w-2 h-2 rounded-full ${
-                                isUpcoming ? "bg-[#E8B84A]" : "bg-[#2E8E82]"
-                              }`}
-                            />
-                            <span className={`text-xs font-semibold ${isUpcoming ? "text-[#B8860B]" : "text-[#2E8E82]"}`}>
+                          {/* Phone: stacked card. Computer: one slim row (date tile, title + place/time, description, membership, status). */}
+                          <div className="sm:flex sm:items-center sm:gap-5">
+                            <div className="flex items-start gap-3 sm:min-w-0 sm:flex-1 sm:items-center">
+                              <div className="flex h-14 w-12 shrink-0 flex-col items-center justify-center rounded-xl border border-white/10 bg-white/[0.06]">
+                                <span className="text-[10px] font-bold uppercase tracking-wide text-[#A3C0BC]">{new Date(e.date).toLocaleDateString(undefined, { month: "short" })}</span>
+                                <span className="text-xl font-extrabold leading-none text-white">{new Date(e.date).getDate()}</span>
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-start justify-between gap-2">
+                                  <h2 className="min-w-0 text-[15px] font-bold leading-snug text-white break-words">{highlightText(tc(e.title, language as any), eventSearch)}</h2>
+                                  <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-0.5 text-[11px] font-semibold text-white/80 sm:hidden">
+                                    <span className={`h-1.5 w-1.5 rounded-full ${isUpcoming ? "bg-[#E8B84A]" : "bg-[#2E8E82]"}`} />
+                                    {isUpcoming ? t("upcomingBadge") : t("pastBadge")}
+                                  </span>
+                                </div>
+                                <p className="mt-1 hidden truncate text-[13px] text-white/70 sm:block">{highlightText(tc(e.description, language as any), eventSearch)}</p>
+                                <div className="sm:mt-1 sm:flex sm:items-center sm:gap-4">
+                                  <p className="mt-1.5 flex items-center gap-1.5 text-[12px] text-white/50 sm:mt-0"><MapPin className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{highlightText(tc(e.location, language as any), eventSearch)}</span></p>
+                                  <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-white/50 sm:mt-0"><Clock className="h-3.5 w-3.5 shrink-0" />{dateOnly} · {timeOnly}</p>
+                                </div>
+                              </div>
+                            </div>
+
+                            <p className="mt-2 text-[13px] text-white/70 sm:hidden">
+                              {highlightText(tc(e.description, language as any), eventSearch)}
+                            </p>
+
+                            <div className="mt-2.5 flex flex-wrap items-center gap-2 sm:mt-0 sm:shrink-0 sm:justify-end">
+                              {memNames.length > 0 ? (
+                                <>
+                                  <span className="rounded-full bg-white/[0.06] px-3 py-1 text-xs font-semibold text-white/70 border border-white/10">
+                                    {t("forLabel")} {memNames.join(", ")}
+                                  </span>
+                                  <span className="rounded-full bg-white/[0.06] px-3 py-1 text-xs font-semibold text-white/50 border border-white/10 sm:hidden">
+                                    {t("includedInMembership")}
+                                  </span>
+                                </>
+                              ) : (
+                                <span className="rounded-full bg-white/[0.06] px-3 py-1 text-xs font-semibold text-white/70 border border-white/10">
+                                  {t("openEventAllResidents")}
+                                </span>
+                              )}
+                            </div>
+
+                            <span className="hidden shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-0.5 text-[11px] font-semibold text-white/80 sm:inline-flex">
+                              <span className={`h-1.5 w-1.5 rounded-full ${isUpcoming ? "bg-[#E8B84A]" : "bg-[#2E8E82]"}`} />
                               {isUpcoming ? t("upcomingBadge") : t("pastBadge")}
                             </span>
                           </div>
 
-                          <h2 className="pr-24 text-base font-bold text-white">
-                            {highlightText(tc(e.title, language as any), eventSearch)}
-                          </h2>
-
-                          <p className="mt-2 flex items-center gap-1.5 text-sm text-white/50">
-                            <CalendarDays className="h-4 w-4 shrink-0 text-[#2E8E82]" />
-                            {highlightText(dateOnly, eventSearch)} · {timeOnly}
-                          </p>
-
-                          <p className="mt-1 flex items-center gap-1.5 text-sm text-white/50">
-                            <MapPin className="h-4 w-4 shrink-0 text-[#2E8E82]" />
-                            {highlightText(tc(e.location, language as any), eventSearch)}
-                          </p>
-
-                          <p className="mt-3 text-sm text-white/70">
-                            {highlightText(tc(e.description, language as any), eventSearch)}
-                          </p>
-
-                          <div className="mt-4 flex flex-wrap items-center gap-2">
-                            {memNames.length > 0 ? (
-                              <>
-                                <span className="rounded-full bg-[#4FBEB0]/15 px-3 py-1 text-xs font-semibold text-[#2E8E82] border border-[#2E8E82]/30">
-                                  {t("forLabel")} {memNames.join(", ")}
-                                </span>
-                                <span className="rounded-full bg-white/[0.06] px-3 py-1 text-xs font-semibold text-white/50 border border-white/10">
-                                  {t("includedInMembership")}
-                                </span>
-                              </>
-                            ) : (
-                              <span className="rounded-full bg-[#4FBEB0]/15 px-3 py-1 text-xs font-semibold text-[#2E8E82] border border-[#2E8E82]/30">
-                                {t("openEventAllResidents")}
-                              </span>
-                            )}
-                          </div>
-
                           {canReviewEvent(e.id) && (
-                            <div className="mt-4 pt-4 border-t border-white/10">
+                            <div data-no-open className="mt-4 pt-4 border-t border-white/10">
                               {isReviewing ? (
                                 <div>
-                                  <p className="text-xs font-bold uppercase tracking-wide text-[#7DD8CB] mb-2">
+                                  <p className="text-xs font-bold uppercase tracking-wide text-[#A3C0BC] mb-2">
                                     {t("rateThisEventLabel")}
                                   </p>
                                   <div className="flex items-center gap-1">
@@ -2031,7 +2070,7 @@ export default function EventsView({
                                     placeholder={t("optionalCommentPlaceholder")}
                                     rows={2}
                                     disabled={!isEditSubmit && reviewWindowClosed(e)}
-                                    className="mt-2 w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-sm text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40 focus:border-[#4FBEB0]/70 disabled:cursor-not-allowed disabled:opacity-50"
+                                    className="mt-2 w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-sm text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/40 focus:border-[#A3C0BC]/70 disabled:cursor-not-allowed disabled:opacity-50"
                                   />
                                   {!isEditSubmit && reviewWindowClosed(e) && (
                                     <p role="status" className="mt-2 flex items-start gap-2 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-xs font-medium text-amber-300">
@@ -2099,7 +2138,7 @@ export default function EventsView({
                                     if (liveSeconds <= 0) return null;
                                     const mins = Math.ceil(liveSeconds / 60);
                                     return (
-                                      <p className="mt-2 text-xs font-medium text-[#7DD8CB]">
+                                      <p className="mt-2 text-xs font-medium text-[#A3C0BC]">
                                         {(t("editableForMinutes") || "Editable for {minutes} more minute(s)").replace(
                                           "{minutes}",
                                           String(mins)
@@ -2123,10 +2162,10 @@ export default function EventsView({
 
                           {/* CHANGED: was `{canGiveReason(e) && (` -- now also renders when an absence entry already exists */}
                           {(canGiveReason(e) || absence) && (
-                            <div className="mt-4 pt-4 border-t border-white/10">
+                            <div data-no-open className={`mt-4 pt-4 border-t border-white/10 ${!absence && !isReasoning ? "max-sm:hidden" : ""}`}>
                               {isReasoning ? (
                                 <div>
-                                  <p className="text-xs font-bold uppercase tracking-wide text-[#7DD8CB] mb-2">
+                                  <p className="text-xs font-bold uppercase tracking-wide text-[#A3C0BC] mb-2">
                                     {t("whyCouldntAttend")}
                                   </p>
                                   <div className="flex flex-wrap gap-2">
@@ -2137,7 +2176,7 @@ export default function EventsView({
                                         onClick={() => setReasonKey(k)}
                                         className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
                                           reasonKey === k
-                                            ? "border-[#7DD8CB] bg-[#7DD8CB]/20 text-[#7DD8CB]"
+                                            ? "border-[#A3C0BC] bg-[#A3C0BC]/20 text-[#A3C0BC]"
                                             : "border-white/15 text-white/60 hover:bg-white/5"
                                         }`}
                                       >
@@ -2150,7 +2189,7 @@ export default function EventsView({
                                     onChange={(ev) => setReasonComment(ev.target.value)}
                                     placeholder={t("optionalCommentPlaceholder")}
                                     rows={2}
-                                    className="mt-2 w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-sm text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-[#4FBEB0]/40 focus:border-[#4FBEB0]/70"
+                                    className="mt-2 w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-sm text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/40 focus:border-[#A3C0BC]/70"
                                   />
                                   {reasonError && (
                                     <p className="mt-1 text-xs text-red-400">{reasonError}</p>
@@ -2210,7 +2249,7 @@ export default function EventsView({
                                   </div>
 
                                   {justSubmittedReasonEventId === e.id && (
-                                    <p className="mt-2 flex items-center gap-1 text-xs font-medium text-[#7DD8CB]">
+                                    <p className="mt-2 flex items-center gap-1 text-xs font-medium text-[#A3C0BC]">
                                       <CheckCircle className="h-3.5 w-3.5" />
                                       {t("reasonSavedConfirmation") || "Thank you for letting us know."}
                                     </p>
@@ -2239,6 +2278,52 @@ export default function EventsView({
           )}
         </div>
       </div>
+
+      {detailEvent && (() => {
+        const ev = detailEvent;
+        const upcoming = new Date(ev.date) >= new Date();
+        const names = eventMemberNames(ev);
+        const startDay = longDate(ev.date);
+        const endDay = longDate(ev.event_end);
+        const startT = formatTime(ev.date);
+        const endT = ev.event_end ? formatTime(ev.event_end) : "";
+        const whenDate = endDay && endDay !== startDay ? `${startDay} – ${endDay}` : startDay;
+        const whenTime = endT ? `${startT} – ${endT}` : startT;
+        const rows: { label: string; value: React.ReactNode }[] = [
+          { label: t("eventWhenLabel"), value: <><span style={{ fontSize: 14, lineHeight: 1.5 }} className="block text-[14px] font-normal leading-relaxed text-white">{whenDate}</span><span style={{ fontSize: 14, lineHeight: 1.5 }} className="block text-[14px] font-normal leading-relaxed text-white">{whenTime}</span></> },
+          { label: t("eventWhereLabel"), value: <span style={{ fontSize: 14, lineHeight: 1.5 }} className="block text-[14px] font-normal leading-relaxed text-white">{tc(ev.location, language as any) || "—"}</span> },
+          ...(ev.description ? [{ label: t("eventAboutLabel"), value: <span style={{ fontSize: 14, lineHeight: 1.5 }} className="block text-[14px] font-normal leading-relaxed text-white whitespace-pre-line">{tc(ev.description, language as any)}</span> }] : []),
+          { label: t("eventWhoLabel"), value: <span style={{ fontSize: 14, lineHeight: 1.5 }} className="block text-[14px] font-normal leading-relaxed text-white">{names.length > 0 ? `${t("forLabel")} ${names.join(", ")}` : t("openEventAllResidents")}</span> },
+        ];
+        return (
+          <Portal>
+            <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/80 px-4 max-sm:px-8 backdrop-blur-sm" onClick={() => setDetailEvent(null)}>
+              <div onClick={(x) => x.stopPropagation()} className="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-[28px] border border-white/10 bg-[#0A0E1A] p-6 max-sm:rounded-[24px] max-sm:p-6">
+                <button type="button" onClick={() => setDetailEvent(null)} aria-label={t("closeLabel")} className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full text-white/70 transition hover:bg-white/10">
+                  <X className="h-5 w-5" />
+                </button>
+                <p className="pr-10 text-[11px] font-bold uppercase tracking-wide text-white/50">{t("eventWhatLabel")}</p>
+                <h3 className="mt-1 pr-10 text-[18px] font-bold leading-snug text-white break-words">{tc(ev.title, language as any)}</h3>
+                <span className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-0.5 text-xs font-semibold text-white/80">
+                  <span className={`h-1.5 w-1.5 rounded-full ${upcoming ? "bg-[#E8B84A]" : "bg-[#2E8E82]"}`} />
+                  {upcoming ? t("upcomingBadge") : t("pastBadge")}
+                </span>
+                <dl className="mt-5 space-y-4">
+                  {rows.map((r) => (
+                    <div key={r.label} className="border-t border-white/10 pt-3">
+                      <dt className="text-[11px] font-bold uppercase tracking-wide text-white/50">{r.label}</dt>
+                      <dd className="mt-1 break-words">{r.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <button type="button" onClick={() => setDetailEvent(null)} className="mt-6 flex h-11 w-full items-center justify-center rounded-full bg-[#3B5B8F] text-[15px] font-semibold !text-white hover:bg-[#324F7E]">
+                  {t("closeLabel")}
+                </button>
+              </div>
+            </div>
+          </Portal>
+        );
+      })()}
 
       <ConfirmDialog
         open={!!removeTarget}

@@ -10,9 +10,11 @@ import { QRCodeCanvas } from "qrcode.react";
 import { Award, CheckCircle2, CalendarDays, Clock, QrCode, ClipboardCheck, Bell as BellIcon, AlertCircle, Settings as SettingsIcon, ArrowUpRight } from "lucide-react";
 import type { AttendanceRecord } from "./AttendanceView";
 import { useLanguage } from "../../../i18n/LanguageContext";
+import { mailDate } from "../../../components/ui/MailUI";
 import { tc } from "../../../lib/contentTranslations";
 import FeedWarning from "../../../components/ui/FeedWarning";
 import { PhoneOverviewHeader } from "../../../components/layout/PhoneChrome";
+import { InlineBrandBanner } from "../../../components/layout/MobileBrandBanner";
 
 interface Notification {
   id: number;
@@ -78,7 +80,7 @@ function MemberDashboardHeader({ memberName, loading = false }: { memberName: st
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2.5">
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#7DD8CB]">{t("memberDashboard")}</p>
+        <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#A3C0BC]">{t("memberDashboard")}</p>
         {/* "Live" pulse -- the page quietly re-polls every 20s (see Members.tsx). */}
         <span className="inline-flex items-center gap-1.5 dash-tile rounded-full px-2.5 py-1 text-[11px] font-medium text-white/50" title={t("liveLabel")}>
           <span className="relative flex h-1.5 w-1.5">
@@ -108,17 +110,14 @@ export function MemberDashboardSkeleton({ memberName = "" }: { memberName?: stri
   return (
     <div className="overview-phone-root h-[calc(100dvh-73px)] max-sm:h-[100dvh] overflow-y-auto dash-canvas dash-flat p-4 max-sm:px-4 max-sm:pt-1 sm:p-8">
       <div className="mx-auto w-full max-w-[1600px] sm:hidden">
-        <PhoneOverviewHeader showSearch={false} />
+        <PhoneOverviewHeader />
+        <InlineBrandBanner />
       </div>
       <div className="mx-auto w-full max-w-[1600px] space-y-5">
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
           <div className="px-2">
-            <p className="text-sm font-semibold text-white/55">{t("welcomeBack")}</p>
-            {memberName ? (
-              <p className="truncate font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">{memberName}</p>
-            ) : (
-              <Skeleton className="mt-2 h-9 w-56 max-w-full" />
-            )}
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="mt-3 h-10 w-72 max-w-full" />
           </div>
           <Skeleton className="h-[72px] rounded-[36px]" />
         </div>
@@ -320,7 +319,7 @@ export default function DashboardView({
   if (loading) return <MemberDashboardSkeleton memberName={fullName || memberName} />;
 
   const liveBadge = (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#4FBEB0]/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-[#2E8E82]">
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#A3C0BC]/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-[#A3C0BC]">
       <span className="relative flex h-1.5 w-1.5">
         <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#4FBEB0] opacity-75" />
         <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#4FBEB0]" />
@@ -337,7 +336,6 @@ export default function DashboardView({
   ];
 
   const featuredEvents = latestEvents.slice(0, 3);
-  const lastNotification = [...notifications].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())[0];
 
   return (
     <>
@@ -345,22 +343,27 @@ export default function DashboardView({
           upcoming events + stat cards, then the QR code and this week's notifications. */}
       <div className="overview-phone-root min-h-[calc(100dvh-73px)] max-sm:h-[100dvh] max-sm:min-h-0 overflow-y-auto dash-canvas dash-flat p-4 max-sm:px-4 max-sm:pt-1 sm:p-8 text-white">
         <div className="mx-auto w-full max-w-[1600px] sm:hidden">
-          <PhoneOverviewHeader showSearch={false} />
+          <PhoneOverviewHeader />
+          <InlineBrandBanner />
         </div>
         <div className="phone-reorder mx-auto w-full max-w-[1600px] space-y-5 max-sm:flex max-sm:flex-col max-sm:gap-6">
           {/* Row 1: greeting + action pill */}
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
             <div className="flex min-w-0 flex-col justify-center px-2 max-sm:hidden">
               <p className="text-sm font-semibold text-white/55">{t("welcomeBack")}</p>
-              <p className="truncate font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-                <span>
-                  {fullName || memberName}
-                </span>
-              </p>
+              {fullName || memberName ? (
+                <p className="truncate font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+                  <span>
+                    {fullName || memberName}
+                  </span>
+                </p>
+              ) : (
+                <Skeleton className="mt-1 h-10 w-72 max-w-full" />
+              )}
             </div>
 
             {/* Phones: the five quick actions as one row of icon buttons (QR highlighted), like the staff dashboard. */}
-            <div className="quick-actions-row grid grid-cols-5 gap-2 sm:hidden">
+            <div className="quick-actions-row grid grid-cols-5 gap-2 sm:gap-3">
               {[
                 { ...quickActions[0], primary: false },
                 { ...quickActions[1], primary: false },
@@ -374,9 +377,10 @@ export default function DashboardView({
                   onClick={action.onClick}
                   title={action.label}
                   aria-label={action.label}
-                  className={`relative flex h-12 items-center justify-center rounded-2xl transition active:scale-95 quick-btn bg-white/[0.04] text-[#2E8E82]`}
+                  className={`relative flex h-12 items-center justify-center gap-2.5 rounded-2xl transition active:scale-95 quick-btn bg-white/[0.04] text-white sm:h-14 sm:text-sm sm:font-normal`}
                 >
                   <action.icon className="h-5 w-5" />
+                  <span className="max-sm:hidden truncate">{action.label}</span>
                   {action.icon === BellIcon && unreadCount > 0 && (
                     <span className="absolute -right-1 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#F5C451] px-1 text-[10px] font-extrabold text-[#0B0F14]">{unreadCount}</span>
                   )}
@@ -384,37 +388,6 @@ export default function DashboardView({
               ))}
             </div>
 
-            <div className="dash-card max-sm:hidden flex flex-wrap items-center gap-x-1 gap-y-2 rounded-[36px] p-3 sm:flex-nowrap">
-              {quickActions.slice(0, 3).map((action, i) => (
-                <React.Fragment key={action.label}>
-                  {i > 0 && <span className="hidden h-7 w-px shrink-0 bg-white/10 sm:block" />}
-                  <button
-                    onClick={action.onClick}
-                    className="dash-tile relative flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2.5 rounded-full px-3 text-sm font-semibold text-white/85 transition sm:px-4"
-                  >
-                    <action.icon className="h-5 w-5 shrink-0 text-[#2E8E82]" />
-                    <span className="truncate">{action.label}</span>
-                    {action.icon === BellIcon && unreadCount > 0 && (
-                      <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#F5C451] px-1.5 text-[11px] font-extrabold text-[#0B0F14]">{unreadCount}</span>
-                    )}
-                  </button>
-                </React.Fragment>
-              ))}
-              <button
-                onClick={quickActions[3].onClick}
-                className="dash-tile flex min-h-12 shrink-0 items-center gap-2 rounded-full px-5 text-sm font-bold text-white/85 sm:ml-2"
-              >
-                <SettingsIcon className="h-4 w-4 text-[#2E8E82]" />
-                {quickActions[3].label}
-              </button>
-              <button
-                onClick={() => setActive("qr")}
-                className="flex min-h-12 shrink-0 items-center gap-2 rounded-full bg-[#2E8E82] px-6 text-sm font-bold text-white shadow-sm transition hover:bg-[#267a70] active:scale-[0.98]"
-              >
-                <QrCode className="h-4 w-4" />
-                {t("qr")}
-              </button>
-            </div>
           </div>
 
           <FeedWarning failedCount={failedFeeds} lastOkAt={lastUpdatedAt} onRetry={onRetryFeeds} retrying={retryingFeeds} />
@@ -437,7 +410,7 @@ export default function DashboardView({
                     className="dash-card min-w-0 rounded-[22px] p-4 text-left"
                   >
                     <div className="flex items-center gap-1.5 text-white/50">
-                      <item.icon className="h-3.5 w-3.5 shrink-0 text-[#2E8E82]" />
+                      <item.icon className="h-3.5 w-3.5 shrink-0 text-[#A3C0BC]" />
                       <span className="truncate text-[11px] font-bold uppercase tracking-wide">{item.label}</span>
                     </div>
                     <p className="mt-1.5 truncate font-display text-xl font-extrabold tabular-nums text-white">{item.value}</p>
@@ -462,12 +435,8 @@ export default function DashboardView({
                     <ArrowUpRight className="h-5 w-5" />
                   </button>
                 </div>
-                <h2 className="mt-8 font-display text-2xl font-extrabold leading-tight text-white">
-                  {lastNotification ? parseMessage(lastNotification.message).title || t("thisWeekNotifications") : t("noNotificationsThisWeek")}
-                </h2>
-                <p className="mt-2 line-clamp-3 text-sm text-white/55">
-                  {lastNotification ? parseMessage(lastNotification.message).actualMessage || t("thisWeekNotificationsDesc") : t("checkBackLater")}
-                </p>
+                <h2 className="mt-8 font-display text-xl font-extrabold leading-tight text-white">{t("memHomeCardTitle")}</h2>
+                <p className="mt-2 text-sm text-white/55">{t("memHomeCardDesc")}</p>
               </div>
               <div className="dash-hero-live relative overflow-hidden rounded-[26px] bg-gradient-to-br from-[#F6D365] to-[#146088] p-5 text-[#0B2A3A]">
                 <div className="pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full bg-white/30 blur-3xl" />
@@ -489,13 +458,13 @@ export default function DashboardView({
               </div>
             </div>
 
-            <div className="dash-card rounded-[32px] p-3 max-sm:contents">
-              <div className="grid grid-cols-1 gap-5 p-3 max-sm:contents xl:grid-cols-2">
-                <div className="upc-phone-card flex min-w-0 flex-col max-sm:order-5">
-                  <h2 className="font-display text-2xl font-extrabold leading-tight text-white">{t("upcomingEvents")}</h2>
+            <div className="max-sm:contents">
+              <div className="grid grid-cols-1 gap-5 max-sm:contents xl:grid-cols-2">
+                <div className="upc-phone-card dash-card flex min-w-0 flex-col sm:rounded-[32px] sm:p-6 max-sm:order-5">
+                  <h2 className="font-display text-lg font-extrabold leading-tight text-white">{t("upcomingEvents")}</h2>
 
                   {featuredEvents.length === 0 ? (
-                    <p className="mt-5 rounded-2xl bg-white/[0.04] px-5 py-6 text-sm text-white/45">{t("noUpcomingEvents")}</p>
+                    <p className="mt-5 rounded-2xl bg-white/[0.04] px-5 py-6 text-sm text-white/45 italic">{t("noUpcomingEvents")}</p>
                   ) : (
                     <ul className="mt-5 flex flex-col gap-2.5">
                       {featuredEvents.map((ev, i) => {
@@ -510,7 +479,7 @@ export default function DashboardView({
                             <button
                               onClick={() => setActive("events")}
                               className={`flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left transition active:scale-[0.99] ${
-                                first ? "featured-glass bg-gradient-to-br from-[#0B0F14] to-[#18212B] text-white shadow-[0_14px_30px_-16px_rgba(8,12,20,0.8)] hover:brightness-110" : "dash-tile hover:border-[#4FBEB0]/50"
+                                first ? "featured-glass bg-gradient-to-br from-[#0B0F14] to-[#18212B] text-white hover:brightness-110" : "dash-tile "
                               }`}
                             >
                               <span className="min-w-0 flex-1">
@@ -524,7 +493,7 @@ export default function DashboardView({
                                 <span className="relative flex h-12 w-12 shrink-0 items-center justify-center">
                                   <svg viewBox="0 0 52 52" className="absolute inset-0 -rotate-90">
                                     <circle cx="26" cy="26" r="22" fill="none" stroke={first ? "rgba(255,255,255,0.18)" : "rgba(46,142,130,0.18)"} strokeWidth="4" />
-                                    <circle cx="26" cy="26" r="22" fill="none" stroke={first ? "#F5C451" : "#2E8E82"} strokeWidth="4" strokeLinecap="round" strokeDasharray={`${circ * ring} ${circ}`} />
+                                    <circle cx="26" cy="26" r="22" fill="none" stroke={first ? "#F5C451" : "#A3C0BC"} strokeWidth="4" strokeLinecap="round" strokeDasharray={`${circ * ring} ${circ}`} />
                                   </svg>
                                   <span className="relative text-[11px] font-extrabold text-white">{daysLeft}d</span>
                                 </span>
@@ -537,7 +506,7 @@ export default function DashboardView({
                   )}
 
                   <div className="mt-5 flex items-center gap-3">
-                    <button onClick={() => setActive("events")} className="inline-flex min-h-11 items-center rounded-full bg-[#2E8E82] px-6 text-sm font-bold text-white shadow-sm transition hover:bg-[#267a70] active:scale-[0.98]">
+                    <button onClick={() => setActive("events")} className="inline-flex min-h-11 items-center rounded-full bg-[#3B5B8F] px-6 text-sm font-bold !text-white transition hover:bg-[#324F7E] active:scale-[0.98]">
                       {t("events")}
                     </button>
                     <button onClick={() => setActive("events")} className="inline-flex min-h-11 items-center gap-1.5 px-3 text-sm font-bold text-white/75 transition hover:text-white">
@@ -547,18 +516,18 @@ export default function DashboardView({
                   </div>
                 </div>
 
-                <div className="dash-card flex min-w-0 flex-col gap-3 rounded-[26px] p-3 max-sm:hidden">
+                <div className="flex min-w-0 flex-col gap-3 max-sm:hidden">
                   <div className="report-stagger grid grid-cols-2 gap-3">
-                    <KpiCard value={membershipsCount} label={t("verifiedMemberships")} description={t("membershipsDesc")} icon={Award} gradient="from-sage-400 to-sage-700" delay={0} className="!shadow-[0_14px_34px_rgba(15,23,42,0.18)]" onClick={() => setActive("qr")} />
-                    <KpiCard value={attendedCount} label={t("eventsAttended")} description={t("eventsAttendedDesc")} icon={CheckCircle2} gradient="from-sage-400 to-sage-700" delay={70} className="!shadow-[0_14px_34px_rgba(15,23,42,0.18)]" onClick={() => setActive("attendance")} />
-                    <KpiCard value={upcomingEvents.length} label={t("upcomingEvents")} description={t("upcomingEventsDesc")} icon={CalendarDays} gradient="from-sage-400 to-sage-700" delay={140} className="!shadow-[0_14px_34px_rgba(15,23,42,0.18)]" onClick={() => setActive("events")} />
-                    <KpiCard value={missedCount} label={t("missedCheckInsTile")} icon={AlertCircle} gradient="from-sage-400 to-sage-700" delay={210} className="!shadow-[0_14px_34px_rgba(15,23,42,0.18)]" onClick={() => setActive("attendance")} />
+                    <KpiCard value={membershipsCount} label={t("verifiedMemberships")} description={t("membershipsDesc")} icon={Award} gradient="from-sage-400 to-sage-700" plain delay={0} className="!shadow-[0_14px_34px_rgba(15,23,42,0.18)]" onClick={() => setActive("qr")} />
+                    <KpiCard value={attendedCount} label={t("eventsAttended")} description={t("eventsAttendedDesc")} icon={CheckCircle2} gradient="from-sage-400 to-sage-700" plain delay={70} className="!shadow-[0_14px_34px_rgba(15,23,42,0.18)]" onClick={() => setActive("attendance")} />
+                    <KpiCard value={upcomingEvents.length} label={t("upcomingEvents")} description={t("upcomingEventsDesc")} icon={CalendarDays} gradient="from-sage-400 to-sage-700" plain delay={140} className="!shadow-[0_14px_34px_rgba(15,23,42,0.18)]" onClick={() => setActive("events")} />
+                    <KpiCard value={missedCount} label={t("missedCheckInsTile")} icon={AlertCircle} gradient="from-sage-400 to-sage-700" plain delay={210} className="!shadow-[0_14px_34px_rgba(15,23,42,0.18)]" onClick={() => setActive("attendance")} />
                   </div>
                 </div>
               </div>
 
               {/* Legend-style pill: live numbers */}
-              <div className="dash-tile dash-mint mx-3 mb-3 max-sm:hidden flex flex-wrap items-center gap-x-5 gap-y-3 rounded-3xl px-4 py-3.5 sm:rounded-full sm:px-5 sm:py-3">
+              <div className="mt-5 max-sm:hidden flex flex-wrap items-center gap-x-5 gap-y-3 px-1 py-1">
                 <div className="w-full sm:w-auto">{liveBadge}</div>
                 <div className="grid w-full grid-cols-3 gap-2 sm:contents">
                   {[
@@ -584,10 +553,10 @@ export default function DashboardView({
             card. */}
         <div className="dash-card rounded-[28px] p-5 sm:p-6 max-sm:order-3">
           <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#2E8E82]/25 bg-[#4FBEB0]/15">
-              <QrCode className="h-5 w-5 text-[#2E8E82]" />
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.06]">
+              <QrCode className="h-5 w-5 text-white" />
             </span>
-            <h2 className="font-display text-xl font-extrabold text-white sm:text-2xl">{t("qr")}</h2>
+            <h2 className="font-display text-lg font-extrabold text-white">{t("qr")}</h2>
           </div>
           <p className="mt-3 text-sm text-white/55 max-sm:hidden sm:text-[15px]">
             {t("qrPageSubtitle")}
@@ -628,7 +597,7 @@ export default function DashboardView({
               <p className="mt-1 text-sm text-white/50 max-sm:hidden">{t("showQrToStaffCaption")}</p>
               <button
                 onClick={() => setActive("qr")}
-                className="btn-live-navy group mt-3 max-sm:mt-0 max-sm:w-full max-sm:justify-between inline-flex items-center gap-3 rounded-full border border-[#1E3A5F] bg-[#1E3A5F] pl-5 pr-1.5 py-1.5 text-[15px] font-semibold text-white shadow-sm transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] hover:shadow-md"
+                className="group mt-3 max-sm:mt-0 max-sm:w-full max-sm:justify-between inline-flex items-center gap-3 rounded-full border border-[#3B5B8F] bg-[#3B5B8F] hover:bg-[#324F7E] pl-5 pr-1.5 py-1.5 text-[15px] font-semibold !text-white transition-all duration-500 ease-out hover:border-[#274A77] hover:bg-[#274A77] hover:shadow-md"
               >
                 {t("viewFullQrCode")}
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 transition-colors duration-500 ease-out group-hover:bg-white/25">
@@ -643,32 +612,32 @@ export default function DashboardView({
         <div className="dash-card rounded-[28px] p-5 sm:p-6 flex flex-col h-full max-sm:order-6">
           <div className="flex items-center justify-between flex-shrink-0">
             <div className="flex min-w-0 items-center gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#2E8E82]/25 bg-[#4FBEB0]/15">
-                <BellIcon className="h-5 w-5 text-[#2E8E82]" />
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.06]">
+                <BellIcon className="h-5 w-5 text-white" />
               </span>
               <div className="min-w-0">
-                <h2 className="font-display text-xl font-extrabold text-white sm:text-2xl">{t("thisWeekNotifications")}</h2>
+                <h2 className="font-display text-lg font-extrabold text-white">{t("thisWeekNotifications")}</h2>
                 <p className="mt-0.5 text-sm text-white/50">{t("thisWeekNotificationsDesc")}</p>
               </div>
             </div>
             <button
               onClick={() => setActive("notify")}
-              className="-mr-2 inline-flex min-h-10 items-center px-2 text-sm text-[#7DD8CB] hover:underline font-semibold transition-colors flex-shrink-0"
+              className="-mr-2 inline-flex min-h-10 items-center px-2 text-sm text-[#A3C0BC] hover:underline font-semibold transition-colors flex-shrink-0"
             >
               {t("viewAll")}
             </button>
           </div>
 
           <div
-            className="mt-5 space-y-3 overflow-y-auto pr-2 smooth-scroll flex-1"
+            className="mt-5 space-y-3 max-sm:mt-3 max-sm:space-y-2 overflow-y-auto pr-2 smooth-scroll flex-1"
             style={{ maxHeight: "220px" }}
           >
             {thisWeekNotifications.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-white/15 bg-white/[0.02] p-10 text-center text-white/40">
+              <div className="rounded-2xl p-10 text-center text-white/40">
                 <svg className="w-12 h-12 mx-auto mb-3 text-white/20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
                 </svg>
-                <p className="text-base">{t("noNotificationsThisWeek")}</p>
+                <p className="text-base italic">{t("noNotificationsThisWeek")}</p>
                 <p className="text-sm mt-1">{t("checkBackLater")}</p>
               </div>
             ) : (
@@ -681,13 +650,9 @@ export default function DashboardView({
                   <div
                     key={item.id}
                     onClick={() => setActive("notify")}
-                    className={`cursor-pointer relative rounded-2xl sm:rounded-3xl px-5 sm:px-6 py-4 sm:py-5 border-l-4 transition-all duration-250 ease-out hover:shadow-[0_16px_28px_-8px_rgba(0,0,0,0.35)] hover:-translate-y-1 ${
-                      !item.read
-                        ? 'border-l-gold-400 bg-gold-400/10 hover:bg-gold-400/[0.15] dash-shadow'
-                        : 'border-l-white/15 dash-row'
-                    } border-y border-r border-transparent`}
+                    className="cursor-pointer relative rounded-2xl sm:rounded-3xl px-5 sm:px-6 py-4 sm:py-5 max-sm:rounded-xl max-sm:px-3 max-sm:py-2 transition-all duration-250 ease-out dash-row"
                   >
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 w-full">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 max-sm:flex-row max-sm:items-start max-sm:gap-3 w-full">
                       <div className="flex-1 min-w-0">
                         <div className="flex flex-col sm:flex-row sm:items-center gap-2 text-sm">
                           {staffName && (
@@ -700,9 +665,9 @@ export default function DashboardView({
                               <span className="text-white/30 hidden sm:block">•</span>
                             </>
                           )}
-                          <div className="flex-1 mt-1.5 sm:mt-0">
+                          <div className="flex-1 mt-1.5 max-sm:mt-0 sm:mt-0">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className={`font-semibold text-sm ${
+                              <span className={`font-semibold text-sm max-sm:text-[13px] ${
                                 !item.read ? 'text-white font-bold' : 'text-white/80'
                               }`}>
                                 {title}
@@ -721,10 +686,11 @@ export default function DashboardView({
                           </div>
                         </div>
                       </div>
-                      <div className={`shrink-0 text-xs whitespace-nowrap ${
+                      <div className={`shrink-0 text-xs max-sm:text-[12px] whitespace-nowrap ${
                         !item.read ? 'font-bold text-white/70' : 'text-white/40'
                       }`}>
-                        {formatDateCard(item.created_at)}
+                        <span className="max-sm:hidden">{formatDateCard(item.created_at)}</span>
+                        <span className="sm:hidden">{mailDate(item.created_at, locale)}</span>
                       </div>
                     </div>
                   </div>
