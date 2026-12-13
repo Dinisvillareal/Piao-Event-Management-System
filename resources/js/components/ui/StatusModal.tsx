@@ -14,7 +14,7 @@ const TYPE_STYLES: Record<
   StatusType,
   { Icon: React.ComponentType<{ size?: number; className?: string }>; accent: string; button: string }
 > = {
-  success: { Icon: CheckCircle, accent: "text-sage-400", button: "bg-sage-700 hover:bg-sage-800 text-white" },
+  success: { Icon: CheckCircle, accent: "text-sage-400", button: "bg-[#3B5B8F] hover:bg-[#324F7E] text-white" },
   warning: { Icon: AlertTriangle, accent: "text-gold-300", button: "bg-gold-400 hover:bg-gold-300 text-black font-semibold" },
   error: { Icon: XCircle, accent: "text-red-400", button: "bg-red-500 hover:bg-red-600 text-white" },
 };

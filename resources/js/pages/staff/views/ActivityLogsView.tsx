@@ -790,7 +790,7 @@ export default function ActivityLogsView() {
               disabled={periodLocked}
               aria-pressed={!periodLocked && exportPeriod === opt.key}
               className={`rounded-full px-3 py-2 text-[13px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 sm:px-5 sm:text-[14px] ${
-                !periodLocked && exportPeriod === opt.key ? "bg-sage-700 text-white shadow-sm" : "text-white/55 hover:text-white"
+                !periodLocked && exportPeriod === opt.key ? "bg-[#3B5B8F] text-white shadow-sm" : "text-white/55 hover:text-white"
               }`}
             >
               {opt.label}

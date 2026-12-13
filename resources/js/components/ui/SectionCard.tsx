@@ -12,6 +12,7 @@ export default function SectionCard({
   className = "",
   flatOnPhone = false,
   plain = false,
+  titleBold = false,
   contentClass = "",
 }: {
   icon: ReactNode;
@@ -26,6 +27,8 @@ export default function SectionCard({
   flatOnPhone?: boolean;
   /** Every screen size: no box, no icon chip, plain title (the phone look). */
   plain?: boolean;
+  /** Show the title in bold even in the plain look. */
+  titleBold?: boolean;
   /** Extra classes for the content area. */
   contentClass?: string;
 }) {
@@ -35,7 +38,7 @@ export default function SectionCard({
         <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#2E8E82] text-white${flatOnPhone ? " max-sm:hidden" : ""}${plain ? " !hidden" : ""}`}>{icon}</div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <h2 className={`font-display font-extrabold text-white ${flatOnPhone ? "text-[18px] sm:text-[1.125rem] max-sm:!font-sans max-sm:!font-medium" : "text-lg"}${plain ? " !font-sans !font-medium" : ""}`}>{title}</h2>
+            <h2 className={`font-display font-extrabold text-white ${flatOnPhone ? "text-[18px] sm:text-[1.125rem] max-sm:!font-sans max-sm:!font-medium" : "text-lg"}${titleBold ? " !font-sans !font-bold max-sm:!font-bold" : plain ? " !font-sans !font-medium" : ""}`}>{title}</h2>
             {badge !== undefined && badge !== null && (
               <span className="inline-flex h-6 min-w-[1.5rem] items-center justify-center rounded-full bg-gradient-to-r from-[#0B0F14] to-[#18212B] px-2 text-xs font-bold !text-white">{badge}</span>
             )}

@@ -1168,7 +1168,7 @@ export default function QRCodesView({ highlightText, userId, userCode, fullName,
                 <button
                   type="button"
                   onClick={() => setShowCardViewer(false)}
-                  className="rounded-full bg-sage-700 hover:bg-sage-800 px-8 py-[11px] text-base font-bold text-white transition-colors"
+                  className="rounded-full bg-[#3B5B8F] hover:bg-[#324F7E] px-8 py-[11px] text-base font-bold text-white transition-colors"
                 >
                   {t("closeLabel")}
                 </button>

@@ -523,7 +523,7 @@ export default function LoginPage() {
             <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/15 bg-white/10">
               <img src="/logo-removebg-preview.png" alt={t("loginLogoAlt")} className="h-full w-full object-contain" />
             </div>
-            <span className="font-display text-lg font-extrabold leading-tight text-white whitespace-nowrap">
+            <span className="font-display text-2xl font-extrabold leading-tight text-white whitespace-nowrap">
               Piao<span>Connect</span>
             </span>
           </div>
@@ -670,7 +670,7 @@ export default function LoginPage() {
                     // Digits only, six of them: typing or pasting anything else is dropped.
                     onInput={(e) => { e.currentTarget.value = e.currentTarget.value.replace(/\D/g, "").slice(0, 6); }}
                     autoFocus
-                    className="w-full mt-1.5 rounded-xl border border-white/15 bg-white/5 px-4 py-3.5 text-center text-[20px] tracking-[0.4em] text-white placeholder-white/30 transition focus:outline-none focus:border-[#4FBEB0] focus:ring-4 focus:ring-[#4FBEB0]/15"
+                    className="login-field w-full mt-1.5 rounded-xl border border-white/15 bg-white/5 px-4 py-3.5 text-center text-[20px] tracking-[0.4em] text-white placeholder-white/30 transition focus:outline-none focus:border-[#4FBEB0] focus:ring-4 focus:ring-[#4FBEB0]/15"
                     placeholder="000000"
                     disabled={isLoading}
                   />
@@ -762,41 +762,6 @@ export default function LoginPage() {
 
       {showForgot && <ForgotPasswordModal onClose={() => setShowForgot(false)} />}
       {showActivate && <ActivateAccountModal initialUserCode={helpCta?.kind === "pending" ? helpCta.user : ""} onClose={() => { setShowActivate(false); }} onActivated={() => { clearErrors(); window.setTimeout(() => (document.querySelector('input[name="password"]') as HTMLInputElement | null)?.focus(), 50); }} />}
-
-      {/* Giant watermark band -- a huge faint "PC" (PiaoConnect) outline
-          behind a two-line statement, echoing the reference's oversized
-          agency-initials watermark, done with our own initials and copy. */}
-      <section className="login-band relative overflow-hidden max-sm:hidden bg-gradient-to-b from-[#0A0E1A] via-[#0D1526] to-[#0A0E1A] px-6 py-12 sm:px-10 sm:py-32">
-        <div className="pointer-events-none absolute inset-0 flex select-none items-center justify-center overflow-hidden">
-          <span
-            className="login-band-mark font-display font-extrabold leading-none text-transparent"
-            style={{
-              fontSize: "clamp(150px, 34vw, 480px)",
-              WebkitTextStroke: "2px rgba(255,255,255,0.28)",
-              color: "rgba(255,255,255,0.04)",
-            }}
-          >
-            PC
-          </span>
-        </div>
-
-        <div className="relative mx-auto max-w-3xl text-balance text-center">
-          <p className="login-band-text text-[18px] font-bold leading-snug text-white sm:text-[28px]">
-            {t("loginBuildingPrefix")}{" "}
-            <span className="login-band-gold bg-gradient-to-r from-gold-300 to-gold-400 bg-clip-text text-transparent">
-              {t("loginBarangayWord")}
-            </span>
-            ,{" "}
-            <span className="login-band-teal bg-gradient-to-r from-[#8FC59B] to-[#4FBEB0] bg-clip-text text-transparent">
-              {t("loginCommittedTo")}
-            </span>
-          </p>
-          <span className="mx-auto mt-5 block h-px w-14 bg-gradient-to-r from-gold-400 to-[#4FBEB0] sm:mt-6 sm:w-20" aria-hidden="true" />
-          <p className="login-band-text mt-5 text-[15px] font-semibold leading-snug text-white/90 sm:mt-6 sm:text-[22px]">
-            {t("loginOneAtATime")}
-          </p>
-        </div>
-      </section>
 
       <p className="relative z-10 border-t border-white/10 px-6 py-4 text-center text-[11px] text-white/30 sm:px-10">
         {t("loginFooter")}

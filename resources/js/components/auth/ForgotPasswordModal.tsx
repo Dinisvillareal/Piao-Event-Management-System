@@ -73,7 +73,7 @@ export default function ForgotPasswordModal({ onClose }: { onClose: () => void }
         {done ? (
           <div className="mt-6 text-center">
             <p className="text-base text-[#7DD8CB]">{t("secRecoveryDone")}</p>
-            <button onClick={onClose} className="mt-6 rounded-full bg-sage-700 px-7 py-3 font-semibold text-white transition hover:bg-sage-800">{t("secBackToSignIn")}</button>
+            <button onClick={onClose} className="mt-6 rounded-full bg-[#3B5B8F] px-7 py-3 font-semibold text-white transition hover:bg-[#324F7E]">{t("secBackToSignIn")}</button>
           </div>
         ) : (
           <>

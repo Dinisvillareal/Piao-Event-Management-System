@@ -334,7 +334,7 @@ export default function SettingsView({ member }: SettingsViewProps) {
 
       {activeTab === "password" && (
         <>
-        <SectionCard plain icon={<KeyRound className="h-5 w-5" />} title={t("changePassword")} desc={t("secChangePasswordDesc")}>
+        <SectionCard plain titleBold icon={<KeyRound className="h-5 w-5" />} title={t("changePassword")} desc={t("secChangePasswordDesc")}>
           {tabSwitching ? (
             <div className="space-y-3">
               {Array.from({ length: 3 }).map((_, i) => (

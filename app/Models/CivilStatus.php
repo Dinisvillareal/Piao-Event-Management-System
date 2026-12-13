@@ -42,6 +42,6 @@ class CivilStatus extends Model
 
     public function memberships()
     {
-        return $this->hasMany(Membership::class, 'eligible_civil_status_id');
+        return $this->belongsToMany(Membership::class, 'membership_civil_status', 'civil_status_id', 'membership_id');
     }
 }

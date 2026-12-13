@@ -5,7 +5,7 @@ import FormDrawer, { FormSection } from "../../../components/ui/FormDrawer";
 import useFilterSwitching from "../../../hooks/useFilterSwitching";
 import { highlightMatches } from "../../../lib/highlight";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Undo2, CheckCircle2, PackageX, X, RotateCcw, Pencil, Search, Package, Clock, History, Camera, Eye, ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
+import { AlertTriangle, Undo2, CheckCircle2, PackageX, X, RotateCcw, Pencil, Search, Package, Clock, History, Camera, ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { createPortal } from "react-dom";
 import api, { apiErrorMessage } from "../../../lib/api";
 import DatePicker from "../../../components/ui/DatePicker";
@@ -1481,7 +1481,6 @@ export default function ReturnsView() {
                               aria-label={t("viewPhotoLabel")}
                             >
                               <img src={u} alt="" className="h-full w-full object-cover" />
-                              <span className="absolute bottom-0.5 right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur"><Eye className="h-2.5 w-2.5" /></span>
                             </button>
                           ))}
                         </div>
@@ -1798,7 +1797,6 @@ export default function ReturnsView() {
         // return dialogs feel like one family.
         return createPortal(
           <FormDrawer
-            wide
             z="z-[9999]"
             title={t("editReturnTitle")}
             subtitle={<span className="text-[#A3C0BC]">{editTarget.item_name} &bull; {editTarget.event_name}</span>}
@@ -1822,97 +1820,66 @@ export default function ReturnsView() {
               </div>
             }
           >
-            <div className="grid items-start gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
-              {/* Left: what is being edited, and how the change affects Inventory. */}
-              <aside className="space-y-4 xl:sticky xl:top-0">
-                <div className="dash-card rounded-[32px] p-6 text-center !shadow-[0_14px_34px_rgba(15,23,42,0.18)]">
-                  <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-[#2E8E82]"><Package className="h-5 w-5 text-white" /></span>
-                  <p className="mt-3 font-display text-lg font-extrabold leading-tight text-white">{editTarget.item_name}</p>
-                  <p className="mt-0.5 text-sm text-white/60">{editTarget.event_name}</p>
-                  {(() => {
-                    const R = 54;
-                    const C = 2 * Math.PI * R;
-                    // The ring shows the units returned in this record out of the most it could hold (what was returned plus what is still out).
-                    const maxQ = Math.max(Number(editTarget.max_quantity) || 0, qty, 1);
-                    const pctQ = Math.min(100, Math.round((qty / maxQ) * 100));
-                    return (
-                      <div className="relative mx-auto mt-5 flex h-36 w-36 items-center justify-center">
-                        <svg viewBox="0 0 128 128" className="absolute inset-0 -rotate-90">
-                          <circle cx="64" cy="64" r={R} fill="none" stroke="rgba(46,142,130,0.18)" strokeWidth="11" />
-                          <circle cx="64" cy="64" r={R} fill="none" stroke="#A3C0BC" strokeWidth="11" strokeLinecap="round" strokeDasharray={`${C * pctQ / 100} ${C}`} />
-                        </svg>
-                        <div>
-                          <p className="font-display text-4xl font-extrabold leading-none text-white">{qty}<span className="text-xl text-white/50">/{maxQ}</span></p>
-                          <p className="mt-1 text-[11px] font-bold uppercase tracking-wide text-white/55">{t("borrowTotalLabel")}</p>
-                        </div>
-                      </div>
-                    );
-                  })()}
-                  {delta !== 0 && (
-                    <p className={`mt-4 flex items-center justify-center gap-2 rounded-2xl px-3 py-2 text-sm font-semibold ${delta < 0 ? "bg-red-500/10 text-red-500" : "bg-[#A3C0BC]/15 text-[#A3C0BC]"}`}>
-                      <ArrowRight className="h-4 w-4 shrink-0" />
-                      {delta < 0
-                        ? t("editMovesBackHint").replace("{n}", String(-delta))
-                        : t("editReleasesMoreHint").replace("{n}", String(delta))}
-                    </p>
-                  )}
-                </div>
-                <div className="dash-card !shadow-none rounded-[24px] p-4">
-                  <p className="text-sm font-semibold text-white">{t("editReturnHint")}</p>
-                </div>
-              </aside>
+            <FormSection title={t("secReturnItem")} className="space-y-2">
+              <p className="text-base font-semibold text-white">{editTarget.item_name}</p>
+              <p className="text-sm text-white/60">{editTarget.event_name}</p>
+              <p className="text-sm text-white/80 [font-variant-numeric:tabular-nums]">
+                {t("returnedOfMax").replace("{n}", String(qty)).replace("{max}", String(Math.max(Number(editTarget.max_quantity) || 0, qty, 1)))}
+              </p>
+              {delta !== 0 && (
+                <p className={`flex items-center gap-2 text-sm ${delta < 0 ? "text-red-400" : "text-[#A3C0BC]"}`}>
+                  <ArrowRight className="h-4 w-4 shrink-0" />
+                  {delta < 0
+                    ? t("editMovesBackHint").replace("{n}", String(-delta))
+                    : t("editReleasesMoreHint").replace("{n}", String(delta))}
+                </p>
+              )}
+              <p className="pt-1 text-sm text-white/60">{t("editReturnHint")}</p>
+            </FormSection>
 
-              {/* Right: condition tiles, then the evidence photo, then the history. */}
-              <div className="min-w-0 space-y-5">
-                <div className="dash-card rounded-[32px] p-5 sm:p-6">
-                  <p className="mb-3 text-[15px] font-bold text-white">{t("returnConditionLabel")}</p>
-                  <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                    {RETURN_CONDITIONS.map((c) => {
-                      const cap = Math.min(editTarget.max_units?.[c.label] ?? editTarget.max_quantity, editTarget.max_quantity);
-                      return (
-                        <div key={c.label} className="dash-card !shadow-none min-w-0 rounded-2xl p-3">
-                          <span className="mb-2 flex items-center justify-between gap-2">
-                            <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${c.chip}`}>{t(c.key)}</span>
-                            {(() => { const pend = cap - (editTarget.units?.[c.label] ?? 0); return pend > 0 ? <span className="text-xs text-white/60">{t("returnTilePending").replace("{n}", String(pend))}</span> : null; })()}
-                          </span>
-                          <NumberStepper
-                            min={0}
-                            max={cap}
-                            fullWidth
-                            value={String(editUnits[c.label] ?? 0)}
-                            onChange={(v) => setEditUnit(editTarget, c.label, Number(v))}
-                            className="dash-card !shadow-[0_8px_20px_rgba(15,23,42,0.16)] max-sm:!shadow-none w-full rounded-full pl-4 pr-7 py-2.5 text-base text-white [font-variant-numeric:tabular-nums] focus:border-[#A3C0BC]/60 focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/20"
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="dash-card rounded-[32px] p-5 sm:p-6 space-y-3">
-                  <p className="text-[15px] font-bold text-white">{t("evidencePhotoLabel")} <span className="req-star">*</span></p>
-                  <PhotoGallery
-                    items={editPhotos}
-                    onChange={setEditPhotos}
-                    onPreview={(photo) => setViewingPhoto({ url: photo.url, name: editTarget.item_name, urls: editPhotos.map((x) => x.url) })}
-                    onError={setError}
-                  />
-                  {editPhotos.length === 0 && (
-                    <p className="text-sm font-medium text-[#B7841A]">{t("returnNeedsPhotoHint")}</p>
-                  )}
-                  <p className="text-sm text-white/60">{t("keepPhotoHint")}</p>
-                  <p className="text-sm text-white/60">{t("fileHintPhotos")}</p>
-                  {error && (
-                    <div className="rounded-2xl border border-red-500/25 bg-red-500/10 px-4 py-2.5 text-sm text-red-500">{error}</div>
-                  )}
-                </div>
-
-                <ActivityLog
-                  entries={editTarget.activity}
-                  onOpen={(url, urls) => setViewingPhoto({ url, name: editTarget.item_name, urls })}
-                />
+            <FormSection title={t("returnConditionLabel")} className="space-y-4">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-4">
+                {RETURN_CONDITIONS.map((c) => {
+                  const cap = Math.min(editTarget.max_units?.[c.label] ?? editTarget.max_quantity, editTarget.max_quantity);
+                  return (
+                    <div key={c.label} className="min-w-0 space-y-2">
+                      <span className="flex items-center justify-between gap-2">
+                        <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${c.chip}`}>{t(c.key)}</span>
+                        {(() => { const pend = cap - (editTarget.units?.[c.label] ?? 0); return pend > 0 ? <span className="text-xs text-white/60">{t("returnTilePending").replace("{n}", String(pend))}</span> : null; })()}
+                      </span>
+                      <NumberStepper
+                        min={0}
+                        max={cap}
+                        fullWidth
+                        value={String(editUnits[c.label] ?? 0)}
+                        onChange={(v) => setEditUnit(editTarget, c.label, Number(v))}
+                        className="w-full rounded-full border border-white/25 bg-white/10 py-3.5 pl-5 pr-8 text-base font-sans text-white focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/20 [font-variant-numeric:tabular-nums]"
+                      />
+                    </div>
+                  );
+                })}
               </div>
-            </div>
+            </FormSection>
+
+            <FormSection title={<>{t("evidencePhotoLabel")} <span className="req-star">*</span></>} className="space-y-3">
+              <PhotoGallery
+                items={editPhotos}
+                onChange={setEditPhotos}
+                onPreview={(photo) => setViewingPhoto({ url: photo.url, name: editTarget.item_name, urls: editPhotos.map((x) => x.url) })}
+                onError={setError}
+              />
+              {editPhotos.length === 0 && (
+                <p className="text-sm font-medium text-[#B7841A]">{t("returnNeedsPhotoHint")}</p>
+              )}
+              <p className="text-sm text-white/60">{t("keepPhotoHint")}</p>
+              <p className="text-sm text-white/60">{t("fileHintPhotos")}</p>
+              {error && <p className="text-sm text-red-400">{error}</p>}
+            </FormSection>
+
+            <ActivityLog
+              entries={editTarget.activity}
+              onOpen={(url, urls) => setViewingPhoto({ url, name: editTarget.item_name, urls })}
+            />
           </FormDrawer>,
           document.body
         );

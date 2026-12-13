@@ -20,7 +20,7 @@ class MembershipController extends Controller
         // ✅ ONLY show active (not archived) memberships
         $query = Membership::withoutTrashed()
             ->where('is_active', true)
-            ->with(['eligibleAgeBrackets', 'eligibleCivilStatus', 'eligibleCurrentStatus']);
+            ->with(['eligibleAgeBrackets', 'eligibleCivilStatuses', 'eligibleCurrentStatuses']);
 
         // paged=1 (Memberships screen): search, order and page are done here.
         if ($request->boolean('paged')) {
@@ -132,24 +132,37 @@ class MembershipController extends Controller
             'description' => 'nullable|string',
             'eligible_age_bracket_ids' => 'nullable|array|max:20',
             'eligible_age_bracket_ids.*' => 'integer|distinct|exists:age_brackets,id',
-            'eligible_civil_status_id' => 'nullable|exists:civil_statuses,id',
-            'eligible_current_status_id' => 'nullable|exists:current_statuses,id',
+            'eligible_civil_status_ids' => 'nullable|array|max:20',
+            'eligible_civil_status_ids.*' => 'integer|distinct|exists:civil_statuses,id',
+            'eligible_current_status_ids' => 'nullable|array|max:30',
+            'eligible_current_status_ids.*' => 'integer|distinct|exists:current_statuses,id',
             'eligible_gender' => 'nullable|in:Male,Female',
+            'managed_by' => 'sometimes|in:barangay,agency',
+            'agency_name' => 'nullable|required_if:managed_by,agency|string|max:100',
+            'list_source' => 'nullable|string|max:150',
+        ], [
+            'agency_name.required_if' => 'Please enter the agency that runs this group (for example, DSWD).',
         ]);
 
         DB::beginTransaction();
 
         try {
+            $agency = $request->input('managed_by') === Membership::MANAGED_BY_AGENCY;
+
             $membership = Membership::create([
                 'name' => $request->name,
                 'description' => $request->description,
                 'is_active' => true,  // ✅ Explicitly set active
-                'eligible_civil_status_id' => $request->eligible_civil_status_id ?: null,
-                'eligible_current_status_id' => $request->eligible_current_status_id ?: null,
-                'eligible_gender' => $request->eligible_gender ?: null,
+                'managed_by' => $agency ? Membership::MANAGED_BY_AGENCY : Membership::MANAGED_BY_BARANGAY,
+                'agency_name' => $agency ? trim((string) $request->agency_name) : null,
+                'list_source' => $agency ? (trim((string) $request->list_source) ?: null) : null,
+                // An agency decides who joins, so no eligibility rules are kept for it.
+                'eligible_gender' => $agency ? null : ($request->eligible_gender ?: null),
             ]);
 
-            $membership->eligibleAgeBrackets()->sync($this->ageBracketIds($request));
+            $membership->eligibleAgeBrackets()->sync($agency ? [] : $this->ageBracketIds($request));
+            $membership->eligibleCivilStatuses()->sync($agency ? [] : $this->idList($request, 'eligible_civil_status_ids'));
+            $membership->eligibleCurrentStatuses()->sync($agency ? [] : $this->idList($request, 'eligible_current_status_ids'));
 
             $this->createLog(
                 'Create Membership',
@@ -158,7 +171,7 @@ class MembershipController extends Controller
             );
 
             DB::commit();
-            return response()->json($membership->load('eligibleAgeBrackets'), 201);
+            return response()->json($membership->load(['eligibleAgeBrackets', 'eligibleCivilStatuses', 'eligibleCurrentStatuses']), 201);
 
         } catch (\Exception $e) {
             DB::rollBack();
@@ -187,15 +200,17 @@ class MembershipController extends Controller
         $request->validate([
             'eligible_age_bracket_ids' => 'nullable|array|max:20',
             'eligible_age_bracket_ids.*' => 'integer|exists:age_brackets,id',
-            'eligible_civil_status_id' => 'nullable|integer',
-            'eligible_current_status_id' => 'nullable|integer',
+            'eligible_civil_status_ids' => 'nullable|array|max:20',
+            'eligible_civil_status_ids.*' => 'integer',
+            'eligible_current_status_ids' => 'nullable|array|max:30',
+            'eligible_current_status_ids.*' => 'integer',
             'eligible_gender' => 'nullable|in:Male,Female',
             'membership_id' => 'nullable|integer',
         ]);
 
         $bracketIds = $this->ageBracketIds($request);
-        $civil = $request->filled('eligible_civil_status_id') ? (int) $request->eligible_civil_status_id : null;
-        $current = $request->filled('eligible_current_status_id') ? (int) $request->eligible_current_status_id : null;
+        $civil = $this->idList($request, 'eligible_civil_status_ids');
+        $current = $this->idList($request, 'eligible_current_status_ids');
         $gender = $request->input('eligible_gender') ?: null;
 
         $matches = function ($user) use ($bracketIds, $civil, $current, $gender): bool {
@@ -203,8 +218,9 @@ class MembershipController extends Controller
                 $bracket = AgeBracket::resolveForAge($user->age);
                 if (!$bracket || !in_array((int) $bracket->id, $bracketIds, true)) return false;
             }
-            if ($civil && (int) $user->civil_status_id !== $civil) return false;
-            if ($current && !$user->currentStatuses->contains('id', $current)) return false;
+            // Within a field a resident needs to fit any one choice; every field with choices must match.
+            if (!empty($civil) && !in_array((int) $user->civil_status_id, $civil, true)) return false;
+            if (!empty($current) && $user->currentStatuses->whereIn('id', $current)->isEmpty()) return false;
             if ($gender && $user->gender !== $gender) return false;
             return true;
         };
@@ -234,6 +250,13 @@ class MembershipController extends Controller
         ]);
     }
 
+    /** De-duplicated integer ids for one list field of the request (empty = no rule). */
+    private function idList(Request $request, string $field): array
+    {
+        return collect($request->input($field, []))
+            ->filter()->map(fn ($v) => (int) $v)->unique()->values()->all();
+    }
+
     /** De-duplicated bracket ids from the request (empty = any age). */
     private function ageBracketIds(Request $request): array
     {
@@ -248,7 +271,7 @@ class MembershipController extends Controller
     {
         return response()->json(
             Membership::withoutTrashed()
-                ->with(['eligibleAgeBrackets', 'eligibleCivilStatus', 'eligibleCurrentStatus'])
+                ->with(['eligibleAgeBrackets', 'eligibleCivilStatuses', 'eligibleCurrentStatuses'])
                 ->findOrFail($id)
         );
     }
@@ -267,9 +290,16 @@ class MembershipController extends Controller
             'description' => 'nullable|string',
             'eligible_age_bracket_ids' => 'nullable|array|max:20',
             'eligible_age_bracket_ids.*' => 'integer|distinct|exists:age_brackets,id',
-            'eligible_civil_status_id' => 'nullable|exists:civil_statuses,id',
-            'eligible_current_status_id' => 'nullable|exists:current_statuses,id',
+            'eligible_civil_status_ids' => 'nullable|array|max:20',
+            'eligible_civil_status_ids.*' => 'integer|distinct|exists:civil_statuses,id',
+            'eligible_current_status_ids' => 'nullable|array|max:30',
+            'eligible_current_status_ids.*' => 'integer|distinct|exists:current_statuses,id',
             'eligible_gender' => 'nullable|in:Male,Female',
+            'managed_by' => 'sometimes|in:barangay,agency',
+            'agency_name' => 'nullable|required_if:managed_by,agency|string|max:100',
+            'list_source' => 'nullable|string|max:150',
+        ], [
+            'agency_name.required_if' => 'Please enter the agency that runs this group (for example, DSWD).',
         ]);
 
         DB::beginTransaction();
@@ -279,15 +309,22 @@ class MembershipController extends Controller
             // age-bracket list is replaced by one save at a time (no mixed result).
             $membership = Membership::withoutTrashed()->lockForUpdate()->findOrFail($id);
 
+            $agency = $request->has('managed_by')
+                ? $request->input('managed_by') === Membership::MANAGED_BY_AGENCY
+                : $membership->isAgencyManaged();
+
             $membership->update([
                 'name' => $request->name,
                 'description' => $request->description,
-                'eligible_civil_status_id' => $request->eligible_civil_status_id ?: null,
-                'eligible_current_status_id' => $request->eligible_current_status_id ?: null,
-                'eligible_gender' => $request->eligible_gender ?: null,
+                'managed_by' => $agency ? Membership::MANAGED_BY_AGENCY : Membership::MANAGED_BY_BARANGAY,
+                'agency_name' => $agency ? trim((string) ($request->has('agency_name') ? $request->agency_name : $membership->agency_name)) : null,
+                'list_source' => $agency ? (trim((string) ($request->has('list_source') ? $request->list_source : $membership->list_source)) ?: null) : null,
+                'eligible_gender' => $agency ? null : ($request->eligible_gender ?: null),
             ]);
 
-            $membership->eligibleAgeBrackets()->sync($this->ageBracketIds($request));
+            $membership->eligibleAgeBrackets()->sync($agency ? [] : $this->ageBracketIds($request));
+            $membership->eligibleCivilStatuses()->sync($agency ? [] : $this->idList($request, 'eligible_civil_status_ids'));
+            $membership->eligibleCurrentStatuses()->sync($agency ? [] : $this->idList($request, 'eligible_current_status_ids'));
 
             $this->createLog(
                 'Update Membership',
@@ -296,7 +333,7 @@ class MembershipController extends Controller
             );
 
             DB::commit();
-            return response()->json($membership);
+            return response()->json($membership->load(['eligibleAgeBrackets', 'eligibleCivilStatuses', 'eligibleCurrentStatuses']));
 
         } catch (\Exception $e) {
             DB::rollBack();
@@ -489,12 +526,17 @@ class MembershipController extends Controller
 
         $membership = Membership::withoutTrashed()->findOrFail($id);
 
-        $requiredBracketIds = $membership->eligibleAgeBracketIds();
+        // An agency decides who joins; the barangay never judges its members.
+        if ($membership->isAgencyManaged()) {
+            return response()->json(['ineligible' => []]);
+        }
 
-        if (empty($requiredBracketIds)
-            && !$membership->eligible_civil_status_id
-            && !$membership->eligible_current_status_id
-            && !$membership->eligible_gender) {
+        $membership->load(['eligibleAgeBrackets', 'eligibleCivilStatuses', 'eligibleCurrentStatuses']);
+        $requiredBracketIds = $membership->eligibleAgeBracketIds();
+        $requiredCivilIds = $membership->eligibleCivilStatusIds();
+        $requiredCurrentIds = $membership->eligibleCurrentStatusIds();
+
+        if (!$membership->hasEligibilityRules()) {
             return response()->json(['ineligible' => []]);
         }
 
@@ -512,14 +554,13 @@ class MembershipController extends Controller
                 }
             }
 
-            if ($membership->eligible_civil_status_id
-                && (int) $user->civil_status_id !== (int) $membership->eligible_civil_status_id) {
+            if (!empty($requiredCivilIds) && !in_array((int) $user->civil_status_id, $requiredCivilIds, true)) {
                 $reasons[] = 'civil status no longer matches';
             }
 
-            if ($membership->eligible_current_status_id) {
+            if (!empty($requiredCurrentIds)) {
                 $currentStatusIds = $user->getRelationValue('currentStatuses')->pluck('id')->map(fn ($v) => (int) $v)->all();
-                if (!in_array((int) $membership->eligible_current_status_id, $currentStatusIds, true)) {
+                if (empty(array_intersect($requiredCurrentIds, $currentStatusIds))) {
                     $reasons[] = 'current status no longer matches';
                 }
             }

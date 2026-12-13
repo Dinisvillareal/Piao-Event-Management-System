@@ -78,8 +78,8 @@ import ActionMenu, { type ActionMenuItem } from "../../../components/ui/ActionMe
 interface Membership {
   id: number;
   name: string;
-  eligible_current_status_id?: number | null;
-  eligible_civil_status_id?: number | null;
+  eligible_current_statuses?: { id: number; label: string }[];
+  eligible_civil_statuses?: { id: number; label: string }[];
   eligible_gender?: string | null;
   eligible_age_brackets?: { id: number; label: string; min_age: number; max_age: number | null }[];
 }
@@ -98,7 +98,16 @@ interface CurrentStatusOption {
 // Display order + pick rule of the Current Status groups. Only "employment"
 // is pick-one (Student / Unemployed / Out-of-School Youth contradict each
 // other); the server enforces the same rule.
-const CS_GROUPS = ["employment", "household", "economic", "sector", "other"] as const;
+const CS_GROUPS = ["employment", "household", "sector", "economic", "other"] as const;
+
+// Highest schooling completed (pick one). The value is what is saved; the label is translated.
+const EDUCATION_LEVELS: { value: string; key: string }[] = [
+  { value: "Elementary", key: "eduElementary" },
+  { value: "High School", key: "eduHighSchool" },
+  { value: "Vocational", key: "eduVocational" },
+  { value: "College", key: "eduCollege" },
+  { value: "Postgraduate", key: "eduPostgraduate" },
+];
 const csCategoryOf = (c?: string) => ((CS_GROUPS as readonly string[]).includes(c ?? "") ? (c as string) : "other");
 
 interface AgeBracketOption {
@@ -160,6 +169,11 @@ interface ResidentRow {
   photo: string;
   deleted_at: string | null;
   birthDate: string;
+  placeOfBirth: string;
+  citizenship: string;
+  occupation: string;
+  sectorOther: string;
+  educationLevel: string;
   address: string;
   age: number | null;
   ageGroup: string | null;
@@ -187,6 +201,11 @@ type AddForm = {
   hasMemberships: boolean;
   selectedMemberships: number[];
   birthDate: string;
+  placeOfBirth: string;
+  citizenship: string;
+  occupation: string;
+  sectorOther: string;
+  educationLevel: string;
   address: string;
   civilStatusId: number | null;
   currentStatusIds: number[];
@@ -212,6 +231,11 @@ type EditForm = {
   selectedMemberships: number[];
   deleted_at: string | null;
   birthDate: string;
+  placeOfBirth: string;
+  citizenship: string;
+  occupation: string;
+  sectorOther: string;
+  educationLevel: string;
   address: string;
   civilStatusId: number | null;
   currentStatusIds: number[];
@@ -289,6 +313,11 @@ const emptyAdd = (): AddForm => ({
   hasMemberships: false,
   selectedMemberships: [],
   birthDate: "",
+  placeOfBirth: "",
+  citizenship: "Filipino",
+  occupation: "",
+  sectorOther: "",
+  educationLevel: "",
   address: "",
   civilStatusId: null,
   currentStatusIds: [],
@@ -389,6 +418,10 @@ export default function ResidentsView({ isHeadStaff = false }: { isHeadStaff?: b
   const [phoneRows, setPhoneRows] = useState<ResidentRow[]>([]);
 
   const [showAddForm, setShowAddForm] = useState(false);
+  // Membership dropdown state lives here because MembershipPicker is re-created on each render.
+  const [memPickerOpen, setMemPickerOpen] = useState(false);
+  const [memPickerSearch, setMemPickerSearch] = useState("");
+  const [sectorOtherOpen, setSectorOtherOpen] = useState(false);
   const [viewRecord, setViewRecord] = useState<string | null>(null);
   // Phones: while a resident's profile is open, the top bar shows a back arrow (instead of the menu button).
   useEffect(() => {
@@ -485,6 +518,11 @@ export default function ResidentsView({ isHeadStaff = false }: { isHeadStaff?: b
   const [addPhotoPreview, setAddPhotoPreview] = useState("");
 
   const [editingResident, setEditingResident] = useState<EditForm | null>(null);
+  useEffect(() => {
+    setMemPickerOpen(false);
+    setMemPickerSearch("");
+    setSectorOtherOpen(false);
+  }, [showAddForm, editingResident === null]);
   const [editPhotoFile, setEditPhotoFile] = useState<File | null>(null);
   const [editPhotoPreview, setEditPhotoPreview] = useState("");
   const [editPhotoChanged, setEditPhotoChanged] = useState(false);
@@ -727,6 +765,11 @@ export default function ResidentsView({ isHeadStaff = false }: { isHeadStaff?: b
         photo: item.validation_id_url,
         deleted_at: item.deleted_at,
         birthDate: item.birth_date ?? "",
+        placeOfBirth: item.place_of_birth ?? "",
+        citizenship: item.citizenship ?? "",
+        occupation: item.occupation ?? "",
+        sectorOther: item.sector_other ?? "",
+        educationLevel: item.education_level ?? "",
         address: item.address ?? "",
         age: item.age ?? null,
         ageGroup: item.age_group ?? null,
@@ -1053,6 +1096,11 @@ export default function ResidentsView({ isHeadStaff = false }: { isHeadStaff?: b
 
     // Adviser recommendation: age profiling + household SMS notify
     if (newResident.birthDate) fd.append("birth_date", newResident.birthDate);
+    if (newResident.placeOfBirth.trim()) fd.append("place_of_birth", newResident.placeOfBirth.trim());
+    if (newResident.citizenship.trim()) fd.append("citizenship", newResident.citizenship.trim());
+    if (newResident.occupation.trim()) fd.append("occupation", newResident.occupation.trim());
+    if (newResident.sectorOther.trim()) fd.append("sector_other", newResident.sectorOther.trim());
+    if (newResident.educationLevel) fd.append("education_level", newResident.educationLevel);
     if (newResident.address) fd.append("address", newResident.address);
     if (newResident.civilStatusId) fd.append("civil_status_id", String(newResident.civilStatusId));
     newResident.currentStatusIds.forEach((id) => fd.append("current_status_ids[]", String(id)));
@@ -1141,6 +1189,11 @@ export default function ResidentsView({ isHeadStaff = false }: { isHeadStaff?: b
       selectedMemberships: memIds,
       deleted_at: r.deleted_at,
       birthDate: r.birthDate ?? "",
+      placeOfBirth: r.placeOfBirth ?? "",
+      citizenship: r.citizenship ?? "",
+      occupation: r.occupation ?? "",
+      sectorOther: r.sectorOther ?? "",
+      educationLevel: r.educationLevel ?? "",
       address: r.address ?? "",
       civilStatusId: r.civilStatusId ?? null,
       currentStatusIds: r.currentStatusIds ?? [],
@@ -1211,6 +1264,11 @@ export default function ResidentsView({ isHeadStaff = false }: { isHeadStaff?: b
 
     // Adviser recommendation: age profiling + household SMS notify
     fd.append("birth_date", editingResident.birthDate || "");
+    fd.append("place_of_birth", editingResident.placeOfBirth.trim());
+    fd.append("citizenship", editingResident.citizenship.trim());
+    fd.append("occupation", editingResident.occupation.trim());
+    fd.append("sector_other", editingResident.sectorOther.trim());
+    fd.append("education_level", editingResident.educationLevel || "");
     fd.append("address", editingResident.address || "");
     fd.append("civil_status_id", editingResident.civilStatusId ? String(editingResident.civilStatusId) : "");
     if (editingResident.currentStatusIds.length > 0) {
@@ -1753,10 +1811,13 @@ const handleDeleteResident = async (reason: string) => {
     m: Membership,
     form: { currentStatusIds: number[]; birthDate: string; civilStatusId: number | null; gender: string }
   ): boolean => {
-    if (m.eligible_current_status_id && !form.currentStatusIds.includes(m.eligible_current_status_id)) {
+    // Inside a field the resident needs to fit any one choice; every field with choices must match.
+    const needStatuses = (m.eligible_current_statuses ?? []).map((s) => Number(s.id));
+    if (needStatuses.length > 0 && !needStatuses.some((id) => form.currentStatusIds.includes(id))) {
       return false;
     }
-    if (m.eligible_civil_status_id && form.civilStatusId !== m.eligible_civil_status_id) {
+    const needCivil = (m.eligible_civil_statuses ?? []).map((s) => Number(s.id));
+    if (needCivil.length > 0 && (form.civilStatusId === null || !needCivil.includes(Number(form.civilStatusId)))) {
       return false;
     }
     if (m.eligible_gender && form.gender !== m.eligible_gender) {
@@ -1786,12 +1847,13 @@ const handleDeleteResident = async (reason: string) => {
     const memberIds: number[] = form?.selectedMemberships ?? [];
 
     const incompatibleByLabel: Record<string, string[]> = {
-      employed: ["self-employed", "unemployed", "retired", "out-of-school youth"],
-      "self-employed": ["employed", "unemployed", "retired", "out-of-school youth"],
-      retired: ["employed", "self-employed", "unemployed", "student", "out-of-school youth"],
-      unemployed: ["employed", "self-employed", "retired", "student"],
+      employed: ["self-employed", "unemployed", "retired", "out-of-school youth", "ofw"],
+      "self-employed": ["employed", "unemployed", "retired", "out-of-school youth", "ofw"],
+      retired: ["employed", "self-employed", "unemployed", "student", "out-of-school youth", "ofw"],
+      unemployed: ["employed", "self-employed", "retired", "student", "ofw"],
       student: ["retired", "unemployed", "out-of-school youth"],
-      "out-of-school youth": ["student", "employed", "self-employed", "retired"],
+      "out-of-school youth": ["student", "employed", "self-employed", "retired", "ofw"],
+      ofw: ["employed", "self-employed", "unemployed", "retired", "out-of-school youth"],
     };
 
     const updateStatusesAndPruneMemberships = (nextIds: number[]) => {
@@ -1832,12 +1894,12 @@ const handleDeleteResident = async (reason: string) => {
 
     // Memberships already ticked above that need a particular status.
     const requirements = availableMemberships
-      .filter((m) => memberIds.includes(m.id) && m.eligible_current_status_id)
+      .filter((m) => memberIds.includes(m.id) && (m.eligible_current_statuses ?? []).length > 0)
       .map((m) => ({
         name: m.name,
-        status: currentStatuses.find((c) => c.id === m.eligible_current_status_id),
-      }))
-      .filter((r) => r.status);
+        ids: (m.eligible_current_statuses ?? []).map((s) => Number(s.id)),
+        labels: (m.eligible_current_statuses ?? []).map((s) => s.label),
+      }));
 
     const groups = CS_GROUPS.map((g) => ({
       key: g,
@@ -1846,97 +1908,145 @@ const handleDeleteResident = async (reason: string) => {
         .sort((a, b) => a.label.localeCompare(b.label)),
     })).filter((g) => g.items.length > 0);
 
+    const setField = (patch: Partial<{ occupation: string; sectorOther: string; educationLevel: string }>) =>
+      isEdit ? setEditingResident((p) => (p ? { ...p, ...patch } : p)) : setNewResident((p) => ({ ...p, ...patch }));
+    const educationLevel: string = form?.educationLevel ?? "";
+    const occupation: string = form?.occupation ?? "";
+    const sectorOther: string = form?.sectorOther ?? "";
+    const otherOn = sectorOtherOpen || sectorOther.trim() !== "";
+    const chipCls = (on: boolean) =>
+      `inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-[15px] font-medium transition-colors ${
+        on
+          ? "border-[#A3C0BC]/60 bg-[#A3C0BC]/20 text-[#A3C0BC]"
+          : "border-white/20 bg-white/[0.04] text-white/80 hover:bg-white/10 hover:text-white"
+      }`;
+    const groupTitle = (text: string) => (
+      <p className="mb-2 text-xs font-bold uppercase tracking-wider text-gold-300">{text}</p>
+    );
+
     return (
-      <div>
-        <div className="flex items-center justify-between gap-3 mb-1.5">
-          <label className="block text-base font-semibold text-white">{t("currentStatusLabel")}</label>
-          {currentStatuses.length > 0 && (
-            <span
-              className={`inline-flex items-center rounded-full text-[11px] font-semibold px-2.5 py-1 transition-colors ${
-                selected.length > 0 ? "bg-[#A3C0BC]/10 text-[#A3C0BC]" : "bg-white/[0.05] text-white/40"
-              }`}
-            >
-              {selected.length > 0 ? t("resNSelected").replace("{n}", String(selected.length)) : t("resNoneSelected")}
-            </span>
-          )}
+      <div className="space-y-6">
+        <p className="text-sm text-white/60">{t("csHelper")}</p>
+
+        <div>
+          {groupTitle(t("educationLabel"))}
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t("educationLabel")}>
+            {EDUCATION_LEVELS.map((lvl) => {
+              const on = educationLevel === lvl.value;
+              return (
+                <button
+                  key={lvl.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => setField({ educationLevel: on ? "" : lvl.value })}
+                  className={chipCls(on)}
+                >
+                  {on && <Check className="h-3.5 w-3.5" />}
+                  {t(lvl.key)}
+                </button>
+              );
+            })}
+          </div>
         </div>
+
         {currentStatuses.length === 0 ? (
           <p className="text-sm text-white/60 italic">{t("noCurrentStatusesAvailable")}</p>
         ) : (
-          <div className="rounded-2xl border border-white/25 bg-white/10 p-5 space-y-5">
-            <p className="text-sm text-white/60">{t("csHelper")}</p>
-
-            {groups.map((g) => (
-              <div key={g.key}>
-                <div className={`flex items-center gap-2 ${groups.length === 1 && g.key === "other" ? "hidden" : "mb-2"}`}>
-                  <p className="text-xs font-bold uppercase tracking-wider text-gold-300">{t(`csGroup_${g.key}`)}</p>
-                </div>
-                <div className="flex flex-wrap gap-2" role="group">
-                  {g.items.map((cs) => {
-                    const on = selected.includes(cs.id);
-                    return (
-                      <button
-                        key={cs.id}
-                        type="button"
-                        role="checkbox"
-                        aria-checked={on}
-                        onClick={() => toggle(cs)}
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-[15px] font-medium transition-colors ${
-                          on
-                            ? "border-[#A3C0BC]/60 bg-[#A3C0BC]/20 text-[#A3C0BC]"
-                            : "border-white/20 bg-white/[0.04] text-white/80 hover:bg-white/10 hover:text-white"
-                        }`}
-                      >
-                        {on && <Check className="h-3.5 w-3.5" />}
-                        {tc(cs.label, language as any)}
-                      </button>
-                    );
-                  })}
-                </div>
-                {g.key === "sector" && <p className="mt-2 text-xs text-white/45">{t("csPrivacyNote")}</p>}
+          groups.map((g) => (
+            <div key={g.key}>
+              {groupTitle(t(`csGroup_${g.key}`))}
+              <div className="flex flex-wrap gap-2" role="group">
+                {g.items.map((cs) => {
+                  const on = selected.includes(cs.id);
+                  return (
+                    <button
+                      key={cs.id}
+                      type="button"
+                      role="checkbox"
+                      aria-checked={on}
+                      onClick={() => toggle(cs)}
+                      className={chipCls(on)}
+                    >
+                      {on && <Check className="h-3.5 w-3.5" />}
+                      {tc(cs.label, language as any)}
+                    </button>
+                  );
+                })}
+                {g.key === "sector" && (
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={otherOn}
+                    onClick={() => {
+                      if (otherOn) { setField({ sectorOther: "" }); setSectorOtherOpen(false); }
+                      else setSectorOtherOpen(true);
+                    }}
+                    className={chipCls(otherOn)}
+                  >
+                    {otherOn && <Check className="h-3.5 w-3.5" />}
+                    {t("sectorOtherChip")}
+                  </button>
+                )}
               </div>
-            ))}
-
-            <div className="flex flex-wrap items-center gap-3 border-t border-white/10 pt-4">
-              <button
-                type="button"
-                onClick={() => updateStatusesAndPruneMemberships([])}
-                aria-pressed={selected.length === 0}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-[15px] font-medium transition-colors ${
-                  selected.length === 0
-                    ? "border-white/40 bg-white/15 text-white"
-                    : "border-white/20 bg-white/[0.04] text-white/70 hover:bg-white/10 hover:text-white"
-                }`}
-              >
-                {selected.length === 0 && <Check className="h-3.5 w-3.5" />}
-                {t("csNone")}
-              </button>
+              {g.key === "sector" && otherOn && (
+                <div className="mt-3">
+                  <label className="mb-1.5 block text-base font-semibold text-white">{t("sectorOtherLabel")}</label>
+                  <input
+                    type="text"
+                    value={sectorOther}
+                    maxLength={100}
+                    autoFocus={sectorOther === ""}
+                    onChange={(e) => setField({ sectorOther: e.target.value })}
+                    placeholder={t("sectorOtherPlaceholder")}
+                    className="w-full rounded-full border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 add-field focus:outline-none"
+                  />
+                </div>
+              )}
+              {g.key === "employment" && (
+                <div className="mt-3">
+                  <label className="mb-1.5 block text-base font-semibold text-white">
+                    {t("occupationLabel")} <span className="font-normal normal-case text-white/50">({t("optionalLabel")})</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={occupation}
+                    maxLength={100}
+                    onChange={(e) => setField({ occupation: e.target.value })}
+                    placeholder={t("occupationPlaceholder")}
+                    className="w-full rounded-full border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 add-field focus:outline-none"
+                  />
+                </div>
+              )}
+              {g.key === "sector" && <p className="mt-2 text-xs text-white/45">{t("csPrivacyNote")}</p>}
             </div>
+          ))
+        )}
 
+        {currentStatuses.length > 0 && (
+          <>
             {requirements.length > 0 && (
               <ul className="space-y-1.5 border-t border-white/10 pt-4">
                 {requirements.map((r) => {
-                  const met = selected.includes(r.status!.id);
+                  const met = r.ids.some((id) => selected.includes(id));
                   return (
                     <li key={r.name} className={`flex items-start gap-2 text-sm ${met ? "text-[#A3C0BC]" : "text-amber-300"}`}>
                       <span className="mt-0.5">{met ? <Check className="h-4 w-4" /> : <ShieldCheck className="h-4 w-4" />}</span>
                       <span>
                         {t("csRequiredBy")
                           .replace("{membership}", tc(r.name, language as any))
-                          .replace("{status}", tc(r.status!.label, language as any))}
+                          .replace("{status}", r.labels.map((l) => tc(l, language as any)).join(" / "))}
                       </span>
                     </li>
                   );
                 })}
               </ul>
             )}
-          </div>
+          </>
         )}
       </div>
     );
   };
-
-
 
   // "Account Access" fields shared by the Add and Edit forms (called as a
   // plain function, not a component, so typing in the password box doesn't
@@ -2045,7 +2155,9 @@ const handleDeleteResident = async (reason: string) => {
   };
 
   const MembershipPicker = ({ isEdit }: { isEdit: boolean }) => {
-    const [membershipSearch, setMembershipSearch] = useState("");
+    const membershipSearch = memPickerSearch;
+    const setMembershipSearch = setMemPickerSearch;
+    const open = memPickerOpen;
     const activeForm = isEdit ? editingResident : newResident;
     const selMems = activeForm?.selectedMemberships ?? [];
 
@@ -2068,12 +2180,12 @@ const handleDeleteResident = async (reason: string) => {
     // The program search is matched by the server (memberships list endpoint, paged=1).
     const matchedMembershipIds = useServerMatchIds("/api/memberships", membershipSearch);
     const filteredAvailable = eligibleMemberships
-      .filter((m) => !selMems.includes(m.id) && (matchedMembershipIds === null || matchedMembershipIds.has(String(m.id))))
+      .filter((m) => matchedMembershipIds === null || matchedMembershipIds.has(String(m.id)))
       .sort((a, b) => a.name.localeCompare(b.name));
 
     return (
-      <div className="rounded-2xl border border-white/25 bg-white/10 p-5 space-y-3">
-        <div className="flex items-center justify-between">
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
           <p className="text-sm font-bold uppercase tracking-wide text-gold-300">{t("reportTypeMembership")}</p>
           <span
             className={`inline-flex items-center rounded-full text-[11px] font-semibold px-2.5 py-1 transition-colors ${
@@ -2086,11 +2198,11 @@ const handleDeleteResident = async (reason: string) => {
         <p className="text-sm text-white/60">{t("resMembershipHint")}</p>
 
         {count > 0 && (
-          <div className="flex flex-wrap gap-2 pb-1">
+          <div className="flex flex-wrap gap-2">
             {selectedMemberships.map((mem) => (
               <span
                 key={mem.id}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#A3C0BC]/20 text-[#A3C0BC] pl-4 pr-2 py-2 text-base font-medium shadow-sm"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#A3C0BC]/20 text-[#A3C0BC] pl-4 pr-2 py-2 text-base font-medium"
               >
                 {tc(mem.name, language as any)}
                 <button
@@ -2106,49 +2218,64 @@ const handleDeleteResident = async (reason: string) => {
           </div>
         )}
 
-        {eligibleMemberships.length > 0 && (
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" />
-            <input
-              type="text"
-              value={membershipSearch}
-              onChange={(e) => setMembershipSearch(e.target.value)}
-              placeholder={t("resSearchMembershipPrograms")}
-              className="phone-search h-11 max-sm:h-12 w-full rounded-full border border-white/10 bg-white/[0.03] pl-11 max-sm:pl-12 pr-[4.5rem] text-sm max-sm:text-[15px] text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#A3C0BC]/20 focus:border-[#A3C0BC]/50"
-            />
-            {membershipSearch && (
-              <button
-                type="button"
-                onClick={() => setMembershipSearch("")}
-                aria-label={t("clearSearchAria")}
-                title={t("clearLabel")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center justify-center rounded-full border border-white/10 bg-[#0A0E1A] px-3 py-1 text-xs font-bold text-white shadow-sm transition hover:bg-[#161C2E]"
-              >
-                {t("clearLabel")}
-              </button>
-            )}
-          </div>
-        )}
-
         {eligibleMemberships.length === 0 ? (
           <p className="text-sm text-white/60 italic">{t("noMembershipsAvailable")}</p>
-        ) : filteredAvailable.length === 0 ? (
-          <p className="text-sm text-white/60 italic">
-            {membershipSearch.trim() ? t("resNoMatchingPrograms") : t("resAllProgramsAdded")}
-          </p>
         ) : (
-          <div className="flex flex-wrap gap-2">
-            {filteredAvailable.map((mem) => (
-              <button
-                key={mem.id}
-                type="button"
-                onClick={() => toggleMembership(mem.id, isEdit)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-base font-medium text-white hover:bg-white/20 hover:border-white/30 transition-colors"
-              >
-                <Plus className="h-3.5 w-3.5 text-[#A3C0BC]" />
-                {tc(mem.name, language as any)}
-              </button>
-            ))}
+          <div>
+            <button
+              type="button"
+              onClick={() => setMemPickerOpen(!open)}
+              aria-expanded={open}
+              className="ff-trigger flex h-[54px] w-full items-center justify-between rounded-xl border border-white/25 px-5 text-base text-white/70 transition-colors"
+            >
+              <span>{t("resSelectPrograms")}</span>
+              <ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} />
+            </button>
+
+            {open && (
+              <div className="mt-2 rounded-2xl border border-white/20 bg-white/[0.04] p-2">
+                <div className="gm-bar mb-2 flex h-10 items-center gap-2 rounded-full px-3.5">
+                  <Search className="h-4 w-4 shrink-0" />
+                  <input
+                    type="text"
+                    value={membershipSearch}
+                    onChange={(e) => setMembershipSearch(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Escape") { setMembershipSearch(""); setMemPickerOpen(false); } }}
+                    placeholder={t("resSearchMembershipPrograms")}
+                    aria-label={t("resSearchMembershipPrograms")}
+                    className="gm-input min-w-0 flex-1 bg-transparent text-[14px] font-normal focus:outline-none"
+                  />
+                </div>
+                <div className="max-h-56 overflow-y-auto" role="listbox" aria-multiselectable="true">
+                  {filteredAvailable.length === 0 ? (
+                    <p className="px-3 py-3 text-sm text-white/60 italic">{t("resNoMatchingPrograms")}</p>
+                  ) : (
+                    filteredAvailable.map((mem) => {
+                      const on = selMems.includes(mem.id);
+                      return (
+                        <button
+                          key={mem.id}
+                          type="button"
+                          role="option"
+                          aria-selected={on}
+                          onClick={() => toggleMembership(mem.id, isEdit)}
+                          className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[15px] text-white/85 transition-colors hover:bg-white/10"
+                        >
+                          <span
+                            className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border ${
+                              on ? "border-[#A3C0BC] bg-[#A3C0BC]/25 text-[#A3C0BC]" : "border-white/30"
+                            }`}
+                          >
+                            {on && <Check className="h-3 w-3" />}
+                          </span>
+                          {tc(mem.name, language as any)}
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -2668,6 +2795,11 @@ const handleDeleteResident = async (reason: string) => {
           [t("ageLabel"), r.age !== null ? `${r.age}${r.ageGroup ? ` · ${r.ageGroup}` : ""}` : dash],
           [t("genderLabel"), r.gender ? (r.gender === "Male" ? t("maleOption") : t("femaleOption")) : dash],
           [t("civilStatusLabel"), r.civilStatus ? tc(r.civilStatus, language as any) : dash],
+          [t("placeOfBirthLabel"), r.placeOfBirth || dash],
+          [t("citizenshipLabel"), r.citizenship || dash],
+          [t("educationLabel"), r.educationLevel ? t((EDUCATION_LEVELS.find((e) => e.value === r.educationLevel)?.key) ?? "educationLabel") : dash],
+          [t("occupationLabel"), r.occupation || dash],
+          ...(r.sectorOther ? ([[t("sectorOtherRow"), r.sectorOther]] as [string, React.ReactNode][]) : []),
         ];
         const homeRows: [string, React.ReactNode][] = [
           [t("resPurok"), r.address || dash],
@@ -2710,6 +2842,11 @@ const handleDeleteResident = async (reason: string) => {
           `${r.age ?? ""} ${r.ageGroup ?? ""} years old`,
           `${r.gender ?? ""} ${r.gender ? (r.gender === "Male" ? t("maleOption") : t("femaleOption")) : ""} sex`,
           `${r.civilStatus ?? ""} ${r.civilStatus ? tc(r.civilStatus, language as any) : ""}`,
+          `${r.placeOfBirth ?? ""} born birthplace`,
+          `${r.citizenship ?? ""} nationality`,
+          `${r.educationLevel ?? ""} school schooling`,
+          `${r.occupation ?? ""} job work`,
+          `${r.sectorOther ?? ""} sector`,
         ];
         const homeSearch: string[] = [
           `${r.address ?? ""} address purok`,
@@ -3171,7 +3308,7 @@ const handleDeleteResident = async (reason: string) => {
                     </button>
                     <button
                       onClick={() => setShowQrPanel(false)}
-                      className="mono-phone rounded-full bg-sage-700 hover:bg-sage-800 text-white px-8 py-3 text-base font-bold transition-colors max-sm:flex-1 max-sm:border max-sm:px-4 max-sm:text-[14px] max-sm:font-semibold"
+                      className="mono-phone rounded-full bg-[#3B5B8F] hover:bg-[#324F7E] text-white px-8 py-3 text-base font-bold transition-colors max-sm:flex-1 max-sm:border max-sm:px-4 max-sm:text-[14px] max-sm:font-semibold"
                       >
                       {t("closeLabel")}
                     </button>
@@ -3343,6 +3480,28 @@ const handleDeleteResident = async (reason: string) => {
                         dark
                       />
                     </div>
+                    <div>
+                      <label className="block text-base font-semibold text-white mb-1.5">{t("placeOfBirthLabel")} <span className="font-normal text-white/50">({t("optionalLabel")})</span></label>
+                      <input
+                        type="text"
+                        value={newResident.placeOfBirth}
+                        maxLength={100}
+                        onChange={(e) => setNewResident((p) => ({ ...p, placeOfBirth: e.target.value }))}
+                        placeholder={t("placeOfBirthPlaceholder")}
+                        className="w-full rounded-full border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 add-field focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-base font-semibold text-white mb-1.5">{t("citizenshipLabel")} <span className="font-normal text-white/50">({t("optionalLabel")})</span></label>
+                      <input
+                        type="text"
+                        value={newResident.citizenship}
+                        maxLength={50}
+                        onChange={(e) => setNewResident((p) => ({ ...p, citizenship: e.target.value }))}
+                        placeholder={t("citizenshipPlaceholder")}
+                        className="w-full rounded-full border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 add-field focus:outline-none"
+                      />
+                    </div>
                     {/* <div>
                       <label className="block text-base font-semibold text-white mb-1.5">{t("addressPurokLabel")}</label>
                       <input
@@ -3411,8 +3570,13 @@ const handleDeleteResident = async (reason: string) => {
                       {formErrors.gender && <p className="text-red-400 text-xs mt-1">{formErrors.gender}</p>}
                     </div>
                   </div>
-                  <CurrentStatusCheckboxes isEdit={false} />
                 </div>
+              </section>
+              <section>
+                <h2 className="text-base font-bold uppercase tracking-wider text-white pb-3 border-b-2 border-white/40 mb-6">
+                  {t("statusClassLabel")}
+                </h2>
+                <CurrentStatusCheckboxes isEdit={false} />
               </section>
 
               <MembershipPicker isEdit={false} />
@@ -3431,7 +3595,7 @@ const handleDeleteResident = async (reason: string) => {
               </section>
 
               <div className="!mt-auto" />
-              <div className="sticky bottom-0 z-10 -mx-6 border-t border-white/10 bg-[#0A0E1A] px-6 py-4 sm:-mx-12 sm:px-12">
+              <div className="pt-6 pb-2">
                 <button
                   type="submit"
                   disabled={!hasAddChanges}
@@ -3620,6 +3784,28 @@ const handleDeleteResident = async (reason: string) => {
                         dark
                       />
                     </div>
+                    <div>
+                      <label className="block text-base font-semibold text-white mb-1.5">{t("placeOfBirthLabel")} <span className="font-normal text-white/50">({t("optionalLabel")})</span></label>
+                      <input
+                        type="text"
+                        value={editingResident.placeOfBirth}
+                        maxLength={100}
+                        onChange={(e) => setEditingResident((p) => p ? { ...p, placeOfBirth: e.target.value } : p)}
+                        placeholder={t("placeOfBirthPlaceholder")}
+                        className="w-full rounded-full border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 add-field focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-base font-semibold text-white mb-1.5">{t("citizenshipLabel")} <span className="font-normal text-white/50">({t("optionalLabel")})</span></label>
+                      <input
+                        type="text"
+                        value={editingResident.citizenship}
+                        maxLength={50}
+                        onChange={(e) => setEditingResident((p) => p ? { ...p, citizenship: e.target.value } : p)}
+                        placeholder={t("citizenshipPlaceholder")}
+                        className="w-full rounded-full border border-white/25 px-5 py-3.5 text-base bg-white/10 text-white placeholder:text-white/40 add-field focus:outline-none"
+                      />
+                    </div>
 
                     {/* <div>
                       <label className="block text-base font-semibold text-white mb-1.5">{t("addressPurokLabel")}</label>
@@ -3676,7 +3862,6 @@ const handleDeleteResident = async (reason: string) => {
                       </div>
                     </div>
                   </div>
-                  <CurrentStatusCheckboxes isEdit={true} />
                   <div>
                     <label className="block text-base font-semibold text-white mb-1.5">{t("householdCodeLabel")}</label>
                     <SearchableSelect
@@ -3733,6 +3918,12 @@ const handleDeleteResident = async (reason: string) => {
                   )}
                 </div>
               </section>
+              <section>
+                <h2 className="text-base font-bold uppercase tracking-wider text-white pb-3 border-b-2 border-white/40 mb-6">
+                  {t("statusClassLabel")}
+                </h2>
+                <CurrentStatusCheckboxes isEdit={true} />
+              </section>
 
               <MembershipPicker isEdit={true} />
 
@@ -3753,7 +3944,7 @@ const handleDeleteResident = async (reason: string) => {
               </section>
 
               <div className="!mt-auto" />
-              <div className="sticky bottom-0 z-10 -mx-6 border-t border-white/10 bg-[#0A0E1A] px-6 py-4 sm:-mx-12 sm:px-12">
+              <div className="pt-6 pb-2">
                 <button
                   type="submit"
                   disabled={!hasEditChanges || editingResident.deleted_at !== null}
@@ -3967,7 +4158,7 @@ const handleDeleteResident = async (reason: string) => {
                       key={opt.key}
                       type="button"
                       onClick={() => setExportScope(opt.key)}
-                      className={`rounded-full px-5 py-2 text-[14px] font-semibold transition ${exportScope === opt.key ? "bg-sage-700 text-white shadow-sm" : "text-white/55 hover:text-white"}`}
+                      className={`rounded-full px-5 py-2 text-[14px] font-semibold transition ${exportScope === opt.key ? "bg-[#3B5B8F] text-white shadow-sm" : "text-white/55 hover:text-white"}`}
                     >
                       {opt.label}
                     </button>
@@ -4057,7 +4248,7 @@ const handleDeleteResident = async (reason: string) => {
                   type="button"
                   onClick={() => setConfirmExport(true)}
                   disabled={!!exporting || exportCols.length < MIN_EXPORT_COLUMNS}
-                  className="inline-flex items-center gap-2 rounded-full bg-sage-700 px-6 py-2.5 text-[15px] font-semibold text-white shadow-sm transition hover:bg-sage-800 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#3B5B8F] px-6 py-2.5 text-[15px] font-semibold text-white shadow-sm transition hover:bg-[#324F7E] disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <Download className="h-4 w-4" />
                   {exporting ? t("resExporting") : t("resExportDownload")}

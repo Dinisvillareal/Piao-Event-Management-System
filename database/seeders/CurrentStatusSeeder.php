@@ -20,7 +20,7 @@ class CurrentStatusSeeder extends Seeder
         $statuses = [
             ['label' => 'Solo Parent',                  'category' => 'household', 'sort_order' => 1],
             ['label' => 'Person with Disability (PWD)', 'category' => 'sector', 'sort_order' => 2],
-            ['label' => 'Indigent',                     'category' => 'economic', 'sort_order' => 3],
+            ['label' => 'Living Alone',                 'category' => 'household', 'sort_order' => 3],
             ['label' => 'Out-of-School Youth',          'category' => 'employment', 'sort_order' => 4],
             ['label' => 'OFW Dependent',                'category' => 'household', 'sort_order' => 5],
             ['label' => 'Unemployed',                   'category' => 'employment', 'sort_order' => 6],
@@ -28,7 +28,7 @@ class CurrentStatusSeeder extends Seeder
             ['label' => 'Employed',                     'category' => 'employment', 'sort_order' => 8],
             ['label' => 'Self-employed',                'category' => 'employment', 'sort_order' => 9],
             ['label' => 'Retired',                      'category' => 'employment', 'sort_order' => 10],
-            ['label' => '4Ps Beneficiary',              'category' => 'economic',   'sort_order' => 11],
+            ['label' => 'OFW',                          'category' => 'employment', 'sort_order' => 11],
             ['label' => 'Indigenous Person',            'category' => 'sector',     'sort_order' => 12],
         ];
 

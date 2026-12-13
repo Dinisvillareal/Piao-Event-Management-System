@@ -64,5 +64,5 @@ export const uiTranslations: Dict = {
   changeInterfaceLanguage: { en: "Change interface language", tl: "Palitan ang wika ng interface", ceb: "Usba ang pinulongan sa interface" },
   interfaceLanguage: { en: "Interface language", tl: "Wika ng interface", ceb: "Pinulongan sa interface" },
   reportPreviewTitle: { en: "Report preview", tl: "Preview ng ulat", ceb: "Preview sa report" },
-  clearHeadAria: { en: "Clear head", tl: "Alisin ang puno", ceb: "Kuhaa ang ulo" },
+  clearHeadAria: { en: "Clear contact", tl: "Alisin ang contact", ceb: "Kuhaa ang contact" },
 };

@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
 import { LogRowsSkeleton } from "./Skeleton";
-import { ChevronDown, Eye, FileText, Pencil } from "lucide-react";
 import { FormSection } from "./FormDrawer";
+import HistoryModal from "./HistoryModal";
 import { useLanguage } from "../../i18n/LanguageContext";
-import SearchBar from "./SearchBar";
+import { Search, X as XIcon } from "lucide-react";
 import FormSelect from "./FormSelect";
 import DateRangePicker from "./DateRangePicker";
 
 /**
- * The edit trail of a return or an expense -- same look as the history rows in
- * the Units pop-up. Every edit is listed with what changed (from -> to), who
- * did it and when. Photos or receipts an edit replaced are never deleted: they
- * sit on that entry, one click away.
+ * The edit trail of a return or an expense. Like the budget history, it stays
+ * out of the way: a "View history" link opens a pop-up with one plain row per
+ * edit (what changed, from -> to, who and when). Photos or receipts an edit
+ * added or replaced are never deleted: each row has a "View (n)" link for them.
+ * `defaultOpen` lists the rows right on the page (the read-only history drawers).
  */
 export interface ActivityChange {
   field: string;
@@ -25,8 +26,6 @@ export interface ActivityEntry {
   by: string | null;
   at: string | null;
 }
-
-const isPdf = (url: string) => (url.split("?")[0].split("#")[0].split(".").pop() || "").toLowerCase() === "pdf";
 
 const FIELD_KEY: Record<string, string> = {
   new: "conditionNew",
@@ -43,15 +42,19 @@ export default function ActivityLog({
   entries,
   onOpen,
   defaultOpen = false,
+  modalZ = 10000,
 }: {
   entries: ActivityEntry[] | null | undefined;
   /** Opens the viewer on one of the replaced files; `urls` is that entry's whole set. */
   onOpen: (url: string, urls: string[]) => void;
-  /** Start with the list showing (the read-only history view). */
+  /** List the rows right on the page (the read-only history view) instead of behind "View history". */
   defaultOpen?: boolean;
+  /** Layer of the pop-up: above the drawer that holds this log, below its photo viewer. */
+  modalZ?: number;
 }) {
   const { t, locale } = useLanguage();
-  const [open, setOpen] = useState(defaultOpen);
+  const [modalOpen, setModalOpen] = useState(false);
+  const open = defaultOpen || modalOpen;
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<"all" | "changes" | "added" | "removed">("all");
   const [from, setFrom] = useState("");
@@ -98,101 +101,120 @@ export default function ActivityLog({
   // Nothing to show for a record that was never edited -- no empty box on every form.
   if (all.length === 0) return null;
 
-  return (
-    <FormSection title={t("activityLogTitle").replace("{n}", String(all.length))} className="space-y-3">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#A3C0BC] transition hover:text-white"
-      >
-        {open ? t("activityHide") : t("activityShow")}
-        <ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} />
-      </button>
-      {open && (
-        <>
-        <p className="text-sm text-white/55">{t("activityLogHint")}</p>
-        <div className="space-y-3">
-          <SearchBar dark value={query} onChange={setQuery} placeholder={t("activitySearch")} />
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <FormSelect value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
-              <option value="all">{t("unitsLogAllKinds")}</option>
-              <option value="changes">{t("activityKindChanges")}</option>
-              <option value="added">{t("activityAddedPhotos")}</option>
-              <option value="removed">{t("activityReplacedPhotos")}</option>
-            </FormSelect>
-            <div className="min-w-0 [&>*]:w-full [&_button]:w-full [&_button]:min-h-[54px] [&_button]:justify-between">
-              <DateRangePicker
-                from={from}
-                to={to}
-                onChange={(f, tt) => { setFrom(f); setTo(tt); }}
-                fromLabel={t("fromLabel")}
-                toLabel={t("toLabel")}
-                allDatesLabel={t("allDatesLabel")}
-                todayLabel={t("todayLabel")}
-                thisWeekLabel={t("dateRangeThisWeek")}
-                thisMonthLabel={t("thisMonthLabel")}
-                thisYearLabel={t("thisYearLabel")}
-                clearLabel={t("clearLabel")}
-                applyLabel={t("applyLabel")}
-                dark
-              />
-            </div>
-          </div>
-          <div className="flex items-center justify-between gap-3 text-[13px]">
-            <p className={filtersOn ? "font-semibold text-[#A3C0BC]" : "text-white/45"} aria-live="polite">
-              {t("fltShowing").replace("{shown}", String(list.length)).replace("{total}", String(all.length))}
-            </p>
-            {filtersOn && <button type="button" onClick={clearFilters} className="font-semibold text-[#A3C0BC] hover:underline">{t("fltClearAll")}</button>}
+  const content = (
+    <>
+      <div className="space-y-3">
+        <div className="gm-bar flex h-11 items-center gap-2 rounded-full pl-4 pr-2 transition">
+          <Search className="h-4 w-4 shrink-0" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t("activitySearch")}
+            aria-label={t("activitySearch")}
+            className="gm-input min-w-0 flex-1 bg-transparent text-[14px] focus:outline-none"
+          />
+          {query && (
+            <button type="button" onClick={() => setQuery("")} aria-label={t("clearSearchAria")} title={t("clearLabel")} className="gm-icon-btn flex h-7 w-7 shrink-0 items-center justify-center rounded-full">
+              <XIcon className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 [&_.ff-trigger]:!h-11 [&_.ff-trigger]:!px-4 [&_.ff-trigger]:!text-sm">
+          <FormSelect value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
+            <option value="all">{t("unitsLogAllKinds")}</option>
+            <option value="changes">{t("activityKindChanges")}</option>
+            <option value="added">{t("activityAddedPhotos")}</option>
+            <option value="removed">{t("activityReplacedPhotos")}</option>
+          </FormSelect>
+          <div className="min-w-0 [&>*]:w-full [&_button]:w-full">
+            <DateRangePicker
+              from={from}
+              to={to}
+              onChange={(f, tt) => { setFrom(f); setTo(tt); }}
+              fromLabel={t("fromLabel")}
+              toLabel={t("toLabel")}
+              allDatesLabel={t("allDatesLabel")}
+              todayLabel={t("todayLabel")}
+              thisWeekLabel={t("dateRangeThisWeek")}
+              thisMonthLabel={t("thisMonthLabel")}
+              thisYearLabel={t("thisYearLabel")}
+              clearLabel={t("clearLabel")}
+              applyLabel={t("applyLabel")}
+              dark
+            />
           </div>
         </div>
-        {busy && <LogRowsSkeleton rows={Math.min(3, Math.max(1, list.length))} />}
-        {!busy && list.length === 0 && <p className="rounded-2xl border border-dashed border-white/15 px-4 py-6 text-center text-sm text-white/55 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:px-0 max-sm:py-0 max-sm:!text-left">{t("fltNoMatches")}</p>}
-        <ul className={`space-y-3 ${busy ? "hidden" : ""}`}>
-          {list.map((e, i) => (
-            <li key={i} className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm">
-              <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-full bg-sky-400/15 px-2.5 py-0.5 text-xs font-bold text-sky-300">
-                <Pencil className="h-3 w-3" /> {t("activityEdited")}
-              </span>
-              <div className="min-w-0 flex-1 text-white/60">
-                {e.changes?.length > 0 && (
-                  <ul className="space-y-0.5 [font-variant-numeric:tabular-nums]">
-                    {e.changes.map((c, j) => (
-                      <li key={j}>
-                        <span className="text-white/75">{label(c.field)}</span>: {val(c.from)} <span className="text-white/35">&rarr;</span> <span className="text-white/90">{val(c.to)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {([
-                  { urls: e.added_urls ?? [], label: t("activityAddedPhotos") },
-                  { urls: e.photo_urls ?? [], label: t("activityReplacedPhotos") },
-                ]).filter((g) => g.urls.length > 0).map((g) => (
-                  <div key={g.label} className="mt-2">
-                    <p className="mb-1 text-xs text-white/45">{g.label}</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {g.urls.map((u) => (
-                        <button
-                          key={u}
-                          type="button"
-                          onClick={() => onOpen(u, g.urls)}
-                          className="group relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-lg border border-white/15 bg-white/[0.05]"
-                          aria-label={t("viewPhotoLabel")}
-                        >
-                          {isPdf(u) ? <FileText className="h-5 w-5 text-white/60" /> : <img src={u} alt="" className="h-full w-full object-cover" />}
-                          <span className="absolute bottom-0.5 right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur"><Eye className="h-2.5 w-2.5" /></span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+        <div className="flex items-center justify-between gap-3 text-[13px]">
+          <p className={filtersOn ? "font-semibold text-[#A3C0BC]" : "text-white/45"} aria-live="polite">
+            {t("fltShowing").replace("{shown}", String(list.length)).replace("{total}", String(all.length))}
+          </p>
+          {filtersOn && <button type="button" onClick={clearFilters} className="font-semibold text-[#A3C0BC] hover:underline">{t("fltClearAll")}</button>}
+        </div>
+      </div>
+      {busy && <LogRowsSkeleton rows={Math.min(3, Math.max(1, list.length))} />}
+      {!busy && list.length === 0 && <p className="py-4 text-sm text-white/55">{t("fltNoMatches")}</p>}
+      <ul className={`mt-2 divide-y divide-white/10 ${busy ? "hidden" : ""}`}>
+        {list.map((e, i) => (
+          <li key={i} className="py-3.5">
+            {e.changes?.length > 0 && (
+              <ul className="space-y-0.5 text-[14px] [font-variant-numeric:tabular-nums]">
+                {e.changes.map((c, j) => (
+                  <li key={j} className="text-white/90">
+                    <span className="text-white/70">{label(c.field)}</span>: {val(c.from)} <span className="text-white/35">&rarr;</span> {val(c.to)}
+                  </li>
                 ))}
-                <p className="mt-1 text-xs text-white/35">{e.by ?? "—"}{e.at ? ` • ${when(e.at)}` : ""}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-        </>
+              </ul>
+            )}
+            {([
+              { urls: e.added_urls ?? [], label: t("activityAddedPhotos") },
+              { urls: e.photo_urls ?? [], label: t("activityReplacedPhotos") },
+            ]).filter((g) => g.urls.length > 0).map((g) => (
+              <p key={g.label} className="mt-1 text-[13px] text-white/60">
+                {g.label}{" "}
+                <button
+                  type="button"
+                  onClick={() => onOpen(g.urls[0], g.urls)}
+                  className="font-semibold text-[#A3C0BC] underline underline-offset-2 transition hover:text-white"
+                >
+                  {t("historyViewFiles").replace("{n}", String(g.urls.length))}
+                </button>
+              </p>
+            ))}
+            <p className="mt-1 text-[12px] text-white/45">{[e.by ?? "—", e.at ? when(e.at) : ""].filter(Boolean).join(" · ")}</p>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+
+  // The read-only history drawers list the rows on the page itself.
+  if (defaultOpen) {
+    return (
+      <FormSection title={t("activityLogTitle").replace("{n}", String(all.length))} className="space-y-3">
+        <p className="text-sm text-white/55">{t("activityLogHint")}</p>
+        {content}
+      </FormSection>
+    );
+  }
+
+  return (
+    <>
+      <FormSection title={t("activityLogTitle").replace("{n}", String(all.length))} className="space-y-3">
+        <p className="text-sm text-white/55">{t("activityLogHint")}</p>
+        <button
+          type="button"
+          onClick={() => setModalOpen(true)}
+          className="text-sm font-semibold text-[#A3C0BC] underline underline-offset-2 transition hover:text-white"
+        >
+          {t("viewHistoryLabel")}
+        </button>
+      </FormSection>
+      {modalOpen && (
+        <HistoryModal title={t("activityLogTitle").replace("{n}", String(all.length))} onClose={() => setModalOpen(false)} z={modalZ}>
+          {content}
+        </HistoryModal>
       )}
-    </FormSection>
+    </>
   );
 }

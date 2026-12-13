@@ -187,6 +187,11 @@ private function row(User $user): array
 
         // Adviser recommendations: age profiling + household SMS notify
         'birth_date' => $user->birth_date?->format('Y-m-d'),
+        'place_of_birth' => $user->place_of_birth,
+        'citizenship' => $user->citizenship,
+        'occupation' => $user->occupation,
+        'sector_other' => $user->sector_other,
+        'education_level' => $user->education_level,
         'age' => $user->age,
         'age_group' => $user->age_group,
         'address' => $user->address,

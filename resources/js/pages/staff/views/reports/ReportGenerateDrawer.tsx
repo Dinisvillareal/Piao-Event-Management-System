@@ -164,7 +164,7 @@ export default function ReportGenerateDrawer({
                 type="button"
                 onClick={() => setFormat(f.key)}
                 aria-pressed={on}
-                className={`flex items-center gap-3.5 rounded-2xl border px-4 py-3.5 text-left transition-colors ${on ? "border-white/10 bg-white/[0.03]" : "border-white/10 bg-white/[0.03] hover:border-white/25 hover:bg-white/[0.06]"}`}
+                className={`fmt-opt flex items-center gap-3.5 rounded-2xl border px-4 py-3.5 text-left transition-colors ${on ? "border-white/10 bg-white/[0.03]" : "border-white/10 bg-white/[0.03] hover:border-white/25 hover:bg-white/[0.06]"}`}
               >
                 <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${on ? "bg-white/[0.06] text-[#A3C0BC]" : "bg-white/[0.06] text-white/60"}`}>
                   <f.icon className="h-5 w-5" />
@@ -242,7 +242,7 @@ export default function ReportGenerateDrawer({
               </div>
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/35" />
-                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("rptSearchEvents")} className="h-11 w-full rounded-full border border-white/10 bg-white/[0.04] pl-10 pr-4 text-[15px] text-white placeholder:text-white/30 focus:border-[#A3C0BC]/60 focus:outline-none" />
+                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("rptSearchEvents")} className="gm-bar gm-input h-11 w-full rounded-full border-0 pl-10 pr-4 text-[15px] focus:outline-none" />
               </div>
               <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
                 {filteredEvents.length === 0 ? (

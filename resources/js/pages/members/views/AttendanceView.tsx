@@ -654,24 +654,12 @@ export default function AttendanceView({ attendanceRecords, highlightText, allEv
                     <p className="mt-1 flex flex-col items-start gap-y-0 text-[13px] text-white/50">
                       {rec.eventDate && <span className="hidden"><CalendarDays className="h-3.5 w-3.5 shrink-0" />{formatEventDateTime(rec.eventDate)}{formatEndTime(rec.eventEnd)}</span>}
                       {rec.eventDate && <span>{plainDate(rec.eventDate)}</span>}
-                      <span>{t("timeInLabel")} {formatTimeOnly(rec.timeIn) || "—"} · {t("timeOutLabel")} {formatTimeOnly(rec.timeOut) || "—"}</span>
+                      <span>{t("timeInLabel")} <b className="font-normal text-white">{formatTimeOnly(rec.timeIn) || "—"}</b> · {t("timeOutLabel")} <b className="font-normal text-white">{formatTimeOnly(rec.timeOut) || "—"}</b></span>
                       {where && <span className="hidden"><MapPin className="h-3.5 w-3.5 shrink-0" />{where}</span>}
                     </p>
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 lg:pl-0 max-lg:grid max-lg:grid-cols-2 max-lg:gap-2 max-lg:border-t max-lg:border-white/10 max-lg:pt-3 max-sm:border-0 max-sm:p-0 max-sm:block">
-                  <div className="whitespace-nowrap max-lg:flex max-lg:items-center max-lg:justify-start max-lg:gap-1 max-lg:rounded-xl max-lg:bg-white/[0.04] max-lg:px-3 max-lg:py-2 hidden">
-                    <span className="text-[13px] text-white/50 max-sm:text-xs">{t("timeInLabel")}</span>
-                    <span className={`ml-1.5 inline-block whitespace-nowrap text-[13px] max-sm:text-[11px] font-semibold px-2.5 max-sm:px-2 py-0.5 rounded-full border ${rec.timeIn ? '!text-white bg-gradient-to-r from-[#0B0F14] to-[#18212B] border-transparent' : 'text-white/30 bg-white/[0.05] border-white/10 italic'}`}>
-                      {formatTimeOnly(rec.timeIn) || '—'}
-                    </span>
-                  </div>
-                  <div className="whitespace-nowrap max-lg:flex max-lg:items-center max-lg:justify-start max-lg:gap-1 max-lg:rounded-xl max-lg:bg-white/[0.04] max-lg:px-3 max-lg:py-2 hidden">
-                    <span className="text-[13px] text-white/50 max-sm:text-xs">{t("timeOutLabel")}</span>
-                    <span className={`ml-1.5 inline-block whitespace-nowrap text-[13px] max-sm:text-[11px] font-semibold px-2.5 max-sm:px-2 py-0.5 rounded-full border ${rec.timeOut ? '!text-white bg-gradient-to-r from-[#0B0F14] to-[#18212B] border-transparent' : 'text-white/30 bg-white/[0.05] border-white/10 italic'}`}>
-                      {formatTimeOnly(rec.timeOut) || '—'}
-                    </span>
-                  </div>
+                <div className="flex items-center">
                   <span className={`whitespace-nowrap text-[12.5px] max-sm:text-[11px] font-semibold px-3 max-sm:px-2.5 py-1 max-sm:py-0.5 rounded-full border absolute right-4 top-3.5 ${
                     st === 'complete' ? 'bg-[#A3C0BC]/15 text-[#A3C0BC] border-[#A3C0BC]/30'
                     : st === 'incomplete' ? 'bg-[#F5C451]/20 text-[#B8860B] border-[#F5C451]/40'

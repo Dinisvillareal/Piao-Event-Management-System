@@ -346,7 +346,7 @@ export default function Sidebar({ active, setActive, mobileOpen = false, onClose
             />
           </div>
           <div>
-            <h1 className="font-display text-lg font-extrabold text-white whitespace-nowrap leading-tight">Piao<span>Connect</span></h1>
+            <h1 className="font-display text-2xl font-extrabold text-white whitespace-nowrap leading-tight">Piao<span>Connect</span></h1>
           </div>
         </div>
 
@@ -587,7 +587,7 @@ export default function Sidebar({ active, setActive, mobileOpen = false, onClose
             <p className="text-[15px] text-white/55 mb-5">{t("confirmLogoutMessage")}</p>
             <div className="flex justify-center gap-4">
               <button onClick={() => setShowLogoutConfirm(false)} disabled={loggingOut} className="px-5 py-2.5 rounded-full border border-white/15 text-white/70 hover:bg-white/5 transition disabled:opacity-60">{t("cancel")}</button>
-              <button onClick={doLogout} disabled={loggingOut} className="px-5 py-2.5 rounded-full btn-live-navy border border-[#1E3A5F] !text-white font-bold hover:opacity-90 transition disabled:opacity-60">{t("yesLogoutButton")}</button>
+              <button onClick={doLogout} disabled={loggingOut} className="px-5 py-2.5 rounded-full btn-live-navy ev-flat-blue border border-[#3B5B8F] bg-[#3B5B8F] !text-white font-bold transition disabled:opacity-60">{t("yesLogoutButton")}</button>
             </div>
           </div>
         </div>

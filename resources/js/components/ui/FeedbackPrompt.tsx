@@ -90,7 +90,7 @@ export default function FeedbackPrompt() {
           <button
             onClick={handleSubmit}
             disabled={rating < 1 || submitting}
-            className="flex-1 rounded-full bg-sage-700 hover:bg-sage-800 text-white text-sm font-bold py-2.5 disabled:opacity-50 transition"
+            className="flex-1 rounded-full bg-[#3B5B8F] hover:bg-[#324F7E] text-white text-sm font-bold py-2.5 disabled:opacity-50 transition"
           >
             {submitting ? t("submittingLabel") : t("uiSubmitFeedback")}
           </button>

@@ -10,9 +10,18 @@ class Membership extends Model
 {
     use SoftDeletes;
 
-    protected $fillable = ['name', 'description', 'is_active', 'deactivated_reason','deleted_by', 'eligible_civil_status_id', 'eligible_current_status_id', 'eligible_gender'];
+    protected $fillable = ['name', 'description', 'is_active', 'deactivated_reason','deleted_by', 'eligible_gender', 'managed_by', 'agency_name', 'list_source'];
 
     public $timestamps = false;
+
+    public const MANAGED_BY_BARANGAY = 'barangay';
+    public const MANAGED_BY_AGENCY = 'agency';
+
+    /** True when a national agency (DSWD, DOLE, ...) decides who joins: no eligibility rules apply. */
+    public function isAgencyManaged(): bool
+    {
+        return $this->managed_by === self::MANAGED_BY_AGENCY;
+    }
 
     protected $casts = [
         'is_active' => 'boolean',  // ✅ ADD THIS
@@ -62,14 +71,39 @@ class Membership extends Model
         return $this->eligibleAgeBrackets->pluck('id')->map(fn ($v) => (int) $v)->all();
     }
 
-    public function eligibleCivilStatus()
+    /** Civil statuses this program is open to (empty = any). A resident needs to match one. */
+    public function eligibleCivilStatuses(): BelongsToMany
     {
-        return $this->belongsTo(CivilStatus::class, 'eligible_civil_status_id');
+        return $this->belongsToMany(CivilStatus::class, 'membership_civil_status', 'membership_id', 'civil_status_id')
+            ->withTrashed()
+            ->orderBy('civil_statuses.sort_order');
     }
 
-    public function eligibleCurrentStatus()
+    /** Current statuses this program is open to (empty = any). A resident needs to have one. */
+    public function eligibleCurrentStatuses(): BelongsToMany
     {
-        return $this->belongsTo(CurrentStatus::class, 'eligible_current_status_id');
+        return $this->belongsToMany(CurrentStatus::class, 'membership_current_status', 'membership_id', 'current_status_id')
+            ->withTrashed()
+            ->orderBy('current_statuses.sort_order');
+    }
+
+    public function eligibleCivilStatusIds(): array
+    {
+        return $this->eligibleCivilStatuses->pluck('id')->map(fn ($v) => (int) $v)->all();
+    }
+
+    public function eligibleCurrentStatusIds(): array
+    {
+        return $this->eligibleCurrentStatuses->pluck('id')->map(fn ($v) => (int) $v)->all();
+    }
+
+    /** True when the program has at least one eligibility rule. */
+    public function hasEligibilityRules(): bool
+    {
+        return $this->eligibleAgeBrackets->isNotEmpty()
+            || $this->eligibleCivilStatuses->isNotEmpty()
+            || $this->eligibleCurrentStatuses->isNotEmpty()
+            || !empty($this->eligible_gender);
     }
 
     // ✅ ADD THIS METHOD - Archive (soft delete)
